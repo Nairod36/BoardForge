@@ -33,6 +33,14 @@ Voir [la matrice de validation](docs/roadmap/mvp.md) pour le détail des 23 prio
 - [x] Choix français/anglais pour les contrôles de l’atelier et les services
 - [x] Scénario de charge à 16 clients, contrôle des dépendances, tests Chromium dont gestes tactiles émulés
 
+## Préparation du serveur de test
+
+- [x] Construire le studio pour une origine HTTPS et acheminer Colyseus sous /rooms
+- [x] Tester PostgreSQL avec des rôles séparés pour les comptes et pour la lecture des jeux
+- [x] Tester les modèles privés en base et la création de salles à partir des publications
+- [x] Vérifier la configuration Compose et les scripts, la compression, le cache, les routes HTTP et le proxy WebSocket sur banc local
+- [ ] Installer sur le VPS, vérifier le certificat public, réaliser un renouvellement à blanc et tester une restauration hors site
+
 ## Travaux ouverts
 
 - [ ] Vérifier sur appareils physiques, mesurer les performances GPU et auditer le déploiement avant exposition publique

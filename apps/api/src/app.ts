@@ -26,10 +26,23 @@ export async function createApi() {
   })
   const app = Fastify({
     routerOptions: { maxParamLength: 440 },
+    trustProxy: process.env.BEHIND_PROXY === '1' ? (_address, hop) => hop === 0 : false,
+    logController: new Fastify.LogController({
+      disableRequestLogging: process.env.NODE_ENV === 'production',
+    }),
     logger: process.env.NODE_ENV !== 'test',
     bodyLimit: maxBytes,
   })
   await app.register(rateLimit, { max: 90, timeWindow: '1 minute' })
+  app.get('/api/healthz', { config: { rateLimit: false } }, async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    try {
+      await database.$queryRaw`SELECT 1`
+      return { ok: true }
+    } catch {
+      return reply.code(503).send({ ok: false })
+    }
+  })
   app.route({
     method: ['GET', 'POST'],
     url: '/api/auth/*',

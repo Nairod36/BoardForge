@@ -21,7 +21,6 @@
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",
-    "@prisma/client": "6.19.2",
     "@types/node": "24.10.9",
     "@types/react": "19.2.10",
     "@types/react-dom": "19.2.3",
@@ -29,12 +28,15 @@
     "@vitejs/plugin-react": "5.1.4",
     "colyseus.js": "0.16.22",
     "prettier": "3.8.1",
-    "prisma": "6.19.2",
-    "tsx": "4.21.0",
     "turbo": "2.9.14",
     "typescript": "5.9.3",
     "vite": "7.3.8",
     "vite-plugin-singlefile": "2.3.0",
     "vitest": "4.1.12"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.2",
+    "prisma": "6.19.2",
+    "tsx": "4.21.0"
   }
 }

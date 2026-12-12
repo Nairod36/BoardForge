@@ -74,7 +74,7 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
       ])
       expect(expanded.statusCode, expanded.body).toBe(200)
       expect(expanded.json()).toHaveLength(2)
-      if (process.env.TEST_S3 === '1') {
+      if (process.env.TEST_S3 === '1' || process.env.MODEL_STORAGE === 'database') {
         expect((await get('models')).statusCode).toBe(401)
         const created = await post('models', d.entities[0])
         expect(created.statusCode, created.body).toBe(201)
@@ -85,6 +85,7 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
         expect((await post(path + '/delete', {})).statusCode).toBe(200)
         expect((await get(path, a)).statusCode).toBe(404)
       }
+      expect((await get('healthz')).json()).toEqual({ ok: true })
       const tag = crypto.randomUUID().slice(0, 18)
       const publish = async (visibility: string) => {
         const response = await post('releases', {

@@ -1,0 +1,124 @@
+name: boardforge
+x-service: &service
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: '3'
+x-app: &app
+  <<: *service
+  image: boardforge-server:${RELEASE:?}
+  init: true
+  read_only: true
+  tmpfs: ['/tmp:rw,nosuid,nodev,size=64m']
+  cap_drop: ['ALL']
+  pids_limit: 128
+  depends_on:
+    db:
+      condition: service_healthy
+services:
+  db:
+    <<: *service
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: boardforge
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?}
+      API_PASSWORD: ${DB_PASSWORD:?}
+      ROOM_PASSWORD: ${ROOM_PASSWORD:?}
+    volumes: ['data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d boardforge']
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  api:
+    <<: *app
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: server
+    environment:
+      DATABASE_URL: postgresql://boardforge:${DB_PASSWORD:?}@db:5432/boardforge?connection_limit=5
+      PORT: '3001'
+      BEHIND_PROXY: '1'
+      MODEL_STORAGE: database
+      BETTER_AUTH_URL: https://${DOMAIN:?}
+      BETTER_AUTH_SECRET: ${AUTH_SECRET:?}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/api/healthz').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 8s
+  multiplayer:
+    <<: *app
+    command: ['node', '--import', 'tsx', 'apps/multiplayer/src/index.ts']
+    volumes: ['rooms:/var/lib/boardforge/rooms']
+    environment:
+      DATABASE_URL: postgresql://room_reader:${ROOM_PASSWORD:?}@db:5432/boardforge?connection_limit=2
+      PORT: '2567'
+      ROOM_DIRECTORY: /var/lib/boardforge/rooms
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:2567/tables').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 8s
+  migrate:
+    <<: *app
+    profiles: ['maintenance']
+    restart: 'no'
+    environment:
+      DATABASE_URL: postgresql://postgres:${PG_PASSWORD:?}@db:5432/boardforge?connection_limit=2
+    command:
+      [
+        './node_modules/.bin/prisma',
+        'migrate',
+        'deploy',
+        '--schema',
+        'packages/database/prisma/schema.prisma',
+      ]
+  web:
+    <<: *service
+    image: boardforge-web:${RELEASE:?}
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: web
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    ports: ['80:8080', '443:8443']
+    volumes:
+      - certs:/etc/letsencrypt:ro
+      - challenge:/var/www/acme:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      multiplayer:
+        condition: service_healthy
+  certbot:
+    image: certbot/certbot:v5.11.0
+    profiles: ['maintenance']
+    volumes:
+      - certs:/etc/letsencrypt
+      - challenge:/var/www/acme
+volumes:
+  data:
+  rooms:
+  certs:
+  challenge:

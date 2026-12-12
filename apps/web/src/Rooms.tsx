@@ -16,9 +16,12 @@ type Online = { room?: Room; view?: RoomView; retrying?: boolean }
 export const useRoom = create<Online>(() => ({}))
 const local = useEditor.getState().send
 export const hosted = ['http:', 'https:'].includes(location.protocol)
+const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://'
+const target = import.meta.env.VITE_ROOM_URL
 const endpoint =
-  import.meta.env.VITE_ROOM_URL ||
-  (location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.hostname + ':2567'
+  target === '/rooms'
+    ? protocol + location.host + '/rooms'
+    : target || protocol + location.hostname + ':2567'
 const key = 'tableverse.seats.' + endpoint
 type Saved = { id: string; token: string; name: string }
 function saved(): Saved[] {

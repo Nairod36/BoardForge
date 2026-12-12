@@ -81,7 +81,7 @@ test('two browsers join and share authoritative dice and turns', async ({ page: 
     window.addEventListener('breakSocket', () => sockets.at(-1)?.close(4001))
   })
   try {
-    await Promise.all([a.goto('/'), b.goto('http://127.0.0.1:4173')])
+    await Promise.all([a.goto('/'), b.goto('/')])
     await a.getByLabel('Multijoueur').click()
     await a.getByText('Créer une salle').click()
     const code = await a.locator('.invitation code').innerText({ timeout: 10000 })
@@ -141,7 +141,7 @@ test('register, save and reopen a copy in PostgreSQL', async ({ page: p }) => {
   await p.getByRole('button', { name: 'Créer un compte' }).click()
   await p.getByText('Enregistrer une copie').click({ timeout: 7000 })
   await expect(p.locator('.load-project')).toHaveCount(1)
-  if (process.env.TEST_S3 === '1') {
+  if (process.env.TEST_S3 === '1' || process.env.MODEL_STORAGE === 'database') {
     await p.getByText('Mes modèles privés', { exact: false }).click()
     await p.getByText('Enregistrer le modèle', { exact: false }).click()
     await p.getByText('Insérer · Mage azur').click()
@@ -343,7 +343,7 @@ test('English studio keeps user content and can switch back', async ({ page: p }
 test('touch tablet adds and moves a piece with one finger', async ({ browser }) => {
   const p = await browser.newPage({ viewport: { width: 1024, height: 768 }, hasTouch: true })
   try {
-    await p.goto('http://127.0.0.1:4173/')
+    await p.goto('/')
     await p.getByRole('button', { name: 'Nouveau plateau', exact: true }).tap()
     await p.getByLabel('Type de grille').last().selectOption('square')
     await p.getByRole('button', { name: 'Créer le plateau' }).tap()

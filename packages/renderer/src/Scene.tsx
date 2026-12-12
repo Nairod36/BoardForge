@@ -298,11 +298,9 @@ function Piece({
     </group>
   )
 }
-function World(props: SceneProps) {
+function World({ props, latest }: { props: SceneProps; latest: { current: SceneProps } }) {
   const { camera, gl, size, invalidate, scene } = useThree()
   const controls = useMemo(() => new OrbitControls(camera, gl.domElement), [camera, gl])
-  const latest = useRef(props)
-  latest.current = props
   const [insertion, setInsertion] = useState<Vec>()
   const [drag, setDrag] = useState<{ id: string; t: Transform }>()
   const [width, depth] = dimensions(props.board)
@@ -682,6 +680,11 @@ function World(props: SceneProps) {
   )
 }
 export function Scene(props: SceneProps) {
+  // Native pointer handlers must follow the DOM toolbar even while Fiber is rendering a frame.
+  const latest = useRef(props)
+  useLayoutEffect(() => {
+    latest.current = props
+  }, [props])
   return (
     <Canvas
       key={props.orthographic ? 'ortho' : 'perspective'}
@@ -693,7 +696,7 @@ export function Scene(props: SceneProps) {
       gl={{ antialias: true, toneMapping: T.NoToneMapping, alpha: true }}
       fallback={<p>WebGL 2 indisponible. Activez l’accélération graphique.</p>}
     >
-      <World {...props} />
+      <World props={props} latest={latest} />
     </Canvas>
   )
 }

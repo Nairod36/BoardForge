@@ -10,4 +10,4 @@ await createServer(process.env.ROOM_DIRECTORY || '.tableverse', async (id, liste
     })
   )?.definition
 }).listen(port, process.env.HOST || '127.0.0.1')
-console.log('Tableverse · Colyseus · ' + port)
+console.log('BoardForge · Colyseus · ' + port)

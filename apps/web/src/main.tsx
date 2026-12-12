@@ -90,7 +90,7 @@ function Logo() {
         <path d="M9 9 16 5.4 23 9 16 12.5Z" fill="#6a40da" />
         <path d="M5 18 10.5 21V26L5 23Z" fill="#302054" />
       </svg>
-      <strong>Tableverse</strong>
+      <strong>BoardForge</strong>
     </div>
   )
 }
