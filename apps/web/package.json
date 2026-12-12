@@ -12,6 +12,7 @@
     "@tableverse/editor": "workspace:*",
     "@tableverse/renderer": "workspace:*",
     "@tableverse/engine": "workspace:*",
+    "@tableverse/physics": "workspace:*",
     "@tableverse/rules-engine": "workspace:*",
     "@tableverse/game-schema": "workspace:*",
     "@tableverse/asset-library": "workspace:*",

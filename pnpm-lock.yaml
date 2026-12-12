@@ -122,6 +122,9 @@ importers:
       '@tableverse/networking':
         specifier: workspace:*
         version: link:../../packages/networking
+      '@tableverse/physics':
+        specifier: workspace:*
+        version: link:../../packages/physics
       '@tableverse/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
@@ -236,6 +239,12 @@ importers:
       '@dimforge/rapier3d-compat':
         specifier: 0.19.3
         version: 0.19.3
+      '@tableverse/game-schema':
+        specifier: workspace:*
+        version: link:../game-schema
+      '@tableverse/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/renderer:
     dependencies:

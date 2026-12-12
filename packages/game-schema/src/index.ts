@@ -79,6 +79,17 @@ export const Entity = z
           .object({ width: z.number().min(0.1).max(100), depth: z.number().min(0.1).max(100) })
           .strict()
           .optional(),
+        PhysicsBody: z
+          .object({
+            fixed: z.boolean(),
+            shape: z.enum(['box', 'ball']),
+            bounce: z.number().min(0).max(1),
+            friction: z.number().min(0).max(2),
+            vx: z.number().min(-10).max(10),
+            vz: z.number().min(-10).max(10),
+          })
+          .strict()
+          .optional(),
         Draggable: z.boolean(),
         CustomProperties: z
           .record(id, z.union([number, z.boolean(), z.string().max(256)]))

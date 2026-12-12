@@ -1,3 +1,4 @@
+import { Body } from './Lab'
 import { configureCourse } from './course'
 import { useState, useRef } from 'react'
 import {
@@ -307,6 +308,7 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
             </Button>
           </Section>
         )}
+        <Body e={e} change={change} />
         <Section name="Accès et zones" closed>
           <label>
             Visible par

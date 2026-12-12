@@ -5,6 +5,8 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
+    "@tableverse/game-schema": "workspace:*",
+    "@tableverse/shared": "workspace:*",
     "@dimforge/rapier3d-compat": "0.19.3"
   }
 }

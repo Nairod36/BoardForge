@@ -1,3 +1,5 @@
+import { NumberBox } from './controls'
+import { Lab } from './Lab'
 import { project } from '@tableverse/engine'
 import { Invitation, useRoom } from './Rooms'
 import { useState } from 'react'
@@ -323,6 +325,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
             </Button>
           )}
         </Section>
+        {!online && <Lab key={game.revision} game={game} />}
         <Section name={item?.name ?? 'Actions'}>
           {s.gameMaster && me === 0 && item && c?.Visibility && c.Visibility !== 'public' && (
             <Button variant="outline" onClick={() => send({ type: 'reveal', id: item.id })}>
@@ -439,7 +442,24 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
           <Section name="Variables">
             {Object.entries(s.variables).map(([k, v]) => (
               <div key={k}>
-                {k} = {v}
+                {online ? (
+                  <>
+                    {k} = {v}
+                  </>
+                ) : (
+                  <label>
+                    {k}
+                    <NumberBox
+                      label={'Variable ' + k}
+                      value={v}
+                      onChange={(value) =>
+                        useEditor.setState({
+                          game: { ...game, variables: { ...game.variables, [k]: value } },
+                        })
+                      }
+                    />
+                  </label>
+                )}
               </div>
             ))}
           </Section>
