@@ -8,3 +8,10 @@ allowBuilds:
   '@prisma/client': true
   sharp: false
   msgpackr-extract: false
+overrides:
+  '@colyseus/core>nanoid': 3.3.20
+  effect@3.18.4: 3.22.6
+  deepmerge-ts@7.1.5: 8.0.2
+  esbuild@0.27.7: 0.28.2
+patchedDependencies:
+  '@colyseus/core@0.16.26': patches/colyseus-core-nanoid.patch

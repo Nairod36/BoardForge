@@ -24,7 +24,11 @@ export async function createApi() {
     emailAndPassword: { enabled: true, minPasswordLength: 10 },
     trustedOrigins: [new URL(baseURL).origin],
   })
-  const app = Fastify({ logger: process.env.NODE_ENV !== 'test', bodyLimit: maxBytes })
+  const app = Fastify({
+    routerOptions: { maxParamLength: 440 },
+    logger: process.env.NODE_ENV !== 'test',
+    bodyLimit: maxBytes,
+  })
   await app.register(rateLimit, { max: 90, timeWindow: '1 minute' })
   app.route({
     method: ['GET', 'POST'],
