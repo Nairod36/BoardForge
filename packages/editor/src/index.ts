@@ -1,80 +1,187 @@
-import {create} from 'zustand'
-import {fromJSON,parseProject,kinds,type GameDefinition,type Entity,type Vec,type Kind,type GameAction,type GameState} from '@tableverse/game-schema'
-import {island,entity} from '@tableverse/asset-library'
-import {act,start} from '@tableverse/engine'
-import {uid,place} from '@tableverse/shared'
+import { create } from 'zustand'
+import {
+  fromJSON,
+  parseProject,
+  kinds,
+  type GameDefinition,
+  type Entity,
+  type Vec,
+  type Kind,
+  type GameAction,
+  type GameState,
+} from '@tableverse/game-schema'
+import { island, entity } from '@tableverse/asset-library'
+import { act, start } from '@tableverse/engine'
+import { uid, place, cell } from '@tableverse/shared'
 
-const storageKey='tableverse.studio.v1'
-type Entry={doc:GameDefinition,label:string}
-type State={
- doc:GameDefinition,selected:string[],past:Entry[],future:Entry[],clipboard:Entity[],game?:GameState,
- status:string,notice:string,edit:(label:string,f:(d:GameDefinition)=>void)=>void,
- select:(id:string,multi?:boolean)=>void,add:(kind:Kind,p?:Vec)=>void,remove:()=>void,
- copy:()=>void,paste:(duplicate?:boolean)=>void,undo:(forward?:boolean)=>void,
- save:()=>void,load:(d:GameDefinition)=>void,play:(on:boolean)=>void,send:(a:GameAction)=>void,notify:(s:string)=>void
+const storageKey = 'tableverse.studio.v1'
+type Entry = { doc: GameDefinition; label: string }
+type State = {
+  doc: GameDefinition
+  selected: string[]
+  past: Entry[]
+  future: Entry[]
+  clipboard: Entity[]
+  game?: GameState
+  status: string
+  notice: string
+  edit: (label: string, f: (d: GameDefinition) => void) => void
+  select: (id: string, multi?: boolean) => void
+  add: (kind: Kind, p?: Vec) => void
+  remove: () => void
+  copy: () => void
+  paste: (duplicate?: boolean) => void
+  undo: (forward?: boolean) => void
+  save: () => void
+  load: (d: GameDefinition) => void
+  play: (on: boolean) => void
+  send: (a: GameAction) => void
+  notify: (s: string) => void
 }
-function initial(){
- try{const raw=localStorage.getItem(storageKey);if(raw)return fromJSON(raw)}catch{return island()}
- return island()
-}
-const doc=initial()
-let timeout:ReturnType<typeof setTimeout>
-export const useEditor=create<State>((set,get)=>({
- doc,selected:doc.entities.length?[doc.entities[0].id]:[],past:[],future:[],clipboard:[],status:'Local',notice:'',
- notify(notice){set({notice});clearTimeout(timeout);timeout=setTimeout(()=>set({notice:''}),3400)},
- edit(label,f){
-  const {doc,game,past,notify}=get()
-  if(game)return
-  try{
-   const draft=structuredClone(doc)
-   f(draft)
-   const next=parseProject(draft)
-   if(JSON.stringify(doc)===JSON.stringify(next))return
-   if(JSON.stringify(doc.board)===JSON.stringify(next.board))next.board=doc.board
-   set({doc:next,past:[...past.slice(-59),{doc,label}],future:[]})
-  }catch(e){notify((e as Error).message)}
- },
- select(id,multi=false){
-  const {selected}=get()
-  set({selected:id?(multi?selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]:[id]):[]})
- },
- add(kind,p){
-  const {edit,doc,select,game}=get()
-  if(game||!kinds.includes(kind))return
-  const e=entity(kind,p??place(doc.board,0,0,true))
-  e.name+=' '+(doc.entities.filter(x=>x.components.Mesh.kind===kind).length+1)
-  edit('Ajout · '+e.name,d=>d.entities.push(e));if(get().doc.entities.some(x=>x.id===e.id))select(e.id)
- },
- remove(){const {edit,selected}=get();edit('Suppression',d=>{d.entities=d.entities.filter(e=>e.locked||!selected.includes(e.id))});set({selected:[]})},
- copy(){const {doc,selected}=get();set({clipboard:doc.entities.filter(e=>selected.includes(e.id))})},
- paste(duplicate=false){
-  const {edit,doc,selected,clipboard,game}=get()
-  if(game)return
-  const clones=structuredClone(duplicate?doc.entities.filter(e=>selected.includes(e.id)):clipboard)
-  if(!clones.length)return
-  for(const e of clones){
-   e.id=uid();e.name=e.name.slice(0,61)+' · copie';e.locked=false
-   const t=e.components.Transform,[x,,z]=t.position
-   t.position=place(doc.board,x+doc.board.cellSize,z,true)
-   if(t.position[0]===x)t.position=place(doc.board,x-doc.board.cellSize,z,true)
+function initial() {
+  try {
+    const raw = localStorage.getItem(storageKey)
+    if (raw) return fromJSON(raw)
+  } catch {
+    return island()
   }
-  edit('Duplication',d=>d.entities.push(...clones))
-  if(doc!==get().doc)set({selected:clones.map(e=>e.id)})
- },
- undo(forward=false){
-  const {doc,past,future,game}=get()
-  if(game)return
-  const item=forward?future[0]:past.at(-1)
-  if(!item)return
-  const entry={doc,label:item.label}
-  set({doc:item.doc,past:forward?[...past,entry]:past.slice(0,-1),future:forward?future.slice(1):[entry,...future],selected:get().selected.filter(id=>item.doc.entities.some(e=>e.id===id))})
- },
- save(){
-  try{localStorage.setItem(storageKey,JSON.stringify(get().doc));set({status:'Enregistré'})}
-  catch{set({status:'Non enregistré'});get().notify('Stockage indisponible. Exportez le projet JSON.')}
- },
- load(doc){const next=parseProject(doc);get().edit('Ouverture du projet',d=>Object.assign(d,next));set({selected:next.entities.length?[next.entities[0].id]:[]})},
- play(on){set({game:on?start(get().doc):undefined,selected:[]})},
- send(a){const {game,doc,notify}=get();if(game)try{set({game:act(doc,game,a)})}catch(e){notify((e as Error).message)}}
+  return island()
+}
+const doc = initial()
+let timeout: ReturnType<typeof setTimeout>
+export const useEditor = create<State>((set, get) => ({
+  doc,
+  selected: doc.entities.length ? [doc.entities[0].id] : [],
+  past: [],
+  future: [],
+  clipboard: [],
+  status: 'Local',
+  notice: '',
+  notify(notice) {
+    set({ notice })
+    clearTimeout(timeout)
+    timeout = setTimeout(() => set({ notice: '' }), 3400)
+  },
+  edit(label, f) {
+    const { doc, game, past, notify } = get()
+    if (game) return
+    try {
+      const draft = structuredClone(doc)
+      f(draft)
+      const next = parseProject(draft)
+      if (JSON.stringify(doc) === JSON.stringify(next)) return
+      if (JSON.stringify(doc.board) === JSON.stringify(next.board)) next.board = doc.board
+      set({ doc: next, past: [...past.slice(-59), { doc, label }], future: [] })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  },
+  select(id, multi = false) {
+    const { selected } = get()
+    set({
+      selected: id
+        ? multi
+          ? selected.includes(id)
+            ? selected.filter((x) => x !== id)
+            : [...selected, id]
+          : [id]
+        : [],
+    })
+  },
+  add(kind, p) {
+    const { edit, doc, select, game } = get()
+    if (game || !kinds.includes(kind)) return
+    let position = p
+    if (!position) {
+      const b = doc.board
+      const options = Array.from({ length: b.rows * b.cols }, (_, i) =>
+        cell(b, i % b.cols, Math.floor(i / b.cols)),
+      )
+      options.sort(([x, , z], [a, , c]) => x * x + z * z - (a * a + c * c))
+      position =
+        options.find(
+          ([x, , z]) =>
+            !doc.entities.some((e) => {
+              const [a, , c] = e.components.Transform.position
+              return Math.hypot(x - a, z - c) < b.cellSize * 0.55
+            }),
+        ) ?? options[0]
+    }
+    const e = entity(kind, position)
+    e.name += ' ' + (doc.entities.filter((x) => x.components.Mesh.kind === kind).length + 1)
+    edit('Ajout · ' + e.name, (d) => d.entities.push(e))
+    if (get().doc.entities.some((x) => x.id === e.id)) select(e.id)
+  },
+  remove() {
+    const { edit, selected } = get()
+    edit('Suppression', (d) => {
+      d.entities = d.entities.filter((e) => e.locked || !selected.includes(e.id))
+    })
+    set({ selected: [] })
+  },
+  copy() {
+    const { doc, selected } = get()
+    set({ clipboard: doc.entities.filter((e) => selected.includes(e.id)) })
+  },
+  paste(duplicate = false) {
+    const { edit, doc, selected, clipboard, game } = get()
+    if (game) return
+    const clones = structuredClone(
+      duplicate ? doc.entities.filter((e) => selected.includes(e.id)) : clipboard,
+    )
+    if (!clones.length) return
+    for (const e of clones) {
+      e.id = uid()
+      e.name = e.name.slice(0, 61) + ' · copie'
+      e.locked = false
+      const t = e.components.Transform,
+        [x, , z] = t.position
+      t.position = place(doc.board, x + doc.board.cellSize, z, true)
+      if (t.position[0] === x) t.position = place(doc.board, x - doc.board.cellSize, z, true)
+    }
+    edit('Duplication', (d) => d.entities.push(...clones))
+    if (doc !== get().doc) set({ selected: clones.map((e) => e.id) })
+  },
+  undo(forward = false) {
+    const { doc, past, future, game } = get()
+    if (game) return
+    const item = forward ? future[0] : past.at(-1)
+    if (!item) return
+    const entry = { doc, label: item.label }
+    set({
+      doc: item.doc,
+      past: forward ? [...past, entry] : past.slice(0, -1),
+      future: forward ? future.slice(1) : [entry, ...future],
+      selected: get().selected.filter((id) => item.doc.entities.some((e) => e.id === id)),
+    })
+  },
+  save() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(get().doc))
+      set({ status: 'Enregistré' })
+    } catch {
+      set({ status: 'Non enregistré' })
+      get().notify('Stockage indisponible. Exportez le projet JSON.')
+    }
+  },
+  load(doc) {
+    const next = parseProject(doc)
+    get().edit('Ouverture du projet', (d) => Object.assign(d, next))
+    set({ selected: next.entities.length ? [next.entities[0].id] : [] })
+  },
+  play(on) {
+    set({ game: on ? start(get().doc) : undefined, selected: [] })
+  },
+  send(a) {
+    const { game, doc, notify } = get()
+    if (game)
+      try {
+        set({ game: act(doc, game, a) })
+      } catch (e) {
+        notify((e as Error).message)
+      }
+  },
 }))
-useEditor.subscribe((state,prev)=>{if(state.doc!==prev.doc)state.save()})
+useEditor.subscribe((state, prev) => {
+  if (state.doc !== prev.doc) state.save()
+})

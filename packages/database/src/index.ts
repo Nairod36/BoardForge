@@ -1,2 +1,2 @@
-import {PrismaClient} from '../generated/client/client'
-export const database=new PrismaClient()
+import { PrismaClient } from '../generated/client/client'
+export const database = new PrismaClient()

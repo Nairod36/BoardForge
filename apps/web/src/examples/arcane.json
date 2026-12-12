@@ -1,0 +1,478 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "name": "Arcane Deck",
+    "description": "Piochez dans votre paquet et jouez des cartes en payant leur coût en or. Chaque fin de tour rapporte 2 or. Ramenez la vie adverse à zéro."
+  },
+  "board": {
+    "cols": 8,
+    "rows": 5,
+    "grid": "none",
+    "color": "#394464",
+    "thickness": 0.36,
+    "cellSize": 1,
+    "terrain": {}
+  },
+  "entities": [
+    {
+      "id": "deck-0",
+      "name": "Grimoire 1",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -2.5,
+            0,
+            1
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1.45,
+            1.45,
+            1.45
+          ]
+        },
+        "Mesh": {
+          "kind": "deck",
+          "color": "#538aff",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Deck": {
+          "cards": [
+            {
+              "name": "Éclat solaire",
+              "power": 3,
+              "cost": 1,
+              "effect": "damage"
+            },
+            {
+              "name": "Source",
+              "power": 2,
+              "cost": 1,
+              "effect": "heal"
+            },
+            {
+              "name": "Trésor",
+              "power": 3,
+              "cost": 0,
+              "effect": "gain"
+            },
+            {
+              "name": "Tempête",
+              "power": 5,
+              "cost": 2,
+              "effect": "damage"
+            },
+            {
+              "name": "Étincelle",
+              "power": 2,
+              "cost": 0,
+              "effect": "damage"
+            },
+            {
+              "name": "Éclipse",
+              "power": 4,
+              "cost": 1,
+              "effect": "damage"
+            },
+            {
+              "name": "Éclat solaire",
+              "power": 3,
+              "cost": 1,
+              "effect": "damage"
+            },
+            {
+              "name": "Source",
+              "power": 2,
+              "cost": 1,
+              "effect": "heal"
+            },
+            {
+              "name": "Trésor",
+              "power": 3,
+              "cost": 0,
+              "effect": "gain"
+            },
+            {
+              "name": "Tempête",
+              "power": 5,
+              "cost": 2,
+              "effect": "damage"
+            },
+            {
+              "name": "Étincelle",
+              "power": 2,
+              "cost": 0,
+              "effect": "damage"
+            },
+            {
+              "name": "Éclipse",
+              "power": 4,
+              "cost": 1,
+              "effect": "damage"
+            }
+          ]
+        },
+        "Ownership": 0,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "wizard-1",
+      "name": "Mage",
+      "group": "Figurines",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -1.5,
+            0,
+            1
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "wizard",
+          "color": "#538aff",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 0,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "deck-2",
+      "name": "Grimoire 2",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            2.5,
+            0,
+            -1
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1.45,
+            1.45,
+            1.45
+          ]
+        },
+        "Mesh": {
+          "kind": "deck",
+          "color": "#e44b50",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Deck": {
+          "cards": [
+            {
+              "name": "Éclat solaire",
+              "power": 3,
+              "cost": 1,
+              "effect": "damage"
+            },
+            {
+              "name": "Source",
+              "power": 2,
+              "cost": 1,
+              "effect": "heal"
+            },
+            {
+              "name": "Trésor",
+              "power": 3,
+              "cost": 0,
+              "effect": "gain"
+            },
+            {
+              "name": "Tempête",
+              "power": 5,
+              "cost": 2,
+              "effect": "damage"
+            },
+            {
+              "name": "Étincelle",
+              "power": 2,
+              "cost": 0,
+              "effect": "damage"
+            },
+            {
+              "name": "Éclipse",
+              "power": 4,
+              "cost": 1,
+              "effect": "damage"
+            },
+            {
+              "name": "Éclat solaire",
+              "power": 3,
+              "cost": 1,
+              "effect": "damage"
+            },
+            {
+              "name": "Source",
+              "power": 2,
+              "cost": 1,
+              "effect": "heal"
+            },
+            {
+              "name": "Trésor",
+              "power": 3,
+              "cost": 0,
+              "effect": "gain"
+            },
+            {
+              "name": "Tempête",
+              "power": 5,
+              "cost": 2,
+              "effect": "damage"
+            },
+            {
+              "name": "Étincelle",
+              "power": 2,
+              "cost": 0,
+              "effect": "damage"
+            },
+            {
+              "name": "Éclipse",
+              "power": 4,
+              "cost": 1,
+              "effect": "damage"
+            }
+          ]
+        },
+        "Ownership": 1,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "knight-3",
+      "name": "Chevalier",
+      "group": "Figurines",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            1.5,
+            0,
+            -1
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "knight",
+          "color": "#e44b50",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 1,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "crystal-4",
+      "name": "Cristal",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -3.5,
+            0,
+            -2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "crystal",
+          "color": "#9363e5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "crystal-5",
+      "name": "Cristal",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            3.5,
+            0,
+            2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "crystal",
+          "color": "#9363e5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    }
+  ],
+  "players": [
+    {
+      "name": "Joueur 1",
+      "color": "#538aff",
+      "health": 12,
+      "gold": 3
+    },
+    {
+      "name": "Joueur 2",
+      "color": "#e44b50",
+      "health": 12,
+      "gold": 3
+    }
+  ],
+  "variables": {},
+  "rules": {
+    "nodes": [
+      {
+        "id": "rule0",
+        "x": 60,
+        "y": 50,
+        "kind": "event",
+        "trigger": "end",
+        "effect": "score",
+        "source": "constant",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule1",
+        "x": 60,
+        "y": 180,
+        "kind": "effect",
+        "trigger": "roll",
+        "effect": "gain",
+        "source": "constant",
+        "value": 2,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule2",
+        "x": 320,
+        "y": 50,
+        "kind": "event",
+        "trigger": "play",
+        "effect": "score",
+        "source": "constant",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule3",
+        "x": 320,
+        "y": 180,
+        "kind": "condition",
+        "trigger": "roll",
+        "effect": "score",
+        "source": "enemyHealth",
+        "value": 0,
+        "key": "score",
+        "op": "<=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule4",
+        "x": 320,
+        "y": 310,
+        "kind": "effect",
+        "trigger": "roll",
+        "effect": "win",
+        "source": "constant",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      }
+    ],
+    "edges": [
+      {
+        "source": "rule0",
+        "target": "rule1"
+      },
+      {
+        "source": "rule2",
+        "target": "rule3"
+      },
+      {
+        "source": "rule3",
+        "target": "rule4"
+      }
+    ]
+  },
+  "settings": {
+    "turns": true,
+    "seed": 42,
+    "path": [],
+    "bonuses": {},
+    "claimCost": 0,
+    "startingHand": 3
+  }
+}

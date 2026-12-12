@@ -11,6 +11,7 @@
     "@react-three/fiber": "9.4.2",
     "@react-three/drei": "10.7.7",
     "@tableverse/game-schema": "workspace:*",
-    "@tableverse/shared": "workspace:*"
+    "@tableverse/shared": "workspace:*",
+    "@tableverse/physics": "workspace:*"
   }
 }

@@ -1,0 +1,1357 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "name": "Kingdom Tiles",
+    "description": "Sélectionnez un jeton neutre, puis choisissez Conquérir. Chaque région produit 1 or en fin de tour. Une conquête par tour, pour 2 or. Contrôlez 6 territoires pour gagner."
+  },
+  "board": {
+    "cols": 7,
+    "rows": 5,
+    "grid": "hex",
+    "color": "#94b968",
+    "thickness": 0.36,
+    "cellSize": 1,
+    "terrain": {
+      "0,1": {
+        "color": "#b5c77a",
+        "height": 0.12
+      },
+      "1,1": {
+        "color": "#a1bc6d",
+        "height": 0.12
+      },
+      "2,1": {
+        "color": "#b5c77a",
+        "height": 0.12
+      },
+      "3,1": {
+        "color": "#58a9c8",
+        "height": 0
+      },
+      "4,1": {
+        "color": "#b5c77a",
+        "height": 0.12
+      },
+      "5,1": {
+        "color": "#a1bc6d",
+        "height": 0.12
+      },
+      "6,1": {
+        "color": "#b5c77a",
+        "height": 0.12
+      },
+      "0,2": {
+        "color": "#a1bc6d",
+        "height": 0.12
+      },
+      "1,2": {
+        "color": "#b5c77a",
+        "height": 0.12
+      },
+      "2,2": {
+        "color": "#a1bc6d",
+        "height": 0.12
+      },
+      "3,2": {
+        "color": "#b5c77a",
+        "height": 0.12
+      },
+      "4,2": {
+        "color": "#a1bc6d",
+        "height": 0.12
+      },
+      "5,2": {
+        "color": "#b5c77a",
+        "height": 0.12
+      },
+      "6,2": {
+        "color": "#a1bc6d",
+        "height": 0.12
+      },
+      "0,3": {
+        "color": "#b5c77a",
+        "height": 0.12
+      },
+      "1,3": {
+        "color": "#a1bc6d",
+        "height": 0.12
+      },
+      "2,3": {
+        "color": "#b5c77a",
+        "height": 0.12
+      },
+      "3,3": {
+        "color": "#58a9c8",
+        "height": 0
+      },
+      "4,3": {
+        "color": "#b5c77a",
+        "height": 0.12
+      },
+      "5,3": {
+        "color": "#a1bc6d",
+        "height": 0.12
+      },
+      "6,3": {
+        "color": "#b5c77a",
+        "height": 0.12
+      }
+    }
+  },
+  "entities": [
+    {
+      "id": "mountain-0",
+      "name": "Montagne",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -3.25,
+            0,
+            -1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "mountain",
+          "color": "#8795a5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-1",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -2.25,
+            0,
+            -1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-2",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -1.25,
+            0,
+            -1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "mountain-3",
+      "name": "Montagne",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -0.25,
+            0,
+            -1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "mountain",
+          "color": "#8795a5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-4",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            0.75,
+            0,
+            -1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-5",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            1.75,
+            0,
+            -1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "mountain-6",
+      "name": "Montagne",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            2.75,
+            0,
+            -1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "mountain",
+          "color": "#8795a5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "token-7",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -2.75,
+            0.12,
+            -0.866
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-8",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -1.75,
+            0.12,
+            -0.866
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-9",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -0.75,
+            0.12,
+            -0.866
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-10",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            1.25,
+            0.12,
+            -0.866
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-11",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            2.25,
+            0.12,
+            -0.866
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-12",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            3.25,
+            0.12,
+            -0.866
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "castle-13",
+      "name": "Château",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -3.25,
+            0.12,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "castle",
+          "color": "#538aff",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 0,
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-14",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -2.25,
+            0.12,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-15",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -1.25,
+            0.12,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-16",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -0.25,
+            0.12,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-17",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            0.75,
+            0.12,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-18",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            1.75,
+            0.12,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "castle-19",
+      "name": "Château",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            2.75,
+            0.12,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "castle",
+          "color": "#e44b50",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 1,
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-20",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -2.75,
+            0.12,
+            0.866
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-21",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -1.75,
+            0.12,
+            0.866
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-22",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -0.75,
+            0.12,
+            0.866
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-23",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            1.25,
+            0.12,
+            0.866
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-24",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            2.25,
+            0.12,
+            0.866
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "token-25",
+      "name": "Jeton",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            3.25,
+            0.12,
+            0.866
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.69,
+            0.69,
+            0.69
+          ]
+        },
+        "Mesh": {
+          "kind": "token",
+          "color": "#ffe2ab",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false,
+        "CustomProperties": {
+          "claimable": true
+        }
+      }
+    },
+    {
+      "id": "mountain-26",
+      "name": "Montagne",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -3.25,
+            0,
+            1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "mountain",
+          "color": "#8795a5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-27",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -2.25,
+            0,
+            1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-28",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -1.25,
+            0,
+            1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "mountain-29",
+      "name": "Montagne",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -0.25,
+            0,
+            1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "mountain",
+          "color": "#8795a5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-30",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            0.75,
+            0,
+            1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-31",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            1.75,
+            0,
+            1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "mountain-32",
+      "name": "Montagne",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            2.75,
+            0,
+            1.732
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "mountain",
+          "color": "#8795a5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    }
+  ],
+  "players": [
+    {
+      "name": "Joueur 1",
+      "color": "#538aff",
+      "health": 20,
+      "gold": 3
+    },
+    {
+      "name": "Joueur 2",
+      "color": "#e44b50",
+      "health": 20,
+      "gold": 3
+    }
+  ],
+  "variables": {},
+  "rules": {
+    "nodes": [
+      {
+        "id": "rule0",
+        "x": 60,
+        "y": 50,
+        "kind": "event",
+        "trigger": "end",
+        "effect": "score",
+        "source": "constant",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule1",
+        "x": 60,
+        "y": 180,
+        "kind": "effect",
+        "trigger": "roll",
+        "effect": "gain",
+        "source": "territories",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule2",
+        "x": 320,
+        "y": 50,
+        "kind": "event",
+        "trigger": "claim",
+        "effect": "score",
+        "source": "constant",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule3",
+        "x": 320,
+        "y": 180,
+        "kind": "condition",
+        "trigger": "roll",
+        "effect": "score",
+        "source": "territories",
+        "value": 6,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule4",
+        "x": 320,
+        "y": 310,
+        "kind": "effect",
+        "trigger": "roll",
+        "effect": "win",
+        "source": "constant",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      }
+    ],
+    "edges": [
+      {
+        "source": "rule0",
+        "target": "rule1"
+      },
+      {
+        "source": "rule2",
+        "target": "rule3"
+      },
+      {
+        "source": "rule3",
+        "target": "rule4"
+      }
+    ]
+  },
+  "settings": {
+    "turns": true,
+    "seed": 42,
+    "path": [],
+    "bonuses": {},
+    "claimCost": 2,
+    "startingHand": 0
+  }
+}

@@ -9,7 +9,7 @@ Le dépôt GitHub est vide. Aucun historique, contrat, outillage ou branche à p
 - packages/game-schema définit les contrats et la validation Zod. packages/shared porte les utilitaires communs. packages/asset-library construit des entités sérialisables, sans charger de modèle distant.
 - packages/editor gère les commandes, la sélection, les instantanés d'annulation et l'état d'essai via Zustand. Un geste produit une seule entrée d'historique. Sortir du test jette la copie.
 - packages/renderer dessine des primitives et figurines procédurales Three.js avec React Three Fiber et Drei. Il convertit les coordonnées écran en points du plan XZ. packages/ui regroupe les contrôles. Les composants graphiques ne décident jamais du résultat d'une action.
-- packages/engine transforme une intention validée et un état en nouvel état et événements. packages/rules-engine interprète des graphes bornés indépendamment de React Flow. Ils fonctionnent sous Node sans GPU. packages/physics isolera les simulations Rapier du calcul des résultats.
+- packages/engine transforme une intention validée et un état en nouvel état et événements. packages/rules-engine interprète des graphes bornés indépendamment de React Flow. Ils fonctionnent sous Node sans GPU. packages/physics isole les simulations Rapier du calcul des résultats.
 - apps/multiplayer héberge les salles Colyseus. packages/networking définit les messages. La session détermine le joueur. L'hôte transmet une définition validée à la création. Le serveur conserve le paquet, la graine et les mains, applique les tours et construit une projection par destinataire.
 - apps/api fournit les routes Fastify. packages/database isole PostgreSQL et Prisma. Une sauvegarde réseau exige une identité vérifiée et une requête limitée à son propriétaire. Rien de privé ne doit être placé dans une définition publique.
 
@@ -19,3 +19,11 @@ Une définition est un document portable. Une entité possède une table de comp
 Les sources de vérité sont séparées. Le projet en édition fait autorité localement. Une partie en ligne s'exécute exclusivement sur le serveur. Les versions publiées seront append-only, épinglées par identifiant dans les sauvegardes de parties. Les objets importés seront mis en quarantaine avant conversion, puis servis via stockage S3. Redis deviendra utile au passage à plusieurs processus. Aucun paiement dans le MVP.
 
 Voir TASKS.md pour distinguer les éléments livrés des objectifs.
+
+## Réalisation de la première version
+
+Le monorepo contient trois applications et onze paquets. Le format et le moteur sont testés par Vitest hors navigateur. Le renderer utilise un canevas R3F à la demande. React Router gère la vue des règles, React Flow édite les graphes et TanStack Query charge les projets. Les contrôles suivent la composition shadcn/ui avec Radix Slot, CVA et Tailwind. Les icônes sont issues de Lucide et les primitives 3D sont construites localement.
+
+Le paquet physics utilise Rapier pour calculer une trajectoire de rebond verticale qu’il met en cache. Le renderer anime ensuite la pièce et présente le résultat. Aucune décision de jeu ne dépend d’une simulation graphique. Les dés au-delà de six faces utilisent un indicateur numérique dans le panneau de partie, sans modèle polyédrique dédié.
+
+Deux variantes du client sont générées. La version autonome embarque toutes ses dépendances et désactive les commandes nécessitant des services. La version servie utilise Colyseus et les routes Fastify. PostgreSQL conserve des copies privées créées explicitement par le titulaire de la session. La liste locale d’annulation contient au plus 60 modifications. Le journal de partie conserve les 50 événements les plus récents.

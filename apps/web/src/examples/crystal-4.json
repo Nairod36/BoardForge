@@ -1,0 +1,927 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "name": "Crystal Path",
+    "description": "Lancez le dé une fois, puis terminez votre tour. Les cases violettes rapportent 3 points. Le premier pion qui rejoint le drapeau gagne."
+  },
+  "board": {
+    "cols": 9,
+    "rows": 7,
+    "grid": "square",
+    "color": "#449f99",
+    "thickness": 0.36,
+    "cellSize": 1,
+    "terrain": {
+      "1,5": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "2,5": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "3,5": {
+        "color": "#b990e0",
+        "height": 0.11
+      },
+      "4,5": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "5,5": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "6,5": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "7,5": {
+        "color": "#b990e0",
+        "height": 0.11
+      },
+      "7,4": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "7,3": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "6,3": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "5,3": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "4,3": {
+        "color": "#b990e0",
+        "height": 0.11
+      },
+      "3,3": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "2,3": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "1,3": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "1,2": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "1,1": {
+        "color": "#b990e0",
+        "height": 0.11
+      },
+      "2,1": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "3,1": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "4,1": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "5,1": {
+        "color": "#b990e0",
+        "height": 0.11
+      },
+      "6,1": {
+        "color": "#f4d498",
+        "height": 0.11
+      },
+      "7,1": {
+        "color": "#f4d498",
+        "height": 0.11
+      }
+    }
+  },
+  "entities": [
+    {
+      "id": "pawn-0",
+      "name": "Pion",
+      "group": "Figurines",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -3.235,
+            0.11,
+            1.7650000000000001
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.55,
+            0.55,
+            0.55
+          ]
+        },
+        "Mesh": {
+          "kind": "pawn",
+          "color": "#538aff",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 0,
+        "Draggable": false,
+        "CustomProperties": {
+          "runner": true,
+          "dx": -0.235,
+          "dz": -0.235
+        }
+      }
+    },
+    {
+      "id": "pawn-1",
+      "name": "Pion",
+      "group": "Figurines",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -2.765,
+            0.11,
+            1.7650000000000001
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.55,
+            0.55,
+            0.55
+          ]
+        },
+        "Mesh": {
+          "kind": "pawn",
+          "color": "#e44b50",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 1,
+        "Draggable": false,
+        "CustomProperties": {
+          "runner": true,
+          "dx": 0.235,
+          "dz": -0.235
+        }
+      }
+    },
+    {
+      "id": "pawn-2",
+      "name": "Pion",
+      "group": "Figurines",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -3.235,
+            0.11,
+            2.235
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.55,
+            0.55,
+            0.55
+          ]
+        },
+        "Mesh": {
+          "kind": "pawn",
+          "color": "#f1cc57",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 2,
+        "Draggable": false,
+        "CustomProperties": {
+          "runner": true,
+          "dx": -0.235,
+          "dz": 0.235
+        }
+      }
+    },
+    {
+      "id": "pawn-3",
+      "name": "Pion",
+      "group": "Figurines",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -2.765,
+            0.11,
+            2.235
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.55,
+            0.55,
+            0.55
+          ]
+        },
+        "Mesh": {
+          "kind": "pawn",
+          "color": "#48bf91",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 3,
+        "Draggable": false,
+        "CustomProperties": {
+          "runner": true,
+          "dx": 0.235,
+          "dz": 0.235
+        }
+      }
+    },
+    {
+      "id": "die-4",
+      "name": "Dé",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0,
+            1
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "die",
+          "color": "#f0e9d6",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Dice": {
+          "sides": 6,
+          "value": 5
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "flag-5",
+      "name": "Drapeau",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            3,
+            0.11,
+            -2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "flag",
+          "color": "#d34653",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "crystal-6",
+      "name": "Cristal",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -4,
+            0,
+            -3
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "crystal",
+          "color": "#9363e5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "crystal-7",
+      "name": "Cristal",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -2,
+            0,
+            -1
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "crystal",
+          "color": "#9363e5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "crystal-8",
+      "name": "Cristal",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            2,
+            0,
+            1
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "crystal",
+          "color": "#9363e5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "crystal-9",
+      "name": "Cristal",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            4,
+            0,
+            3
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "crystal",
+          "color": "#9363e5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "crystal-10",
+      "name": "Cristal",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0,
+            -3
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "crystal",
+          "color": "#9363e5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-11",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -4,
+            0,
+            -2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-12",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -3,
+            0,
+            -3
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-13",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            1,
+            0,
+            -1
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-14",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            4,
+            0,
+            -3
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-15",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            4,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "tree-16",
+      "name": "Sapin",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -4,
+            0,
+            3
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "tree",
+          "color": "#378264",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Draggable": false
+      }
+    }
+  ],
+  "players": [
+    {
+      "name": "Joueur 1",
+      "color": "#538aff",
+      "health": 20,
+      "gold": 3
+    },
+    {
+      "name": "Joueur 2",
+      "color": "#e44b50",
+      "health": 20,
+      "gold": 3
+    },
+    {
+      "name": "Joueur 3",
+      "color": "#f1cc57",
+      "health": 20,
+      "gold": 3
+    },
+    {
+      "name": "Joueur 4",
+      "color": "#48bf91",
+      "health": 20,
+      "gold": 3
+    }
+  ],
+  "variables": {},
+  "rules": {
+    "nodes": [
+      {
+        "id": "rule0",
+        "x": 60,
+        "y": 50,
+        "kind": "event",
+        "trigger": "roll",
+        "effect": "score",
+        "source": "constant",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule1",
+        "x": 60,
+        "y": 180,
+        "kind": "effect",
+        "trigger": "roll",
+        "effect": "advance",
+        "source": "die",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule2",
+        "x": 60,
+        "y": 310,
+        "kind": "condition",
+        "trigger": "roll",
+        "effect": "score",
+        "source": "progress",
+        "value": 22,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule3",
+        "x": 60,
+        "y": 440,
+        "kind": "effect",
+        "trigger": "roll",
+        "effect": "win",
+        "source": "constant",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      }
+    ],
+    "edges": [
+      {
+        "source": "rule0",
+        "target": "rule1"
+      },
+      {
+        "source": "rule1",
+        "target": "rule2"
+      },
+      {
+        "source": "rule2",
+        "target": "rule3"
+      }
+    ]
+  },
+  "settings": {
+    "turns": true,
+    "seed": 42,
+    "path": [
+      [
+        -3,
+        0.11,
+        2
+      ],
+      [
+        -2,
+        0.11,
+        2
+      ],
+      [
+        -1,
+        0.11,
+        2
+      ],
+      [
+        0,
+        0.11,
+        2
+      ],
+      [
+        1,
+        0.11,
+        2
+      ],
+      [
+        2,
+        0.11,
+        2
+      ],
+      [
+        3,
+        0.11,
+        2
+      ],
+      [
+        3,
+        0.11,
+        1
+      ],
+      [
+        3,
+        0.11,
+        0
+      ],
+      [
+        2,
+        0.11,
+        0
+      ],
+      [
+        1,
+        0.11,
+        0
+      ],
+      [
+        0,
+        0.11,
+        0
+      ],
+      [
+        -1,
+        0.11,
+        0
+      ],
+      [
+        -2,
+        0.11,
+        0
+      ],
+      [
+        -3,
+        0.11,
+        0
+      ],
+      [
+        -3,
+        0.11,
+        -1
+      ],
+      [
+        -3,
+        0.11,
+        -2
+      ],
+      [
+        -2,
+        0.11,
+        -2
+      ],
+      [
+        -1,
+        0.11,
+        -2
+      ],
+      [
+        0,
+        0.11,
+        -2
+      ],
+      [
+        1,
+        0.11,
+        -2
+      ],
+      [
+        2,
+        0.11,
+        -2
+      ],
+      [
+        3,
+        0.11,
+        -2
+      ]
+    ],
+    "bonuses": {
+      "2": 3,
+      "6": 3,
+      "11": 3,
+      "16": 3,
+      "20": 3
+    },
+    "claimCost": 0,
+    "startingHand": 0
+  }
+}
