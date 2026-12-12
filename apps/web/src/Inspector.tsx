@@ -14,7 +14,7 @@ import {
   EyeOff,
 } from 'lucide-react'
 import { useEditor } from '@tableverse/editor'
-import { palette, assets, cards, readTexture } from '@tableverse/asset-library'
+import { palette, assets, cards, deckFile, readTexture } from '@tableverse/asset-library'
 import type { Entity, Board, Card } from '@tableverse/game-schema'
 import { place } from '@tableverse/shared'
 import { Icon, Section, Button, NumberBox, Name, Toggle } from './controls'
@@ -125,6 +125,7 @@ function CardFields({ card, set }: { card: Card; set: (v: Card) => void }) {
   )
 }
 function ObjectFields({ e, change }: { e: Entity; change: Change }) {
+  const deckInput = useRef<HTMLInputElement>(null)
   const textureFile = useRef<HTMLInputElement>(null)
   const [linked, setLinked] = useState(true)
   const { Transform: t, Mesh: m, Dice: d, Card: c, Deck: deck } = e.components
@@ -306,6 +307,35 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
             >
               <Plus /> Ajouter une carte
             </Button>
+            <input
+              ref={deckInput}
+              type="file"
+              aria-label="Importer des cartes"
+              hidden
+              accept=".csv,.json"
+              onChange={async (ev) => {
+                const f = ev.target.files?.[0]
+                ev.target.value = ''
+                if (!f) return
+                try {
+                  if (f.size > 100000) throw Error('Paquet supérieur à 100 ko')
+                  const list = deckFile(await f.text())
+                  if (deck.cards.length + list.length > 100)
+                    throw Error('Maximum 100 cartes par paquet')
+                  change((item) => item.components.Deck!.cards.push(...list))
+                } catch (e) {
+                  useEditor.getState().notify((e as Error).message.slice(0, 160))
+                }
+              }}
+            />
+            <Button variant="outline" onClick={() => deckInput.current?.click()}>
+              Ajouter depuis CSV ou JSON
+            </Button>
+            <small>
+              CSV · name,cost,power,effect
+              <br />
+              Effets · damage, heal, gain
+            </small>
           </Section>
         )}
         <Body e={e} change={change} />

@@ -186,3 +186,4 @@ export function island() {
   return d
 }
 export { triangles, readTexture, imageSize } from './imports'
+export { deckFile } from './deck'

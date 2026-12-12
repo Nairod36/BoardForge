@@ -183,11 +183,11 @@ export const Graph = z
   })
   .superRefine(({ nodes, edges }, ctx) => {
     const map = new Map(nodes.map((n) => [n.id, n]))
-    const visited = new Set<string>(),
+    const visited = new Map<string, number>(),
       stack = new Set<string>()
     function invalid(key: string, depth = 0): boolean {
       if (stack.has(key) || depth > 32 || !map.has(key)) return true
-      if (visited.has(key)) return false
+      if ((visited.get(key) ?? -1) >= depth) return false
       stack.add(key)
       for (const e of edges)
         if (
@@ -196,7 +196,7 @@ export const Graph = z
         )
           return true
       stack.delete(key)
-      visited.add(key)
+      visited.set(key, depth)
       return false
     }
     if (
@@ -310,3 +310,68 @@ export function fromJSON(text: string) {
   if (new TextEncoder().encode(text).length > maxBytes) throw Error('Le fichier dépasse 2 Mo')
   return parseProject(JSON.parse(text))
 }
+
+// A plan is data. Every reference is resolved against a private working copy.
+const itemFields = {
+  id,
+  name,
+  position: vec.default([0, 0, 0]),
+  owner: z.int().min(0).max(15).optional(),
+}
+export const Command = z.discriminatedUnion('op', [
+  z.strictObject({ op: z.literal('createBoard'), board: Board }),
+  z.strictObject({
+    op: z.literal('createEntity'),
+    ...itemFields,
+    kind: z.enum(kinds),
+    color: color.optional(),
+  }),
+  z.strictObject({
+    op: z.literal('updateEntity'),
+    id,
+    name: name.optional(),
+    group: name.optional(),
+    position: vec.optional(),
+    color: color.optional(),
+    hidden: z.boolean().optional(),
+    locked: z.boolean().optional(),
+  }),
+  z.strictObject({
+    op: z.literal('createComponent'),
+    id,
+    components: Entity.shape.components.partial(),
+  }),
+  z.strictObject({ op: z.literal('createVariable'), key: id, value: number }),
+  z.strictObject({ op: z.literal('createRule'), graph: Graph }),
+  z.strictObject({ op: z.literal('createDeck'), ...itemFields, cards: z.array(Card).max(100) }),
+  z.strictObject({ op: z.literal('createCard'), ...itemFields, card: Card }),
+  z.strictObject({
+    op: z.literal('createTeam'),
+    name,
+    seats: z.array(z.int().min(0).max(15)).min(1).max(16),
+  }),
+  z.strictObject({ op: z.literal('createPhase'), name }),
+  z.strictObject({
+    op: z.literal('createTerrain'),
+    i: z.int().nonnegative(),
+    j: z.int().nonnegative(),
+    cell: Cell,
+  }),
+  z.strictObject({
+    op: z.literal('createVictoryCondition'),
+    id,
+    trigger: z.enum(triggers),
+    source: RuleNode.shape.source,
+    key: id.default('score'),
+    opTest: RuleNode.shape.op.default('>='),
+    value: number,
+  }),
+  z.strictObject({ op: z.literal('validateGame') }),
+  z.strictObject({
+    op: z.literal('simulateGame'),
+    seed: z.int().min(1).max(2147483647).optional(),
+    actions: z.array(GameAction).max(128),
+  }),
+])
+export const Plan = z.array(Command).min(1).max(64)
+export type Plan = z.infer<typeof Plan>

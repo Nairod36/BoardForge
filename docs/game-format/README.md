@@ -30,3 +30,15 @@ L’indice du propriétaire commence à zéro. Les composants personnalisés de 
 - Arcane Deck affecte un paquet à chaque siège et distribue trois cartes. Chaque carte porte son coût et son effet. Le graphe attribue les ressources et teste la vie adverse.
 
 Les définitions ne contiennent aucun code. Les noms et les identifiants des trois jeux n’interviennent dans aucune branche du moteur.
+
+## Ajouts compatibles de la version 0.2
+
+Le schéma reste en version 1. Les champs facultatifs comprennent players[].team, settings.gameMaster, settings.phases, components.Visibility, Zone, PhysicsBody et Mesh.triangles ou Mesh.texture. Les paramètres de parcours et le plateau sont publics en salle. Les données privées sont portées par les composants ou les mains et filtrées avant sérialisation.
+
+Un paquet accepte aussi l’ajout d’un fichier JSON de cartes ou d’un CSV UTF-8 de 100 ko au plus. Le total ne peut pas dépasser 100 cartes. Utiliser une ligne par carte et un séparateur virgule ou point-virgule. Le coût et la puissance sont des entiers de 0 à 100, l’effet est damage, heal ou gain.
+
+```csv
+name,cost,power,effect
+"Soin, niveau 1",1,2,heal
+Impulsion,2,3,damage
+```

@@ -138,7 +138,7 @@ export function Lab({ game }: { game: GameState }) {
       : s.start
     s.last = next
     setFrame(index)
-    useEditor.setState({ game: next })
+    useEditor.setState({ game: next, timeline: undefined })
   }
   useEffect(() => {
     if (!track || !running) return
@@ -203,6 +203,46 @@ export function Lab({ game }: { game: GameState }) {
           {busy ? 'Calcul en cours…' : 'Simuler la physique'}
         </Button>
       )}
+    </Section>
+  )
+}
+
+export function Timeline() {
+  const { timeline, seek, doc } = useEditor()
+  if (!timeline)
+    return <p className="hint">Relancez le test pour enregistrer un nouveau scénario.</p>
+  const { actions, cursor } = timeline
+  const save = () => {
+    const commands = [
+      { op: 'simulateGame', seed: doc.settings.seed, actions: actions.slice(0, cursor) },
+    ]
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(commands, null, 2)], { type: 'application/json' }),
+    )
+    a.download = doc.metadata.name + '-scenario.json'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  }
+  return (
+    <Section name="Scénario de test" closed>
+      <p>
+        Graine {doc.settings.seed} · action {cursor} / {actions.length}
+      </p>
+      <Button variant="outline" disabled={!cursor} onClick={() => seek(cursor - 1)}>
+        Action précédente
+      </Button>
+      <Button
+        variant="outline"
+        disabled={cursor >= actions.length}
+        onClick={() => seek(cursor + 1)}
+      >
+        Action suivante
+      </Button>
+      <Button disabled={!cursor} onClick={save}>
+        Exporter le scénario
+      </Button>
+      <p>Collez le JSON dans « Commandes du projet » sur le même plateau pour le rejouer.</p>
     </Section>
   )
 }

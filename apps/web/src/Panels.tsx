@@ -1,5 +1,5 @@
 import { NumberBox } from './controls'
-import { Lab } from './Lab'
+import { Lab, Timeline } from './Lab'
 import { project } from '@tableverse/engine'
 import { Invitation, useRoom } from './Rooms'
 import { useState } from 'react'
@@ -430,6 +430,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
             {!s.players[me].hand.length && <small>Main vide</small>}
           </Section>
         )}
+        {!online && <Timeline />}
         <Section name="Journal">
           {s.events.map((ev) => (
             <div key={ev.revision}>
@@ -454,6 +455,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                       value={v}
                       onChange={(value) =>
                         useEditor.setState({
+                          timeline: undefined,
                           game: { ...game, variables: { ...game.variables, [k]: value } },
                         })
                       }

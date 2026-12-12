@@ -286,3 +286,30 @@ test('local physics pauses and replays without changing the project', async ({ p
   await p.getByText('Quitter le test').click()
   expect(await saved(p)).toEqual(before)
 })
+
+test('a command batch is reversible, CSV joins the deck and turns replay', async ({ page: p }) => {
+  await p.goto('/')
+  await p.locator('.project').click()
+  await p.getByText('Commandes du projet', { exact: true }).click()
+  await p.getByText('Vérifier les commandes').click()
+  await p.getByText('Appliquer le lot').click()
+  expect((await saved(p)).entities.at(-1).id).toBe('tour')
+  await p.keyboard.press('Control+z')
+  expect((await saved(p)).entities.length).toBe(28)
+  await p.getByRole('button', { name: 'Paquet', exact: true }).click()
+  await p
+    .getByLabel('Importer des cartes')
+    .setInputFiles({
+      name: 'Test.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('name,cost,power,effect\nEau,0,1,gain'),
+    })
+  await expect(p.getByText('Paquet · 7')).toBeVisible()
+  await p.getByText('Tester', { exact: true }).click()
+  await p.getByText('Terminer le tour').click()
+  await p.getByText('Scénario de test').click()
+  await p.getByText('Action précédente').click()
+  await expect(p.getByText('Joueur 1 joue')).toBeVisible()
+  await p.getByText('Action suivante').click()
+  await expect(p.getByText('Joueur 2 joue')).toBeVisible()
+})

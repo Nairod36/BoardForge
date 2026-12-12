@@ -22,6 +22,8 @@ type State = {
   past: Entry[]
   future: Entry[]
   clipboard: Entity[]
+  timeline?: { actions: GameAction[]; cursor: number }
+  seek: (cursor: number) => void
   game?: GameState
   status: string
   notice: string
@@ -170,13 +172,33 @@ export const useEditor = create<State>((set, get) => ({
     set({ selected: next.entities.length ? [next.entities[0].id] : [] })
   },
   play(on) {
-    set({ game: on ? start(get().doc) : undefined, selected: [] })
+    set({
+      game: on ? start(get().doc) : undefined,
+      selected: [],
+      timeline: on ? { actions: [], cursor: 0 } : undefined,
+    })
+  },
+  seek(cursor) {
+    const { timeline, doc, game } = get()
+    if (!timeline || !game || cursor < 0 || cursor > timeline.actions.length) return
+    let state = start(doc)
+    for (const action of timeline.actions.slice(0, cursor)) state = act(doc, state, action)
+    set({ game: state, timeline: { actions: timeline.actions, cursor }, selected: [] })
   },
   send(a) {
     const { game, doc, notify } = get()
     if (game)
       try {
-        set({ game: act(doc, game, a) })
+        const history = get().timeline
+        const next = act(doc, game, a)
+        const timeline =
+          history && history.cursor < 128
+            ? {
+                actions: [...history.actions.slice(0, history.cursor), a],
+                cursor: history.cursor + 1,
+              }
+            : undefined
+        set({ game: next, timeline })
       } catch (e) {
         notify((e as Error).message)
       }
@@ -185,3 +207,4 @@ export const useEditor = create<State>((set, get) => ({
 useEditor.subscribe((state, prev) => {
   if (state.doc !== prev.doc) state.save()
 })
+export { prepare, propose, type CreationProvider } from './commands'

@@ -10,7 +10,8 @@ import { Gallery } from './Gallery'
 import { Compass, Route } from 'lucide-react'
 import { Projects } from './Projects'
 import { Rules } from './Rules'
-import { Workflow } from 'lucide-react'
+import { Commands } from './Commands'
+import { Workflow, Braces } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RoomDialog, hosted, useRoom, leave, hold } from './Rooms'
@@ -317,6 +318,10 @@ function App() {
               >
                 <Box />
                 Importer un modèle 3D
+              </Button>
+              <Button onClick={() => pop('commands')}>
+                <Braces />
+                Commandes du projet
               </Button>
               <details className="examples">
                 <summary>Jeux de démonstration</summary>
@@ -734,6 +739,7 @@ function App() {
           </Button>
         </div>
       )}
+      {popup === 'commands' && <Commands close={close} />}
       {popup === 'projects' && <Projects close={reset} />}
       {popup === 'gallery' && (
         <Gallery
