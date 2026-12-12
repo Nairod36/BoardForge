@@ -30,4 +30,6 @@ FROM nginx:1.30-alpine AS web
 COPY --from=build /app/apps/web/dist/ /usr/share/nginx/html/
 COPY THIRD_PARTY_NOTICES.txt /usr/share/nginx/html/
 COPY deploy/nginx/ /etc/boardforge/
+ARG RELEASE
+RUN test -n "$RELEASE" && printf '%s\n' "$RELEASE" > /usr/share/nginx/html/version.txt
 ENTRYPOINT ["sh","/etc/boardforge/start.sh"]

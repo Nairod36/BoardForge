@@ -100,6 +100,8 @@ services:
       context: .
       dockerfile: deploy/Dockerfile
       target: web
+      args:
+        RELEASE: ${RELEASE:?}
     environment:
       DOMAIN: ${DOMAIN:?}
     ports: ['80:8080', '443:8443']

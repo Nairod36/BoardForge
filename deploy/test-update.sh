@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# Real git refs and checkouts in an isolated directory. No root, network or daemon.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+box=$(mktemp -d)
+box=$(realpath "$box")
+trap 'rm -rf -- "$box"' EXIT
+export box HOME="$box" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$box/.gitconfig"
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+remote="$box/upstream"
+site="$box/boardforge"
+mkdir "$box/units" "$remote"
+git init -q -b main "$remote"
+git config --global "url.file://$remote.insteadOf" https://github.com/Nairod36/BoardForge.git
+cp -r deploy compose.production.yaml "$remote/"
+# Redirect privileged paths and the root check only in the temporary fixture.
+# shellcheck disable=SC2016
+sed -i 's@^root=.*@root=$box/boardforge@;s@^units=.*@units=$box/units@;s@^lock=.*@lock=$box/lock@;
+  s@/run/systemd/system@$box/units@;s/\$EUID == 0/-d $box/' "$remote/deploy/install.sh"
+publish() {
+  git -C "$remote" add .
+  git -C "$remote" -c user.name=Test -c user.email=test@example.org commit -qm "$1" --allow-empty
+  git -C "$remote" rev-parse HEAD
+}
+
+getent() { echo '192.0.2.10 STREAM test'; }
+ss() { :; }
+apt-get() { return 1; }
+systemctl() {
+  echo "$*" >> "$box/systemctl"
+  case "$*" in
+    'enable --now boardforge-update.timer') touch "$box/enabled" ;;
+    'is-active --quiet boardforge-update.timer'|'is-enabled --quiet boardforge-update.timer') test -e "$box/enabled" ;;
+  esac
+}
+docker() {
+  echo "$*" >> "$box/docker"
+  local tag
+  case "$*" in
+    *' config -q')
+      if [[ -n ${COMPOSE_CLI:-} ]]; then "$COMPOSE_CLI" "${@:2}"; fi ;;
+    *' build --pull web') [[ ${problem:-} != build ]] ;;
+    *' pg_dump '*) echo backup ;;
+    *' --no-deps migrate') [[ ${problem:-} != migrate ]] ;;
+    *' up '*)
+      tag=$*
+      tag=${tag#*releases/}
+      tag=${tag%%/*}
+      case "${*: -1}" in
+        multiplayer) echo "$tag" > "$box/backend" ;;
+        web) echo "$tag" > "$box/frontend" ;;
+      esac ;;
+  esac
+}
+curl() {
+  local live
+  live=$(<"$box/frontend")
+  [[ $(<"$box/backend") == "$live" ]] || return 1
+  case "$*" in
+    */version.txt) if [[ ${problem:-} == version && $live == "$bad" ]]; then echo stale; else echo "$live"; fi ;;
+    */api/healthz) if [[ ${problem:-} == api && $live == "$bad" ]]; then return 22; fi
+      echo '{"ok":true}' ;;
+    */rooms/tables) echo '[]' ;;
+    *) echo '<title>BoardForge</title>' ;;
+  esac
+}
+export -f getent ss apt-get systemctl docker curl
+
+run() {
+  if ! bash "$@" > "$box/result" 2>&1; then cat "$box/result" >&2; exit 1; fi
+}
+reject() {
+  if bash "$@" > "$box/result" 2>&1; then echo 'Expected failure' >&2; exit 1; fi
+}
+active() {
+  [[ $(readlink "$site/current") == "$site/releases/$1" ]]
+  [[ $(<"$box/frontend") == "$1" && $(<"$box/backend") == "$1" ]]
+}
+installer="$remote/deploy/install.sh"
+updater="$site/current/deploy/install.sh"
+host=(atelier.example.org 192.0.2.10)
+first=$(publish initial)
+run "$installer" "$first" "${host[@]}"
+active "$first"
+[[ ! -f "$box/enabled" ]]
+cp "$site/production.env" "$box/original"
+second=$(publish enable)
+run "$installer" main "${host[@]}"
+active "$second"
+cmp "$site/production.env" "$box/original"
+cmp "$remote/deploy/boardforge-update.timer" "$box/units/boardforge-update.timer"
+[[ -f "$box/enabled" ]]
+reject "$installer" "$first" "${host[@]}"
+echo 'PASS installation, activation, protection du mode automatique et secrets'
+
+: > "$box/docker"
+run "$updater" --auto
+git -C "$remote" branch preview
+git -C "$remote" switch -q preview
+publish other >/dev/null
+run "$updater" --auto
+git -C "$remote" switch -q main
+third=$(publish upgrade)
+(flock -n 8 && run "$updater" --auto) 8>"$box/lock"
+[[ ! -s "$box/docker" ]]
+active "$second"
+run "$updater" --auto
+active "$third"
+dumps=("$site"/backups/automatic/*.dump)
+[[ -s "${dumps[0]}" ]]
+if grep -q 'certbot certonly' "$box/docker"; then exit 1; fi
+echo 'PASS aucun redémarrage hors main ou sous verrou, mise à jour et sauvegarde'
+
+export bad problem
+for problem in build migrate api version; do
+  bad=$(publish "$problem")
+  : > "$box/docker"
+  reject "$updater" --auto
+  active "$third"
+  [[ $(<"$site/failed") == "$bad" ]]
+  case "$problem" in
+    api|version) grep -q 'version précédente vérifiée' "$box/result" ;;
+    *) if grep -q 'up .*multiplayer' "$box/docker"; then exit 1; fi ;;
+  esac
+  : > "$box/docker"
+  run "$updater" --auto
+  [[ ! -s "$box/docker" ]]
+  echo "PASS échec $problem et délai avant nouvel essai"
+done
+
+unset problem
+touch -d '31 minutes ago' "$site/failed"
+run "$updater" --auto
+active "$bad"
+[[ ! -e "$site/failed" ]]
+[[ ! -e "$site/releases/$second" && -d "$site/releases/$third" && -d "$site/releases/$first" ]]
+touch "$site/releases/$third/local-note"
+for i in {0..9}; do touch "$site/backups/automatic/2025010${i}T000000Z.dump"; done
+touch "$site/backups/manual.dump"
+more=$(publish newer)
+run "$updater" --auto
+active "$more"
+[[ -f "$site/releases/$third/local-note" && -e "$site/backups/manual.dump" ]]
+dumps=("$site"/backups/automatic/*.dump)
+[[ ${#dumps[@]} == 7 ]]
+echo 'PASS nouvelle tentative, conservation des versions et des exports'
+
+: > "$box/docker"
+git -C "$remote" branch -m main offline
+reject "$updater" --auto
+[[ ! -s "$box/docker" ]]
+active "$more"
+cmp "$site/production.env" "$box/original"
+echo 'PASS main indisponible, site inchangé'

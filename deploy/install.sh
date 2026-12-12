@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
-# Run on the VPS. Use only a reviewed full commit from Nairod36/BoardForge.
+# Run on the VPS. A full SHA pins one deployment. "main" opts into polling.
 set -Eeuo pipefail
 umask 077
 
 fail() { printf 'BoardForge — %s\n' "$*" >&2; exit 1; }
 root=/opt/boardforge
+origin=https://github.com/Nairod36/BoardForge.git
+units=/etc/systemd/system
+lock=/run/boardforge.lock
+export GIT_TERMINAL_PROMPT=0
+
+resolve_main() {
+  local head
+  head=$(timeout 45 git ls-remote --exit-code --refs "$origin" refs/heads/main) || fail 'Lecture de main impossible.'
+  revision=${head%%$'\t'*}
+  [[ $revision =~ ^[a-f0-9]{40}$ && $head == "$revision"$'\trefs/heads/main' ]] || fail 'Réponse Git invalide.'
+}
 
 docker_setup() {
   if ! command -v docker >/dev/null; then
@@ -29,8 +40,6 @@ docker_setup() {
 }
 
 preflight() {
-  [[ $EUID == 0 ]] || fail 'Exécuter en tant que root.'
-  [[ $revision =~ ^[a-f0-9]{40}$ ]] || fail 'SHA Git invalide.'
   [[ $domain =~ ^([a-z0-9][a-z0-9-]*\.)+[a-z]{2,}$ && ${#domain} -le 253 ]] || fail 'Nom de domaine invalide.'
   [[ $address =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || fail 'IPv4 invalide.'
   local records
@@ -42,8 +51,6 @@ preflight() {
     apt-get update
     apt-get install --no-remove -y --no-install-recommends ca-certificates curl git openssl iproute2
   fi
-  exec 9>/run/boardforge.lock
-  flock -n 9 || fail 'Une installation ou un renouvellement est en cours.'
   if [[ ! -f "$root/production.env" ]]; then
     [[ ! -e "$root" ]] || fail "Le dossier $root existe déjà sans configuration reconnue."
     local listeners
@@ -75,63 +82,207 @@ prepare() {
   fi
   chmod 0600 "$root/production.env"
   if [[ ! -d "$release" ]]; then
-    local stage
     stage=$(mktemp -d "$root/releases/source.XXXXXXXX")
     git -C "$stage" init -q
-    git -C "$stage" fetch -q --depth=1 --no-tags https://github.com/Nairod36/BoardForge.git "$revision"
+    timeout 180 git -C "$stage" fetch -q --depth=1 --no-tags "$origin" "$revision"
     [[ $(git -C "$stage" rev-parse FETCH_HEAD) == "$revision" ]] || fail 'Version Git inattendue.'
     (umask 022 && git -C "$stage" checkout -q --detach "$revision")
     mv -T "$stage" "$release"
+    stage=
+    if [[ $mode != pinned ]]; then touch "$release/.automatic"; fi
   fi
   [[ $(git -C "$release" rev-parse HEAD) == "$revision" ]] || fail 'Version locale inattendue.'
   git -C "$release" diff --exit-code --quiet HEAD || fail 'Sources locales modifiées.'
   cd "$release"
+  if [[ $mode != pinned ]]; then
+    if [[ ! -f deploy/boardforge-update.timer || ! -f deploy/boardforge-update.service ]] ||
+      ! grep -Fq -- '--auto' deploy/install.sh || ! bash -n deploy/install.sh; then
+      fail 'Cette révision ne prend pas en charge la mise à jour automatique.'
+    fi
+  fi
   printf 'RELEASE=%s\n' "$revision" > release.env
   unset DOMAIN AUTH_SECRET DB_PASSWORD PG_PASSWORD ROOM_PASSWORD RELEASE
   dc=(docker compose -p boardforge --env-file "$root/production.env" --env-file "$release/release.env" -f "$release/compose.production.yaml")
   "${dc[@]}" --profile maintenance config -q
 }
 
+# Use the same checks for the candidate and for the last known good stack.
+check_stack() {
+  local probe=(curl -fsS --retry 12 --retry-delay 2 --retry-connrefused --connect-timeout 5 --max-time 10
+    --resolve "$domain:443:127.0.0.1")
+  "${probe[@]}" "https://$domain/" | grep -q '<title>BoardForge' || return 1
+  "${probe[@]}" "https://$domain/api/healthz" | grep -q '"ok":true' || return 1
+  "${probe[@]}" "https://$domain/rooms/tables" | grep '^[[:space:]]*\[' >/dev/null || return 1
+  # Older manual installations do not yet expose a release identifier.
+  if [[ -f "$1/deploy/boardforge-update.timer" ]]; then
+    "${probe[@]}" "https://$domain/version.txt" | grep -Fxq "${1##*/}" || return 1
+  fi
+}
+
+rollback() {
+  local old=(docker compose -p boardforge --env-file "$root/production.env"
+    --env-file "$previous/release.env" -f "$previous/compose.production.yaml")
+  echo "BoardForge — réactivation de ${previous##*/}." >&2
+  "${old[@]}" up -d --wait --no-deps --no-build api multiplayer &&
+    "${old[@]}" up -d --no-deps --force-recreate --no-build web &&
+    check_stack "$previous"
+}
+
+finish() {
+  local status=$1
+  trap - EXIT
+  set +e
+  if [[ -n $stage ]]; then rm -rf -- "$stage"; fi
+  if [[ -n $dump ]]; then rm -f -- "$dump.partial"; fi
+  if (( status != 0 )); then
+    echo "BoardForge — déploiement de $revision en échec." >&2
+    if [[ $mode == auto ]]; then
+      printf '%s\n' "$revision" > "$root/failed"
+      echo 'Nouvel essai dans 30 minutes ou dès le prochain commit.' >&2
+    fi
+    if [[ $switched == yes && -n $previous ]]; then
+      if rollback; then
+        echo 'BoardForge — version précédente vérifiée. Base de données inchangée par le retour arrière.' >&2
+      else
+        echo 'BoardForge — échec du retour arrière, intervention requise.' >&2
+      fi
+    fi
+  fi
+  exit "$status"
+}
+
 start_stack() {
-  echo "Construction séquentielle du serveur et de l’éditeur…"
+  echo "BoardForge — construction de $revision."
   "${dc[@]}" build --pull api
   "${dc[@]}" build --pull web
-  "${dc[@]}" --profile maintenance pull certbot
+  if [[ $mode != auto ]]; then "${dc[@]}" --profile maintenance pull certbot; fi
   "${dc[@]}" up --wait -d db
-  local dump
-  dump="$root/backups/$(date -u +%Y%m%dT%H%M%SZ).dump"
+  local dir="$root/backups"
+  if [[ $mode == auto ]]; then
+    dir="$dir/automatic"
+    install -d -m 0700 "$dir"
+  fi
+  dump="$dir/$(date -u +%Y%m%dT%H%M%SZ).dump"
   "${dc[@]}" exec -T db pg_dump -U postgres -d boardforge -Fc > "$dump.partial"
+  [[ -s "$dump.partial" ]] || fail 'Export PostgreSQL vide.'
   mv "$dump.partial" "$dump"
+  if [[ $mode == auto ]]; then prune_dumps; fi
   "${dc[@]}" run --rm -T --no-deps migrate
   "${dc[@]}" exec -T db psql -X -q -U postgres -d boardforge < deploy/access.sql
+  switched=yes
   "${dc[@]}" up -d --wait --no-build api multiplayer
   "${dc[@]}" up -d --no-deps --force-recreate --no-build web
-  local probe=(curl -fsS --retry 12 --retry-delay 2 --retry-connrefused --connect-timeout 5 --max-time 10)
-  "${probe[@]}" --resolve "$domain:80:127.0.0.1" "http://$domain/" -o /dev/null
-  echo "Validation HTTP du domaine et émission du certificat Let’s Encrypt…"
-  "${dc[@]}" run --rm -T --no-deps certbot certonly --webroot -w /var/www/acme \
-    --cert-name boardforge --keep-until-expiring --non-interactive --agree-tos --register-unsafely-without-email -d "$domain"
-  "${dc[@]}" restart web
-  probe+=(--resolve "$domain:443:127.0.0.1")
-  "${probe[@]}" "https://$domain/" | grep -q '<title>BoardForge'
-  "${probe[@]}" "https://$domain/api/healthz" | grep -q '"ok":true'
-  "${probe[@]}" "https://$domain/rooms/tables" -o /dev/null
-  ln -sfn "$release" "$root/next"
-  mv -Tf "$root/next" "$root/current"
-  install -m 0644 deploy/boardforge-renew.service deploy/boardforge-renew.timer /etc/systemd/system/
+  if [[ $mode != auto ]]; then
+    curl -fsS --retry 12 --retry-delay 2 --retry-connrefused --connect-timeout 5 --max-time 10 \
+      --resolve "$domain:80:127.0.0.1" "http://$domain/" -o /dev/null
+    echo "Validation HTTP du domaine et émission du certificat Let’s Encrypt…"
+    "${dc[@]}" run --rm -T --no-deps certbot certonly --webroot -w /var/www/acme \
+      --cert-name boardforge --keep-until-expiring --non-interactive --agree-tos --register-unsafely-without-email -d "$domain"
+    "${dc[@]}" restart web
+  fi
+  check_stack "$release" || fail 'Vérification HTTPS échouée.'
+}
+
+activate() {
+  install -m 0644 deploy/boardforge-renew.service deploy/boardforge-renew.timer "$units/"
+  if [[ $mode != pinned ]]; then
+    install -m 0644 deploy/boardforge-update.service deploy/boardforge-update.timer "$units/"
+    printf '%s\n' "$address" > "$root/public-ipv4.new"
+    mv "$root/public-ipv4.new" "$root/public-ipv4"
+  fi
   systemctl daemon-reload
   systemctl enable --now boardforge-renew.timer
-  echo "BoardForge — éditeur, API et salles vérifiés sur le serveur. https://$domain/"
+  if [[ $mode == enable ]]; then
+    systemctl enable --now boardforge-update.timer
+    systemctl is-active --quiet boardforge-update.timer || fail 'Minuteur de mise à jour inactif.'
+    echo 'BoardForge — suivi automatique de main activé.'
+  fi
+  ln -sfn "$release" "$root/next"
+  mv -Tf "$root/next" "$root/current"
+  switched=no
+  rm -f "$root/failed"
+  echo "BoardForge — version $revision vérifiée sur https://$domain/"
+}
+
+# Limit retention to generated files and tags owned by automatic deployments.
+prune_dumps() {
+  local path
+  local -a dumps=()
+  for path in "$root"/backups/automatic/*.dump; do
+    if [[ ${path##*/} =~ ^[0-9]{8}T[0-9]{6}Z\.dump$ ]]; then dumps+=("$path"); fi
+  done
+  while (( ${#dumps[@]} > 7 )); do
+    rm -f -- "${dumps[0]}"
+    dumps=("${dumps[@]:1}")
+  done
+}
+
+prune_releases() {
+  local path sha changes image
+  for path in "$root"/releases/*; do
+    sha=${path##*/}
+    [[ ! -L $path && -f "$path/.automatic" && $sha =~ ^[a-f0-9]{40}$ && $path != "$release" && $path != "$previous" ]] || continue
+    [[ $(git -C "$path" rev-parse HEAD) == "$sha" ]] || continue
+    changes=$(git -C "$path" status --porcelain --untracked-files=all --ignored -- . ':!release.env' ':!.automatic') || continue
+    [[ -z $changes ]] || continue
+    for image in boardforge-server boardforge-web; do
+      if docker image inspect "$image:$sha" >/dev/null 2>&1; then
+        docker image rm --no-prune "$image:$sha" || continue 2
+      fi
+    done
+    rm -rf -- "$path"
+  done
 }
 
 main() {
-  [[ $# == 3 ]] || fail 'Usage — bash deploy/install.sh SHA DOMAINE IPV4'
-  revision=$1
-  domain=$2
-  address=$3
+  [[ $EUID == 0 ]] || fail 'Exécuter en tant que root.'
+  exec 9>"$lock"
+  if ! flock -n 9; then
+    if [[ ${1:-} == --auto ]]; then return 0; fi
+    fail 'Une installation ou un renouvellement est en cours.'
+  fi
+  previous=
+  if [[ -L "$root/current" ]]; then
+    previous=$(readlink -e "$root/current") || fail 'Lien current invalide.'
+    [[ $previous == "$root/releases/"* && -f "$previous/release.env" ]] || fail 'Installation actuelle inconnue.'
+  fi
+  if [[ $# == 1 && $1 == --auto ]]; then
+    mode=auto
+    [[ -n $previous && -s "$root/public-ipv4" && -s "$root/production.env" ]] || fail 'Activer le suivi de main au préalable.'
+    resolve_main
+    if [[ $previous == "$root/releases/$revision" ]]; then return 0; fi
+    if [[ -f "$root/failed" && $(<"$root/failed") == "$revision" ]] &&
+      (( $(date +%s) - $(stat -c %Y "$root/failed") < 1800 )); then return 0; fi
+    domain=$(sed -n 's/^DOMAIN=//p' "$root/production.env")
+    address=$(<"$root/public-ipv4")
+    preflight
+  else
+    [[ $# == 3 ]] || fail 'Usage — bash deploy/install.sh main|SHA DOMAINE IPV4'
+    revision=$1
+    domain=$2
+    address=$3
+    if [[ $revision == main ]]; then
+      mode=enable
+      preflight
+      resolve_main
+    else
+      mode=pinned
+      [[ $revision =~ ^[a-f0-9]{40}$ ]] || fail 'SHA Git invalide.'
+      if systemctl is-active --quiet boardforge-update.timer || systemctl is-enabled --quiet boardforge-update.timer; then
+        fail 'Suspendre le suivi de main avec systemctl disable --now boardforge-update.timer avant de fixer un SHA.'
+      fi
+      preflight
+    fi
+  fi
   release="$root/releases/$revision"
-  preflight
+  stage='' dump='' switched=no
+  trap 'finish "$?"' EXIT
+  trap 'exit 143' TERM
+  trap 'exit 130' INT
   prepare
   start_stack
+  activate
+  trap - EXIT INT TERM
+  if [[ $mode != pinned ]]; then prune_releases || echo 'Nettoyage incomplet.' >&2; fi
 }
 main "$@"

@@ -39,6 +39,9 @@ Voir [la matrice de validation](docs/roadmap/mvp.md) pour le détail des 23 prio
 - [x] Tester PostgreSQL avec des rôles séparés pour les comptes et pour la lecture des jeux
 - [x] Tester les modèles privés en base et la création de salles à partir des publications
 - [x] Vérifier la configuration Compose et les scripts, la compression, le cache, les routes HTTP et le proxy WebSocket sur banc local
+- [x] Ajouter le suivi de main par systemd, le contrôle du SHA servi et le retour aux images précédentes
+- [x] Tester les changements de branche, les échecs de déploiement et la rétention sur un dépôt local isolé
+- [ ] Activer le minuteur sur le VPS et comparer la révision HTTPS à main après une mise à jour réelle
 - [ ] Installer sur le VPS, vérifier le certificat public, réaliser un renouvellement à blanc et tester une restauration hors site
 
 ## Création guidée et figurines

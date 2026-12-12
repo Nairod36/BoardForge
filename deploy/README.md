@@ -9,7 +9,51 @@ Cette configuration vise un serveur de test dédié à une seule instance. Elle 
 - Vérifier que les ports sont libres pour la première installation et que le nom de projet Compose `boardforge` est disponible. Le script ne remplace aucun serveur web existant.
 - Lire le script de la révision à installer. Il utilise le dépôt Docker officiel si Docker est absent. Il demande à Certbot d’accepter les [conditions de Let’s Encrypt](https://letsencrypt.org/repository/) et de créer un compte sans adresse de notification. N’exécuter la commande que si cela convient.
 
-## Installation ou mise à jour
+## Suivre automatiquement main
+
+Sur un VPS déjà installé avec une ancienne version du script, récupérer **le nouvel installateur**. L’exécuter une fois en root avec le nom du site et son IPv4. La même commande convient à une première installation. Dans cet exemple, remplacer le domaine et l’IP.
+
+```bash
+installer=$(mktemp)
+curl -fsSL https://raw.githubusercontent.com/Nairod36/BoardForge/main/deploy/install.sh -o "$installer" &&
+  bash "$installer" main atelier.example.org 192.0.2.10
+rm -f "$installer"
+```
+
+Cette commande installe la tête de `main`, conserve la configuration existante, enregistre l’IPv4 attendue dans `/opt/boardforge/public-ipv4` et active `boardforge-update.timer`. Le service utilise uniquement des connexions sortantes vers le dépôt public et les registres de construction. Aucun jeton GitHub, accès SSH depuis GitHub ou port de déploiement supplémentaire n’est nécessaire.
+
+**Limiter les droits d’écriture sur main.** Toute personne capable d’y faire accepter du code peut modifier le déploiement exécuté en root sur le VPS. Protéger cette branche et relire les changements de scripts, de configuration Docker et de migrations avant fusion. Le serveur ne vérifie pas les résultats de la CI.
+
+### Fonctionnement
+
+- Le minuteur démarre automatiquement après chaque redémarrage. Il vérifie la branche une minute après son activation, puis environ deux minutes après chaque exécution. Si plusieurs commits arrivent entre deux contrôles, seul le dernier est sélectionné. Le temps de construction s’ajoute à ce délai.
+- Le service lit uniquement `refs/heads/main`. Si le SHA est identique à celui de `current`, il ne lance aucune commande Docker. Une panne GitHub, un verrou occupé ou une erreur DNS reporte le déploiement. Le verrou est partagé avec le renouvellement TLS et les installations manuelles.
+- Le serveur télécharge le commit exact, construit les images, exporte PostgreSQL et applique les migrations. Les contrôles HTTPS vérifient le studio, l’API, les salles et le SHA servi par Nginx. Le lien `/opt/boardforge/current` change après validation. Les joueurs peuvent subir une brève déconnexion.
+- Si la bascule échoue, le script tente de réactiver les images précédentes et contrôle à nouveau le site. Après un échec de préparation ou de déploiement, le même SHA attend 30 minutes avant une nouvelle tentative. Un autre commit est pris en compte dès le contrôle suivant.
+- Les migrations doivent rester compatibles avec la version précédente. Le retour arrière ne restaure ni la base ni les fichiers des salles. Une migration partiellement appliquée peut nécessiter une intervention. En cas d’erreur persistante, suspendre le minuteur et examiner le journal.
+- Le serveur garde les sept derniers exports automatiques dans `/opt/boardforge/backups/automatic`. Après une mise à jour réussie, il conserve la révision active et la précédente, et retire les anciennes copies automatiques non modifiées et leurs étiquettes d’images. Les installations et exports manuels sont conservés. Surveiller aussi la place prise par le cache de construction de Docker.
+
+### Contrôle, pause et reprise
+
+```bash
+systemctl list-timers boardforge-update.timer
+journalctl -u boardforge-update.service -n 50 --no-pager
+git -C /opt/boardforge/current rev-parse HEAD
+curl -fsS https://atelier.example.org/version.txt
+git ls-remote --refs https://github.com/Nairod36/BoardForge.git refs/heads/main
+```
+
+Après le déploiement, les trois dernières commandes doivent indiquer le même SHA. Pour déclencher un contrôle immédiat, lancer `systemctl start boardforge-update.service`. Le délai de 30 minutes reste applicable après un échec.
+
+Pour suspendre les contrôles, utiliser `systemctl disable --now boardforge-update.timer` et attendre la fin d’un éventuel déploiement en cours. Pour reprendre, utiliser `systemctl enable --now boardforge-update.timer`. Si la version installée est antérieure à l’ajout du suivi automatique, relancer le nouvel installateur avec `main`.
+
+### Test du déploiement sans VPS
+
+Depuis la racine du dépôt, lancer `bash deploy/test-update.sh`. Le test crée un dépôt Git temporaire, publie plusieurs commits et vérifie l’activation, l’absence de redémarrage inutile, le verrouillage, les échecs et la rétention. Les services Docker, systemd, DNS et HTTPS sont simulés. Pour valider aussi le modèle Compose à chaque mise à jour, définir `COMPOSE_CLI` avec le chemin absolu du binaire autonome Docker Compose.
+
+## Installation manuelle à un commit précis
+
+Si le suivi automatique est actif, le suspendre avant de fixer une révision. Cette commande ne le réactive pas.
 
 Dans un clone Git de confiance sur le serveur, en tant que root, remplacer les deux valeurs d’exemple. Le script télécharge le commit exact depuis le dépôt public et contrôle son identifiant. Il est possible de le relancer après correction d’un problème de réseau ou de configuration.
 
@@ -19,7 +63,7 @@ bash deploy/install.sh "$(git rev-parse HEAD)" atelier.example.org 192.0.2.10
 
 La première exécution génère quatre secrets aléatoires dans `/opt/boardforge/production.env`, accessibles uniquement à root. Le mot de passe SSH et le jeton DNS ne sont jamais demandés par le script. Conserver une copie sécurisée de cette configuration. Les mises à jour la réutilisent. Une seule installation peut fonctionner à la fois.
 
-Les images sont construites successivement pour limiter le pic mémoire. Le service de migration réutilise l’image du serveur. Chaque exécution écrit un export PostgreSQL au format personnalisé dans `/opt/boardforge/backups` avant la migration. Ces exports locaux ne protègent pas d’une perte du disque. Limiter leur rétention selon la capacité du serveur. Les salles utilisent un volume séparé et peuvent subir une courte interruption lors d’une mise à jour.
+Les images sont construites successivement pour limiter le pic mémoire. Le service de migration réutilise l’image du serveur. Chaque installation manuelle écrit un export PostgreSQL au format personnalisé dans `/opt/boardforge/backups` avant la migration. Ces exports locaux ne protègent pas d’une perte du disque. Limiter leur rétention selon la capacité du serveur. Les salles utilisent un volume séparé et peuvent subir une courte interruption lors d’une mise à jour.
 
 Le premier démarrage de Nginx ne sert que le défi HTTP et la redirection. Après émission du certificat, le script redémarre le service web, vérifie les trois routes HTTPS depuis la machine, actualise le lien `current` et active le renouvellement automatique. Vérifier ensuite les routes depuis un autre réseau.
 

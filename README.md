@@ -2,7 +2,7 @@
 
 Atelier de création et de simulation de jeux de plateau 3D. Version 0.2 avec un atelier local et des services facultatifs de jeu en ligne, de publication et de stockage. Le dépôt initial était vide. Le code est en TypeScript strict, avec un moteur sans DOM.
 
-Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/README.md). Le profil de production regroupe le studio, les comptes, la galerie et les salles multijoueurs sous le même domaine.
+Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/README.md). Le VPS peut [suivre automatiquement la branche main](deploy/README.md#suivre-automatiquement-main) et vérifier la révision servie sur `/version.txt`. Le profil de production regroupe le studio, les comptes, la galerie et les salles multijoueurs sous le même domaine.
 
 ## Créer son premier jeu
 
