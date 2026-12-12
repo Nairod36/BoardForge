@@ -1,0 +1,53 @@
+import Fastify,{type FastifyRequest} from 'fastify'
+import rateLimit from '@fastify/rate-limit'
+import {betterAuth} from 'better-auth'
+import {prismaAdapter} from 'better-auth/adapters/prisma'
+import {fromNodeHeaders} from 'better-auth/node'
+import {database} from '@tableverse/database'
+import {GameDefinition,maxBytes} from '@tableverse/game-schema'
+import {z} from 'zod'
+
+export async function createApi(){
+ const secret=process.env.BETTER_AUTH_SECRET,baseURL=process.env.BETTER_AUTH_URL
+ if(!secret||secret.length<32||!baseURL||!process.env.DATABASE_URL)throw Error('Configurez DATABASE_URL, BETTER_AUTH_URL et un secret BETTER_AUTH_SECRET de 32 caractères minimum')
+ const auth=betterAuth({
+  database:prismaAdapter(database,{provider:'postgresql'}),baseURL,secret,
+  emailAndPassword:{enabled:true,minPasswordLength:10},trustedOrigins:[new URL(baseURL).origin]
+ })
+ const app=Fastify({logger:process.env.NODE_ENV!=='test',bodyLimit:maxBytes})
+ await app.register(rateLimit,{max:90,timeWindow:'1 minute'})
+ app.route({method:['GET','POST'],url:'/api/auth/*',config:{rateLimit:{max:20,timeWindow:'1 minute'}},handler:async(req,reply)=>{
+   const url=new URL(req.url,baseURL)
+   if(url.origin!==new URL(baseURL).origin)return reply.code(400).send()
+   const response=await auth.handler(new Request(url,{method:req.method,headers:fromNodeHeaders(req.headers),body:req.body===undefined?undefined:JSON.stringify(req.body)}))
+   reply.code(response.status)
+   response.headers.forEach((value,key)=>{if(key!=='set-cookie'&&key!=='content-length')reply.header(key,value)})
+   for(const cookie of response.headers.getSetCookie())reply.header('set-cookie',cookie)
+   return reply.send(response.body?await response.text():undefined)
+ }})
+ const owner=async(req:FastifyRequest)=>(await auth.api.getSession({headers:fromNodeHeaders(req.headers)}))?.user.id
+ app.get('/api/projects',async(req,reply)=>{
+   const ownerId=await owner(req)
+   if(!ownerId)return reply.code(401).send()
+   return database.project.findMany({where:{ownerId},select:{id:true,name:true,createdAt:true},orderBy:{createdAt:'desc'},take:100})
+ })
+ app.post('/api/projects',async(req,reply)=>{
+   if(req.headers.origin!==new URL(baseURL).origin)return reply.code(403).send()
+   const ownerId=await owner(req)
+   if(!ownerId)return reply.code(401).send()
+   const parsed=GameDefinition.safeParse(req.body)
+   if(!parsed.success)return reply.code(400).send({message:'Projet invalide'})
+   const data=await database.project.create({data:{ownerId,name:parsed.data.metadata.name,definition:parsed.data},select:{id:true,createdAt:true}})
+   return reply.code(201).send(data)
+ })
+ app.get<{Params:{id:string}}>('/api/projects/:id',async(req,reply)=>{
+   const ownerId=await owner(req)
+   if(!ownerId)return reply.code(401).send()
+   if(!z.uuid().safeParse(req.params.id).success)return reply.code(400).send()
+   const data=await database.project.findFirst({where:{ownerId,id:req.params.id},select:{definition:true}})
+   if(!data)return reply.code(404).send()
+   return data.definition
+ })
+ app.addHook('onClose',async()=>{await database.$disconnect()})
+ return app
+}

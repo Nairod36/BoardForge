@@ -1,6 +1,10 @@
+import {Projects} from './Projects'
+import {Rules} from './Rules'
+import {Workflow} from 'lucide-react'
 import {useEffect,useRef,useState,type CSSProperties} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Undo2,Redo2,Save,ChevronDown,Play,Square,Box,MousePointer2,Move,Rotate3D,Scaling,Grid3X3,Magnet,Paintbrush,Plus,Minus,Maximize,Focus,Orbit,Mouse,Download,Upload,FilePlus,Copy,Trash2,Lock,Unlock,CloudCheck,Keyboard,Hexagon,LayoutPanelLeft,PanelRight,Map,Check,FolderOpen,Layers} from 'lucide-react'
+import {RoomDialog,hosted,useRoom,leave} from './Rooms'
+import {Users,Undo2,Redo2,Save,ChevronDown,Play,Square,Box,MousePointer2,Move,Rotate3D,Scaling,Grid3X3,Magnet,Paintbrush,Plus,Minus,Maximize,Focus,Orbit,Mouse,Download,Upload,FilePlus,Copy,Trash2,Lock,Unlock,CloudCheck,Keyboard,Hexagon,LayoutPanelLeft,PanelRight,Map,Check,FolderOpen,Layers} from 'lucide-react'
 import {useEditor} from '@tableverse/editor'
 import {fromJSON,maxBytes,type Board,type Vec} from '@tableverse/game-schema'
 import {blank,island} from '@tableverse/asset-library'
@@ -71,16 +75,19 @@ function App(){
   window.addEventListener('keydown',key)
   return ()=>window.removeEventListener('keydown',key)
  })
+ const {view:remote}=useRoom()
+ const board=remote?.board??doc.board
  const entities=game?.entities??doc.entities
  const l=left&&!game,r=right||!!game
- return <div className={'studio '+(game?'playing ':'')+(collapsed?'compact ':'')} style={{'--left':(l?widths[0]:0)+'px','--right':(r?widths[1]:0)+'px'} as CSSProperties} onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{if(!(e.target as HTMLElement).closest('.popup,.dialog,.popup-trigger')&&popup!=='new'&&popup!=='help')close()}}>
+ return <div className={'studio '+(game?'playing ':'')+(collapsed?'compact ':'')} style={{'--left':(l?widths[0]:0)+'px','--right':(r?widths[1]:0)+'px'} as CSSProperties} onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{if(!(e.target as HTMLElement).closest('.popup,.dialog,.popup-trigger')&&['file','view',''].includes(popup))close()}}>
  <header className="top">
  <Logo/><span className="sep"/>
  <div className="relative">
- <Button className="project popup-trigger" disabled={!!game} onClick={()=>pop(popup==='file'?'':'file')}><span>{doc.metadata.name}</span><ChevronDown/></Button>
+ <Button className="project popup-trigger" disabled={!!game} onClick={()=>pop(popup==='file'?'':'file')}><span>{remote?.metadata.name??doc.metadata.name}</span><ChevronDown/></Button>
  {popup==='file'&&<div className="popup file-menu">
  <Name label="Nom du projet" value={doc.metadata.name} save={v=>edit('Nom du projet',d=>d.metadata.name=v)}/>
  <Button onClick={create}><FilePlus/>Nouveau plateau</Button>
+ {hosted&&<Button onClick={()=>pop("projects")}><FolderOpen/>Mes projets en ligne</Button>}
  <Button onClick={()=>{load(island());reset()}}><Map/>Les Îles d’Astral</Button>
  <hr/><Button onClick={()=>{file.current?.click();close()}}><Upload/>Importer un JSON</Button>
  <Button onClick={()=>{exportJSON(doc.metadata.name,doc);close()}}><Download/>Exporter en JSON</Button>
@@ -88,6 +95,7 @@ function App(){
  </div>
  <input hidden ref={file} type="file" accept=".json,application/json" onChange={async e=>{const f=e.target.files?.[0];e.target.value='';if(f)try{if(f.size>maxBytes)throw Error('Maximum 2 Mo');load(fromJSON(await f.text()));reset();notify('Projet importé')}catch(error){notify((error as Error).message)}}}/>
  <div className="saved"><CloudCheck/>{status}</div>
+ {!game&&<Button title="Éditeur de règles" className="rule-button" onClick={()=>pop("rules")}><Workflow/>Règles</Button>}
  <div className="spacer"/>
  {!game&&<>
  <Icon title="Annuler · Ctrl Z" disabled={!past.length} onClick={()=>undo()}><Undo2/></Icon>
@@ -95,12 +103,13 @@ function App(){
  <span className="sep"/>
  <Icon title="Exporter en JSON" onClick={()=>exportJSON(doc.metadata.name,doc)}><Download/></Icon>
  <Button variant="outline" className="save" title="Enregistrer · Ctrl S" onClick={saveLocal}><Save/><span>Enregistrer</span></Button>
+ {hosted&&<Icon title="Multijoueur" onClick={()=>pop('room')}><Users/></Icon>}
  </>}
- <Button variant="default" className="test" onClick={()=>{play(!game);setTool('select');close()}}>{game?<><Square fill="currentColor"/> Quitter le test</>:<><Play fill="currentColor"/> Tester</>}</Button>
+ <Button variant="default" className="test" onClick={()=>{if(remote)leave();else play(!game);setTool('select');close()}}>{game?<><Square fill="currentColor"/> {remote?'Quitter la salle':'Quitter le test'}</>:<><Play fill="currentColor"/> Tester</>}</Button>
  </header>
  {l&&<aside className="left"><Tree menu={context} create={create}/><div className="sizer" onPointerDown={e=>dragWidth(0,e.clientX)}/></aside>}
  <main>
- <Scene {...{entities,selection:selected,board:doc.board,snap,grid,tool:game?'select':tool,command,playing:!!game,canMove:true,onPick:select,onDrop:add,onMenu:context}}
+ <Scene {...{entities,selection:selected,board,snap,grid,tool:game?'select':tool,command,playing:!!game,canMove:!remote||remote.connected===remote.game.players.length&&(!remote.turns||remote.seat===remote.game.active),onPick:select,onDrop:add,onMenu:context}}
  onView={(angle,zoom)=>setView({angle,zoom})} onPaint={p=>edit('Peinture',d=>{const {i,j}=nearest(d.board,p[0],p[2]);d.board.terrain[i+','+j]=brush
  for(const e of d.entities){const t=e.components.Transform.position,q=nearest(d.board,t[0],t[2]);if(q.i===i&&q.j===j)t[1]=brush.height}
  })}
@@ -121,15 +130,18 @@ function App(){
  <div className="guide"><Mouse/> Clic droit · Orbite <i/> Molette · Zoom <i/> Clic milieu · Panoramique</div>
  {game&&<div className="banner">{game.events[0]?.message??'Mode jeu'}</div>}
  </main>
- {r&&<aside className="right"><div className="sizer" onPointerDown={e=>dragWidth(1,e.clientX)}/>{game?<PlayPanel/>:<Inspector brush={tool==='paint'?brush:undefined} setBrush={setBrush}/>}</aside>}
+ {r&&<aside className="right"><div className="sizer" onPointerDown={e=>dragWidth(1,e.clientX)}/>{game?<PlayPanel online={!!remote} viewer={remote?.seat}/>:<Inspector brush={tool==='paint'?brush:undefined} setBrush={setBrush}/>}</aside>}
  {!game&&<Assets collapsed={collapsed} collapse={()=>collapse(!collapsed)}/>}
- <footer>{!game&&<><Icon title="Panneau de scène" active={left} onClick={()=>showLeft(!left)}><LayoutPanelLeft/></Icon><Icon title="Panneau de propriétés" active={right} onClick={()=>showRight(!right)}><PanelRight/></Icon><span className="sep"/></>}<Box/>{entities.length} objets<span className="sep"/><Hexagon/>{doc.board.grid==='hex'?'Hexagonale':doc.board.grid==='square'?'Carrée':'Sans grille'} · {doc.board.cols} × {doc.board.rows}
+ <footer>{!game&&<><Icon title="Panneau de scène" active={left} onClick={()=>showLeft(!left)}><LayoutPanelLeft/></Icon><Icon title="Panneau de propriétés" active={right} onClick={()=>showRight(!right)}><PanelRight/></Icon><span className="sep"/></>}<Box/>{entities.length} objets<span className="sep"/><Hexagon/>{board.grid==='hex'?'Hexagonale':board.grid==='square'?'Carrée':'Sans grille'} · {board.cols} × {board.rows}
  <span className="spacer"/>{!game&&selected.length===1&&<span className="coords">{doc.entities.find(e=>e.id===selected[0])?.components.Transform.position.map((x,i)=><span key={i}>{'XYZ'[i]} {x.toFixed(2)}</span>)}</span>}
  <Button onClick={()=>pop('help')}><Keyboard/>Raccourcis</Button>
  </footer>
  {menu&&entity&&<div className="popup" style={{position:'fixed',top:Math.min(menu.y,innerHeight-185),left:Math.min(menu.x,innerWidth-200)}}>
  <Button onClick={()=>commandView('focus')}><Focus/>Centrer</Button><Button onClick={()=>{paste(true);close()}}><Copy/>Dupliquer</Button>
  <Button onClick={()=>{edit('Verrouillage',d=>d.entities.find(x=>x.id===entity.id)!.locked=!entity.locked);close()}}>{entity.locked?<><Unlock/>Déverrouiller</>:<><Lock/>Verrouiller</>}</Button><Button disabled={entity.locked} onClick={()=>{remove();close()}}><Trash2/>Supprimer</Button></div>}
+ {popup==='projects'&&<Projects close={reset}/>}
+ {popup==='room'&&<RoomDialog close={reset}/>}
+ {popup==='rules'&&<Rules close={close}/>}
  {popup==='new'&&<NewProject close={()=>{reset()}}/>}
  {popup==='help'&&<Modal title="Raccourcis" close={close}>{['Sélection, déplacement, rotation, échelle|Q W E R','Peindre le terrain|B','Centrer la sélection|F','Ajouter à la sélection|Maj + clic','Annuler / rétablir|Ctrl + Z / Maj + Z','Copier / coller / dupliquer|Ctrl + C / V / D','Sauvegarder localement|Ctrl + S','Supprimer|Suppr','Annuler un geste|Échap'].map(line=><label key={line}>{line.split('|')[0]}<kbd>{line.split('|')[1]}</kbd></label>)}<p>Sur Mac, utilisez ⌘ à la place de Ctrl. Pour déplacer une pièce, faites-la glisser. Pour tourner, glissez avec le bouton droit.</p></Modal>}
  {notice&&<div role="status" className="toast">{notice}</div>}

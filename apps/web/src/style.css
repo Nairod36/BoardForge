@@ -205,3 +205,19 @@ footer .sep{height:14px;margin:0 6px}
  .dock header{height:39px}
  .guide{bottom:6px}
 }
+.invitation{display:grid;gap:5px;padding:0 14px 12px;user-select:text}
+.rule-button{margin-left:12px}
+.rules-page{position:fixed;inset:0;z-index:24;background:#161721;display:grid;grid-template-columns:1fr 292px;grid-template-rows:56px 1fr}
+.rules-page header{grid-column:1/-1;display:flex;align-items:center;gap:6px;padding:0 14px;border-bottom:1px solid var(--line)}
+.rules-page aside{border-left:1px solid var(--line);padding:20px}
+.rules-page h3{font-weight:650}
+.diagram{min-width:0;min-height:0}
+.rules-page .react-flow__node{width:180px;text-align:left;font-size:13px;padding:13px;background:#282537;border:1px solid #695587;border-radius:9px}
+.rules-page .react-flow__node small{display:block;color:#bd9cff;margin-bottom:5px}
+.rules-page .react-flow__node.event small{color:#69cafe}
+.rules-page .react-flow__node.effect small{color:#7cd6a8}
+.rules-page .react-flow__node.selected{outline:2px solid #a777ff}
+.rules-page .react-flow__handle{width:13px;height:13px;background:#9570ef}
+.rules-page .react-flow__edge-path{stroke:#a77bff;stroke-width:2px}
+@media(max-width:800px){.rule-button{margin:0;padding:0 3px;font-size:0;gap:0}.top .save{display:none}}
+.load-project span{overflow:hidden;text-overflow:ellipsis;margin-right:auto}

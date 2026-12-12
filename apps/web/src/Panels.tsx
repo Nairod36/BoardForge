@@ -1,3 +1,4 @@
+import {Invitation,useRoom} from './Rooms'
 import {useState} from 'react'
 import {Shapes,ChevronDown,ChevronRight,PackageOpen,Clock3,Box,Search,Eye,EyeOff,Lock,Layers3,Hexagon,Plus,Folder,FolderOpen,ChevronUp,TreePine,Castle,Mountain,Diamond,Dices,Shield,Pyramid,Spade,Crown,Flag,ScrollText,Terminal,ArrowRight,Heart,Coins,RotateCcw} from 'lucide-react'
 import {kinds,type Entity,type Kind} from '@tableverse/game-schema'
@@ -47,13 +48,15 @@ export function Assets({collapsed,collapse}:{collapsed:boolean,collapse:()=>void
 }
 export function PlayPanel({viewer,online=false}:{viewer?:number,online?:boolean}){
  const {game:s,doc,selected,send,play,select}=useEditor()
+ const remote=useRoom().view
  if(!s)return null
+ const description=(remote?.metadata??doc.metadata).description
  const me=viewer??s.active
- const can=(!doc.settings.turns||me===s.active)&&s.winner===null
+ const can=(!remote||remote.connected===s.players.length)&&(!(remote?.turns??doc.settings.turns)||me===s.active)&&s.winner===null
  const item=s.entities.find(e=>selected.includes(e.id)),c=item?.components
  return <><h2><ScrollText/> Partie · Tour {s.turn}</h2>
  <div className="scroll">
- {doc.metadata.description&&<p className="hint">{doc.metadata.description}</p>}
+ <Invitation/>{description&&<p className="hint">{description}</p>}
  <Section name={s.winner===null?s.players[s.active].name+' joue':s.players[s.winner].name+' a gagné !'}>
  {s.players.map((p,i)=><div className="player" key={i} style={{color:p.color}}>{p.name}{i===viewer?' (vous)':''}<small><Heart/>{p.health} <Coins/>{p.gold} · {p.points} pts</small></div>)}
  <Button variant="default" disabled={!can} onClick={()=>send({type:'end'})}>Terminer le tour <ArrowRight/></Button>

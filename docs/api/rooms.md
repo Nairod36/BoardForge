@@ -1,0 +1,7 @@
+# Salles v1
+
+Le client appelle Colyseus create("table", {definition}) puis les invités utilisent joinById(code). La salle privée émet view avec seat, connected, board, metadata, turns et game. Elle attend autant de connexions que de joueurs définis. Les participants envoient intent avec revision et action. Le serveur déduit le siège de la connexion, vérifie la révision, le tour, les permissions et le type des données. Les erreurs renvoient rejected au seul émetteur.
+
+La définition de l'hôte est limitée à 256 000 octets. Chaque message WebSocket entrant est limité à 8 Kio avec 15 intentions par seconde et par siège. La graine de partie vient du serveur. Chaque projection retire les objets masqués et les mains adverses, remplace la graine et les données de cartes cachées, conserve le nombre de cartes des paquets. Seuls les champs prévus comme privés sont filtrés. N'inscrivez aucun secret dans les noms publics, textes de règles ou variables globales.
+
+La première version resynchronise la vue entière après une action. Pour ne pas réattribuer une main privée à un inconnu, une déconnexion clôt la salle. Le code vaut invitation. Il n'y a pas encore de reprise, de spectateur ni d'identité vérifiée en salle. Déploiement local uniquement. Avant exposition Internet, limiter en amont le débit, la taille des requêtes de matchmaking et le nombre de salles, imposer HTTPS/WSS et les origines autorisées.

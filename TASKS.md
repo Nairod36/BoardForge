@@ -6,7 +6,7 @@
 - [x] Valider visuellement la scène et ses outils
 - [x] Vérifier sauvegarde, import et isolation du mode jeu
 - [x] Tester dés, cartes et tours sous Node
-- [ ] Tester deux clients réels en salle
-- [ ] Éditer une règle et l'exécuter
-- [ ] Persister des projets isolés en base
+- [x] Tester deux clients réels en salle
+- [x] Éditer une règle et l'exécuter
+- [x] Persister des projets isolés en base
 - [ ] Créer et vérifier les trois jeux de démonstration
