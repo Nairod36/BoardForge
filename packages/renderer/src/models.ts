@@ -1,3 +1,4 @@
+import library from './atelier.json'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -74,6 +75,39 @@ export function model(kind: Kind, c: string, face = 5, sides = 6, front = false)
     box(c, x + 0.16, y + 0.56, z, 0.31, 0.21, 0.034)
     box(tint(c, 0.7), x + 0.35, y + 0.51, z - 0.02, 0.14, 0.18, 0.035, 0.24)
     gem(gold, x + 0.15, y + 0.56, z + 0.022, 0.06, 1.3)
+  }
+  if (Object.hasOwn(library.pieces, kind)) {
+    const recipe = library.pieces[kind as keyof typeof library.pieces]
+    for (const [key, paint, ...rows] of recipe) {
+      const [points, indices] = library.shapes[key as keyof typeof library.shapes]
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.Float32BufferAttribute(points.flat(), 3))
+      g.setIndex(indices as number[])
+      const matrix = new T.Matrix4().set(
+        ...(rows as [
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+        ]),
+        0,
+        0,
+        0,
+        1,
+      )
+      const flat = g.applyMatrix4(matrix).toNonIndexed()
+      g.dispose()
+      flat.computeVertexNormals()
+      put(flat, paint === '*' ? c : String(paint), 0, 0, 0)
+    }
   }
   switch (kind) {
     case 'wizard':

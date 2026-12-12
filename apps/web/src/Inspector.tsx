@@ -1,3 +1,4 @@
+import { ExportMiniature, Quick, TacticalFields } from './Quick'
 import { translate } from './i18n'
 import { Body } from './Lab'
 import { configureCourse } from './course'
@@ -353,6 +354,7 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
             </small>
           </Section>
         )}
+        <TacticalFields e={e} change={change} />
         <Body e={e} change={change} />
         <Section name={translate('Accès et zones')} closed>
           <label>
@@ -442,6 +444,7 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
           </label>
         </Section>
       </fieldset>
+      <ExportMiniature e={e} />
       <div className="row actions">
         <Button variant="outline" onClick={() => paste(true)}>
           <Copy /> {translate('Dupliquer')}
@@ -460,10 +463,16 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
   )
 }
 export function Inspector({
+  simple,
+  expert,
+  boardOnly,
   path,
   brush,
   setBrush,
 }: {
+  simple: boolean
+  expert: () => void
+  boardOnly: () => void
   path: boolean
   brush?: { color: string; height: number }
   setBrush: (b: { color: string; height: number }) => void
@@ -478,7 +487,12 @@ export function Inspector({
   return (
     <>
       <h2>
-        <SlidersHorizontal /> {translate('Inspecteur')}
+        <SlidersHorizontal /> {translate(simple ? 'Personnaliser' : 'Inspecteur')}
+        {simple && (
+          <Button variant="outline" onClick={boardOnly}>
+            {translate('Plateau')}
+          </Button>
+        )}
       </h2>
       <div className="scroll">
         {path ? (
@@ -565,7 +579,11 @@ export function Inspector({
             </Button>
           </Section>
         ) : e ? (
-          <ObjectFields key={e.id} e={e} change={change} />
+          simple && !e.components.Deck && !e.components.Card && !e.components.Mesh.triangles ? (
+            <Quick key={e.id} e={e} change={change} expert={expert} />
+          ) : (
+            <ObjectFields key={e.id} e={e} change={change} />
+          )
         ) : (
           <>
             <Section name={translate('Plateau')}>
@@ -636,6 +654,24 @@ export function Inspector({
               ))}
             </Section>
             <Section name={translate('Partie')}>
+              {doc.settings.actions && (
+                <label>
+                  {translate('Actions par tour')}
+                  <NumberBox
+                    label={translate('Actions par tour')}
+                    min={1}
+                    max={10}
+                    step={1}
+                    value={doc.settings.actions}
+                    onChange={(n) =>
+                      edit(
+                        translate('Actions par tour'),
+                        (d) => (d.settings.actions = Math.round(n)),
+                      )
+                    }
+                  />
+                </label>
+              )}
               <label>
                 {translate('Tour par tour')}
                 <Toggle

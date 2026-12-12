@@ -10,6 +10,7 @@ test('edit, drag, undo, orbit, play and exchange JSON', async ({ page: p }) => {
   await expect(p.locator('canvas')).toBeVisible()
   await p.waitForTimeout(1000)
   await p.screenshot({ path: 'test-results/editor.png' })
+  await btn('Mode expert').click()
   await btn('Nouveau plateau').click()
   await p.getByRole('dialog').getByPlaceholder('Nouveau plateau').fill('Ma table')
   await p.getByLabel('Type de grille').last().selectOption('square')
@@ -119,6 +120,7 @@ test('two browsers join and share authoritative dice and turns', async ({ page: 
 })
 test('a visual rule scores on a die roll', async ({ page: p }) => {
   await p.goto('/')
+  await p.getByText('Mode expert').click()
   await p.getByTitle('Éditeur de règles').click()
   await p.getByRole('button', { name: 'Événement', exact: true }).click()
   await p.getByRole('button', { name: 'Action', exact: true }).click()
@@ -186,7 +188,7 @@ test('tablet layout and drag an asset onto the scene', async ({ page: p }) => {
   const d = await saved(p)
   expect(d.entities.at(-1).components.Mesh.kind).toBe('pawn')
 })
-test('portable HTML runs all three examples without a server', async ({ page: p }) => {
+test('portable HTML runs all four examples without a server', async ({ page: p }) => {
   const { pathToFileURL } = await import('node:url')
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.message))
@@ -196,17 +198,21 @@ test('portable HTML runs all three examples without a server', async ({ page: p 
   })
   await p.goto(pathToFileURL(process.cwd() + '/apps/web/portable/index.html').href)
   await expect(p.locator('canvas')).toBeVisible()
-  for (const name of ['Crystal Path', 'Kingdom Tiles', 'Arcane Deck']) {
+  for (const name of ['Crystal Path', 'Kingdom Tiles', 'Arcane Deck', 'Les Veilleurs d’Éther']) {
     await p.locator('.project').click()
     await p.getByText('Jeux de démonstration').click()
     await p.getByText(name + ' · 2 joueurs').click()
-    await p.getByText('Tester').click()
+    await p.getByRole('button', { name: 'Tester', exact: true }).click()
     if (name === 'Crystal Path') {
       await p.getByText('Lancer D6', { exact: false }).click()
       await expect(p.locator('.banner')).toContainText('D6 →')
       await p.waitForTimeout(1600)
     } else if (name === 'Kingdom Tiles') {
       await expect(p.getByText(/Sélectionnez un jeton neutre/)).toBeVisible()
+    } else if (name === 'Les Veilleurs d’Éther') {
+      await expect(p.getByText('Aurore joue')).toBeVisible()
+      await p.getByText('Terminer le tour').click()
+      await expect(p.getByText('Braise joue')).toBeVisible()
     } else {
       await p.getByText('Piocher · 9').click()
       await expect(p.getByText('Piocher · 8')).toBeVisible()
@@ -223,6 +229,7 @@ test('orthographic box selection and a custom playable path', async ({ page: p }
   p.on('pageerror', (e) => errors.push(e.message))
   const btn = (name: string) => p.getByRole('button', { name, exact: true })
   await p.goto('/')
+  await btn('Mode expert').click()
   await btn('Nouveau plateau').click()
   await btn('Créer le plateau').click()
   await btn('Mage').click()
@@ -273,6 +280,7 @@ test('a local GLB and PNG survive reload with no external asset requests', async
   await expect
     .poll(async () => (await saved(p)).entities.at(-1).components.Mesh.texture?.length)
     .toBe(87384)
+  await p.getByText('Mode expert').click()
   await p.reload()
   await expect(p.getByText('Fanion', { exact: true })).toBeVisible()
   await p.waitForTimeout(600)
@@ -282,6 +290,7 @@ test('a local GLB and PNG survive reload with no external asset requests', async
 
 test('local physics pauses and replays without changing the project', async ({ page: p }) => {
   await p.goto('/')
+  await p.getByText('Mode expert').click()
   await p.getByRole('button', { name: 'Nouveau plateau', exact: true }).click()
   await p.getByText('Créer le plateau', { exact: true }).last().click()
   await p.getByRole('button', { name: 'Pion', exact: true }).click()
@@ -344,9 +353,10 @@ test('touch tablet adds and moves a piece with one finger', async ({ browser }) 
   const p = await browser.newPage({ viewport: { width: 1024, height: 768 }, hasTouch: true })
   try {
     await p.goto('/')
-    await p.getByRole('button', { name: 'Nouveau plateau', exact: true }).tap()
+    await p.getByText('Créer un jeu', { exact: true }).tap()
+    await p.locator('.template.blank .pick').tap()
     await p.getByLabel('Type de grille').last().selectOption('square')
-    await p.getByRole('button', { name: 'Créer le plateau' }).tap()
+    await p.getByRole('button', { name: 'Créer mon jeu' }).tap()
     await p.getByRole('button', { name: 'Mage', exact: true }).tap()
     const before = await saved(p)
     await p.waitForTimeout(850)
@@ -367,4 +377,87 @@ test('touch tablet adds and moves a piece with one finger', async ({ browser }) 
   } finally {
     await p.close()
   }
+})
+
+test('starter makes a playable game and lets a beginner browse and recolour Blender pieces', async ({
+  page: p,
+}) => {
+  const errors: string[] = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.goto('/')
+  await p.getByText('Créer un jeu', { exact: true }).click()
+  await p.locator('.template.battle .pick').click()
+  await p.getByLabel('Nom du jeu').fill('Astre')
+  await p.getByLabel('Points de victoire').selectOption('0')
+  await p.getByLabel('Joueur 1', { exact: true }).fill('Nova')
+  await p.getByText('Créer mon jeu').click()
+  await expect(p.locator('.project')).toHaveText('Astre')
+  const draft = await saved(p)
+  expect(draft.players[0].name).toBe('Nova')
+  expect(draft.rules.nodes.find((n: { source: string }) => n.source === 'points').value).toBe(3)
+  await p.locator('.catalog').click()
+  await expect(p.locator('.asset')).toHaveCount(67)
+  await p.locator('.library input[type=search]').fill('chene')
+  await p.locator('.asset').click()
+  await p.getByRole('button', { name: '#e44b50' }).click()
+  const downloading = p.waitForEvent('download')
+  await p.getByText('Exporter en GLB').click()
+  const file = await downloading
+  expect(file.suggestedFilename()).toBe('oak.glb')
+  const { readFileSync } = await import('node:fs')
+  const { triangles } = await import('../packages/asset-library/src/imports')
+  const data = readFileSync(await file.path())
+  expect(triangles(Uint8Array.from(data).buffer).length).toBeGreaterThan(300)
+  await file.saveAs('test-results/oak.glb')
+  const oak = (await saved(p)).entities.at(-1)
+  expect(oak.components.Mesh).toMatchObject({ kind: 'oak', color: '#e44b50' })
+  await p.getByText('Tester', { exact: true }).click()
+  await expect(p.getByText('Nova joue')).toBeVisible()
+  await p.getByText('Quitter le test').click()
+  await p.reload()
+  expect((await saved(p)).entities.at(-1)).toEqual(oak)
+  expect(errors).toEqual([])
+})
+
+test('a demo leaves the draft untouched and syncs movement, pulses and turns with the game panel', async ({
+  page: p,
+}) => {
+  const errors: string[] = []
+  p.on('pageerror', (e) => errors.push(e.stack ?? e.message))
+  await p.goto('/')
+  await p.getByRole('button', { name: 'Renard', exact: true }).click()
+  const draft = await saved(p)
+  await p.getByText('Démos', { exact: true }).click()
+  await p.locator('.template.battle .pick').click()
+  await expect(p.getByText('Aurore joue')).toBeVisible()
+  await p.getByText('Perspective', { exact: true }).click()
+  await p.getByText('Dessus', { exact: true }).click()
+  await p.waitForTimeout(900)
+  const canvas = p.locator('canvas'),
+    box = (await canvas.boundingBox())!
+  await p.screenshot({ path: 'test-results/skirmish.png' })
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2
+  const step = box.height / 7 / 1.2
+  // Exercise a first frame timestamp that is earlier than the input event.
+  await p.evaluate(() => {
+    const schedule = window.requestAnimationFrame.bind(window)
+    const until = performance.now() + 250
+    window.requestAnimationFrame = (fn) => schedule((time) => fn(time < until ? time - 50 : time))
+  })
+  await p.mouse.click(x, y - 2 * step)
+  await expect(p.locator('.banner')).toContainText('Déplacement')
+  await expect(p.locator('.squad')).toContainText('1 / 2')
+  await p.getByText('Terminer le tour').click()
+  await expect(p.getByText('Braise joue')).toBeVisible()
+  await expect(p.locator('.scores')).toContainText('1 pt')
+  await p.mouse.click(x + step, y - 2 * step)
+  await p.getByText('Impulsion · Zéphyr').click({ timeout: 5000 })
+  await expect(p.locator('.banner')).toContainText('D6 →')
+  await expect(p.locator('.squad')).toContainText('0 / 2')
+  await p.getByText('Animations activées').click()
+  await p.getByText('Quitter le test').click()
+  expect(await saved(p)).toEqual(draft)
+  await expect(p.locator('.project')).toHaveText(draft.metadata.name)
+  expect(errors).toEqual([])
 })

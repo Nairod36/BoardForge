@@ -128,3 +128,54 @@ it('preserves seats across disposal, filters observers and enforces live locks',
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+import ether from '../apps/web/src/examples/ether.json'
+import { parseProject } from '../packages/game-schema/src'
+import { cell } from '../packages/shared/src'
+it('replicates a tactical turn and the same resolved pulse on two real sockets', async () => {
+  const server = createServer()
+  await server.listen(26575, '127.0.0.1')
+  const url = 'ws://127.0.0.1:26575'
+  const d = parseProject(ether)
+  const views: RoomView[] = [],
+    connections: Room[] = [],
+    errors: string[] = []
+  function attach(r: Room, index: number) {
+    connections.push(r)
+    r.onMessage('view', (v: RoomView) => (views[index] = v))
+    r.onMessage('patch', (p: Patch) => (views[index].game = applyPatch(views[index].game, p)!))
+    r.onMessage('locks', () => {})
+    r.onMessage('rejected', (e: string) => errors.push(e))
+  }
+  try {
+    const a = await new Client(url).create('table', { definition: d, patches: true })
+    attach(a, 0)
+    const b = await new Client(url).joinById(a.roomId, { patches: true })
+    attach(b, 1)
+    await expect.poll(() => views[1]?.connected).toBe(2)
+    const first = d.entities[0].id,
+      second = d.entities[3].id
+    a.send('intent', {
+      revision: 0,
+      action: { type: 'move', id: first, position: cell(d.board, 4, 1) },
+    })
+    await expect.poll(() => views[1].game.actions?.remaining).toBe(1)
+    a.send('intent', { revision: 1, action: { type: 'end' } })
+    await expect.poll(() => views[1].game.active).toBe(1)
+    expect(views[1].game.players[0].points).toBe(1)
+    b.send('intent', {
+      revision: 2,
+      action: { type: 'move', id: second, position: cell(d.board, 5, 1) },
+    })
+    await expect.poll(() => views[0].game.revision).toBe(3)
+    b.send('intent', { revision: 3, action: { type: 'pulse', id: second, target: first } })
+    await expect.poll(() => views[0].game.actions?.remaining).toBe(0)
+    await expect.poll(() => views[1].game.revision).toBe(4)
+    expect(errors).toEqual([])
+    expect(views[0].game.events[0].pulse?.target).toBe(first)
+    expect(views[1].game).toEqual(views[0].game)
+  } finally {
+    await Promise.allSettled(connections.map((r) => r.leave()))
+    await server.gracefullyShutdown(false)
+  }
+})

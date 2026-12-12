@@ -4,15 +4,24 @@ Atelier de création et de simulation de jeux de plateau 3D. Version 0.2 avec un
 
 Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/README.md). Le profil de production regroupe le studio, les comptes, la galerie et les salles multijoueurs sous le même domaine.
 
+## Créer son premier jeu
+
+1. Choisissez **Créer un jeu** puis Parcours, Escarmouche, Conquête, Duel de cartes ou Plateau libre. Les quatre premiers incluent les règles et les pièces.
+2. Nommez le projet et les joueurs, choisissez les paramètres proposés puis cliquez sur **Créer mon jeu**.
+3. Cherchez un objet en bas de la scène, glissez-le sur la table et choisissez sa couleur et sa taille. Le bouton **Objets** agrandit la bibliothèque. Les 48 nouvelles pièces peuvent aussi être exportées en GLB pour [Blender](models/README.md).
+4. Cliquez sur **Tester**. Quitter le test conserve la création. Le **Mode expert** en bas à gauche donne accès à la hiérarchie, aux transformations détaillées, aux composants et aux règles visuelles.
+
+Le bouton **Démos** permet de jouer sans changer de brouillon ou de modifier une copie. Dans **Les Veilleurs d’Éther**, déplacez une des trois unités sur les cases turquoise puis choisissez une cible rouge à portée. Chaque joueur dispose de deux actions. Les relais contrôlés à la fin du tour rapportent un point chacun. Le premier camp à cinq points ou le dernier avec une unité en jeu gagne. Pour une partie à deux navigateurs, ouvrez une copie puis créez une salle.
+
 ## Ouvrir l’éditeur
 
 Le fichier autonome apps/web/portable/index.html, produit par `pnpm portable`, s’ouvre directement dans Chrome, Edge ou Firefox avec WebGL 2. Téléchargez-le et ouvrez-le dans le navigateur. La prévisualisation d’un fichier dans une messagerie peut bloquer le JavaScript. Le fichier contient les polices, les modèles procéduraux et les exemples. Aucune connexion n’est nécessaire. Les comptes et les salles utilisent la version avec serveurs ci-dessous.
 
 1. Dans « Les Îles d’Astral », faites glisser le mage ou un modèle de la bibliothèque. Clic droit maintenu pour tourner, molette pour zoomer, bouton central pour décaler. Le menu Perspective donne accès aux vues prédéfinies.
-2. Le bouton + de la scène crée un nouveau plateau. Choisissez les dimensions et la grille. Cliquez sur Plateau pour modifier un plateau existant. Le pinceau modifie la couleur et la hauteur des cases.
+2. En mode expert, le bouton + de la scène crée un nouveau plateau. Choisissez les dimensions et la grille. Cliquez sur Plateau pour modifier un plateau existant. Le pinceau modifie la couleur et la hauteur des cases.
 3. Sélectionnez une pièce et ajustez ses axes, son matériau, sa couleur ou ses permissions. Le menu contextuel et le bouton Raccourcis complètent les outils. W déplace, E tourne et R change l’échelle en glissant. Maj + clic sélectionne plusieurs objets pour les dupliquer ou les supprimer.
 4. « Enregistrer » écrit le brouillon local. Chaque modification valide déclenche aussi une sauvegarde. Pour conserver plusieurs projets, utilisez la flèche de téléchargement ou le menu du nom de projet, puis « Importer un JSON ». Le stockage local dépend du navigateur et du chemin du fichier. Exportez une copie avant de le déplacer.
-5. Ouvrez « Règles » pour relier un événement à une condition ou à une action. « Tester » crée une partie temporaire et donne accès au journal. Les déplacements et les mains du test ne sont pas enregistrés dans le projet.
+5. En mode expert, ouvrez « Règles » pour relier un événement à une condition ou à une action. « Tester » crée une partie temporaire et donne accès au journal. Les déplacements et les mains du test ne sont pas enregistrés dans le projet.
 6. Le menu du projet contient « Jeux de démonstration ». Chargez un jeu et cliquez sur « Tester ». Le test local simule les joueurs sur un seul écran. Utilisez des postes séparés en salle pour garder les mains confidentielles.
 
 ## Nouveautés de la version 0.2

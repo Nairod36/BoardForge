@@ -41,6 +41,13 @@ Voir [la matrice de validation](docs/roadmap/mvp.md) pour le détail des 23 prio
 - [x] Vérifier la configuration Compose et les scripts, la compression, le cache, les routes HTTP et le proxy WebSocket sur banc local
 - [ ] Installer sur le VPS, vérifier le certificat public, réaliser un renouvellement à blanc et tester une restauration hors site
 
+## Création guidée et figurines
+
+- [x] Ajouter les modes simple et expert, cinq points de départ et la prévisualisation sans écraser le brouillon
+- [x] Intégrer les 48 maillages Blender, leur fichier source, le catalogue extensible et la recherche
+- [x] Ajouter les animations de déplacement, de carte et d’impulsion, avec une commande de réduction des mouvements
+- [x] Ajouter la quatrième démo, le contrôle de relais, les budgets d’actions et les tests de victoire et de synchronisation
+
 ## Travaux ouverts
 
 - [ ] Vérifier sur appareils physiques, mesurer les performances GPU et auditer le déploiement avant exposition publique

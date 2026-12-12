@@ -1,0 +1,1242 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "name": "Les Veilleurs d’Éther",
+    "description": "Deux actions par tour. Déplacez vos unités ou lancez une impulsion. Chaque relais occupé sans rival à une case rapporte 1 point en fin de tour. Atteignez 5 points ou éliminez les trois unités adverses."
+  },
+  "board": {
+    "cols": 9,
+    "rows": 7,
+    "grid": "square",
+    "color": "#596682",
+    "thickness": 0.36,
+    "cellSize": 1.21,
+    "terrain": {
+      "0,0": {
+        "color": "#506ca1",
+        "height": 0.068
+      },
+      "1,0": {
+        "color": "#5d6985",
+        "height": 0.068
+      },
+      "2,0": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "3,0": {
+        "color": "#718096",
+        "height": 0.068
+      },
+      "4,0": {
+        "color": "#67728b",
+        "height": 0.068
+      },
+      "5,0": {
+        "color": "#5d6985",
+        "height": 0.068
+      },
+      "6,0": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "7,0": {
+        "color": "#718096",
+        "height": 0.068
+      },
+      "8,0": {
+        "color": "#a15555",
+        "height": 0.068
+      },
+      "0,1": {
+        "color": "#506ca1",
+        "height": 0.068
+      },
+      "1,1": {
+        "color": "#67728b",
+        "height": 0.068
+      },
+      "2,1": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "3,1": {
+        "color": "#67728b",
+        "height": 0.068
+      },
+      "4,1": {
+        "color": "#cf9860",
+        "height": 0.105
+      },
+      "5,1": {
+        "color": "#67728b",
+        "height": 0.068
+      },
+      "6,1": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "7,1": {
+        "color": "#67728b",
+        "height": 0.068
+      },
+      "8,1": {
+        "color": "#a15555",
+        "height": 0.068
+      },
+      "0,2": {
+        "color": "#506ca1",
+        "height": 0.068
+      },
+      "1,2": {
+        "color": "#718096",
+        "height": 0.068
+      },
+      "2,2": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "3,2": {
+        "color": "#5d6985",
+        "height": 0.068
+      },
+      "4,2": {
+        "color": "#67728b",
+        "height": 0.068
+      },
+      "5,2": {
+        "color": "#718096",
+        "height": 0.068
+      },
+      "6,2": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "7,2": {
+        "color": "#5d6985",
+        "height": 0.068
+      },
+      "8,2": {
+        "color": "#a15555",
+        "height": 0.068
+      },
+      "0,3": {
+        "color": "#506ca1",
+        "height": 0.068
+      },
+      "1,3": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "2,3": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "3,3": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "4,3": {
+        "color": "#cf9860",
+        "height": 0.105
+      },
+      "5,3": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "6,3": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "7,3": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "8,3": {
+        "color": "#a15555",
+        "height": 0.068
+      },
+      "0,4": {
+        "color": "#506ca1",
+        "height": 0.068
+      },
+      "1,4": {
+        "color": "#5d6985",
+        "height": 0.068
+      },
+      "2,4": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "3,4": {
+        "color": "#718096",
+        "height": 0.068
+      },
+      "4,4": {
+        "color": "#67728b",
+        "height": 0.068
+      },
+      "5,4": {
+        "color": "#5d6985",
+        "height": 0.068
+      },
+      "6,4": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "7,4": {
+        "color": "#718096",
+        "height": 0.068
+      },
+      "8,4": {
+        "color": "#a15555",
+        "height": 0.068
+      },
+      "0,5": {
+        "color": "#506ca1",
+        "height": 0.068
+      },
+      "1,5": {
+        "color": "#67728b",
+        "height": 0.068
+      },
+      "2,5": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "3,5": {
+        "color": "#67728b",
+        "height": 0.068
+      },
+      "4,5": {
+        "color": "#cf9860",
+        "height": 0.105
+      },
+      "5,5": {
+        "color": "#67728b",
+        "height": 0.068
+      },
+      "6,5": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "7,5": {
+        "color": "#67728b",
+        "height": 0.068
+      },
+      "8,5": {
+        "color": "#a15555",
+        "height": 0.068
+      },
+      "0,6": {
+        "color": "#506ca1",
+        "height": 0.068
+      },
+      "1,6": {
+        "color": "#718096",
+        "height": 0.068
+      },
+      "2,6": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "3,6": {
+        "color": "#5d6985",
+        "height": 0.068
+      },
+      "4,6": {
+        "color": "#67728b",
+        "height": 0.068
+      },
+      "5,6": {
+        "color": "#718096",
+        "height": 0.068
+      },
+      "6,6": {
+        "color": "#626e88",
+        "height": 0.068
+      },
+      "7,6": {
+        "color": "#5d6985",
+        "height": 0.068
+      },
+      "8,6": {
+        "color": "#a15555",
+        "height": 0.068
+      }
+    }
+  },
+  "entities": [
+    {
+      "id": "swift-0",
+      "name": "Zéphyr",
+      "group": "Figurines",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -3.63,
+            0.068,
+            -2.42
+          ],
+          "rotation": [
+            0,
+            48,
+            0
+          ],
+          "scale": [
+            1.05,
+            1.05,
+            1.05
+          ]
+        },
+        "Mesh": {
+          "kind": "swift",
+          "color": "#559afa",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 0,
+        "Unit": {
+          "health": 3,
+          "steps": 3,
+          "range": 2,
+          "power": 1,
+          "threshold": 3
+        },
+        "Draggable": true
+      }
+    },
+    {
+      "id": "warden-1",
+      "name": "Bastion",
+      "group": "Figurines",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -3.63,
+            0.068,
+            0
+          ],
+          "rotation": [
+            0,
+            48,
+            0
+          ],
+          "scale": [
+            1.05,
+            1.05,
+            1.05
+          ]
+        },
+        "Mesh": {
+          "kind": "warden",
+          "color": "#559afa",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 0,
+        "Unit": {
+          "health": 5,
+          "steps": 2,
+          "range": 1,
+          "power": 2,
+          "threshold": 2
+        },
+        "Draggable": true
+      }
+    },
+    {
+      "id": "seer-2",
+      "name": "Oracle",
+      "group": "Figurines",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -3.63,
+            0.068,
+            2.42
+          ],
+          "rotation": [
+            0,
+            48,
+            0
+          ],
+          "scale": [
+            1.05,
+            1.05,
+            1.05
+          ]
+        },
+        "Mesh": {
+          "kind": "seer",
+          "color": "#559afa",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 0,
+        "Unit": {
+          "health": 3,
+          "steps": 2,
+          "range": 3,
+          "power": 2,
+          "threshold": 4
+        },
+        "Draggable": true
+      }
+    },
+    {
+      "id": "lynx-3",
+      "name": "Lynx",
+      "group": "Figurines",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            3.63,
+            0.068,
+            -2.42
+          ],
+          "rotation": [
+            0,
+            -48,
+            0
+          ],
+          "scale": [
+            1.05,
+            1.05,
+            1.05
+          ]
+        },
+        "Mesh": {
+          "kind": "lynx",
+          "color": "#ff6b4e",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 1,
+        "Unit": {
+          "health": 3,
+          "steps": 3,
+          "range": 2,
+          "power": 1,
+          "threshold": 3
+        },
+        "Draggable": true
+      }
+    },
+    {
+      "id": "ember-4",
+      "name": "Colosse",
+      "group": "Figurines",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            3.63,
+            0.068,
+            0
+          ],
+          "rotation": [
+            0,
+            -48,
+            0
+          ],
+          "scale": [
+            1.05,
+            1.05,
+            1.05
+          ]
+        },
+        "Mesh": {
+          "kind": "ember",
+          "color": "#ff6b4e",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 1,
+        "Unit": {
+          "health": 5,
+          "steps": 2,
+          "range": 1,
+          "power": 2,
+          "threshold": 2
+        },
+        "Draggable": true
+      }
+    },
+    {
+      "id": "sun-5",
+      "name": "Solstice",
+      "group": "Figurines",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            3.63,
+            0.068,
+            2.42
+          ],
+          "rotation": [
+            0,
+            -48,
+            0
+          ],
+          "scale": [
+            1.05,
+            1.05,
+            1.05
+          ]
+        },
+        "Mesh": {
+          "kind": "sun",
+          "color": "#ff6b4e",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Ownership": 1,
+        "Unit": {
+          "health": 3,
+          "steps": 2,
+          "range": 3,
+          "power": 2,
+          "threshold": 4
+        },
+        "Draggable": true
+      }
+    },
+    {
+      "id": "rune-6",
+      "name": "Relais nord",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0.105,
+            -2.42
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "rune",
+          "color": "#f0b545",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Objective": {
+          "radius": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "rune-7",
+      "name": "Relais central",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0.105,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "rune",
+          "color": "#f0b545",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Objective": {
+          "radius": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "rune-8",
+      "name": "Relais sud",
+      "group": "Accessoires",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0.105,
+            2.42
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "rune",
+          "color": "#f0b545",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Objective": {
+          "radius": 1
+        },
+        "Draggable": false
+      }
+    },
+    {
+      "id": "pillar-9",
+      "name": "Colonne",
+      "group": "Bâtiments",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -4.84,
+            0.068,
+            -3.63
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "pillar",
+          "color": "#dbccb5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "pillar-10",
+      "name": "Colonne",
+      "group": "Bâtiments",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -4.84,
+            0.068,
+            3.63
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "pillar",
+          "color": "#dbccb5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "gate-11",
+      "name": "Portail",
+      "group": "Bâtiments",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -4.84,
+            0.068,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "gate",
+          "color": "#559afa",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "pillar-12",
+      "name": "Colonne",
+      "group": "Bâtiments",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            4.84,
+            0.068,
+            -3.63
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "pillar",
+          "color": "#dbccb5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "pillar-13",
+      "name": "Colonne",
+      "group": "Bâtiments",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            4.84,
+            0.068,
+            3.63
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "pillar",
+          "color": "#dbccb5",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "gate-14",
+      "name": "Portail",
+      "group": "Bâtiments",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            4.84,
+            0.068,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Mesh": {
+          "kind": "gate",
+          "color": "#ff6b4e",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "ruin-15",
+      "name": "Ruines",
+      "group": "Bâtiments",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -2.42,
+            0.068,
+            -1.21
+          ],
+          "rotation": [
+            0,
+            30,
+            0
+          ],
+          "scale": [
+            0.85,
+            0.85,
+            0.85
+          ]
+        },
+        "Mesh": {
+          "kind": "ruin",
+          "color": "#9597a8",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "geode-16",
+      "name": "Géode polaire",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -2.42,
+            0.068,
+            1.21
+          ],
+          "rotation": [
+            0,
+            30,
+            0
+          ],
+          "scale": [
+            0.85,
+            0.85,
+            0.85
+          ]
+        },
+        "Mesh": {
+          "kind": "geode",
+          "color": "#5bcedc",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "ruin-17",
+      "name": "Ruines",
+      "group": "Bâtiments",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            2.42,
+            0.068,
+            -1.21
+          ],
+          "rotation": [
+            0,
+            -30,
+            0
+          ],
+          "scale": [
+            0.85,
+            0.85,
+            0.85
+          ]
+        },
+        "Mesh": {
+          "kind": "ruin",
+          "color": "#9597a8",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "ruin-18",
+      "name": "Ruines",
+      "group": "Bâtiments",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            2.42,
+            0.068,
+            1.21
+          ],
+          "rotation": [
+            0,
+            -30,
+            0
+          ],
+          "scale": [
+            0.85,
+            0.85,
+            0.85
+          ]
+        },
+        "Mesh": {
+          "kind": "ruin",
+          "color": "#9597a8",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "campfire-19",
+      "name": "Feu de camp",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -1.21,
+            0.068,
+            -3.63
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.64,
+            0.64,
+            0.64
+          ]
+        },
+        "Mesh": {
+          "kind": "campfire",
+          "color": "#fc752a",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "campfire-20",
+      "name": "Feu de camp",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            1.21,
+            0.068,
+            -3.63
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.64,
+            0.64,
+            0.64
+          ]
+        },
+        "Mesh": {
+          "kind": "campfire",
+          "color": "#fc752a",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "campfire-21",
+      "name": "Feu de camp",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            -1.21,
+            0.068,
+            3.63
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.64,
+            0.64,
+            0.64
+          ]
+        },
+        "Mesh": {
+          "kind": "campfire",
+          "color": "#fc752a",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    },
+    {
+      "id": "campfire-22",
+      "name": "Feu de camp",
+      "group": "Décors",
+      "hidden": false,
+      "locked": false,
+      "components": {
+        "Transform": {
+          "position": [
+            1.21,
+            0.068,
+            3.63
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.64,
+            0.64,
+            0.64
+          ]
+        },
+        "Mesh": {
+          "kind": "campfire",
+          "color": "#fc752a",
+          "material": "satin",
+          "opacity": 1
+        },
+        "Obstacle": true,
+        "Draggable": false
+      }
+    }
+  ],
+  "players": [
+    {
+      "name": "Aurore",
+      "color": "#559afa",
+      "health": 10,
+      "gold": 0
+    },
+    {
+      "name": "Braise",
+      "color": "#ff6b4e",
+      "health": 10,
+      "gold": 0
+    }
+  ],
+  "variables": {},
+  "rules": {
+    "nodes": [
+      {
+        "id": "rule0",
+        "x": 60,
+        "y": 50,
+        "kind": "event",
+        "trigger": "end",
+        "effect": "score",
+        "source": "constant",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule1",
+        "x": 60,
+        "y": 180,
+        "kind": "effect",
+        "trigger": "roll",
+        "effect": "score",
+        "source": "control",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule2",
+        "x": 60,
+        "y": 310,
+        "kind": "condition",
+        "trigger": "roll",
+        "effect": "score",
+        "source": "points",
+        "value": 5,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule3",
+        "x": 60,
+        "y": 440,
+        "kind": "effect",
+        "trigger": "roll",
+        "effect": "win",
+        "source": "constant",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule4",
+        "x": 320,
+        "y": 50,
+        "kind": "event",
+        "trigger": "pulse",
+        "effect": "score",
+        "source": "constant",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule5",
+        "x": 320,
+        "y": 180,
+        "kind": "condition",
+        "trigger": "roll",
+        "effect": "score",
+        "source": "rivals",
+        "value": 0,
+        "key": "score",
+        "op": "=",
+        "text": "Bien joué !"
+      },
+      {
+        "id": "rule6",
+        "x": 320,
+        "y": 310,
+        "kind": "effect",
+        "trigger": "roll",
+        "effect": "win",
+        "source": "constant",
+        "value": 1,
+        "key": "score",
+        "op": ">=",
+        "text": "Bien joué !"
+      }
+    ],
+    "edges": [
+      {
+        "source": "rule0",
+        "target": "rule1"
+      },
+      {
+        "source": "rule1",
+        "target": "rule2"
+      },
+      {
+        "source": "rule2",
+        "target": "rule3"
+      },
+      {
+        "source": "rule4",
+        "target": "rule5"
+      },
+      {
+        "source": "rule5",
+        "target": "rule6"
+      }
+    ]
+  },
+  "settings": {
+    "turns": true,
+    "actions": 2,
+    "seed": 42,
+    "path": [],
+    "bonuses": {},
+    "claimCost": 0,
+    "startingHand": 0
+  }
+}

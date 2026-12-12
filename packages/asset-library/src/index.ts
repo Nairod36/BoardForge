@@ -1,3 +1,4 @@
+import { atelier } from './atelier'
 import type { Entity, GameDefinition, Kind, Vec, Board, Card } from '@tableverse/game-schema'
 import { cell, uid } from '@tableverse/shared'
 
@@ -28,6 +29,7 @@ export const assets: Record<Kind, [string, string, string]> = {
   house: ['Maison', '#c35037', 'Décors'],
   rock: ['Rocher', '#939395', 'Décors'],
   flag: ['Drapeau', '#d34653', 'Décors'],
+  ...atelier,
   cube: ['Cube', '#7f96d5', 'Formes'],
   sphere: ['Sphère', '#d25b8f', 'Formes'],
   cylinder: ['Cylindre', '#44b5af', 'Formes'],
@@ -51,7 +53,7 @@ export function entity(kind: Kind, position: Vec = [0, 0, 0]): Entity {
     components: {
       Transform: { position, rotation: [0, 0, 0], scale: [1, 1, 1] },
       Mesh: { kind, color, material: 'satin', opacity: 1 },
-      Draggable: group !== 'Décors',
+      Draggable: !['Décors', 'Bâtiments'].includes(group),
       ...(kind === 'die' ? { Dice: { sides: 6, value: 5 } } : {}),
       ...(kind === 'deck' ? { Deck: { cards: structuredClone(cards) } } : {}),
       ...(kind === 'card' ? { Card: { data: structuredClone(cards[0]), faceUp: false } } : {}),

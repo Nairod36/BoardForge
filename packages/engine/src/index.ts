@@ -2,6 +2,8 @@ import { master, visible, audience } from './visibility'
 export { master, visible } from './visibility'
 import { GameAction, GameDefinition, type GameState, type Entity } from '@tableverse/game-schema'
 import { run } from '@tableverse/rules-engine'
+import { options, controller, standing } from './tactics'
+export { options, controller, standing } from './tactics'
 import { place, dimensions } from '@tableverse/shared'
 
 function random(state: GameState) {
@@ -29,6 +31,9 @@ export function start(raw: GameDefinition, seed = raw.settings.seed): GameState 
     seed,
     winner: null,
     events: [],
+    ...(d.settings.actions
+      ? { actions: { limit: d.settings.actions, remaining: d.settings.actions } }
+      : {}),
     used: [],
   }
   for (const { components: c } of state.entities) {
@@ -63,9 +68,38 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
       (!gm && c?.Ownership !== undefined && c.Ownership !== actor))
   )
     throw Error('Objet inaccessible')
+  let pulse: GameState['events'][number]['pulse']
+  let recipient: Entity | undefined
+  const shown = () => s.entities.filter((o) => visible(s, o, actor))
+  if (c?.Unit && (a.type === 'move' || a.type === 'pulse') && !gm) {
+    if (!e || !standing(e)) throw Error('Unité inactive')
+    if (s.actions && s.actions.remaining-- <= 0) throw Error('Terminez votre tour')
+  }
   let message = '',
     die = 0
-  if (a.type === 'phase') {
+  if (a.type === 'pulse' && e && c?.Unit) {
+    const target = options(d.board, shown(), e).targets.find((t) => t.id === a.target)
+    if (!target?.components.Unit) throw Error('Cible hors de portée')
+    recipient = target
+    const other = target.components.Unit
+    die = 1 + Math.floor(random(s) * 6)
+    const damage =
+      die >= c.Unit.threshold ? Math.min(other.health, c.Unit.power + (die === 6 ? 1 : 0)) : 0
+    other.health -= damage
+    pulse = {
+      from: c.Transform.position,
+      to: target.components.Transform.position,
+      damage,
+      target: target.id,
+    }
+    message =
+      'D6 → ' +
+      die +
+      ' · ' +
+      target.name +
+      ' · ' +
+      (!damage ? 'Esquive' : !other.health ? 'Hors jeu' : '−' + damage + ' PV')
+  } else if (a.type === 'phase') {
     if (s.phase + 1 >= s.phases.length) throw Error('Dernière phase du tour')
     message = s.phases[++s.phase]
   } else if (a.type === 'reveal' && gm && c) {
@@ -84,7 +118,14 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
       [w, h] = dimensions(d.board)
     if (Math.abs(x) > w / 2 || Math.abs(z) > h / 2 || y < 0 || y > 20)
       throw Error('Position hors plateau')
-    c.Transform.position = place(d.board, x, z, false)
+    if (c.Unit && e && !gm) {
+      const dest = place(d.board, x, z, true)
+      const legal = options(d.board, shown(), e).points.find(
+        ([cx, , cz]) => cx === dest[0] && cz === dest[2],
+      )
+      if (!legal) throw Error('Choisissez une case libre en surbrillance')
+      c.Transform.position = legal
+    } else c.Transform.position = place(d.board, x, z, false)
     message = 'Déplacement · ' + (c.Card && !c.Card.faceUp ? 'Carte' : e?.name)
   } else if (a.type === 'roll' && c?.Dice) {
     if (d.settings.path.length && s.used.includes('roll')) throw Error('Déjà lancé ce tour')
@@ -125,11 +166,20 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
     message = 'Territoire conquis'
   } else if (a.type === 'end') message = 'Fin du tour'
   else throw Error('Action incompatible avec cet objet')
+  const tactical = d.rules.nodes.some((n) => n.source === 'control' || n.source === 'rivals')
+    ? shown()
+    : []
+  const control = tactical.filter(
+    (o) => o.components.Objective && controller(d.board, tactical, o) === actor,
+  ).length
+  const rivals = tactical.filter((o) => standing(o) && o.components.Ownership !== actor).length
   const trace = run(
     d.rules,
     a.type,
     (n) =>
       ({
+        control,
+        rivals,
         phase: s.phase + 1,
         turn: s.turn,
         handSize: p.hand.length,
@@ -221,11 +271,19 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
     s.turn++
     s.phase = 0
     s.used = []
+    if (s.actions) s.actions.remaining = s.actions.limit
   }
+  const sourceAudience = e && audience(prev, s, e)
+  const targetAudience = recipient && audience(prev, s, recipient)
+  const viewers =
+    sourceAudience && targetAudience
+      ? sourceAudience.filter((i) => targetAudience.includes(i))
+      : (sourceAudience ?? targetAudience)
   s.events = [
     {
       ...(a.type === 'roll' ? { dieId: a.id } : {}),
-      ...(e ? { audience: audience(prev, s, e) } : {}),
+      ...(viewers ? { audience: viewers } : {}),
+      ...(pulse ? { pulse } : {}),
       player: actor,
       type: a.type,
       revision: ++s.revision,

@@ -131,7 +131,8 @@ class TableRoom extends Room {
       }
       const { action } = parsed.data
       const lock = 'id' in action ? this.locks.get(action.id) : undefined
-      if (lock && lock.seat !== seat && lock.until > Date.now()) {
+      const targetLock = action.type === 'pulse' ? this.locks.get(action.target) : undefined
+      if ([lock, targetLock].some((l) => l && l.seat !== seat && l.until > Date.now())) {
         client.send('rejected', 'Objet déjà manipulé')
         return
       }

@@ -17,3 +17,7 @@ Dans Apparence, le choix d’une image PNG, JPEG ou WebP pour une figurine ou un
 ## Simulation locale
 
 Activer « Physique locale » dans l’inspecteur puis « Tester » et « Simuler la physique ». Rapier calcule une trajectoire de quatre secondes maximum à 60 pas par seconde pour 48 corps visibles au plus. Le lecteur permet de mettre en pause, avancer d’une image, rembobiner ou annuler. Seule la copie temporaire en jeu change. Toute autre action interrompt la lecture. Les objets verrouillés restent fixes. Les collisions utilisent des boîtes alignées sur les axes ou des sphères sur un plateau bordé. Le relief hexagonal utilise une approximation par boîtes. Les dés conservent leurs résultats calculés par le moteur. Cette simulation de chute et de glissement est disponible uniquement en test local.
+
+## Animations en partie
+
+Les effets de déplacement, rebond de dé, retournement de carte, pioche, impulsion et impact sont locaux au rendu. Le moteur valide immédiatement l’action. Le client anime les groupes Three.js sur une durée bornée puis arrête les demandes d’images. Les pions de course suivent les points intermédiaires du trajet. Les animations peuvent être désactivées en partie et respectent le réglage de réduction des mouvements du navigateur à l’ouverture.

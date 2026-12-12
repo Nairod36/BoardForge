@@ -29,7 +29,7 @@ L’indice du propriétaire commence à zéro. Les composants personnalisés de 
 - Kingdom Tiles configure des jetons revendicables, un coût, un revenu par territoire et une comparaison du nombre de régions.
 - Arcane Deck affecte un paquet à chaque siège et distribue trois cartes. Chaque carte porte son coût et son effet. Le graphe attribue les ressources et teste la vie adverse.
 
-Les définitions ne contiennent aucun code. Les noms et les identifiants des trois jeux n’interviennent dans aucune branche du moteur.
+Les définitions ne contiennent aucun code. Les noms et les identifiants des quatre jeux n’interviennent dans aucune branche du moteur.
 
 ## Ajouts compatibles de la version 0.2
 
@@ -42,3 +42,21 @@ name,cost,power,effect
 "Soin, niveau 1",1,2,heal
 Impulsion,2,3,damage
 ```
+
+## Composants tactiques
+
+[Les Veilleurs d’Éther](../../apps/web/src/examples/ether.json) est une définition v1 jouable. Les nouveaux champs sont facultatifs pour les projets existants. Mettre à jour ensemble le client et le serveur avant de partager une création avec ces modèles.
+
+| Élément | Fonction |
+| --- | --- |
+| Unit | Points de vie, distance de déplacement, portée, puissance et seuil de réussite du dé à six faces |
+| Ownership | Indice du joueur de l’unité. Une unité sans affectation ou à zéro point de vie est inactive. |
+| Obstacle | Empêche la traversée et l’occupation de la case |
+| Objective | Rayon de contrôle en cases. Si deux camps sont présents, aucun ne contrôle le relais. |
+| settings.actions | Budget commun aux déplacements et impulsions des unités pour un tour |
+| pulse | Intention du joueur avec identifiants de l’unité et de la cible |
+| control, rivals | Sources de règles donnant le nombre de relais contrôlés et d’unités adverses actives visibles |
+
+Les déplacements utilisent les quatre voisins d’une grille carrée ou les six voisins d’une grille hexagonale, sans traverser les obstacles ou les unités. La portée est une distance sur cette grille et ignore les obstacles. Le moteur décompte une action même en cas d’esquive. Un résultat de six augmente la puissance d’un point. Les effets graphiques utilisent le résultat validé et sont limités aux spectateurs autorisés à voir les deux pièces. En local, la graine de la partie permet de rejouer les mêmes résultats.
+
+Le graphe de cette démonstration ajoute le nombre de relais contrôlés au score en fin de tour, puis vérifie le seuil de cinq points. La seconde branche déclare la victoire après une impulsion si aucune unité adverse ne reste en jeu. Les noms des factions, le nombre d’unités, le décor et les seuils de victoire viennent du JSON.

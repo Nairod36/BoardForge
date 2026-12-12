@@ -106,7 +106,10 @@ export function Lab({ game }: { game: GameState }) {
   async function begin() {
     wait(true)
     try {
-      const frames = await sandbox(useEditor.getState().doc.board, visible)
+      const frames = await sandbox(
+        (useEditor.getState().preview ?? useEditor.getState().doc).board,
+        visible,
+      )
       if (alive.current && useEditor.getState().game === game) {
         setTrack({ start: game, last: game, frames })
         setFrame(0)
@@ -214,7 +217,8 @@ export function Lab({ game }: { game: GameState }) {
 }
 
 export function Timeline() {
-  const { timeline, seek, doc } = useEditor()
+  const { timeline, seek, doc: original, preview } = useEditor()
+  const doc = preview ?? original
   if (!timeline)
     return (
       <p className="hint">{translate('Relancez le test pour enregistrer un nouveau scénario.')}</p>

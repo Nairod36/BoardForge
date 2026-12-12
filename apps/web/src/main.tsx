@@ -1,11 +1,9 @@
 import { translate, locale, changeLanguage } from './i18n'
-import { project } from '@tableverse/engine'
+import { project, options } from '@tableverse/engine'
+import { Start, demos } from './Start'
+import { Gamepad2, WandSparkles, Settings2, Sparkles } from 'lucide-react'
 import { HashRouter, useLocation, useNavigate } from 'react-router'
-import c2 from './examples/crystal-2.json'
-import c3 from './examples/crystal-3.json'
-import c4 from './examples/crystal-4.json'
-import kingdom from './examples/kingdom.json'
-import arcane from './examples/arcane.json'
+
 import { parseProject } from '@tableverse/game-schema'
 import { Gallery } from './Gallery'
 import { Compass, Route } from 'lucide-react'
@@ -135,7 +133,8 @@ function App() {
   const navigate = useNavigate()
   const rulesOpen = route.pathname === '/rules'
   const {
-    doc,
+    doc: original,
+    preview,
     selected,
     select,
     edit,
@@ -155,7 +154,19 @@ function App() {
     play,
     send,
   } = useEditor()
-  const [tool, setTool] = useState<Tool>('move'),
+  const doc = preview ?? original
+  const [simple, setSimple] = useState(() => {
+    try {
+      return localStorage.getItem('boardforge.mode') !== 'expert'
+    } catch {
+      return true
+    }
+  })
+  const [expanded, expand] = useState(false)
+  const [motion, setMotion] = useState(
+    () => !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+  const [tool, setTool] = useState<Tool>(simple ? 'select' : 'move'),
     [snap, snapTo] = useState(true),
     [grid, showGrid] = useState(true)
   const [version, setVersion] = useState<{ id: string; listed: boolean }>()
@@ -264,11 +275,38 @@ function App() {
   const gm = display?.gameMaster && (remote?.seat ?? display.active) === 0
   const board = remote?.board ?? doc.board
   const entities = display?.entities ?? doc.entities
-  const l = left && !game,
+  const me = remote?.seat ?? display?.active
+  const activePiece = entities.find((e) => e.id === selected[0])
+  const choices =
+    display &&
+    display.winner === null &&
+    display.active === me &&
+    (display.actions?.remaining ?? 1) > 0 &&
+    activePiece?.components.Unit &&
+    activePiece.components.Ownership === me &&
+    (!remote || (!retrying && remote.connected === display.players.length))
+      ? options(board, entities, activePiece)
+      : undefined
+  function mode() {
+    try {
+      localStorage.setItem('boardforge.mode', simple ? 'expert' : 'simple')
+    } catch {}
+    setSimple(!simple)
+    showRight(true)
+    setTool('select')
+    expand(false)
+  }
+  const l = !simple && left && !game,
     r = right || !!game
   return (
     <div
-      className={'studio ' + (game ? 'playing ' : '') + (collapsed ? 'compact ' : '')}
+      className={
+        'studio ' +
+        (simple ? 'simple ' : 'expert ') +
+        (expanded && !collapsed && !game ? 'expanded ' : '') +
+        (game ? 'playing ' : '') +
+        (collapsed ? 'compact ' : '')
+      }
       style={
         {
           '--left': (l ? widths[0] : 0) + 'px',
@@ -346,7 +384,7 @@ function App() {
               </Button>
               <details className="examples">
                 <summary>{translate('Jeux de démonstration')}</summary>
-                {[c2, c3, c4, kingdom, arcane].map((d, i) => (
+                {demos.map((d, i) => (
                   <Button
                     key={i}
                     onClick={() => {
@@ -424,11 +462,23 @@ function App() {
               }
           }}
         />
+        {!game && (
+          <>
+            <Button className="create-game" variant="active" onClick={() => pop('start')}>
+              <WandSparkles />
+              {translate('Créer un jeu')}
+            </Button>
+            <Button className="demos" onClick={() => pop('demos')}>
+              <Gamepad2 />
+              {translate('Démos')}
+            </Button>
+          </>
+        )}
         <div className="saved">
           <CloudCheck />
           {translate(status)}
         </div>
-        {!game && (
+        {!game && !simple && (
           <Button
             title={translate('Éditeur de règles')}
             className="rule-button"
@@ -456,12 +506,14 @@ function App() {
               <Redo2 />
             </Icon>
             <span className="sep" />
-            <Icon
-              title={translate('Exporter en JSON')}
-              onClick={() => exportJSON(doc.metadata.name, doc)}
-            >
-              <Download />
-            </Icon>
+            {!simple && (
+              <Icon
+                title={translate('Exporter en JSON')}
+                onClick={() => exportJSON(doc.metadata.name, doc)}
+              >
+                <Download />
+              </Icon>
+            )}
             <Button
               variant="outline"
               className="save"
@@ -519,8 +571,13 @@ function App() {
       )}
       <main>
         <Scene
+          animate={!!game && motion}
+          event={display?.events[0]}
+          destinations={choices?.points}
+          targets={choices?.targets.map((e) => e.id)}
+          onDestination={(position) => send({ type: 'move', id: selected[0], position })}
           roll={
-            display?.events[0]?.dieId
+            motion && display?.events[0]?.dieId
               ? { id: display.events[0].dieId, revision: display.revision }
               : undefined
           }
@@ -549,9 +606,16 @@ function App() {
             orthographic: camera !== 'Perspective',
             onBox: (selected) => useEditor.setState({ selected }),
             path: remote?.path ?? doc.settings.path,
-            onPick: select,
+            onPick: (id, multi) => {
+              if (choices?.targets.some((e) => e.id === id))
+                send({ type: 'pulse', id: selected[0], target: id })
+              else {
+                select(id, multi)
+                if (simple && id) showRight(true)
+              }
+            },
             onDrop: (kind, p) => {
-              setTool('move')
+              setTool(simple ? 'select' : 'move')
               add(kind, p)
             },
             onMenu: context,
@@ -613,22 +677,47 @@ function App() {
         </div>
         {!game && (
           <div className="toolbar">
-            {tools.map(([v, title, I]) => (
-              <Icon key={v} active={tool === v} title={title} onClick={() => actTool(v)}>
-                <I />
-              </Icon>
-            ))}
-            <span className="sep" />
-            <Icon
-              title={translate('Afficher la grille')}
-              active={grid}
-              onClick={() => showGrid(!grid)}
-            >
-              <Grid3X3 />
-            </Icon>
-            <Icon title={translate('Magnétisme')} active={snap} onClick={() => snapTo(!snap)}>
-              <Magnet />
-            </Icon>
+            {simple ? (
+              <>
+                {(
+                  [
+                    ['select', 'Déplacer', Move],
+                    ['paint', 'Peindre', Paintbrush],
+                    ['path', 'Parcours', Route],
+                  ] as const
+                ).map(([id, label, I]) => (
+                  <Button
+                    key={id}
+                    variant={id === tool ? 'active' : 'ghost'}
+                    onClick={() => actTool(id)}
+                  >
+                    <I />
+                    {translate(label)}
+                  </Button>
+                ))}
+              </>
+            ) : (
+              tools.map(([v, title, I]) => (
+                <Icon key={v} active={tool === v} title={title} onClick={() => actTool(v)}>
+                  <I />
+                </Icon>
+              ))
+            )}
+            {!simple && (
+              <>
+                <span className="sep" />
+                <Icon
+                  title={translate('Afficher la grille')}
+                  active={grid}
+                  onClick={() => showGrid(!grid)}
+                >
+                  <Grid3X3 />
+                </Icon>
+                <Icon title={translate('Magnétisme')} active={snap} onClick={() => snapTo(!snap)}>
+                  <Magnet />
+                </Icon>
+              </>
+            )}
           </div>
         )}
         <button
@@ -683,6 +772,12 @@ function App() {
             <PlayPanel online={!!remote} viewer={remote?.seat} />
           ) : (
             <Inspector
+              simple={simple}
+              expert={mode}
+              boardOnly={() => {
+                select('')
+                setTool('select')
+              }}
               path={tool === 'path'}
               brush={tool === 'paint' ? brush : undefined}
               setBrush={setBrush}
@@ -690,9 +785,29 @@ function App() {
           )}
         </aside>
       )}
-      {!game && <Assets collapsed={collapsed} collapse={() => collapse(!collapsed)} />}
+      {!game && (
+        <Assets
+          simple={simple}
+          expanded={expanded}
+          expand={expand}
+          importModel={() => modelFile.current?.click()}
+          collapsed={collapsed}
+          collapse={() => collapse(!collapsed)}
+        />
+      )}
       <footer>
-        {!game && (
+        {!game ? (
+          <Button className="mode" title={translate('Changer de mode')} onClick={mode}>
+            {simple ? <Settings2 /> : <Sparkles />}
+            {translate(simple ? 'Mode expert' : 'Mode simple')}
+          </Button>
+        ) : (
+          <Button aria-pressed={motion} onClick={() => setMotion(!motion)}>
+            <Sparkles />
+            {translate(motion ? 'Animations activées' : 'Animations désactivées')}
+          </Button>
+        )}
+        {!game && !simple && (
           <>
             <Icon
               title={translate('Panneau de scène')}
@@ -722,7 +837,7 @@ function App() {
             : translate('Sans grille')}{' '}
         · {board.cols} × {board.rows}
         <span className="spacer" />
-        {!game && selected.length === 1 && (
+        {!game && !simple && selected.length === 1 && (
           <span className="coords">
             {doc.entities
               .find((e) => e.id === selected[0])
@@ -792,6 +907,16 @@ function App() {
             {translate('Supprimer')}
           </Button>
         </div>
+      )}
+      {(popup === 'start' || popup === 'demos') && (
+        <Start
+          close={() => {
+            reset()
+            expand(false)
+            showRight(true)
+          }}
+          examples={popup === 'demos'}
+        />
       )}
       {popup === 'commands' && <Commands close={close} />}
       {popup === 'projects' && <Projects close={reset} />}

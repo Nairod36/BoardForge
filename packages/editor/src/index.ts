@@ -24,6 +24,7 @@ type State = {
   clipboard: Entity[]
   timeline?: { actions: GameAction[]; cursor: number }
   seek: (cursor: number) => void
+  preview?: GameDefinition
   game?: GameState
   status: string
   notice: string
@@ -36,7 +37,7 @@ type State = {
   undo: (forward?: boolean) => void
   save: () => void
   load: (d: GameDefinition) => void
-  play: (on: boolean) => void
+  play: (on: boolean, preview?: GameDefinition) => void
   send: (a: GameAction) => void
   notify: (s: string) => void
 }
@@ -171,9 +172,10 @@ export const useEditor = create<State>((set, get) => ({
     get().edit('Ouverture du projet', (d) => Object.assign(d, next))
     set({ selected: next.entities.length ? [next.entities[0].id] : [] })
   },
-  play(on) {
+  play(on, preview = get().preview) {
     set({
-      game: on ? start(get().doc) : undefined,
+      preview: on ? preview : undefined,
+      game: on ? start(preview ?? get().doc) : undefined,
       selected: [],
       timeline: on ? { actions: [], cursor: 0 } : undefined,
     })
@@ -181,8 +183,9 @@ export const useEditor = create<State>((set, get) => ({
   seek(cursor) {
     const { timeline, doc, game } = get()
     if (!timeline || !game || cursor < 0 || cursor > timeline.actions.length) return
-    let state = start(doc)
-    for (const action of timeline.actions.slice(0, cursor)) state = act(doc, state, action)
+    const source = get().preview ?? doc
+    let state = start(source)
+    for (const action of timeline.actions.slice(0, cursor)) state = act(source, state, action)
     set({ game: state, timeline: { actions: timeline.actions, cursor }, selected: [] })
   },
   send(a) {
@@ -190,7 +193,7 @@ export const useEditor = create<State>((set, get) => ({
     if (game)
       try {
         const history = get().timeline
-        const next = act(doc, game, a)
+        const next = act(get().preview ?? doc, game, a)
         const timeline =
           history && history.cursor < 128
             ? {

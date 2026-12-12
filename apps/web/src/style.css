@@ -1315,3 +1315,482 @@ footer .sep {
   accent-color: var(--accent);
   margin-left: auto;
 }
+
+/* Creation mode and library */
+.mode,
+.demos,
+.create-game {
+  flex-shrink: 0;
+}
+.top .create-game {
+  color: #dccbff;
+  border: 1px solid #624799;
+  background: #362758;
+}
+.top .create-game:hover {
+  background: #493378;
+}
+.simple .toolbar .btn-text {
+  font-size: 12px;
+  padding: 0 12px;
+}
+.simple .right h2 .btn {
+  margin-left: auto;
+  height: 28px;
+  font-size: 11px;
+}
+.simple .guide {
+  background: #161824a6;
+  border: 1px solid #343742aa;
+  border-radius: 18px;
+  padding: 6px 11px;
+}
+.quick .identity img {
+  height: 60px;
+  width: 62px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 6px #0005);
+}
+.quick .identity small svg {
+  display: inline;
+  vertical-align: middle;
+}
+.quick-fields {
+  padding: 18px 16px;
+  gap: 16px;
+  font-size: 12px;
+}
+.quick-fields .row > .btn-text {
+  flex: 1;
+  font-size: 11px;
+  padding: 0 5px;
+}
+.quick-fields .row small {
+  min-width: 35px;
+}
+.quick-fields input[type='range'] {
+  width: 88px;
+}
+.quick-fields input[type='number'] {
+  width: 56px;
+}
+.quick-fields label > .row {
+  gap: 4px;
+}
+.quick .tip,
+.squad p,
+.starter p {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #acafc6;
+}
+.quick .tip {
+  margin: 14px 16px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: #252435;
+  color: #c2b8e9;
+}
+.quick .more {
+  margin: 0 14px;
+  color: var(--violet);
+  font-size: 12px;
+}
+.dock.library header .btn {
+  flex: none;
+  margin-left: 0;
+}
+.dock.library .catalog {
+  padding: 0 7px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.catalog b {
+  color: #c4a9ff;
+  background: #362b52;
+  font-size: 11px;
+  padding: 2px 5px;
+  border-radius: 5px;
+}
+.library .categories {
+  flex: 1;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  margin: 0 9px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.library .categories button {
+  padding: 6px 9px;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: #acaec0;
+  border-radius: 7px;
+}
+.library .categories button:hover {
+  background: var(--input);
+}
+.library .categories button[aria-pressed='true'] {
+  color: #cfb6ff;
+  background: #352957;
+}
+.library select {
+  display: none;
+}
+.library .search {
+  display: flex;
+  width: clamp(106px, 12vw, 195px);
+}
+.shelf {
+  min-height: 0;
+  flex: 1;
+}
+.shelf button span {
+  white-space: nowrap;
+  font-size: 11px;
+}
+.asset {
+  width: 100px;
+  transition:
+    border-color 0.16s,
+    background 0.16s;
+}
+.asset img {
+  transition: transform 0.18s;
+}
+.asset:hover img {
+  transform: translateY(-3px) scale(1.06);
+}
+.studio.simple.expanded {
+  grid-template-rows: 60px minmax(0, 1fr) min(48vh, 440px) 32px;
+}
+.expanded .library .shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(106px, 1fr));
+  grid-auto-rows: 116px;
+  gap: 10px;
+}
+.expanded .asset {
+  width: 100%;
+}
+.expanded .asset img {
+  width: 90px;
+  height: 80px;
+}
+.dialog:has(.starter) {
+  width: min(730px, 94vw);
+  gap: 10px;
+  padding: 23px;
+}
+.starter {
+  display: grid;
+  gap: 16px;
+}
+.starter .template-list,
+.players-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.starter .template {
+  border-radius: 12px;
+  border: 1px solid #393a50;
+  background: #22232f;
+  overflow: hidden;
+}
+.template:hover {
+  border-color: #9577f1;
+}
+.template .pick {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  position: relative;
+  text-align: left;
+  padding: 18px 12px;
+  gap: 10px;
+}
+.template .pick span {
+  flex: 1;
+}
+.template .pick strong {
+  font-size: 14px;
+}
+.template .pick small {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.5;
+  margin-top: 5px;
+}
+.template .pick svg {
+  width: 16px;
+  color: #b495ff;
+}
+.template-art {
+  height: 85px;
+  width: 112px;
+  position: relative;
+  isolation: isolate;
+}
+.template-art:before {
+  content: '';
+  position: absolute;
+  inset: -25px;
+  background: radial-gradient(closest-side, #564779, transparent);
+  z-index: -1;
+}
+.land .template-art:before {
+  background: radial-gradient(closest-side, #375c55, transparent);
+}
+.battle .template-art:before {
+  background: radial-gradient(closest-side, #764151, transparent);
+}
+.template-art img {
+  position: absolute;
+  max-width: none;
+  width: 73px;
+  bottom: 1px;
+  filter: drop-shadow(0 3px 6px #0006);
+}
+.template-art img:nth-child(1) {
+  left: 49px;
+}
+.template-art img:nth-child(2) {
+  left: 13px;
+  bottom: 15px;
+  z-index: -1;
+  width: 87px;
+}
+.template-art img:nth-child(3) {
+  left: -11px;
+}
+.template .row {
+  margin: 0 12px 14px;
+  justify-content: space-between;
+}
+.template .row .btn {
+  font-size: 12px;
+  padding: 0 9px;
+  flex: auto;
+}
+.starter input:not([type='color']) {
+  min-width: 0;
+  width: min(210px, 60%);
+}
+.starter select {
+  width: 120px;
+}
+.starter .players-grid input {
+  width: 60%;
+}
+.template.blank {
+  grid-column: 1/-1;
+}
+.template.blank .pick {
+  padding-block: 6px;
+}
+.template.blank .template-art {
+  height: 61px;
+  scale: 0.75;
+}
+.squad {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.squad h3 {
+  display: flex;
+  gap: 6px;
+  font-weight: 650;
+  font-size: 17px;
+}
+.squad summary {
+  font-size: 12px;
+  color: var(--violet);
+}
+.squad details p {
+  margin: 7px 0;
+}
+.scores,
+.roster,
+.unit-stats {
+  display: flex;
+  gap: 5px;
+}
+.scores > div,
+.roster button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  padding: 9px;
+  background: #242633;
+  border-radius: 8px;
+  border-top: 3px solid;
+}
+.scores b {
+  font-size: 16px;
+}
+.roster button {
+  border: 1px solid #383946;
+  padding: 5px 1px;
+  font-size: 10.5px;
+  place-items: center;
+  align-content: start;
+}
+.roster img {
+  height: 53px;
+  object-fit: contain;
+}
+.roster button[aria-pressed='true'] {
+  background: #342953;
+  border-color: #b28dff;
+}
+.roster small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.roster svg {
+  height: 12px;
+  width: 12px;
+  color: #ff8d97;
+}
+.unit-stats {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.unit-stats small {
+  font-size: 10.5px;
+  color: #d4d4e8;
+}
+@keyframes status-entry {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .starter,
+  .quick {
+    animation: status-entry 0.18s ease-out;
+  }
+}
+@media (max-width: 1280px) {
+  .library .categories {
+    display: none;
+  }
+  .library select {
+    display: block;
+  }
+  .top .saved,
+  .top .save span {
+    display: none;
+  }
+  .top .project span {
+    max-width: 149px;
+  }
+  .top .btn-text {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 1120px) {
+  .brand strong,
+  .top .sep {
+    display: none;
+  }
+  .top .project span {
+    max-width: 124px;
+  }
+  .top {
+    gap: 3px;
+    padding: 0 8px;
+  }
+  .top .btn-icon {
+    width: 29px;
+  }
+  .top .btn-text {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 940px) {
+  .top .save,
+  .top .rule-button svg,
+  .top .demos svg,
+  .create-game svg {
+    display: none;
+  }
+  .top .btn-text {
+    gap: 4px;
+  }
+  .top .project span {
+    max-width: 96px;
+  }
+  .simple .toolbar .btn-text {
+    padding-inline: 6px;
+  }
+  .playing .banner {
+    top: auto;
+    bottom: 37px;
+    max-width: 88%;
+    width: max-content;
+  }
+}
+@media (max-width: 720px) {
+  .starter .template-list,
+  .players-grid {
+    grid-template-columns: 1fr;
+  }
+  .library .search {
+    width: 118px;
+  }
+  .simple .right {
+    bottom: 0;
+  }
+  .simple .toolbar .btn-text {
+    font-size: 11px;
+  }
+}
+.simple .toolbar .btn-text {
+  width: auto;
+  white-space: nowrap;
+  flex: none;
+}
+.library .search input[type='search'] {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  min-width: 0;
+}
+.template.blank .template-art {
+  height: 72px;
+  scale: 0.78;
+}
+.template.blank .template-art img:nth-child(2) {
+  bottom: 9px;
+}
+.quick .identity small svg {
+  margin-left: 4px;
+}
+.simple .toolbar {
+  width: max-content;
+}
+@media (max-width: 780px) {
+  .simple .toolbar .btn-text svg {
+    display: none;
+  }
+  .simple .toolbar {
+    gap: 1px;
+  }
+}

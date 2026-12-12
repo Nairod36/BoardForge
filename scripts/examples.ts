@@ -173,3 +173,81 @@ for (const n of [2, 3, 4]) race(n)
   )
   save('arcane', d)
 }
+{
+  const d = blank(),
+    b = d.board
+  d.metadata = {
+    name: 'Les Veilleurs d’Éther',
+    description:
+      'Deux actions par tour. Déplacez vos unités ou lancez une impulsion. Chaque relais occupé sans rival à une case rapporte 1 point en fin de tour. Atteignez 5 points ou éliminez les trois unités adverses.',
+  }
+  d.settings.actions = 2
+  d.players[0] = { name: 'Aurore', color: '#559afa', health: 10, gold: 0 }
+  d.players[1] = { name: 'Braise', color: '#ff6b4e', health: 10, gold: 0 }
+  b.grid = 'square'
+  b.cols = 9
+  b.rows = 7
+  b.cellSize = 1.21
+  b.color = '#596682'
+  for (let j = 0; j < 7; j++)
+    for (let i = 0; i < 9; i++) {
+      const plaza = i === 4 && j % 2
+      const color = plaza
+        ? '#cf9860'
+        : i === 0
+          ? '#506ca1'
+          : i === 8
+            ? '#a15555'
+            : ['#67728b', '#5d6985', '#626e88', '#718096'][(i + 2 * j + i * j) % 4]
+      b.terrain[i + ',' + j] = { color, height: plaza ? 0.105 : 0.068 }
+    }
+  for (const owner of [0, 1]) {
+    const roster: Kind[] = owner ? ['lynx', 'ember', 'sun'] : ['swift', 'warden', 'seer']
+    roster.forEach((kind, i) => {
+      const unit = piece(d, kind, owner ? 7 : 1, 1 + 2 * i, owner)
+      const [health, steps, range, power, threshold] = [
+        [3, 3, 2, 1, 3],
+        [5, 2, 1, 2, 2],
+        [3, 2, 3, 2, 4],
+      ][i]
+      unit.components.Unit = { health, steps, range, power, threshold }
+      unit.components.Draggable = true
+      unit.components.Transform.rotation[1] = owner ? -48 : 48
+      unit.components.Transform.scale = [1.05, 1.05, 1.05]
+    })
+  }
+  for (const j of [1, 3, 5]) {
+    const marker = piece(d, 'rune', 4, j)
+    marker.components.Objective = { radius: 1 }
+    marker.name = 'Relais ' + (j === 1 ? 'nord' : j === 3 ? 'central' : 'sud')
+  }
+  for (const x of [0, 8]) {
+    for (const z of [0, 6]) piece(d, 'pillar', x, z).components.Obstacle = true
+    const gate = piece(d, 'gate', x, 3)
+    gate.components.Obstacle = true
+    gate.components.Mesh.color = d.players[x ? 1 : 0].color
+  }
+  for (const x of [2, 6]) {
+    for (const z of [2, 4]) {
+      const r = piece(d, x + z === 6 ? 'geode' : 'ruin', x, z)
+      r.components.Obstacle = true
+      r.components.Transform.rotation[1] = x === 2 ? 30 : -30
+      r.components.Transform.scale = [0.85, 0.85, 0.85]
+    }
+  }
+  for (const z of [0, 6])
+    for (const x of [3, 5]) {
+      const r = piece(d, 'campfire', x, z)
+      r.components.Transform.scale = [0.64, 0.64, 0.64]
+      r.components.Obstacle = true
+    }
+  chain(
+    d,
+    'end',
+    { effect: 'score', source: 'control' },
+    { kind: 'condition', source: 'points', value: 5 },
+    { effect: 'win' },
+  )
+  chain(d, 'pulse', { kind: 'condition', source: 'rivals', op: '=', value: 0 }, { effect: 'win' })
+  save('ether', d)
+}

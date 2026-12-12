@@ -11,6 +11,9 @@ import { Button, Icon, NumberBox } from './controls'
 
 const titles = { event: translate('Événement'), condition: 'Condition', effect: 'Action' }
 const labels: Record<string, string> = {
+  pulse: translate('Impulsion lancée'),
+  control: translate('Relais contrôlés'),
+  rivals: translate('Unités adverses'),
   phase: 'Phase',
   discard: translate('Carte défaussée'),
   deal: translate('Distribution'),
@@ -48,6 +51,8 @@ const labels: Record<string, string> = {
   variable: 'Variable',
 }
 const sources = [
+  'control',
+  'rivals',
   'phase',
   'handSize',
   'turn',

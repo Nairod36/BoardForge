@@ -1,3 +1,5 @@
+import { Pulse, UnitMark } from './Effects'
+import type { GameEvent } from '@tableverse/game-schema'
 import { Canvas, useThree } from '@react-three/fiber'
 import { Grid, Line } from '@react-three/drei'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -14,6 +16,11 @@ import { model } from './models'
 export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'paint' | 'path'
 type Transform = Entity['components']['Transform']
 export type SceneProps = {
+  animate?: boolean
+  event?: GameEvent
+  destinations?: Vec[]
+  targets?: string[]
+  onDestination?: (p: Vec) => void
   roll?: { id: string; revision: number }
   board: Board
   entities: Entity[]
@@ -169,7 +176,17 @@ function Piece({
   preview,
   roll,
   interpolate,
+  playing,
+  animate,
+  target,
+  hit,
+  path,
 }: {
+  playing: boolean
+  animate: boolean
+  target: boolean
+  hit?: number
+  path: Vec[]
   e: Entity
   selected: boolean
   tool: Tool
@@ -214,31 +231,97 @@ function Piece({
   const t = preview ?? e.components.Transform
   const root = useRef<T.Group>(null)
   const [x, y, z] = t.position
+  const previousFace = useRef(c?.faceUp)
+  const previousCards = useRef(e.components.Deck?.cards.length)
+  const pulseGroup = useRef<T.Group>(null)
+  useLayoutEffect(() => {
+    const group = pulseGroup.current!
+    const flip = !!c && c.faceUp !== previousFace.current
+    const draw =
+      !!e.components.Deck && (previousCards.current ?? 0) > e.components.Deck.cards.length
+    previousFace.current = c?.faceUp
+    previousCards.current = e.components.Deck?.cards.length
+    if (!animate || !(flip || draw || hit)) return
+    let frame = 0
+    const start = performance.now()
+    const step = (now: number) => {
+      const u = Math.max(0, Math.min(1, (now - start - (hit ? 340 : 0)) / 440))
+      const arc = 4 * u * (1 - u)
+      if (flip) {
+        group.rotation.z = (1 - u) * Math.PI * 2
+        group.position.y = 0.51 * arc
+      } else if (draw) {
+        group.position.y = 0.16 * arc
+        group.rotation.y = 0.38 * Math.sin(2 * u * Math.PI)
+      } else {
+        group.rotation.z = Math.sin(5 * u * Math.PI) * 0.185 * (1 - u)
+        group.position.y = 0.128 * arc
+      }
+      invalidate()
+      if (u < 1) frame = requestAnimationFrame(step)
+    }
+    step(start)
+    return () => {
+      cancelAnimationFrame(frame)
+      group.position.set(0, 0, 0)
+      group.rotation.set(0, 0, 0)
+    }
+  }, [c?.faceUp, e.components.Deck?.cards.length, animate, hit, invalidate])
   const last = useRef<Vec>([x, y, z])
   useLayoutEffect(() => {
     const group = root.current!
     let frame = 0
     const from = last.current
     const start = performance.now()
-    function animate(now: number) {
-      const progress = 1 - (1 - Math.min(1, (now - start) / 145)) ** 3
-      group.position.set(
-        from[0] + (x - from[0]) * progress,
-        from[1] + (y - from[1]) * progress,
-        from[2] + (z - from[2]) * progress,
+    const waypoints: Vec[] = [from]
+    if (animate && e.components.CustomProperties?.runner && path.length) {
+      const idx = ([a, , b]: Vec) => path.findIndex(([i, , j]) => Math.hypot(a - i, b - j) < 0.38)
+      const before = idx(from),
+        after = idx([x, y, z])
+      if (before >= 0 && after >= 0) {
+        const dir = Math.sign(after - before)
+        for (let j = before + dir; j !== after; j += dir) {
+          const [wx, wy, wz] = path[j]
+          waypoints.push([wx + x - path[after][0], wy, wz + z - path[after][2]])
+        }
+      }
+    }
+    waypoints.push([x, y, z])
+    const count = waypoints.length - 1
+    function motion(now: number) {
+      // RAF timestamps refer to the start of the frame, which can predate this layout effect.
+      const progress = Math.min(
+        1,
+        Math.max(0, now - start) / (animate ? Math.min(1650, 260 * count + 95) : 145),
       )
+      const segment = Math.min(count - 1, Math.floor(progress * count))
+      const u = progress * count - segment,
+        a = waypoints[segment],
+        b = waypoints[segment + 1]
+      const t = animate ? u * u * (3 - 2 * u) : 1 - (1 - u) ** 3
+      group.position.set(
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+      )
+      if (animate && !roll) moving.current!.position.y = 0.27 * 4 * u * (1 - u)
       last.current = group.position.toArray()
       invalidate()
-      if (progress < 1) frame = requestAnimationFrame(animate)
+      if (progress < 1) frame = requestAnimationFrame(motion)
     }
-    if (interpolate && !preview && from.some((v, i) => v !== t.position[i])) animate(start)
+    if ((animate || interpolate) && !preview && from.some((v, i) => v !== t.position[i]))
+      motion(start)
     else {
       group.position.set(x, y, z)
       last.current = [x, y, z]
       invalidate()
     }
-    return () => cancelAnimationFrame(frame)
-  }, [interpolate, x, y, z, !!preview, invalidate])
+    const piece = moving.current!
+    return () => {
+      cancelAnimationFrame(frame)
+      if (!roll) piece.position.y = 0
+    }
+  }, [animate, interpolate, x, y, z, !!preview, invalidate])
   const texture = useMemo(() => (m.texture ? pixelTexture(m.texture) : undefined), [m.texture])
   useEffect(() => () => texture?.dispose(), [texture])
   const geo = useMemo(() => {
@@ -255,26 +338,38 @@ function Piece({
         <planeGeometry args={[1.63 * size, 1.63 * size]} />
         <meshBasicMaterial map={shadow} transparent depthWrite={false} opacity={0.8} />
       </mesh>
+      {playing && e.components.Unit && (
+        <UnitMark
+          unit={e.components.Unit}
+          target={target}
+          color={m.color}
+          height={
+            (geo.boundingBox ?? (geo.computeBoundingBox(), geo.boundingBox!)).max.y * t.scale[1]
+          }
+        />
+      )}
       <group ref={moving}>
-        <mesh
-          rotation={t.rotation.map(T.MathUtils.degToRad) as Vec}
-          scale={t.scale}
-          userData={{ id: e.id }}
-          castShadow
-          receiveShadow
-          geometry={geo}
-        >
-          <meshStandardMaterial
-            vertexColors
-            map={texture ?? null}
-            side={m.triangles ? T.DoubleSide : T.FrontSide}
-            alphaTest={texture ? 0.1 : 0}
-            roughness={m.material === 'matte' ? 0.97 : 0.46}
-            metalness={m.material === 'metal' ? 0.6 : 0.06}
-            transparent={m.opacity < 1}
-            opacity={m.opacity}
-          />
-        </mesh>
+        <group ref={pulseGroup}>
+          <mesh
+            rotation={t.rotation.map(T.MathUtils.degToRad) as Vec}
+            scale={t.scale}
+            userData={{ id: e.id }}
+            castShadow
+            receiveShadow
+            geometry={geo}
+          >
+            <meshStandardMaterial
+              vertexColors
+              map={texture ?? null}
+              side={m.triangles ? T.DoubleSide : T.FrontSide}
+              alphaTest={texture ? 0.1 : 0}
+              roughness={m.material === 'matte' ? 0.97 : 0.46}
+              metalness={m.material === 'metal' ? 0.6 : 0.06}
+              transparent={m.opacity < 1}
+              opacity={m.opacity}
+            />
+          </mesh>
+        </group>
       </group>
       {selected && (
         <>
@@ -435,6 +530,20 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         hit = ray
           .intersectObjects(scene.children, true)
           .find((h) => h.object.userData.axis || h.object.userData.id)
+      if (ev.button === 0 && p.playing && p.canMove && p.destinations?.length) {
+        if (hit && p.targets?.includes(hit.object.userData.id)) {
+          p.onPick(hit.object.userData.id, false)
+          return
+        }
+        const q = plane(),
+          dest = p.destinations.find(
+            ([x, , z]) => Math.hypot(x - q.x, z - q.z) < p.board.cellSize * 0.45,
+          )
+        if (dest) {
+          p.onDestination?.(dest)
+          return
+        }
+      }
       const axis = hit?.object.userData.axis
       const id = axis ? p.selection[0] : (hit?.object.userData.id ?? '')
       const e = p.entities.find((e) => e.id === id),
@@ -466,7 +575,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         e.locked ||
         ev.shiftKey ||
         !p.canMove ||
-        (p.playing && !p.master && !e.components.Draggable) ||
+        (p.playing && !p.master && (!e.components.Draggable || !!e.components.Unit)) ||
         (p.locks?.[id] !== undefined && p.locks[id] !== p.viewer)
       )
         gesture = undefined
@@ -623,6 +732,21 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         </mesh>
       )}
       <Table b={props.board} grid={props.grid} />
+      {props.animate && props.event?.pulse && (
+        <Pulse hit={props.event.pulse} key={props.event.revision} />
+      )}
+      {props.destinations?.map(([x, y, z]) => (
+        <group key={x + ',' + z} position={[x, y + 0.13, z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh>
+            <circleGeometry args={[props.board.cellSize * 0.31, 28]} />
+            <meshBasicMaterial color="#64f4d2" transparent opacity={0.29} depthWrite={false} />
+          </mesh>
+          <mesh>
+            <ringGeometry args={[props.board.cellSize * 0.256, props.board.cellSize * 0.308, 28]} />
+            <meshBasicMaterial color="#8bfce6" />
+          </mesh>
+        </group>
+      ))}
       {props.path.length > 1 && (
         <Line
           points={props.path.map(([x, y, z]) => new T.Vector3(x, y + 0.045, z))}
@@ -664,12 +788,21 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           )
         })}
       {props.entities
-        .filter((e) => !e.hidden)
+        .filter((e) => !e.hidden && !(props.playing && e.components.Unit?.health === 0))
         .map((e) => (
           <Piece
             key={e.id}
             e={e}
-            interpolate={props.online}
+            interpolate={props.online && props.animate}
+            path={props.path}
+            target={props.targets?.includes(e.id) ?? false}
+            playing={props.playing}
+            animate={!!props.animate}
+            hit={
+              props.event?.pulse?.target === e.id && props.event.pulse.damage
+                ? props.event.revision
+                : undefined
+            }
             roll={props.roll?.id === e.id ? props.roll.revision : undefined}
             selected={props.selection.includes(e.id)}
             tool={props.tool}

@@ -1,3 +1,5 @@
+import { atelierKinds } from './atelier'
+export { atelierKinds } from './atelier'
 import { z } from 'zod'
 
 const id = z
@@ -29,6 +31,7 @@ export const kinds = [
   'house',
   'rock',
   'flag',
+  ...atelierKinds,
 ] as const
 export type Kind = (typeof kinds)[number]
 const size = z.number().min(0.1).max(8)
@@ -90,6 +93,21 @@ export const Entity = z
           })
           .strict()
           .optional(),
+        Unit: z
+          .object({
+            health: z.int().min(0).max(30),
+            steps: z.int().min(1).max(8),
+            range: z.int().min(1).max(8),
+            power: z.int().min(1).max(10),
+            threshold: z.int().min(1).max(6),
+          })
+          .strict()
+          .optional(),
+        Obstacle: z.boolean().optional(),
+        Objective: z
+          .object({ radius: z.int().min(0).max(3) })
+          .strict()
+          .optional(),
         Draggable: z.boolean(),
         CustomProperties: z
           .record(id, z.union([number, z.boolean(), z.string().max(256)]))
@@ -134,6 +152,7 @@ export const triggers = [
   'deal',
   'phase',
   'reveal',
+  'pulse',
 ] as const
 export const effects = [
   'add',
@@ -165,6 +184,8 @@ export const RuleNode = z.object({
     'enemyHealth',
     'progress',
     'territories',
+    'control',
+    'rivals',
     'variable',
     'phase',
     'handSize',
@@ -219,6 +240,7 @@ export const GameDefinition = z
     rules: Graph,
     settings: z.object({
       turns: z.boolean(),
+      actions: z.int().min(1).max(10).optional(),
       gameMaster: z.boolean().optional(),
       phases: z.array(name).min(1).max(20).optional(),
       seed: z.int().min(1).max(2147483647),
@@ -239,6 +261,7 @@ export const GameDefinition = z
 export type GameDefinition = z.infer<typeof GameDefinition>
 export const GameAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('move'), id, position: vec }).strict(),
+  z.object({ type: z.literal('pulse'), id, target: id }).strict(),
   z.object({ type: z.literal('claim'), id }).strict(),
   z.object({ type: z.literal('end') }).strict(),
   z.object({ type: z.literal('phase') }).strict(),
@@ -254,6 +277,7 @@ export type GameAction = z.infer<typeof GameAction>
 export type GameEvent = {
   audience?: number[]
   dieId?: string
+  pulse?: { from: Vec; to: Vec; damage: number; target: string }
   type: GameAction['type']
   revision: number
   player: number
@@ -276,6 +300,7 @@ export type GameState = {
   revision: number
   seed: number
   winner: number | null
+  actions?: { remaining: number; limit: number }
   used: string[]
   events: GameEvent[]
 }
