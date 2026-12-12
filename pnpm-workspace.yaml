@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  esbuild: true
+  '@prisma/engines': true
+  prisma: true
+  '@prisma/client': true
+  sharp: false
+  msgpackr-extract: false

@@ -1,0 +1,83 @@
+import { z } from "zod"
+
+const id=z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/).refine(s=>!(s in Object.prototype))
+const name=z.string().trim().min(1).max(70)
+const color=z.string().regex(/^#[0-9a-f]{6}$/i)
+const number=z.number().finite().min(-10000).max(10000)
+const vec=z.tuple([number,number,number])
+export type Vec = z.infer<typeof vec>
+export const kinds=['wizard','knight','pawn','castle','tree','mountain','crystal','chest','bridge','die','deck','card','token','cube','sphere','cylinder','house','rock','flag'] as const
+export type Kind=typeof kinds[number]
+const size=z.number().min(0.1).max(8)
+export const Card=z.object({name,power:z.int().min(0).max(100),cost:z.int().min(0).max(100),effect:z.enum(['damage','heal','gain'])}).strict()
+export type Card=z.infer<typeof Card>
+export const Entity=z.object({
+ id,name,group:name,hidden:z.boolean(),locked:z.boolean(),
+ components:z.object({
+ Transform:z.object({position:vec,rotation:vec,scale:z.tuple([size,size,size])}),
+ Mesh:z.object({kind:z.enum(kinds),color,material:z.enum(['matte','satin','metal']),opacity:z.number().min(.1).max(1)}),
+ Dice:z.object({sides:z.int().min(2).max(100),value:z.int().min(1).max(100)}).optional(),
+ Deck:z.object({cards:z.array(Card).max(100)}).optional(),
+ Card:z.object({data:Card,faceUp:z.boolean()}).optional(),
+ Ownership:z.int().min(0).max(15).optional(),
+ Draggable:z.boolean(),CustomProperties:z.record(id,z.union([number,z.boolean(),z.string().max(256)])).optional()
+ }).strict()
+}).strict().superRefine(({components:c},ctx)=>{
+ if(!!c.Deck!==(c.Mesh.kind==='deck')||!!c.Card!==(c.Mesh.kind==='card')||!!c.Dice!==(c.Mesh.kind==='die')||(c.Dice&&c.Dice.value>c.Dice.sides))ctx.addIssue({code:'custom',message:'Composants incompatibles avec l’objet'})
+})
+export type Entity=z.infer<typeof Entity>
+const Cell=z.object({color,height:z.number().min(0).max(3)}).strict()
+export const Board=z.object({cols:z.int().min(2).max(24),rows:z.int().min(2).max(24),grid:z.enum(['square','hex','none']),color,thickness:z.number().min(.1).max(2),cellSize:z.number().min(.5).max(3),terrain:z.record(z.string().regex(/^\d{1,2},\d{1,2}$/),Cell)})
+export type Board=z.infer<typeof Board>
+export const triggers=['roll','move','draw','play','end','claim','flip','shuffle'] as const
+export const effects=['add','score','gain','heal','damage','advance','win','message'] as const
+export const RuleNode=z.object({id,x:number,y:number,kind:z.enum(['event','condition','effect']),trigger:z.enum(triggers),effect:z.enum(effects),source:z.enum(['constant','die','points','gold','health','enemyHealth','progress','territories','variable']),value:number,key:id,op:z.enum(['>=','<=','=','>','<']),text:z.string().max(120)})
+export type RuleNode=z.infer<typeof RuleNode>
+export const Graph=z.object({nodes:z.array(RuleNode).max(100),edges:z.array(z.object({source:id,target:id})).max(150)}).superRefine(({nodes,edges},ctx)=>{
+ const map=new Map(nodes.map(n=>[n.id,n]))
+ const visited=new Set<string>(),stack=new Set<string>()
+ function invalid(key:string,depth=0):boolean{
+   if(stack.has(key)||depth>32||!map.has(key))return true
+   if(visited.has(key))return false
+   stack.add(key)
+   for(const e of edges)if(e.source===key&&(map.get(e.target)?.kind==='event'||invalid(e.target,depth+1)))return true
+   stack.delete(key);visited.add(key);return false
+ }
+ if(nodes.length!==map.size||edges.some(e=>!map.has(e.source)||!map.has(e.target))||nodes.some(n=>invalid(n.id)))ctx.addIssue({code:'custom',message:'Graphe invalide, cyclique ou trop profond'})
+})
+export type Graph=z.infer<typeof Graph>
+const player=z.object({name,color,health:number,gold:number})
+export const GameDefinition=z.object({
+ schemaVersion:z.literal(1),metadata:z.object({name,description:z.string().max(1000)}),
+ board:Board,entities:z.array(Entity).max(250),players:z.array(player).min(2).max(16),
+ variables:z.record(id,number),rules:Graph,
+ settings:z.object({turns:z.boolean(),seed:z.int().min(1).max(2147483647),path:z.array(vec).max(576),bonuses:z.record(z.string().regex(/^\d{1,3}$/),number),claimCost:z.int().min(0).max(100),startingHand:z.int().min(0).max(10)}),
+}).strict().superRefine((d,ctx)=>{
+ if(new Set(d.entities.map(e=>e.id)).size!==d.entities.length||d.entities.some(e=>(e.components.Ownership??0)>=d.players.length))ctx.addIssue({code:'custom',message:'Identifiant en double ou propriétaire absent'})
+})
+export type GameDefinition=z.infer<typeof GameDefinition>
+export const GameAction=z.discriminatedUnion('type',[
+ z.object({type:z.literal('move'),id,position:vec}).strict(),
+ z.object({type:z.literal('claim'),id}).strict(),
+ z.object({type:z.literal('end')}).strict(),
+ z.object({type:z.literal('play'),index:z.int().min(0).max(99)}).strict(),
+ ...(['roll','draw','flip','shuffle'] as const).map(type=>z.object({type:z.literal(type),id}).strict())
+])
+export type GameAction=z.infer<typeof GameAction>
+export type GameEvent={type:GameAction['type'],revision:number,player:number,message:string,trace:string[]}
+export type GameState={entities:Entity[],players:(GameDefinition['players'][number]&{hand:Card[],points:number,progress:number})[],variables:Record<string,number>,turn:number,active:number,revision:number,seed:number,winner:number|null,used:string[],events:GameEvent[]}
+export type GameSnapshot={versionId:string,state:GameState}
+export type GameVersion=Readonly<{id:string,createdAt:string,definition:GameDefinition}>
+export const maxBytes=2_000_000
+export function parseProject(input:unknown):GameDefinition{
+ if(input&&typeof input==='object'&&'schemaVersion' in input&&input.schemaVersion===0&&'entities' in input&&Array.isArray(input.entities)){
+  input={...input,schemaVersion:1,entities:input.entities.map(e=>({hidden:false,locked:false,...e}))}
+ }
+ const result=GameDefinition.safeParse(input)
+ if(!result.success){const err=result.error.issues[0]; throw Error('Projet invalide · '+err.path.join('.')+' · '+err.message)}
+ return result.data
+}
+export function fromJSON(text:string){
+ if(new TextEncoder().encode(text).length>maxBytes)throw Error('Le fichier dépasse 2 Mo')
+ return parseProject(JSON.parse(text))
+}

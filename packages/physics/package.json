@@ -1,0 +1,10 @@
+{
+  "name": "@tableverse/physics",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.19.3"
+  }
+}

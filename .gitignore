@@ -1,0 +1,9 @@
+node_modules/
+.turbo/
+.pnpm-store/
+dist/
+portable/
+test-results/
+playwright-report/
+.env
+*.log

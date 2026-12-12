@@ -1,0 +1,16 @@
+{
+  "name": "@tableverse/renderer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "three": "0.180.0",
+    "@react-three/fiber": "9.4.2",
+    "@react-three/drei": "10.7.7",
+    "@tableverse/game-schema": "workspace:*",
+    "@tableverse/shared": "workspace:*"
+  }
+}
