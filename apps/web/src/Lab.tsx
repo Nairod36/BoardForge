@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import { useEditor } from '@tableverse/editor'
 import type { Entity, GameState } from '@tableverse/game-schema'
@@ -8,12 +9,12 @@ import { Button, Section, Toggle, NumberBox } from './controls'
 export function Body({ e, change }: { e: Entity; change: (f: (x: Entity) => void) => void }) {
   const p = e.components.PhysicsBody
   return (
-    <Section name="Physique locale" closed>
+    <Section name={translate('Physique locale')} closed>
       <label>
-        Corps physique
+        {translate('Corps physique')}
         <Toggle
           value={!!p}
-          label="Corps physique"
+          label={translate('Corps physique')}
           onChange={(on) =>
             change((x) => {
               if (on)
@@ -33,14 +34,15 @@ export function Body({ e, change }: { e: Entity; change: (f: (x: Entity) => void
       {p && (
         <>
           <p>
-            Pour tester les collisions, choisissez Tester puis Simuler la physique. Les pièces
-            restent verticales.
+            {translate(
+              'Pour tester les collisions, choisissez Tester puis Simuler la physique. Les pièces restent verticales.',
+            )}
           </p>
           <label>
-            Immobile
+            {translate('Immobile')}
             <Toggle
               value={p.fixed}
-              label="Immobile"
+              label={translate('Immobile')}
               onChange={(v) => change((x) => (x.components.PhysicsBody!.fixed = v))}
             />
           </label>
@@ -55,16 +57,16 @@ export function Body({ e, change }: { e: Entity; change: (f: (x: Entity) => void
                 )
               }
             >
-              <option value="box">Boîte</option>
-              <option value="ball">Sphère</option>
+              <option value="box">{translate('Boîte')}</option>
+              <option value="ball">{translate('Sphère')}</option>
             </select>
           </label>
           {(
             [
-              ['bounce', 'Rebond', 0, 1],
-              ['friction', 'Frottement', 0, 2],
-              ['vx', 'Vitesse X', -10, 10],
-              ['vz', 'Vitesse Z', -10, 10],
+              ['bounce', translate('Rebond'), 0, 1],
+              ['friction', translate('Frottement'), 0, 2],
+              ['vx', translate('Vitesse X'), -10, 10],
+              ['vz', translate('Vitesse Z'), -10, 10],
             ] as const
           ).map(([key, label, min, max]) => (
             <label key={key}>
@@ -156,13 +158,13 @@ export function Lab({ game }: { game: GameState }) {
   }, [track, running])
   if (!enabled) return null
   return (
-    <Section name="Laboratoire local">
+    <Section name={translate('Laboratoire local')}>
       {track && track.last === game ? (
         <>
           <label>
-            Image {frame} / {track.frames.length}
+            {translate('Image')} {frame} / {track.frames.length}
             <input
-              aria-label="Image simulée"
+              aria-label={translate('Image simulée')}
               type="range"
               min={0}
               max={track.frames.length}
@@ -180,13 +182,17 @@ export function Lab({ game }: { game: GameState }) {
               run(!running)
             }}
           >
-            {running ? 'Pause' : frame === track.frames.length ? 'Rejouer' : 'Reprendre'}
+            {running
+              ? 'Pause'
+              : frame === track.frames.length
+                ? translate('Rejouer')
+                : translate('Reprendre')}
           </Button>
           <Button
             disabled={running || frame === track.frames.length}
             onClick={() => seek(track, frame + 1)}
           >
-            Avancer d’une image
+            {translate('Avancer d’une image')}
           </Button>
           <Button
             onClick={() => {
@@ -195,12 +201,12 @@ export function Lab({ game }: { game: GameState }) {
               setTrack(undefined)
             }}
           >
-            Annuler la simulation
+            {translate('Annuler la simulation')}
           </Button>
         </>
       ) : (
         <Button variant="outline" disabled={busy} onClick={begin}>
-          {busy ? 'Calcul en cours…' : 'Simuler la physique'}
+          {busy ? translate('Calcul en cours…') : translate('Simuler la physique')}
         </Button>
       )}
     </Section>
@@ -210,7 +216,9 @@ export function Lab({ game }: { game: GameState }) {
 export function Timeline() {
   const { timeline, seek, doc } = useEditor()
   if (!timeline)
-    return <p className="hint">Relancez le test pour enregistrer un nouveau scénario.</p>
+    return (
+      <p className="hint">{translate('Relancez le test pour enregistrer un nouveau scénario.')}</p>
+    )
   const { actions, cursor } = timeline
   const save = () => {
     const commands = [
@@ -225,24 +233,28 @@ export function Timeline() {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000)
   }
   return (
-    <Section name="Scénario de test" closed>
+    <Section name={translate('Scénario de test')} closed>
       <p>
-        Graine {doc.settings.seed} · action {cursor} / {actions.length}
+        {translate('Graine')} {doc.settings.seed} · action {cursor} / {actions.length}
       </p>
       <Button variant="outline" disabled={!cursor} onClick={() => seek(cursor - 1)}>
-        Action précédente
+        {translate('Action précédente')}
       </Button>
       <Button
         variant="outline"
         disabled={cursor >= actions.length}
         onClick={() => seek(cursor + 1)}
       >
-        Action suivante
+        {translate('Action suivante')}
       </Button>
       <Button disabled={!cursor} onClick={save}>
-        Exporter le scénario
+        {translate('Exporter le scénario')}
       </Button>
-      <p>Collez le JSON dans « Commandes du projet » sur le même plateau pour le rejouer.</p>
+      <p>
+        {translate(
+          'Collez le JSON dans « Commandes du projet » sur le même plateau pour le rejouer.',
+        )}
+      </p>
     </Section>
   )
 }

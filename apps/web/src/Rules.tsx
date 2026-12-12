@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useMemo, useState } from 'react'
 import { ReactFlow, Background, Controls, type Node, applyNodeChanges } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -8,41 +9,41 @@ import { triggers, effects, type RuleNode, type Graph } from '@tableverse/game-s
 import { X, Workflow, Plus, Trash2, Undo2, Redo2 } from 'lucide-react'
 import { Button, Icon, NumberBox } from './controls'
 
-const titles = { event: 'Événement', condition: 'Condition', effect: 'Action' }
+const titles = { event: translate('Événement'), condition: 'Condition', effect: 'Action' }
 const labels: Record<string, string> = {
   phase: 'Phase',
-  discard: 'Carte défaussée',
-  deal: 'Distribution',
-  reveal: 'Révélation',
-  set: 'Affecter une variable',
-  multiply: 'Multiplier une variable',
-  nextPhase: 'Phase suivante',
-  drawCard: 'Piocher une carte',
-  handSize: 'Cartes en main',
-  turn: 'Tour',
-  move: 'Objet déplacé',
-  roll: 'Dé lancé',
-  flip: 'Carte retournée',
-  shuffle: 'Paquet mélangé',
-  draw: 'Carte piochée',
-  play: 'Carte jouée',
-  end: 'Fin du tour',
-  claim: 'Conquête',
-  add: 'Ajouter à la variable',
-  score: 'Ajouter des points',
-  gain: 'Gagner des ressources',
-  damage: 'Infliger des dégâts',
-  heal: 'Soigner',
-  advance: 'Avancer sur le parcours',
-  win: 'Déclarer la victoire',
-  message: 'Afficher un message',
-  constant: 'Constante',
-  die: 'Résultat du dé',
-  health: 'Vie',
-  enemyHealth: 'Vie adverse',
-  gold: 'Ressources',
-  progress: 'Progression',
-  territories: 'Territoires',
+  discard: translate('Carte défaussée'),
+  deal: translate('Distribution'),
+  reveal: translate('Révélation'),
+  set: translate('Affecter une variable'),
+  multiply: translate('Multiplier une variable'),
+  nextPhase: translate('Phase suivante'),
+  drawCard: translate('Piocher une carte'),
+  handSize: translate('Cartes en main'),
+  turn: translate('Tour'),
+  move: translate('Objet déplacé'),
+  roll: translate('Dé lancé'),
+  flip: translate('Carte retournée'),
+  shuffle: translate('Paquet mélangé'),
+  draw: translate('Carte piochée'),
+  play: translate('Carte jouée'),
+  end: translate('Fin du tour'),
+  claim: translate('Conquête'),
+  add: translate('Ajouter à la variable'),
+  score: translate('Ajouter des points'),
+  gain: translate('Gagner des ressources'),
+  damage: translate('Infliger des dégâts'),
+  heal: translate('Soigner'),
+  advance: translate('Avancer sur le parcours'),
+  win: translate('Déclarer la victoire'),
+  message: translate('Afficher un message'),
+  constant: translate('Constante'),
+  die: translate('Résultat du dé'),
+  health: translate('Vie'),
+  enemyHealth: translate('Vie adverse'),
+  gold: translate('Ressources'),
+  progress: translate('Progression'),
+  territories: translate('Territoires'),
   points: 'Points',
   variable: 'Variable',
 }
@@ -93,7 +94,7 @@ export function Rules({ close }: { close: () => void }) {
     [g, selected],
   )
   function update(f: (g: Graph) => void) {
-    edit('Règles', (d) => f(d.rules))
+    edit(translate('Règles'), (d) => f(d.rules))
   }
   function change(p: Partial<RuleNode>) {
     update((x) => Object.assign(x.nodes.find((n) => n.id === selected)!, p))
@@ -138,17 +139,17 @@ export function Rules({ close }: { close: () => void }) {
     <div className="rules-page">
       <header>
         <h2>
-          <Workflow /> Règles du jeu
+          <Workflow /> {translate('Règles du jeu')}
         </h2>
-        <Icon title="Annuler" disabled={!past.length} onClick={() => undo()}>
+        <Icon title={translate('Annuler')} disabled={!past.length} onClick={() => undo()}>
           <Undo2 />
         </Icon>
-        <Icon title="Rétablir" disabled={!future.length} onClick={() => undo(true)}>
+        <Icon title={translate('Rétablir')} disabled={!future.length} onClick={() => undo(true)}>
           <Redo2 />
         </Icon>
         <div className="spacer" />
         <Button variant="outline" onClick={close}>
-          <X /> Retour à la scène
+          <X /> {translate('Retour à la scène')}
         </Button>
       </header>
       <div className="diagram">
@@ -181,7 +182,7 @@ export function Rules({ close }: { close: () => void }) {
         </ReactFlow>
       </div>
       <aside className="scroll stack">
-        <h3>Ajouter un nœud</h3>
+        <h3>{translate('Ajouter un nœud')}</h3>
         {(Object.keys(titles) as RuleNode['kind'][]).map((k) => (
           <Button key={k} variant="outline" onClick={() => add(k)}>
             <Plus />
@@ -189,17 +190,18 @@ export function Rules({ close }: { close: () => void }) {
           </Button>
         ))}
         <p>
-          Un nouveau bloc se relie au bloc sélectionné. Reliez les poignées à la souris ou cliquez
-          sur une liaison pour la supprimer.
+          {translate(
+            'Un nouveau bloc se relie au bloc sélectionné. Reliez les poignées à la souris ou cliquez sur une liaison pour la supprimer.',
+          )}
         </p>
         {current && (
           <div className="stack" key={current.id}>
             <hr />
             <h3>{titles[current.kind]}</h3>
-            {current.kind === 'event' && choice('trigger', 'Déclencheur', triggers)}
+            {current.kind === 'event' && choice('trigger', translate('Déclencheur'), triggers)}
             {current.kind === 'condition' &&
-              choice('op', 'Comparaison', ['>=', '>', '=', '<', '<='])}
-            {current.kind === 'effect' && choice('effect', 'Effet', effects)}
+              choice('op', translate('Comparaison'), ['>=', '>', '=', '<', '<='])}
+            {current.kind === 'effect' && choice('effect', translate('Effet'), effects)}
             {current.kind !== 'event' &&
               !(current.kind === 'effect' && ['win', 'message'].includes(current.effect)) && (
                 <>
@@ -210,9 +212,9 @@ export function Rules({ close }: { close: () => void }) {
                   )}
                   {(current.kind === 'condition' || current.source === 'constant') && (
                     <label>
-                      Valeur
+                      {translate('Valeur')}
                       <NumberBox
-                        label="Valeur"
+                        label={translate('Valeur')}
                         value={current.value}
                         step={1}
                         onChange={(value) => change({ value })}
@@ -249,13 +251,14 @@ export function Rules({ close }: { close: () => void }) {
                 select('')
               }}
             >
-              <Trash2 /> Supprimer le nœud
+              <Trash2 /> {translate('Supprimer le nœud')}
             </Button>
           </div>
         )}
         <p>
-          Le journal de test indique les conditions évaluées et les valeurs appliquées. Les cycles
-          sont interdits.
+          {translate(
+            'Le journal de test indique les conditions évaluées et les valeurs appliquées. Les cycles sont interdits.',
+          )}
         </p>
       </aside>
     </div>

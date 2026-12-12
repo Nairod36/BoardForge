@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { NumberBox } from './controls'
 import { Lab, Timeline } from './Lab'
 import { project } from '@tableverse/engine'
@@ -81,9 +82,9 @@ export function Tree({
         </button>
         {e.locked && <Lock />}
         <button
-          title={e.hidden ? 'Afficher' : 'Masquer'}
+          title={e.hidden ? translate('Afficher') : translate('Masquer')}
           onClick={() =>
-            edit('Visibilité', (d) => {
+            edit(translate('Visibilité'), (d) => {
               d.entities.find((x) => x.id === e.id)!.hidden = !e.hidden
             })
           }
@@ -97,17 +98,17 @@ export function Tree({
     <>
       <h2>
         <Layers3 />
-        Scène <small>{doc.entities.length}</small>
-        <Icon title="Nouveau plateau" onClick={create}>
+        {translate('Scène')} <small>{doc.entities.length}</small>
+        <Icon title={translate('Nouveau plateau')} onClick={create}>
           <Plus />
         </Icon>
       </h2>
       <div className="search">
         <Search />
         <input
-          aria-label="Rechercher un objet"
+          aria-label={translate('Rechercher un objet')}
           value={query}
-          placeholder="Rechercher un objet…"
+          placeholder={translate('Rechercher un objet…')}
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
@@ -117,7 +118,7 @@ export function Tree({
           onClick={() => select('')}
         >
           <Hexagon />
-          Plateau
+          {translate('Plateau')}
           <small>
             {doc.board.cols} × {doc.board.rows}
           </small>
@@ -132,7 +133,7 @@ export function Tree({
               <button className="group" onClick={() => setFold({ ...fold, [g]: open })}>
                 {open ? <ChevronDown /> : <ChevronRight />}
                 {open ? <FolderOpen /> : <Folder />}
-                {g}
+                {translate(g)}
                 <small>{list.length}</small>
               </button>
               {open && list.map(row)}
@@ -161,19 +162,19 @@ export function Assets({ collapsed, collapse }: { collapsed: boolean; collapse: 
             }}
           >
             <I />
-            {['Bibliothèque', 'Historique', 'Console'][i]}
+            {[translate('Bibliothèque'), translate('Historique'), 'Console'][i]}
           </button>
         ))}
         {!collapsed && !tab && (
           <>
             <select
-              aria-label="Catégorie"
+              aria-label={translate('Catégorie')}
               value={category}
               onChange={(e) => setCategory(e.target.value)}
             >
               {['Tout', 'Figurines', 'Décors', 'Accessoires', 'Formes'].map((c) => (
                 <option key={c} value={c}>
-                  {c === 'Tout' ? 'Toutes les catégories' : c}
+                  {c === 'Tout' ? translate('Toutes les catégories') : translate(c)}
                 </option>
               ))}
             </select>
@@ -181,13 +182,13 @@ export function Assets({ collapsed, collapse }: { collapsed: boolean; collapse: 
               <Search />
               <input
                 value={search}
-                placeholder="Rechercher…"
+                placeholder={translate('Rechercher…')}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
           </>
         )}
-        <Icon title={collapsed ? 'Développer' : 'Réduire'} onClick={collapse}>
+        <Icon title={collapsed ? translate('Développer') : translate('Réduire')} onClick={collapse}>
           {collapsed ? <ChevronUp /> : <ChevronDown />}
         </Icon>
       </header>
@@ -203,14 +204,15 @@ export function Assets({ collapsed, collapse }: { collapsed: boolean; collapse: 
               .filter(
                 (k) =>
                   (category === 'Tout' || category === assets[k][2]) &&
-                  assets[k][0].toLowerCase().includes(search.toLowerCase()),
+                  translate(assets[k][0]).toLowerCase().includes(search.toLowerCase()),
               )
               .map((k) => {
-                const [name, color] = assets[k]
+                const [label, color] = assets[k]
+                const name = translate(label)
                 return (
                   <button
                     className="asset"
-                    title={'Ajouter · ' + name}
+                    title={translate('Ajouter ·') + ' ' + name}
                     key={k}
                     draggable
                     onDragStart={(e) => e.dataTransfer.setData('application/tableverse', k)}
@@ -232,14 +234,17 @@ export function Assets({ collapsed, collapse }: { collapsed: boolean; collapse: 
                   </div>
                 ))
               ) : (
-                'Aucune modification'
+                translate('Aucune modification')
               )
             ) : (
               <>
-                <div>Schéma v{doc.schemaVersion} · Projet valide</div>
                 <div>
-                  {doc.entities.length} objets · {doc.rules.nodes.length} nœuds ·{' '}
-                  {doc.players.length} joueurs
+                  {translate('Schéma v')}
+                  {doc.schemaVersion} {translate('· Projet valide')}
+                </div>
+                <div>
+                  {doc.entities.length} {translate('objets ·')} {doc.rules.nodes.length}{' '}
+                  {translate('nœuds ·')} {doc.players.length} {translate('joueurs')}
                 </div>
                 {Object.entries(doc.variables).map(([k, v]) => (
                   <div key={k}>
@@ -273,7 +278,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
   return (
     <>
       <h2>
-        <ScrollText /> Partie · Tour {s.turn}
+        <ScrollText /> {translate('Partie · Tour')} {s.turn}
       </h2>
       <div className="scroll">
         <Invitation />
@@ -281,16 +286,16 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
         <Section
           name={
             s.winner === null
-              ? s.players[s.active].name + ' joue'
-              : s.players[s.winner].name + ' a gagné !'
+              ? s.players[s.active].name + ' ' + translate('joue')
+              : s.players[s.winner].name + ' ' + translate('a gagné !')
           }
         >
           {s.players.map((p, i) => (
             <div className="player" key={i} style={{ color: p.color }}>
               {p.name}
-              {i === viewer ? ' (vous)' : ''}
-              {s.gameMaster && i === 0 ? ' · MJ' : ''}
-              {remote && !remote.online.includes(i) ? ' · absent' : ''}
+              {i === viewer ? ' ' + translate('(vous)') : ''}
+              {s.gameMaster && i === 0 ? ' ' + translate('· MJ') : ''}
+              {remote && !remote.online.includes(i) ? ' ' + translate('· absent') : ''}
               <small>
                 <Heart />
                 {p.health} <Coins />
@@ -299,8 +304,12 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                   ? s.entities.filter(
                       (e) =>
                         e.components.CustomProperties?.claimable && e.components.Ownership === i,
-                    ).length + ' régions'
-                  : (hasPath ? p.progress + ' cases · ' : '') + p.points + ' pts'}
+                    ).length +
+                    ' ' +
+                    translate('régions')
+                  : (hasPath ? p.progress + ' ' + translate('cases ·') + ' ' : '') +
+                    p.points +
+                    ' pts'}
               </small>
             </div>
           ))}
@@ -312,16 +321,16 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                 disabled={!can || s.phase === s.phases.length - 1}
                 onClick={() => send({ type: 'phase' })}
               >
-                Phase suivante
+                {translate('Phase suivante')}
               </Button>
             </label>
           )}
           <Button variant="default" disabled={!can} onClick={() => send({ type: 'end' })}>
-            Terminer le tour <ArrowRight />
+            {translate('Terminer le tour')} <ArrowRight />
           </Button>
           {!online && (
             <Button onClick={() => play(true)}>
-              <RotateCcw /> Recommencer
+              <RotateCcw /> {translate('Recommencer')}
             </Button>
           )}
         </Section>
@@ -329,13 +338,15 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
         <Section name={item?.name ?? 'Actions'}>
           {s.gameMaster && me === 0 && item && c?.Visibility && c.Visibility !== 'public' && (
             <Button variant="outline" onClick={() => send({ type: 'reveal', id: item.id })}>
-              Rendre public
+              {translate('Rendre public')}
             </Button>
           )}
           {item && remote?.locks[item.id] !== undefined && (
-            <small>Manipulation · {s.players[remote.locks[item.id]].name}</small>
+            <small>
+              {translate('Manipulation ·')} {s.players[remote.locks[item.id]].name}
+            </small>
           )}
-          {!item && <p>Sélectionnez une pièce ou glissez-la sur le plateau.</p>}
+          {!item && <p>{translate('Sélectionnez une pièce ou glissez-la sur le plateau.')}</p>}
           {s.entities
             .filter((e) => !e.hidden)
             .filter(
@@ -370,18 +381,19 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                   >
                     {Dice ? (
                       <>
-                        <Dices /> Lancer D{Dice.sides} · {Dice.value}
+                        <Dices /> {translate('Lancer D')}
+                        {Dice.sides} · {Dice.value}
                       </>
                     ) : Deck ? (
-                      'Piocher · ' + Deck.cards.length
+                      translate('Piocher ·') + ' ' + Deck.cards.length
                     ) : Card ? (
                       Card.faceUp ? (
-                        Card.data.name + ' · Cacher'
+                        Card.data.name + ' ' + translate('· Cacher')
                       ) : (
-                        'Retourner la carte'
+                        translate('Retourner la carte')
                       )
                     ) : (
-                      'Conquérir'
+                      translate('Conquérir')
                     )}
                   </Button>
                   {Deck && (
@@ -389,7 +401,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                       disabled={!can || e.locked || Deck.cards.length < s.players.length}
                       onClick={() => send({ type: 'deal', id: e.id })}
                     >
-                      Distribuer à tous
+                      {translate('Distribuer à tous')}
                     </Button>
                   )}
                   {Deck && (
@@ -397,16 +409,16 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                       disabled={!can || e.locked}
                       onClick={() => send({ type: 'shuffle', id: e.id })}
                     >
-                      Mélanger
+                      {translate('Mélanger')}
                     </Button>
                   )}
                 </div>
               )
             })}
-          {c && !c.Draggable && <small>Position fixe</small>}
+          {c && !c.Draggable && <small>{translate('Position fixe')}</small>}
         </Section>
         {me >= 0 && (
-          <Section name="Ma main">
+          <Section name={translate('Ma main')}>
             {s.players[me].hand.map((card, index) => (
               <div className="row hand-card" key={index}>
                 <Button
@@ -416,10 +428,11 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                   onClick={() => send({ type: 'play', index })}
                 >
                   {card.name} · {card.effect === 'damage' ? '−' : '+'}
-                  {card.power} {card.effect === 'gain' ? 'or' : 'PV'} · {card.cost} or
+                  {card.power} {card.effect === 'gain' ? translate('or') : translate('PV')} ·{' '}
+                  {card.cost} {translate('or')}
                 </Button>
                 <Icon
-                  title="Défausser"
+                  title={translate('Défausser')}
                   disabled={!can}
                   onClick={() => send({ type: 'discard', index })}
                 >
@@ -427,11 +440,11 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                 </Icon>
               </div>
             ))}
-            {!s.players[me].hand.length && <small>Main vide</small>}
+            {!s.players[me].hand.length && <small>{translate('Main vide')}</small>}
           </Section>
         )}
         {!online && <Timeline />}
-        <Section name="Journal">
+        <Section name={translate('Journal')}>
           {s.events.map((ev) => (
             <div key={ev.revision}>
               {ev.revision} · {ev.message}

@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useState } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useEditor } from '@tableverse/editor'
@@ -21,8 +22,8 @@ export async function request<T>(route: string, payload?: unknown): Promise<T> {
   if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
     throw Error(
       response.status === 401
-        ? 'Identifiants incorrects.'
-        : 'Service indisponible ou requête refusée (' + response.status + ').',
+        ? translate('Identifiants incorrects.')
+        : translate('Service indisponible ou requête refusée (') + response.status + ').',
     )
   return response.json()
 }
@@ -75,15 +76,19 @@ function Account({ close }: { close: () => void }) {
     })
   }
   return (
-    <Modal title="Mes projets en ligne" close={close}>
+    <Modal title={translate('Mes projets en ligne')} close={close}>
       {session.isPending ? (
-        'Chargement…'
+        translate('Chargement…')
       ) : session.isError ? (
-        <p>Le serveur de projets est indisponible. Vos fichiers locaux restent accessibles.</p>
+        <p>
+          {translate(
+            'Le serveur de projets est indisponible. Vos fichiers locaux restent accessibles.',
+          )}
+        </p>
       ) : !user ? (
         <>
           <label>
-            Adresse e-mail
+            {translate('Adresse e-mail')}
             <input
               type="email"
               value={email}
@@ -92,7 +97,7 @@ function Account({ close }: { close: () => void }) {
             />
           </label>
           <label>
-            Mot de passe
+            {translate('Mot de passe')}
             <input
               type="password"
               value={password}
@@ -100,12 +105,12 @@ function Account({ close }: { close: () => void }) {
               onChange={(e) => setPassword(e.target.value)}
             />
           </label>
-          <p>Utilisez au moins 10 caractères pour créer un compte.</p>
+          <p>{translate('Utilisez au moins 10 caractères pour créer un compte.')}</p>
           <Button variant="default" disabled={busy} onClick={() => login(false)}>
-            Se connecter
+            {translate('Se connecter')}
           </Button>
           <Button variant="outline" disabled={busy} onClick={() => login(true)}>
-            Créer un compte
+            {translate('Créer un compte')}
           </Button>
         </>
       ) : (
@@ -121,7 +126,7 @@ function Account({ close }: { close: () => void }) {
                 })
               }
             >
-              Déconnexion
+              {translate('Déconnexion')}
             </Button>
           </label>
           <Button
@@ -131,21 +136,23 @@ function Account({ close }: { close: () => void }) {
               run(async () => {
                 await request('projects', doc)
                 await projects.refetch()
-                notify('Copie enregistrée en base')
+                notify(translate('Copie enregistrée en base'))
               })
             }
           >
-            <CloudUpload /> Enregistrer une copie
+            <CloudUpload /> {translate('Enregistrer une copie')}
           </Button>
-          {models.isError && <p>Impossible de charger les modèles privés.</p>}
+          {models.isError && <p>{translate('Impossible de charger les modèles privés.')}</p>}
           {models.data?.configured && (
             <details>
-              <summary>Mes modèles privés · {models.data.items.length}</summary>
+              <summary>
+                {translate('Mes modèles privés ·')} {models.data.items.length}
+              </summary>
               <div className="stack">
                 <p>
                   {current
-                    ? 'La pièce sélectionnée sera enregistrée avec ses composants.'
-                    : 'Sélectionnez une pièce dans l’atelier pour la conserver ici.'}
+                    ? translate('La pièce sélectionnée sera enregistrée avec ses composants.')
+                    : translate('Sélectionnez une pièce dans l’atelier pour la conserver ici.')}
                 </p>
                 {current && (
                   <Button
@@ -155,11 +162,11 @@ function Account({ close }: { close: () => void }) {
                       run(async () => {
                         await request('models', current)
                         await models.refetch()
-                        notify('Modèle enregistré')
+                        notify(translate('Modèle enregistré'))
                       })
                     }
                   >
-                    Enregistrer le modèle · {current.name}
+                    {translate('Enregistrer le modèle ·')} {current.name}
                   </Button>
                 )}
                 {models.data.items.map((m) => (
@@ -172,9 +179,9 @@ function Account({ close }: { close: () => void }) {
                           const e = Entity.parse(await request('models/' + m.id))
                           e.id = uid()
                           if ((e.components.Ownership ?? 0) >= doc.players.length)
-                            throw Error('Ce modèle nécessite davantage de joueurs.')
+                            throw Error(translate('Ce modèle nécessite davantage de joueurs.'))
                           e.components.Transform.position = place(doc.board, 0, 0, true)
-                          edit('Insérer un modèle', (d) => d.entities.push(e))
+                          edit(translate('Insérer un modèle'), (d) => d.entities.push(e))
                           if (useEditor.getState().doc.entities.some((x) => x.id === e.id)) {
                             select(e.id)
                             close()
@@ -182,10 +189,10 @@ function Account({ close }: { close: () => void }) {
                         })
                       }
                     >
-                      Insérer · {m.name}
+                      {translate('Insérer ·')} {m.name}
                     </Button>
                     <details>
-                      <summary>Retirer le modèle</summary>
+                      <summary>{translate('Retirer le modèle')}</summary>
                       <Button
                         disabled={busy}
                         variant="danger"
@@ -196,7 +203,7 @@ function Account({ close }: { close: () => void }) {
                           })
                         }
                       >
-                        Confirmer la suppression
+                        {translate('Confirmer la suppression')}
                       </Button>
                     </details>
                   </div>
@@ -204,7 +211,11 @@ function Account({ close }: { close: () => void }) {
               </div>
             </details>
           )}
-          <p>Ouvrir une copie remplace le brouillon local. Vous pouvez annuler cette opération.</p>
+          <p>
+            {translate(
+              'Ouvrir une copie remplace le brouillon local. Vous pouvez annuler cette opération.',
+            )}
+          </p>
           {projects.error && <p>{projects.error.message}</p>}
           {projects.data?.map((p) => (
             <Button
@@ -221,7 +232,7 @@ function Account({ close }: { close: () => void }) {
             >
               <FolderOpen />
               <span>{p.name}</span>
-              <small>{new Date(p.createdAt).toLocaleString('fr-FR')}</small>
+              <small>{new Date(p.createdAt).toLocaleString(translate('fr-FR'))}</small>
             </Button>
           ))}
         </>

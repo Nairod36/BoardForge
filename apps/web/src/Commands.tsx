@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useState } from 'react'
 import { prepare, useEditor } from '@tableverse/editor'
 import { Button, Modal } from './controls'
@@ -25,7 +26,8 @@ export function Commands({ close }: { close: () => void }) {
     fail('')
     preview(undefined)
     try {
-      if (new TextEncoder().encode(source).length > 100000) throw Error('Limite de 100 ko')
+      if (new TextEncoder().encode(source).length > 100000)
+        throw Error(translate('Limite de 100 ko'))
       preview(prepare(doc, JSON.parse(source)))
     } catch (e) {
       fail((e as Error).message)
@@ -33,14 +35,15 @@ export function Commands({ close }: { close: () => void }) {
   }
   const changed = plan && JSON.stringify(doc) !== JSON.stringify(plan.next)
   return (
-    <Modal title="Commandes du projet" close={close}>
+    <Modal title={translate('Commandes du projet')} close={close}>
       <p>
-        Prévisualisez un lot JSON avant de l’appliquer. Un seul Ctrl + Z annule tout le lot.
-        L’exemple crée un château.
+        {translate(
+          'Prévisualisez un lot JSON avant de l’appliquer. Un seul Ctrl + Z annule tout le lot. L’exemple crée un château.',
+        )}
       </p>
       <textarea
         rows={11}
-        aria-label="Commandes JSON"
+        aria-label={translate('Commandes JSON')}
         spellCheck="false"
         className="font-mono"
         value={source}
@@ -51,14 +54,14 @@ export function Commands({ close }: { close: () => void }) {
         }}
       />
       <Button variant="outline" onClick={check}>
-        Vérifier les commandes
+        {translate('Vérifier les commandes')}
       </Button>
       {error && <p role="alert">{error}</p>}
       {plan && (
         <>
           <p>
-            {plan.operations} commandes · {plan.next.entities.length} objets ·{' '}
-            {plan.next.rules.nodes.length} nœuds
+            {plan.operations} {translate('commandes ·')} {plan.next.entities.length}{' '}
+            {translate('objets ·')} {plan.next.rules.nodes.length} {translate('nœuds')}
           </p>
           {plan.log.map((line, i) => (
             <p key={i}>{line}</p>
@@ -67,14 +70,14 @@ export function Commands({ close }: { close: () => void }) {
             <Button
               variant="default"
               onClick={() => {
-                edit('Lot de commandes', (d) => Object.assign(d, plan.next))
+                edit(translate('Lot de commandes'), (d) => Object.assign(d, plan.next))
                 close()
               }}
             >
-              Appliquer le lot
+              {translate('Appliquer le lot')}
             </Button>
           ) : (
-            <p>Aucune modification du projet.</p>
+            <p>{translate('Aucune modification du projet.')}</p>
           )}
         </>
       )}

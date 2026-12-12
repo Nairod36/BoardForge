@@ -324,3 +324,18 @@ test('a command batch is reversible, CSV joins the deck and turns replay', async
   await p.getByText('Action suivante').click()
   await expect(p.getByText('Joueur 2 joue')).toBeVisible()
 })
+
+test('English studio keeps user content and can switch back', async ({ page: p }) => {
+  await p.goto('/')
+  await p.locator('.project').click()
+  await p.getByRole('button', { name: 'English' }).click()
+  await expect(p.getByRole('button', { name: 'Test', exact: true })).toBeVisible({ timeout: 10000 })
+  await expect(p.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(p.locator('.project')).toContainText('Les Îles d’Astral')
+  await p.getByRole('button', { name: 'Knight', exact: true }).click()
+  await expect.poll(async () => (await saved(p))?.entities.length).toBe(29)
+  await p.screenshot({ path: 'test-results/english.png' })
+  await p.locator('.project').click()
+  await p.getByRole('button', { name: 'Français' }).click()
+  await expect(p.getByText('Tester', { exact: true })).toBeVisible({ timeout: 10000 })
+})

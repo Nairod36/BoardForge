@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useState, useEffect, type FormEvent } from 'react'
 import { useEditor } from '@tableverse/editor'
 import { parseProject } from '@tableverse/game-schema'
@@ -45,12 +46,17 @@ type Props = {
   account: () => void
   launch: (id: string, publicGame: boolean) => void
 }
-const scopes = { public: 'Publique', private: 'Privée', unlisted: 'Non répertoriée' }
+const scopes = {
+  public: translate('Publique'),
+  private: translate('Privée'),
+  unlisted: translate('Non répertoriée'),
+}
 function signature(d: Entry) {
   return (
     <small>
-      {d.owner.alias || 'Créateur anonyme'} · {d.players} joueurs · {d.duration} min ·{' '}
-      {scopes[d.visibility]} · {new Date(d.createdAt).toLocaleDateString('fr-FR')}
+      {d.owner.alias || translate('Créateur anonyme')} · {d.players} {translate('joueurs ·')}{' '}
+      {d.duration} min · {scopes[d.visibility]} ·{' '}
+      {new Date(d.createdAt).toLocaleDateString(translate('fr-FR'))}
     </small>
   )
 }
@@ -136,10 +142,10 @@ export function Gallery({ close, account, launch }: Props) {
         })
         select(r.id)
         choose('mine')
-        notify('Version publiée')
+        notify(translate('Version publiée'))
       } else if (data.action === 'profile') {
         await request('profile', { alias: data.alias, bio: data.bio })
-        notify('Profil enregistré')
+        notify(translate('Profil enregistré'))
         go('mine')
       } else if (game) {
         const payload =
@@ -151,24 +157,26 @@ export function Gallery({ close, account, launch }: Props) {
               }
             : { reason: data.reason }
         await request('releases/' + game.id + '/' + data.action, payload)
-        notify(data.action === 'review' ? 'Avis enregistré' : 'Signalement envoyé')
+        notify(
+          data.action === 'review' ? translate('Avis enregistré') : translate('Signalement envoyé'),
+        )
         update(tick + 1)
       }
     })
   }
   const buttons = [
-    ['public', 'Découvrir'],
+    ['public', translate('Découvrir')],
     ...(me?.authenticated
       ? [
-          ['favorites', 'Favoris'],
-          ['mine', 'Mes versions'],
-          ['profile', 'Profil'],
+          ['favorites', translate('Favoris')],
+          ['mine', translate('Mes versions')],
+          ['profile', translate('Profil')],
         ]
       : []),
-    ...(me?.moderator ? [['reports', 'Signalements']] : []),
+    ...(me?.moderator ? [['reports', translate('Signalements')]] : []),
   ]
   return (
-    <Modal title="Galerie de jeux" close={close}>
+    <Modal title={translate('Galerie de jeux')} close={close}>
       <nav className="g-nav">
         {buttons.map(([t, label]) => (
           <Button key={t} variant={tab === t && !id ? 'active' : 'ghost'} onClick={() => go(t)}>
@@ -178,26 +186,26 @@ export function Gallery({ close, account, launch }: Props) {
         {me?.authenticated ? (
           <Button variant="default" onClick={() => go('publish')}>
             <UploadCloud />
-            Publier
+            {translate('Publier')}
           </Button>
         ) : (
           <Button variant="outline" onClick={account}>
-            Mon compte
+            {translate('Mon compte')}
           </Button>
         )}
       </nav>
       {id && (
         <Button onClick={() => select('')}>
           <ArrowLeft />
-          Retour à la liste
+          {translate('Retour à la liste')}
         </Button>
       )}
       {error && (
         <p role="alert">
           {error}{' '}
           {id
-            ? 'Cette version peut être privée ou retirée.'
-            : 'Vérifiez la connexion au service de projets.'}
+            ? translate('Cette version peut être privée ou retirée.')
+            : translate('Vérifiez la connexion au service de projets.')}
         </p>
       )}
       {id ? (
@@ -221,7 +229,7 @@ export function Gallery({ close, account, launch }: Props) {
                     onClick={() => launch(game.id, game.visibility === 'public')}
                   >
                     <Play />
-                    Jouer en ligne
+                    {translate('Jouer en ligne')}
                   </Button>
                   <Button
                     variant="outline"
@@ -230,12 +238,12 @@ export function Gallery({ close, account, launch }: Props) {
                         await navigator.clipboard.writeText(
                           location.origin + location.pathname + '?game=' + game.id,
                         )
-                        notify('Lien copié')
+                        notify(translate('Lien copié'))
                       })
                     }
                   >
                     <Share2 />
-                    Copier le lien
+                    {translate('Copier le lien')}
                   </Button>
                 </>
               )}
@@ -249,37 +257,41 @@ export function Gallery({ close, account, launch }: Props) {
                     })
                   }
                 >
-                  Restaurer dans l’atelier
+                  {translate('Restaurer dans l’atelier')}
                 </Button>
               )}
             </nav>
             {game.manual && (
               <details>
                 <summary>
-                  <BookOpen /> Manuel de jeu
+                  <BookOpen /> {translate('Manuel de jeu')}
                 </summary>
                 <p>{game.manual}</p>
               </details>
             )}
-            {game.credits && <p>Crédits · {game.credits}</p>}
+            {game.credits && (
+              <p>
+                {translate('Crédits ·')} {game.credits}
+              </p>
+            )}
             <h4>
               <Star />
               {game.votes
                 ? game.rating?.toFixed(1) + ' / 5 · ' + game.votes + ' avis'
-                : 'Aucune note'}
+                : translate('Aucune note')}
             </h4>
             {me?.authenticated && (
               <form onSubmit={form} className="stack">
                 <input type="hidden" name="action" value="review" />
                 <label>
-                  <Heart /> Dans mes favoris
+                  <Heart /> {translate('Dans mes favoris')}
                   <input name="favorite" type="checkbox" defaultChecked={game.own?.favorite} />
                 </label>
                 {!game.mine && (
                   <label>
-                    Ma note
+                    {translate('Ma note')}
                     <select name="rating" defaultValue={game.own?.rating || ''}>
-                      <option value="">Sans note</option>
+                      <option value="">{translate('Sans note')}</option>
                       {[1, 2, 3, 4, 5].map((v) => (
                         <option key={v}>{v}</option>
                       ))}
@@ -287,51 +299,54 @@ export function Gallery({ close, account, launch }: Props) {
                   </label>
                 )}
                 <textarea
-                  aria-label="Commentaire"
+                  aria-label={translate('Commentaire')}
                   name="comment"
-                  placeholder="Commentaire public…"
+                  placeholder={translate('Commentaire public…')}
                   maxLength={600}
                   defaultValue={game.own?.comment}
                 />
                 <Button disabled={busy} type="submit" variant="outline">
-                  Enregistrer mon avis et mes favoris
+                  {translate('Enregistrer mon avis et mes favoris')}
                 </Button>
               </form>
             )}
             {game.reviews.map((r, i) => (
               <p key={i}>
-                <b>{r.user.alias || 'Anonyme'}</b> · {r.comment}
+                <b>{r.user.alias || translate('Anonyme')}</b> · {r.comment}
               </p>
             ))}
             {me?.authenticated && !game.mine && (
               <details>
-                <summary>Signaler ce jeu</summary>
+                <summary>{translate('Signaler ce jeu')}</summary>
                 <form className="stack" onSubmit={form}>
                   <input type="hidden" name="action" value="report" />
                   <input
-                    aria-label="Motif"
+                    aria-label={translate('Motif')}
                     name="reason"
                     required
                     minLength={3}
                     maxLength={500}
-                    placeholder="Motif du signalement"
+                    placeholder={translate('Motif du signalement')}
                   />
                   <Button type="submit" disabled={busy}>
                     <Flag />
-                    Envoyer le signalement
+                    {translate('Envoyer le signalement')}
                   </Button>
                 </form>
               </details>
             )}
             {game.reports.map((r, i) => (
-              <p key={i}>Signalement · {r.reason}</p>
+              <p key={i}>
+                {translate('Signalement ·')} {r.reason}
+              </p>
             ))}
             {(game.mine || me?.moderator) && (
               <details>
-                <summary>Retirer cette version</summary>
+                <summary>{translate('Retirer cette version')}</summary>
                 <p>
-                  Les parties existantes conservent leur copie. Cette version quittera la galerie et
-                  son lien ne fonctionnera plus.
+                  {translate(
+                    'Les parties existantes conservent leur copie. Cette version quittera la galerie et son lien ne fonctionnera plus.',
+                  )}
                 </p>
                 <Button
                   disabled={busy}
@@ -342,7 +357,7 @@ export function Gallery({ close, account, launch }: Props) {
                     })
                   }
                 >
-                  Confirmer le retrait
+                  {translate('Confirmer le retrait')}
                 </Button>
               </details>
             )}
@@ -353,12 +368,12 @@ export function Gallery({ close, account, launch }: Props) {
           <input type="hidden" name="action" value="publish" />
           <h3>{doc.metadata.name}</h3>
           <p>
-            Une version fige le projet actuel. Seules les versions publiques apparaissent dans la
-            galerie. Toute personne ayant le lien peut jouer à une version non répertoriée. Une
-            version privée sert de sauvegarde.
+            {translate(
+              'Une version fige le projet actuel. Seules les versions publiques apparaissent dans la galerie. Toute personne ayant le lien peut jouer à une version non répertoriée. Une version privée sert de sauvegarde.',
+            )}
           </p>
           <label>
-            Visibilité
+            {translate('Visibilité')}
             <select name="visibility" defaultValue="private">
               {Object.entries(scopes).map(([key, text]) => (
                 <option key={key} value={key}>
@@ -368,7 +383,7 @@ export function Gallery({ close, account, launch }: Props) {
             </select>
           </label>
           <label>
-            Durée en minutes
+            {translate('Durée en minutes')}
             <input type="number" name="duration" min="1" max="1440" required defaultValue={30} />
           </label>
           <textarea
@@ -376,39 +391,40 @@ export function Gallery({ close, account, launch }: Props) {
             name="summary"
             maxLength={600}
             required
-            placeholder="Description du jeu"
+            placeholder={translate('Description du jeu')}
             defaultValue={doc.metadata.description.slice(0, 600)}
           />
           <input
             name="tags"
             aria-label="Tags"
-            placeholder="Jusqu’à huit tags, séparés par une virgule"
+            placeholder={translate('Jusqu’à huit tags, séparés par une virgule')}
           />
           <textarea
-            aria-label="Manuel"
+            aria-label={translate('Manuel')}
             name="manual"
             maxLength={4000}
-            placeholder="Manuel de jeu"
+            placeholder={translate('Manuel de jeu')}
           />
           <input
-            aria-label="Crédits"
+            aria-label={translate('Crédits')}
             name="credits"
             maxLength={500}
-            placeholder="Crédits et licences"
+            placeholder={translate('Crédits et licences')}
           />
           <Button type="submit" disabled={busy} variant="default">
-            Publier cette version
+            {translate('Publier cette version')}
           </Button>
         </form>
       ) : tab === 'profile' ? (
         <form className="stack" onSubmit={form}>
           <input type="hidden" name="action" value="profile" />
           <p>
-            Votre pseudonyme et votre présentation apparaissent sur vos créations. Votre adresse
-            e-mail reste privée.
+            {translate(
+              'Votre pseudonyme et votre présentation apparaissent sur vos créations. Votre adresse e-mail reste privée.',
+            )}
           </p>
           <label>
-            Pseudonyme
+            {translate('Pseudonyme')}
             <input
               name="alias"
               minLength={2}
@@ -419,20 +435,20 @@ export function Gallery({ close, account, launch }: Props) {
           </label>
           <textarea
             name="bio"
-            aria-label="Présentation"
-            placeholder="Présentation publique…"
+            aria-label={translate('Présentation')}
+            placeholder={translate('Présentation publique…')}
             maxLength={240}
             defaultValue={me?.bio || ''}
           />
           <Button variant="default" disabled={busy} type="submit">
-            Enregistrer le profil
+            {translate('Enregistrer le profil')}
           </Button>
         </form>
       ) : (
         <>
           <input
-            aria-label="Rechercher un jeu"
-            placeholder="Nom, créateur, tag ou description…"
+            aria-label={translate('Rechercher un jeu')}
+            placeholder={translate('Nom, créateur, tag ou description…')}
             value={draft}
             onChange={(e) => {
               type(e.target.value)
@@ -459,16 +475,20 @@ export function Gallery({ close, account, launch }: Props) {
                   </button>
                 ))}
               </div>
-              {!list.length && <p>Aucun jeu sur cette page.</p>}
+              {!list.length && <p>{translate('Aucun jeu sur cette page.')}</p>}
               <nav className="g-nav">
-                {page > 0 && <Button onClick={() => paginate(page - 1)}>Précédent</Button>}
-                {list.length === 12 && <Button onClick={() => paginate(page + 1)}>Suivant</Button>}
+                {page > 0 && (
+                  <Button onClick={() => paginate(page - 1)}>{translate('Précédent')}</Button>
+                )}
+                {list.length === 12 && (
+                  <Button onClick={() => paginate(page + 1)}>{translate('Suivant')}</Button>
+                )}
               </nav>
             </>
           )}
         </>
       )}
-      {pending && <p>Chargement…</p>}
+      {pending && <p>{translate('Chargement…')}</p>}
     </Modal>
   )
 }

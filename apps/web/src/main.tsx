@@ -1,3 +1,4 @@
+import { translate, locale, changeLanguage } from './i18n'
 import { project } from '@tableverse/engine'
 import { HashRouter, useLocation, useNavigate } from 'react-router'
 import c2 from './examples/crystal-2.json'
@@ -11,7 +12,7 @@ import { Compass, Route } from 'lucide-react'
 import { Projects } from './Projects'
 import { Rules } from './Rules'
 import { Commands } from './Commands'
-import { Workflow, Braces } from 'lucide-react'
+import { Workflow, Braces, Globe } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RoomDialog, hosted, useRoom, leave, hold } from './Rooms'
@@ -64,12 +65,12 @@ import '@fontsource-variable/inter/index.css'
 import './style.css'
 
 const tools = [
-  ['select', 'Sélection · Q', MousePointer2],
-  ['move', 'Déplacement · W', Move],
-  ['rotate', 'Rotation · E', Rotate3D],
-  ['scale', 'Échelle · R', Scaling],
-  ['path', 'Tracer un parcours · P', Route],
-  ['paint', 'Peindre le terrain · B', Paintbrush],
+  ['select', translate('Sélection · Q'), MousePointer2],
+  ['move', translate('Déplacement · W'), Move],
+  ['rotate', translate('Rotation · E'), Rotate3D],
+  ['scale', translate('Échelle · R'), Scaling],
+  ['path', translate('Tracer un parcours · P'), Route],
+  ['paint', translate('Peindre le terrain · B'), Paintbrush],
 ] as const
 const keys = ['q', 'w', 'e', 'r', 'p', 'b']
 function exportJSON(name: string, data: unknown) {
@@ -98,18 +99,22 @@ function NewProject({ close }: { close: () => void }) {
   const [board, set] = useState<Board>(blank().board),
     [name, setName] = useState('')
   return (
-    <Modal title="Créer un plateau" close={close}>
+    <Modal title={translate('Créer un plateau')} close={close}>
       <label>
-        Nom
+        {translate('Nom')}
         <input
-          placeholder="Nouveau plateau"
+          placeholder={translate('Nouveau plateau')}
           maxLength={70}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
       </label>
       <BoardFields board={board} set={set} />
-      <p>Le nouveau plateau remplacera le brouillon. Vous pourrez annuler cette opération.</p>
+      <p>
+        {translate(
+          'Le nouveau plateau remplacera le brouillon. Vous pourrez annuler cette opération.',
+        )}
+      </p>
       <Button
         variant="default"
         onClick={() => {
@@ -120,7 +125,7 @@ function NewProject({ close }: { close: () => void }) {
           close()
         }}
       >
-        Créer le plateau
+        {translate('Créer le plateau')}
       </Button>
     </Modal>
   )
@@ -188,9 +193,15 @@ function App() {
   const entity = doc.entities.find((e) => e.id === menu?.id)
   const commandView = (name: string) => {
     issue({ name })
-    if (name === 'ortho') setCamera('Orthographique')
+    if (name === 'ortho') setCamera(translate('Orthographique'))
     else if (name === 'home' || name === 'top' || name === 'iso')
-      setCamera(name === 'top' ? 'Dessus' : name === 'iso' ? 'Isométrique' : 'Perspective')
+      setCamera(
+        name === 'top'
+          ? translate('Dessus')
+          : name === 'iso'
+            ? translate('Isométrique')
+            : 'Perspective',
+      )
     close()
   }
   function reset() {
@@ -199,7 +210,8 @@ function App() {
   }
   function saveLocal() {
     save()
-    if (useEditor.getState().status === 'Enregistré') notify('Projet enregistré sur cet appareil')
+    if (useEditor.getState().status === 'Enregistré')
+      notify(translate('Projet enregistré sur cet appareil'))
   }
   function dragWidth(i: number, x: number) {
     const move = (e: PointerEvent) =>
@@ -287,18 +299,18 @@ function App() {
           {popup === 'file' && (
             <div className="popup file-menu">
               <Name
-                label="Nom du projet"
+                label={translate('Nom du projet')}
                 value={doc.metadata.name}
-                save={(v) => edit('Nom du projet', (d) => (d.metadata.name = v))}
+                save={(v) => edit(translate('Nom du projet'), (d) => (d.metadata.name = v))}
               />
               <Button onClick={create}>
                 <FilePlus />
-                Nouveau plateau
+                {translate('Nouveau plateau')}
               </Button>
               {hosted && (
                 <Button onClick={() => pop('projects')}>
                   <FolderOpen />
-                  Mes projets en ligne
+                  {translate('Mes projets en ligne')}
                 </Button>
               )}
               <Button
@@ -317,14 +329,23 @@ function App() {
                 }}
               >
                 <Box />
-                Importer un modèle 3D
+                {translate('Importer un modèle 3D')}
               </Button>
               <Button onClick={() => pop('commands')}>
                 <Braces />
-                Commandes du projet
+                {translate('Commandes du projet')}
+              </Button>
+              <Button
+                onClick={() => {
+                  save()
+                  if (useEditor.getState().status === 'Enregistré') changeLanguage()
+                }}
+              >
+                <Globe />
+                {locale === 'fr' ? 'English' : 'Français'}
               </Button>
               <details className="examples">
-                <summary>Jeux de démonstration</summary>
+                <summary>{translate('Jeux de démonstration')}</summary>
                 {[c2, c3, c4, kingdom, arcane].map((d, i) => (
                   <Button
                     key={i}
@@ -333,7 +354,7 @@ function App() {
                       reset()
                     }}
                   >
-                    {d.metadata.name} · {d.players.length} joueurs
+                    {d.metadata.name} · {d.players.length} {translate('joueurs')}
                   </Button>
                 ))}
               </details>
@@ -345,7 +366,7 @@ function App() {
                 }}
               >
                 <Upload />
-                Importer un JSON
+                {translate('Importer un JSON')}
               </Button>
               <Button
                 onClick={() => {
@@ -354,7 +375,7 @@ function App() {
                 }}
               >
                 <Download />
-                Exporter en JSON
+                {translate('Exporter en JSON')}
               </Button>
             </div>
           )}
@@ -362,7 +383,7 @@ function App() {
         <input
           hidden
           ref={modelFile}
-          aria-label="Fichier 3D"
+          aria-label={translate('Fichier 3D')}
           accept=".glb,.gltf"
           type="file"
           onChange={async (ev) => {
@@ -370,14 +391,14 @@ function App() {
             ev.target.value = ''
             if (!f) return
             try {
-              if (f.size > maxBytes) throw Error('Modèle supérieur à 2 Mo')
+              if (f.size > maxBytes) throw Error(translate('Modèle supérieur à 2 Mo'))
               const points = triangles(await f.arrayBuffer())
               const e = makeEntity('cube', place(doc.board, 0, 0, true))
               e.group = 'Mes modèles'
-              e.name = f.name.replace(/\.gltf?$|\.glb$/i, '').slice(0, 70) || 'Modèle'
+              e.name = f.name.replace(/\.gltf?$|\.glb$/i, '').slice(0, 70) || translate('Modèle')
               e.components.Mesh.triangles = points
               e.components.Mesh.color = '#ffffff'
-              edit('Import du modèle', (d) => d.entities.push(e))
+              edit(translate('Import du modèle'), (d) => d.entities.push(e))
               if (useEditor.getState().doc.entities.some((item) => item.id === e.id)) select(e.id)
             } catch (err) {
               notify((err as Error).message)
@@ -394,10 +415,10 @@ function App() {
             e.target.value = ''
             if (f)
               try {
-                if (f.size > maxBytes) throw Error('Maximum 2 Mo')
+                if (f.size > maxBytes) throw Error(translate('Maximum 2 Mo'))
                 load(fromJSON(await f.text()))
                 reset()
-                notify('Projet importé')
+                notify(translate('Projet importé'))
               } catch (error) {
                 notify((error as Error).message)
               }
@@ -405,51 +426,58 @@ function App() {
         />
         <div className="saved">
           <CloudCheck />
-          {status}
+          {translate(status)}
         </div>
         {!game && (
           <Button
-            title="Éditeur de règles"
+            title={translate('Éditeur de règles')}
             className="rule-button"
             onClick={() => navigate('/rules')}
           >
             <Workflow />
-            Règles
+            {translate('Règles')}
           </Button>
         )}
         <div className="spacer" />
         {!game && (
           <>
-            <Icon title="Annuler · Ctrl Z" disabled={!past.length} onClick={() => undo()}>
+            <Icon
+              title={translate('Annuler · Ctrl Z')}
+              disabled={!past.length}
+              onClick={() => undo()}
+            >
               <Undo2 />
             </Icon>
             <Icon
-              title="Rétablir · Ctrl Shift Z"
+              title={translate('Rétablir · Ctrl Shift Z')}
               disabled={!future.length}
               onClick={() => undo(true)}
             >
               <Redo2 />
             </Icon>
             <span className="sep" />
-            <Icon title="Exporter en JSON" onClick={() => exportJSON(doc.metadata.name, doc)}>
+            <Icon
+              title={translate('Exporter en JSON')}
+              onClick={() => exportJSON(doc.metadata.name, doc)}
+            >
               <Download />
             </Icon>
             <Button
               variant="outline"
               className="save"
-              title="Enregistrer · Ctrl S"
+              title={translate('Enregistrer · Ctrl S')}
               onClick={saveLocal}
             >
               <Save />
-              <span>Enregistrer</span>
+              <span>{translate('Enregistrer')}</span>
             </Button>
             {hosted && (
               <>
-                <Icon title="Galerie de jeux" onClick={() => pop('gallery')}>
+                <Icon title={translate('Galerie de jeux')} onClick={() => pop('gallery')}>
                   <Compass />
                 </Icon>
                 <Icon
-                  title="Multijoueur"
+                  title={translate('Multijoueur')}
                   onClick={() => {
                     setVersion(undefined)
                     pop('room')
@@ -473,11 +501,12 @@ function App() {
         >
           {game ? (
             <>
-              <Square fill="currentColor" /> {remote ? 'Quitter la salle' : 'Quitter le test'}
+              <Square fill="currentColor" />{' '}
+              {remote ? translate('Quitter la salle') : translate('Quitter le test')}
             </>
           ) : (
             <>
-              <Play fill="currentColor" /> Tester
+              <Play fill="currentColor" /> {translate('Tester')}
             </>
           )}
         </Button>
@@ -530,14 +559,14 @@ function App() {
           onView={(angle, zoom) => setView({ angle, zoom })}
           onPaint={(p) =>
             tool === 'path'
-              ? edit('Ajouter une étape', (d) => {
+              ? edit(translate('Ajouter une étape'), (d) => {
                   const pt = place(d.board, p[0], p[2], true),
                     prev = d.settings.path.at(-1)
                   if (!prev || prev[0] !== pt[0] || prev[2] !== pt[2]) d.settings.path.push(pt)
                   const goal = d.rules.nodes.find((n) => n.id === 'path_goal')
                   if (goal) goal.value = d.settings.path.length - 1
                 })
-              : edit('Peinture', (d) => {
+              : edit(translate('Peinture'), (d) => {
                   const { i, j } = nearest(d.board, p[0], p[2])
                   d.board.terrain[i + ',' + j] = brush
                   for (const pt of d.settings.path) {
@@ -554,7 +583,7 @@ function App() {
           onTransform={(id, t) => {
             if (game) send({ type: 'move', id, position: t.position })
             else
-              edit('Transformation', (d) => {
+              edit(translate('Transformation'), (d) => {
                 const e = d.entities.find((e) => e.id === id)
                 if (e && !e.locked) e.components.Transform = t
               })
@@ -568,7 +597,12 @@ function App() {
           </Button>
           {popup === 'view' && (
             <div className="popup">
-              {['Perspective', 'Dessus', 'Isométrique', 'Orthographique'].map((v, i) => (
+              {[
+                'Perspective',
+                translate('Dessus'),
+                translate('Isométrique'),
+                translate('Orthographique'),
+              ].map((v, i) => (
                 <Button key={v} onClick={() => commandView(['home', 'top', 'iso', 'ortho'][i])}>
                   {v}
                   {camera === v && <Check />}
@@ -585,15 +619,23 @@ function App() {
               </Icon>
             ))}
             <span className="sep" />
-            <Icon title="Afficher la grille" active={grid} onClick={() => showGrid(!grid)}>
+            <Icon
+              title={translate('Afficher la grille')}
+              active={grid}
+              onClick={() => showGrid(!grid)}
+            >
               <Grid3X3 />
             </Icon>
-            <Icon title="Magnétisme" active={snap} onClick={() => snapTo(!snap)}>
+            <Icon title={translate('Magnétisme')} active={snap} onClick={() => snapTo(!snap)}>
               <Magnet />
             </Icon>
           </div>
         )}
-        <button title="Réinitialiser la vue" className="axis" onClick={() => commandView('home')}>
+        <button
+          title={translate('Réinitialiser la vue')}
+          className="axis"
+          onClick={() => commandView('home')}
+        >
           <svg viewBox="0 0 80 80">
             {['Y', 'X', 'Z'].map((k, i) => {
               const a = view.angle + (i === 2 ? Math.PI / 2 : 0),
@@ -614,22 +656,25 @@ function App() {
           </svg>
         </button>
         <div className="camera-bar">
-          <Icon title="Zoom avant" onClick={() => commandView('zoomIn')}>
+          <Icon title={translate('Zoom avant')} onClick={() => commandView('zoomIn')}>
             <Plus />
           </Icon>
           <span>{view.zoom}%</span>
-          <Icon title="Zoom arrière" onClick={() => commandView('zoomOut')}>
+          <Icon title={translate('Zoom arrière')} onClick={() => commandView('zoomOut')}>
             <Minus />
           </Icon>
           <hr />
-          <Icon title="Recentrer" onClick={() => commandView('home')}>
+          <Icon title={translate('Recentrer')} onClick={() => commandView('home')}>
             <Maximize />
           </Icon>
         </div>
         <div className="guide">
-          <Mouse /> Clic droit · Orbite <i /> Molette · Zoom <i /> Clic milieu · Panoramique
+          <Mouse /> {translate('Clic droit · Orbite')} <i /> {translate('Molette · Zoom')} <i />{' '}
+          {translate('Clic milieu · Panoramique')}
         </div>
-        {game && <div className="banner">{display?.events[0]?.message ?? 'Mode jeu'}</div>}
+        {game && (
+          <div className="banner">{display?.events[0]?.message ?? translate('Mode jeu')}</div>
+        )}
       </main>
       {r && (
         <aside className="right">
@@ -649,24 +694,33 @@ function App() {
       <footer>
         {!game && (
           <>
-            <Icon title="Panneau de scène" active={left} onClick={() => showLeft(!left)}>
+            <Icon
+              title={translate('Panneau de scène')}
+              active={left}
+              onClick={() => showLeft(!left)}
+            >
               <LayoutPanelLeft />
             </Icon>
-            <Icon title="Panneau de propriétés" active={right} onClick={() => showRight(!right)}>
+            <Icon
+              title={translate('Panneau de propriétés')}
+              active={right}
+              onClick={() => showRight(!right)}
+            >
               <PanelRight />
             </Icon>
             <span className="sep" />
           </>
         )}
         <Box />
-        {entities.length} objets
+        {entities.length} {translate('objets')}
         <span className="sep" />
         <Hexagon />
         {board.grid === 'hex'
-          ? 'Hexagonale'
+          ? translate('Hexagonale')
           : board.grid === 'square'
-            ? 'Carrée'
-            : 'Sans grille'} · {board.cols} × {board.rows}
+            ? translate('Carrée')
+            : translate('Sans grille')}{' '}
+        · {board.cols} × {board.rows}
         <span className="spacer" />
         {!game && selected.length === 1 && (
           <span className="coords">
@@ -681,7 +735,7 @@ function App() {
         )}
         <Button onClick={() => pop('help')}>
           <Keyboard />
-          Raccourcis
+          {translate('Raccourcis')}
         </Button>
       </footer>
       {menu && entity && (
@@ -695,7 +749,7 @@ function App() {
         >
           <Button onClick={() => commandView('focus')}>
             <Focus />
-            Centrer
+            {translate('Centrer')}
           </Button>
           <Button
             onClick={() => {
@@ -704,12 +758,12 @@ function App() {
             }}
           >
             <Copy />
-            Dupliquer
+            {translate('Dupliquer')}
           </Button>
           <Button
             onClick={() => {
               edit(
-                'Verrouillage',
+                translate('Verrouillage'),
                 (d) => (d.entities.find((x) => x.id === entity.id)!.locked = !entity.locked),
               )
               close()
@@ -718,12 +772,12 @@ function App() {
             {entity.locked ? (
               <>
                 <Unlock />
-                Déverrouiller
+                {translate('Déverrouiller')}
               </>
             ) : (
               <>
                 <Lock />
-                Verrouiller
+                {translate('Verrouiller')}
               </>
             )}
           </Button>
@@ -735,7 +789,7 @@ function App() {
             }}
           >
             <Trash2 />
-            Supprimer
+            {translate('Supprimer')}
           </Button>
         </div>
       )}
@@ -763,10 +817,11 @@ function App() {
         />
       )}
       {popup === 'help' && (
-        <Modal title="Raccourcis" close={close}>
+        <Modal title={translate('Raccourcis')} close={close}>
           {[
             'Sélection, déplacement, rotation, échelle|Q W E R',
             'Peindre le terrain|B',
+            'Parcours|P',
             'Centrer la sélection|F',
             'Ajouter à la sélection|Maj + clic',
             'Annuler / rétablir|Ctrl + Z / Maj + Z',
@@ -776,13 +831,14 @@ function App() {
             'Annuler un geste|Échap',
           ].map((line) => (
             <label key={line}>
-              {line.split('|')[0]}
-              <kbd>{line.split('|')[1]}</kbd>
+              {translate(line.split('|')[0])}
+              <kbd>{translate(line.split('|')[1])}</kbd>
             </label>
           ))}
           <p>
-            Sur Mac, utilisez ⌘ à la place de Ctrl. Pour déplacer une pièce, faites-la glisser. Pour
-            tourner, glissez avec le bouton droit.
+            {translate(
+              'Sur Mac, utilisez ⌘ à la place de Ctrl. Pour déplacer une pièce, faites-la glisser. Pour tourner, glissez avec le bouton droit.',
+            )}
           </p>
         </Modal>
       )}

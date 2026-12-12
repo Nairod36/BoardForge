@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { Client, type Room } from 'colyseus.js'
@@ -36,7 +37,7 @@ function remember(data: Saved) {
   } catch {
     useEditor
       .getState()
-      .notify('Stockage local indisponible. La reprise sera limitée à cet onglet.')
+      .notify(translate('Stockage local indisponible. La reprise sera limitée à cet onglet.'))
   }
 }
 let generation = 0
@@ -124,7 +125,9 @@ async function connect(params: Join, attempt = ++generation) {
     }
     if (active()) {
       leave()
-      useEditor.getState().notify('Connexion perdue. Retrouvez votre siège dans Multijoueur.')
+      useEditor
+        .getState()
+        .notify(translate('Connexion perdue. Retrouvez votre siège dans Multijoueur.'))
     }
   })
   useEditor.setState({ selected: [] })
@@ -166,7 +169,9 @@ export function RoomDialog({
       await connect(opts)
       close()
     } catch {
-      fail('Accès refusé ou salle indisponible. Vérifiez le code, le siège et le serveur.')
+      fail(
+        translate('Accès refusé ou salle indisponible. Vérifiez le code, le siège et le serveur.'),
+      )
       setBusy(false)
     }
   }
@@ -176,32 +181,33 @@ export function RoomDialog({
   }
   return (
     <Modal
-      title="Partie multijoueur"
+      title={translate('Partie multijoueur')}
       close={() => {
         if (!busy) close()
       }}
     >
       <p>
-        {versionId ? 'Cette partie utilise la version publiée. ' : ''}La partie démarre quand tous
-        les joueurs sont connectés. Votre siège reste réservé sur ce navigateur pendant sept jours
-        après la dernière activité.
+        {versionId ? translate('Cette partie utilise la version publiée.') + ' ' : ''}
+        {translate(
+          'La partie démarre quand tous les joueurs sont connectés. Votre siège reste réservé sur ce navigateur pendant sept jours après la dernière activité.',
+        )}
       </p>
       {listed && (
         <label>
-          Répertorier publiquement
-          <Toggle label="Salle publique" value={open} onChange={setOpen} />
+          {translate('Répertorier publiquement')}
+          <Toggle label={translate('Salle publique')} value={open} onChange={setOpen} />
         </label>
       )}
       <Button variant="default" disabled={busy} onClick={() => join({ open, versionId })}>
         <Users />
-        Créer une salle
+        {translate('Créer une salle')}
       </Button>
       <hr />
       <input
-        aria-label="Code de salle"
+        aria-label={translate('Code de salle')}
         value={code}
         onChange={(e) => set(e.target.value)}
-        placeholder="Code de salle"
+        placeholder={translate('Code de salle')}
       />
       <div className="row room-buttons">
         <Button
@@ -209,7 +215,7 @@ export function RoomDialog({
           disabled={busy || !code.trim()}
           onClick={() => enter(code.trim())}
         >
-          Rejoindre
+          {translate('Rejoindre')}
         </Button>
         <Button
           variant="outline"
@@ -217,13 +223,13 @@ export function RoomDialog({
           onClick={() => enter(code.trim(), true)}
         >
           <Eye />
-          Observer
+          {translate('Observer')}
         </Button>
       </div>
       {error && <p role="alert">{error}</p>}
       {seats.length > 0 && (
         <details open>
-          <summary>Reprendre une partie</summary>
+          <summary>{translate('Reprendre une partie')}</summary>
           {seats.map((s) => (
             <Button key={s.id} className="room-row" disabled={busy} onClick={() => enter(s.id)}>
               <span>{s.name}</span>
@@ -233,9 +239,9 @@ export function RoomDialog({
         </details>
       )}
       <div className="row">
-        <strong>Salles publiques</strong>
+        <strong>{translate('Salles publiques')}</strong>
         <Button size="small" onClick={refresh}>
-          <RefreshCw /> Actualiser
+          <RefreshCw /> {translate('Actualiser')}
         </Button>
       </div>
       {list.map((r) => (
@@ -250,13 +256,21 @@ export function RoomDialog({
               {r.connected}/{r.capacity}
             </small>
           </Button>
-          <Button title="Observer cette salle" disabled={busy} onClick={() => enter(r.id, true)}>
+          <Button
+            title={translate('Observer cette salle')}
+            disabled={busy}
+            onClick={() => enter(r.id, true)}
+          >
             <Eye />
           </Button>
         </div>
       ))}
       {!list.length && (
-        <p>{unavailable ? 'Annuaire indisponible' : 'Aucune salle publique pour le moment.'}</p>
+        <p>
+          {unavailable
+            ? translate('Annuaire indisponible')
+            : translate('Aucune salle publique pour le moment.')}
+        </p>
       )}
     </Modal>
   )
@@ -268,7 +282,7 @@ export function Invitation() {
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value)
-      useEditor.getState().notify('Copié')
+      useEditor.getState().notify(translate('Copié'))
     } catch {
       useEditor.getState().notify(value)
     }
@@ -276,36 +290,45 @@ export function Invitation() {
   return (
     <div className="invitation">
       <p>
-        Salle {view.open ? 'publique' : 'privée'} · {view.connected}/{view.game.players.length}
+        {translate('Salle')} {view.open ? translate('publique') : translate('privée')} ·{' '}
+        {view.connected}/{view.game.players.length}
       </p>
       <div className="row">
-        <Button variant="outline" title="Copier le code" onClick={() => copy(room.roomId)}>
+        <Button
+          variant="outline"
+          title={translate('Copier le code')}
+          onClick={() => copy(room.roomId)}
+        >
           <code>{room.roomId}</code>
           <Copy />
         </Button>
         <Button
           size="icon"
-          title="Copier le lien"
+          title={translate('Copier le lien')}
           onClick={() => copy(location.origin + location.pathname + '?room=' + room.roomId)}
         >
           <Link2 />
         </Button>
       </div>
       {retrying ? (
-        <strong>Reconnexion…</strong>
+        <strong>{translate('Reconnexion…')}</strong>
       ) : (
-        view.connected < view.game.players.length && <p>En attente des autres joueurs</p>
+        view.connected < view.game.players.length && (
+          <p>{translate('En attente des autres joueurs')}</p>
+        )
       )}
       <small>
-        {view.seat < 0 ? 'Spectateur · ' : ''}
+        {view.seat < 0 ? translate('Spectateur ·') + ' ' : ''}
         {view.spectators} spectateur(s)
       </small>
       <details>
-        <summary>Discussion · {view.chat.length}</summary>
+        <summary>
+          {translate('Discussion ·')} {view.chat.length}
+        </summary>
         <div className="chat">
           {view.chat.slice(-12).map((l, i) => (
             <p key={i}>
-              <b>{view.game.players[l.seat]?.name ?? 'Spectateur'}</b> {l.text}
+              <b>{view.game.players[l.seat]?.name ?? translate('Spectateur')}</b> {l.text}
             </p>
           ))}
         </div>
@@ -325,7 +348,7 @@ export function Invitation() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
           />
-          <Button title="Envoyer" size="icon">
+          <Button title={translate('Envoyer')} size="icon">
             <Send />
           </Button>
         </form>

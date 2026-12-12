@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useState, type ReactNode, type ComponentProps } from 'react'
 import { ChevronDown, ChevronRight, X } from 'lucide-react'
 import { Button } from '@tableverse/ui'
@@ -98,7 +99,7 @@ export function Modal({
       <div role="dialog" aria-label={title} className="dialog">
         <h2>
           {title}
-          <Icon title="Fermer" onClick={close}>
+          <Icon title={translate('Fermer')} onClick={close}>
             <X />
           </Icon>
         </h2>
