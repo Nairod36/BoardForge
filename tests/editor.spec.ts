@@ -141,6 +141,19 @@ test('register, save and reopen a copy in PostgreSQL', async ({ page: p }) => {
   await p.getByRole('button', { name: 'Créer un compte' }).click()
   await p.getByText('Enregistrer une copie').click({ timeout: 7000 })
   await expect(p.locator('.load-project')).toHaveCount(1)
+  if (process.env.TEST_S3 === '1') {
+    await p.getByText('Mes modèles privés', { exact: false }).click()
+    await p.getByText('Enregistrer le modèle', { exact: false }).click()
+    await p.getByText('Insérer · Mage azur').click()
+    await expect.poll(async () => (await saved(p))?.entities.length).toBe(29)
+    await p.keyboard.press('Control+z')
+    await p.locator('.project').click()
+    await p.getByText('Mes projets en ligne').click()
+    await p.getByText('Mes modèles privés', { exact: false }).click()
+    await p.getByText('Retirer le modèle').click()
+    await p.getByText('Confirmer la suppression').click()
+    await expect(p.getByText('Mes modèles privés · 0')).toBeVisible()
+  }
   await p.getByLabel('Fermer').click()
   await p.getByRole('button', { name: 'Mage', exact: true }).click()
   expect((await saved(p)).entities.length).toBe(29)
@@ -297,13 +310,11 @@ test('a command batch is reversible, CSV joins the deck and turns replay', async
   await p.keyboard.press('Control+z')
   expect((await saved(p)).entities.length).toBe(28)
   await p.getByRole('button', { name: 'Paquet', exact: true }).click()
-  await p
-    .getByLabel('Importer des cartes')
-    .setInputFiles({
-      name: 'Test.csv',
-      mimeType: 'text/csv',
-      buffer: Buffer.from('name,cost,power,effect\nEau,0,1,gain'),
-    })
+  await p.getByLabel('Importer des cartes').setInputFiles({
+    name: 'Test.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('name,cost,power,effect\nEau,0,1,gain'),
+  })
   await expect(p.getByText('Paquet · 7')).toBeVisible()
   await p.getByText('Tester', { exact: true }).click()
   await p.getByText('Terminer le tour').click()

@@ -68,6 +68,17 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
       const get = async (path: string, cookie = '') =>
         app.inject({ url: '/api/' + path, headers: { cookie } })
       const { database } = await import('../packages/database/src')
+      if (process.env.TEST_S3 === '1') {
+        expect((await get('models')).statusCode).toBe(401)
+        const created = await post('models', d.entities[0])
+        expect(created.statusCode, created.body).toBe(201)
+        const path = 'models/' + created.json().id
+        expect((await get('models', a)).json().items).toHaveLength(1)
+        expect((await get(path, b)).statusCode).toBe(404)
+        expect((await get(path, a)).json()).toEqual(d.entities[0])
+        expect((await post(path + '/delete', {})).statusCode).toBe(200)
+        expect((await get(path, a)).statusCode).toBe(404)
+      }
       const tag = crypto.randomUUID().slice(0, 18)
       const publish = async (visibility: string) => {
         const response = await post('releases', {

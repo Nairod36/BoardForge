@@ -1,3 +1,4 @@
+import { models } from './models'
 import { community } from './community'
 import Fastify, { type FastifyRequest } from 'fastify'
 import rateLimit from '@fastify/rate-limit'
@@ -48,6 +49,7 @@ export async function createApi() {
   })
   const owner = async (req: FastifyRequest) =>
     (await auth.api.getSession({ headers: fromNodeHeaders(req.headers) }))?.user.id
+  models(app, owner, new URL(baseURL).origin)
   community(app, owner, new URL(baseURL).origin)
   app.get('/api/projects', async (req, reply) => {
     const ownerId = await owner(req)
