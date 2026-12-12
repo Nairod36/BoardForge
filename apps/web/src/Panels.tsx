@@ -1,3 +1,4 @@
+import { PlayerList } from './Social'
 import { Face, rackFor } from './Cards'
 import { translate } from './i18n'
 import { assetTitle, KitsButton, Library, Tile, type ShelfProps } from './Library'
@@ -277,6 +278,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
       </h2>
       <div className="scroll">
         <Invitation />
+        {online && <PlayerList />}
         {tactical ? (
           <Squad
             game={s}

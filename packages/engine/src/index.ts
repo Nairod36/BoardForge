@@ -77,6 +77,11 @@ export function start(raw: GameDefinition, seed = raw.settings.seed): GameState 
   return state
 }
 
+export function onBoard(board: GameDefinition['board'], [x, y, z]: [number, number, number]) {
+  const [width, depth] = dimensions(board)
+  return Math.abs(x) <= width / 2 && Math.abs(z) <= depth / 2 && y >= 0 && y <= 20
+}
+
 export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor = prev.active) {
   const a = GameAction.parse(raw)
   const gm = master(prev, actor) && (a.type === 'move' || a.type === 'reveal')
@@ -147,10 +152,8 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
     for (const player of s.players) player.hand.push(c.Deck.cards.shift()!)
     message = 'Distribution à tous les joueurs'
   } else if (a.type === 'move' && c && (c.Draggable || gm)) {
-    const [x, y, z] = a.position,
-      [w, h] = dimensions(d.board)
-    if (Math.abs(x) > w / 2 || Math.abs(z) > h / 2 || y < 0 || y > 20)
-      throw Error('Position hors plateau')
+    const [x, , z] = a.position
+    if (!onBoard(d.board, a.position)) throw Error('Position hors plateau')
     if (c.Unit && e && !gm) {
       const dest = place(d.board, x, z, true)
       const legal = options(d.board, shown(), e).points.find(
@@ -354,6 +357,7 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
   s.events = [
     {
       ...(a.type === 'roll' ? { dieId: a.id } : {}),
+      ...(e ? { pieceId: e.id } : {}),
       ...(viewers ? { audience: viewers } : {}),
       ...(pulse ? { pulse } : {}),
       player: actor,

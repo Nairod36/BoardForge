@@ -1,3 +1,5 @@
+import { VoiceChannel } from './voice'
+import type { Vec } from '@tableverse/game-schema'
 import { translate } from './i18n'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
@@ -5,15 +7,41 @@ import { Client, type Room } from 'colyseus.js'
 import { useEditor } from '@tableverse/editor'
 import {
   applyPatch,
+  Profile,
+  type Grip,
   type Patch,
   type RoomView,
   type RoomListing,
   type Line,
 } from '@tableverse/networking'
 import { Button, Modal, Toggle } from './controls'
-import { Users, Copy, Eye, Send, RefreshCw, Link2 } from 'lucide-react'
-type Online = { room?: Room; view?: RoomView; retrying?: boolean }
+import { Users, Copy, Eye, RefreshCw, Link2 } from 'lucide-react'
+type Online = {
+  waves?: Record<number, number>
+  room?: Room
+  view?: RoomView
+  retrying?: boolean
+  voice?: VoiceChannel
+  grips?: Record<number, Grip>
+}
+const profileKey = 'boardforge.avatar'
+function preferred() {
+  try {
+    return Profile.safeParse(JSON.parse(localStorage.getItem(profileKey) ?? 'null')).data
+  } catch {
+    return undefined
+  }
+}
+export function updateProfile(profile: Profile) {
+  const { room } = useRoom.getState()
+  if (!room?.connection.isOpen) return
+  room.send('profile', profile)
+  try {
+    localStorage.setItem(profileKey, JSON.stringify(profile))
+  } catch {}
+}
 export const useRoom = create<Online>(() => ({}))
+window.addEventListener('pagehide', () => useRoom.getState().voice?.close())
 const local = useEditor.getState().send
 export const hosted = ['http:', 'https:'].includes(location.protocol)
 const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://'
@@ -46,15 +74,28 @@ function remember(data: Saved) {
 let generation = 0
 export function leave() {
   generation++
-  const { room } = useRoom.getState()
-  useRoom.setState({ room: undefined, view: undefined, retrying: false })
+  const { room, voice } = useRoom.getState()
+  voice?.close()
+  useRoom.setState({
+    room: undefined,
+    voice: undefined,
+    grips: undefined,
+    waves: undefined,
+    view: undefined,
+    retrying: false,
+  })
   useEditor.setState({ game: undefined, selected: [], send: local })
   if (room?.connection.isOpen) void room.leave()
 }
 type Join = { id?: string; token?: string; spectate?: boolean; open?: boolean; versionId?: string }
 async function connect(params: Join, attempt = ++generation) {
   const client = new Client(endpoint)
-  const opts = { patches: true, token: params.token, spectate: params.spectate }
+  const opts = {
+    patches: true,
+    profile: preferred(),
+    token: params.token,
+    spectate: params.spectate,
+  }
   let room: Room
   if (params.id) {
     try {
@@ -66,6 +107,7 @@ async function connect(params: Join, attempt = ++generation) {
   } else
     room = await client.create('table', {
       patches: true,
+      profile: preferred(),
       open: params.open,
       ...(params.versionId
         ? { versionId: params.versionId }
@@ -75,7 +117,7 @@ async function connect(params: Join, attempt = ++generation) {
     void room.leave()
     return
   }
-  useRoom.setState({ room })
+  useRoom.setState({ room, voice: undefined, grips: undefined })
   let token = params.token
   const active = () => useRoom.getState().room === room && generation === attempt
   function display(view: RoomView) {
@@ -94,6 +136,9 @@ async function connect(params: Join, attempt = ++generation) {
   })
   room.onMessage('view', ({ seatKey, ...view }: RoomView) => {
     if (!active()) return
+    if (view.seat >= 0 && !useRoom.getState().voice)
+      useRoom.setState({ voice: new VoiceChannel(room, view.seat) })
+    useRoom.setState({ grips: undefined })
     token = seatKey ?? token
     if (token) remember({ id: room.roomId, token, name: view.metadata.name })
     display(view)
@@ -105,17 +150,49 @@ async function connect(params: Join, attempt = ++generation) {
     if (game) display({ ...v, game })
     else room.send('resync')
   })
+  const waveTimers = new Map<number, number>()
   room.onMessage('chat', (line: Line) => {
     const v = useRoom.getState().view
-    if (active() && v) useRoom.setState({ view: { ...v, chat: [...v.chat.slice(-39), line] } })
+    if (!active() || !v) return
+    useRoom.setState({ view: { ...v, chat: [...v.chat.slice(-39), line] } })
+    if (line.seat < 0 || line.text !== '👋') return
+    const wave = (value: number) =>
+      useRoom.setState((s) => ({ waves: { ...s.waves, [line.seat]: value } }))
+    wave(line.serial)
+    window.clearTimeout(waveTimers.get(line.seat))
+    waveTimers.set(
+      line.seat,
+      window.setTimeout(() => {
+        if (active()) wave(0)
+      }, 1800),
+    )
+  })
+  room.onMessage('presence', (presence: RoomView['presence']) => {
+    const v = useRoom.getState().view
+    if (active() && v) useRoom.setState({ view: { ...v, presence } })
+  })
+  room.onMessage('audio', (bytes: Uint8Array) => {
+    if (active()) useRoom.getState().voice?.receive(bytes)
+  })
+  room.onMessage('grip', (grip: Grip) => {
+    const { view, grips } = useRoom.getState()
+    if (active() && view?.locks[grip.id] === grip.seat)
+      useRoom.setState({ grips: { ...grips, [grip.seat]: grip } })
   })
   room.onMessage('locks', (locks: Record<string, number>) => {
     const v = useRoom.getState().view
-    if (active() && v) useRoom.setState({ view: { ...v, locks } })
+    if (active() && v) {
+      const grips = Object.fromEntries(
+        Object.entries(useRoom.getState().grips ?? {}).filter(([, g]) => locks[g.id] === g.seat),
+      )
+      useRoom.setState({ view: { ...v, locks }, grips })
+    }
   })
   room.onLeave(async () => {
+    waveTimers.forEach((id) => clearTimeout(id))
     if (!active()) return
-    useRoom.setState({ retrying: true })
+    useRoom.getState().voice?.close()
+    useRoom.setState({ retrying: true, voice: undefined, grips: undefined, waves: undefined })
     for (const wait of [350, 800, 1800, 3000, 5000, 8000]) {
       await new Promise((resolve) => setTimeout(resolve, wait))
       if (!active()) return
@@ -135,9 +212,10 @@ async function connect(params: Join, attempt = ++generation) {
   })
   useEditor.setState({ selected: [] })
 }
-export function hold(id: string, release: boolean) {
+export function hold(id: string, release: boolean, position?: Vec) {
   const { room, view } = useRoom.getState()
-  if (room?.connection.isOpen && view && view.seat >= 0) room.send('hold', { id, release })
+  if (room?.connection.isOpen && view && view.seat >= 0)
+    room.send('hold', { id, release, ...(position ? { position } : {}) })
 }
 export function RoomDialog({
   close,
@@ -280,7 +358,6 @@ export function RoomDialog({
 }
 export function Invitation() {
   const { room, view, retrying } = useRoom()
-  const [message, setMessage] = useState('')
   if (!room || !view) return null
   async function copy(value: string) {
     try {
@@ -324,38 +401,6 @@ export function Invitation() {
         {view.seat < 0 ? translate('Spectateur ·') + ' ' : ''}
         {view.spectators} spectateur(s)
       </small>
-      <details>
-        <summary>
-          {translate('Discussion ·')} {view.chat.length}
-        </summary>
-        <div className="chat">
-          {view.chat.slice(-12).map((l, i) => (
-            <p key={i}>
-              <b>{view.game.players[l.seat]?.name ?? translate('Spectateur')}</b> {l.text}
-            </p>
-          ))}
-        </div>
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (message.trim() && room.connection.isOpen) {
-              room.send('chat', message)
-              setMessage('')
-            }
-          }}
-        >
-          <input
-            placeholder="Message…"
-            maxLength={400}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-          <Button title={translate('Envoyer')} size="icon">
-            <Send />
-          </Button>
-        </form>
-      </details>
     </div>
   )
 }

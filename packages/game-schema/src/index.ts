@@ -2,7 +2,7 @@ import { atelierKinds } from './atelier'
 export { atelierKinds } from './atelier'
 import { z } from 'zod'
 
-import kits from './kits.json'
+import kits from './kits.json' with { type: 'json' }
 export { kits }
 export type Kit = keyof typeof kits
 const catalog = new Set(
@@ -323,6 +323,7 @@ export type GameAction = z.infer<typeof GameAction>
 export type GameEvent = {
   audience?: number[]
   dieId?: string
+  pieceId?: string
   pulse?: { from: Vec; to: Vec; damage: number; target: string }
   type: GameAction['type']
   revision: number

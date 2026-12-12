@@ -6,13 +6,18 @@ import {
   Intent,
   Chat,
   Hold,
+  animals,
+  Profile,
+  Voice,
+  frameSamples,
+  type Presence,
   difference,
   type RoomView,
   type RoomListing,
   type Line,
 } from '@tableverse/networking'
 import { parseProject, type GameState } from '@tableverse/game-schema'
-import { act, project, start, visible, master } from '@tableverse/engine'
+import { act, project, start, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
 
 type Options = {
@@ -22,6 +27,7 @@ type Options = {
   token?: string
   resume?: string
   patches?: boolean
+  profile?: unknown
   versionId?: string
 }
 type Services = {
@@ -37,6 +43,9 @@ class TableRoom extends Room {
   private views = new Map<string, GameState>()
   private patches = new Set<string>()
   private chat: Line[] = []
+  private serial = 0
+  private profiles: Record<number, Presence> = {}
+  private audioCounts = new Map<string, { time: number; n: number }>()
   private locks = new Map<string, { seat: number; until: number }>()
   private get online() {
     return Array.from(this.seats.values())
@@ -90,23 +99,74 @@ class TableRoom extends Room {
       const seat = this.seats.get(client.sessionId),
         text = Chat.safeParse(raw)
       if (seat === undefined || !text.success || !this.rate(client)) return
-      this.chat = [...this.chat.slice(-39), { seat, text: text.data }]
+      const name = this.profiles[seat]?.name
+      this.chat = [...this.chat.slice(-39), { seat, name, text: text.data, serial: ++this.serial }]
       this.broadcast('chat', this.chat.at(-1))
+    })
+    this.onMessage('profile', (client, raw) => {
+      const seat = this.seats.get(client.sessionId)
+      const profile = Profile.safeParse(raw)
+      if (seat === undefined || seat < 0 || !profile.success || !this.rate(client)) return
+      Object.assign(this.profiles[seat], profile.data)
+      this.broadcast('presence', this.profiles)
+    })
+    this.onMessage('voice', (client, raw) => {
+      const seat = this.seats.get(client.sessionId)
+      const mode = Voice.safeParse(raw)
+      if (seat === undefined || seat < 0 || !mode.success) return
+      const previous = this.profiles[seat].voice
+      if (previous === mode.data) return
+      // Stopping audio must work even during a burst of game messages.
+      if (!this.rate(client) && mode.data !== 'off' && previous !== 'speak') return
+      this.profiles[seat].voice = mode.data
+      this.broadcast('presence', this.profiles)
+    })
+    // Only a seated, opted-in speaker can send audio. No client-supplied sender ID.
+    this.onMessage('audio', (client, bytes) => {
+      const seat = this.seats.get(client.sessionId)
+      if (
+        !this.rate(client, this.audioCounts, 32) ||
+        seat === undefined ||
+        this.profiles[seat]?.voice !== 'speak' ||
+        !(bytes instanceof Uint8Array) ||
+        bytes.byteLength !== frameSamples
+      )
+        return
+      const frame = new Uint8Array(frameSamples + 1)
+      frame[0] = seat
+      frame.set(bytes, 1)
+      for (const other of this.clients) {
+        const to = this.seats.get(other.sessionId)
+        // Drop late speech instead of adding latency to game updates.
+        const socket = other.ref as { bufferedAmount?: number }
+        if (
+          other !== client &&
+          to !== undefined &&
+          to >= 0 &&
+          this.profiles[to]?.voice !== 'off' &&
+          (socket.bufferedAmount ?? 0) < 32768
+        )
+          other.sendBytes('audio', frame)
+      }
     })
     this.onMessage('hold', (client, raw) => {
       const seat = this.seats.get(client.sessionId),
         req = Hold.safeParse(raw)
-      if (seat === undefined || seat < 0 || !this.full || !req.success || !this.rate(client)) return
+      if (seat === undefined || seat < 0 || !req.success || !this.rate(client)) return
+      if (!req.data.release && (!this.full || this.data.game.winner !== null)) return
       const { game, definition } = this.data
-      const { id, release } = req.data
+      const { id, release, position } = req.data
       const e = game.entities.find((item) => item.id === id)
       const lock = this.locks.get(id)
       if (!e || !visible(game, e, seat) || e.locked || (lock && lock.seat !== seat)) return
-      if (release) this.locks.delete(id)
-      else {
+      if (release) {
+        if (!lock) return
+        this.locks.delete(id)
+      } else {
         if (
           !master(game, seat) &&
           (!e.components.Draggable ||
+            !!e.components.Unit ||
             (definition.settings.turns && game.active !== seat) ||
             (e.components.Ownership !== undefined && e.components.Ownership !== seat))
         )
@@ -114,7 +174,25 @@ class TableRoom extends Room {
         this.free(seat)
         this.locks.set(id, { seat, until: Date.now() + 8000 })
       }
-      this.sendLocks()
+      if (!lock || release) this.sendLocks()
+      if (!release && position && !e.components.Zone) {
+        if (!onBoard(definition.board, position)) return
+        // A preview never mutates the game or bypasses a private zone at either end.
+        const preview = {
+          ...e,
+          components: { ...e.components, Transform: { ...e.components.Transform, position } },
+        }
+        for (const other of this.clients) {
+          const viewer = this.seats.get(other.sessionId)
+          if (
+            other !== client &&
+            viewer !== undefined &&
+            visible(game, e, viewer) &&
+            visible(game, preview, viewer)
+          )
+            other.send('grip', { seat, id, position })
+        }
+      }
     })
     this.onMessage('intent', (client, raw) => {
       const seat = this.seats.get(client.sessionId)
@@ -157,14 +235,14 @@ class TableRoom extends Room {
       this.sendLocks()
     })
   }
-  private rate(client: Client) {
+  private rate(client: Client, counts = this.counts, limit = 20) {
     const now = Date.now()
-    let count = this.counts.get(client.sessionId)
+    let count = counts.get(client.sessionId)
     if (!count || now - count.time > 1000) {
       count = { time: now, n: 0 }
-      this.counts.set(client.sessionId, count)
+      counts.set(client.sessionId, count)
     }
-    if (++count.n > 20) {
+    if (++count.n > limit) {
       if (count.n > 60) client.leave(4008)
       return false
     }
@@ -187,6 +265,13 @@ class TableRoom extends Room {
       this.services.vault.write(this.roomId, next)
       this.data = next
     }
+    if (seat >= 0) {
+      const profile = Profile.safeParse(opts.profile)
+      this.profiles[seat] = {
+        ...(profile.success ? profile.data : { animal: animals[seat % animals.length], name: '' }),
+        voice: 'off',
+      }
+    }
     this.seats.set(client.sessionId, seat)
     if (opts.patches === true) this.patches.add(client.sessionId)
     this.sync(true, undefined, client, token)
@@ -199,6 +284,8 @@ class TableRoom extends Room {
     this.seats.delete(id)
     this.views.delete(id)
     this.counts.delete(id)
+    this.audioCounts.delete(id)
+    delete this.profiles[seat]
     this.patches.delete(id)
     this.sync(true)
   }
@@ -266,6 +353,7 @@ class TableRoom extends Room {
           turns: settings.turns,
           connected,
           online,
+          presence: this.profiles,
           open,
           spectators: this.seats.size - connected,
           chat: this.chat,
