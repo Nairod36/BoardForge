@@ -204,3 +204,40 @@ test('portable HTML runs all three examples without a server', async ({ page: p 
   expect(errors).toEqual([])
   expect(external).toEqual([])
 })
+
+test('orthographic box selection and a custom playable path', async ({ page: p }) => {
+  const errors: string[] = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  const btn = (name: string) => p.getByRole('button', { name, exact: true })
+  await p.goto('/')
+  await btn('Nouveau plateau').click()
+  await btn('Créer le plateau').click()
+  await btn('Mage').click()
+  await btn('Chevalier').click()
+  await btn('Perspective').click()
+  await btn('Dessus').click()
+  await p.waitForTimeout(900)
+  const c = p.locator('canvas'),
+    box = (await c.boundingBox())!,
+    x = box.x + box.width / 2,
+    y = box.y + box.height / 2
+  await p.mouse.move(x - 220, y - 175)
+  await p.mouse.down()
+  await p.mouse.move(x + 220, y + 175, { steps: 5 })
+  await expect(p.locator('.marquee')).toBeVisible()
+  await p.mouse.up()
+  await expect(p.getByText('2 objets sélectionnés')).toBeVisible()
+  await p.keyboard.press('Delete')
+  await p.getByTitle('Tracer un parcours · P').click()
+  await p.mouse.click(x - 160, y - 40)
+  await p.mouse.click(x - 80, y - 40)
+  await p.getByLabel('Bonus 2').fill('8')
+  await p.getByLabel('Bonus 2').press('Enter')
+  await btn('Configurer la course').click()
+  await expect.poll(async () => (await saved(p)).rules.nodes.length).toEqual(4)
+  await p.screenshot({ path: 'test-results/path.png' })
+  await btn('Tester').click()
+  await p.getByText('Lancer D6', { exact: false }).click()
+  await expect(p.getByText(/8 pts/)).toBeVisible()
+  expect(errors).toEqual([])
+})

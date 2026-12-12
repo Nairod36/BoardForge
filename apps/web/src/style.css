@@ -1309,3 +1309,9 @@ footer .sep {
   border: 1px solid var(--line);
   border-radius: 7px;
 }
+.g-detail input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  margin-left: auto;
+}

@@ -7,7 +7,7 @@ import kingdom from './examples/kingdom.json'
 import arcane from './examples/arcane.json'
 import { parseProject } from '@tableverse/game-schema'
 import { Gallery } from './Gallery'
-import { Compass } from 'lucide-react'
+import { Compass, Route } from 'lucide-react'
 import { Projects } from './Projects'
 import { Rules } from './Rules'
 import { Workflow } from 'lucide-react'
@@ -54,7 +54,7 @@ import {
 import { useEditor } from '@tableverse/editor'
 import { fromJSON, maxBytes, type Board } from '@tableverse/game-schema'
 import { blank, island } from '@tableverse/asset-library'
-import { nearest } from '@tableverse/shared'
+import { nearest, place } from '@tableverse/shared'
 import { Scene, type Tool } from '@tableverse/renderer'
 import { Inspector, BoardFields } from './Inspector'
 import { Tree, Assets, PlayPanel } from './Panels'
@@ -67,9 +67,10 @@ const tools = [
   ['move', 'Déplacement · W', Move],
   ['rotate', 'Rotation · E', Rotate3D],
   ['scale', 'Échelle · R', Scaling],
+  ['path', 'Tracer un parcours · P', Route],
   ['paint', 'Peindre le terrain · B', Paintbrush],
 ] as const
-const keys = ['q', 'w', 'e', 'r', 'b']
+const keys = ['q', 'w', 'e', 'r', 'p', 'b']
 function exportJSON(name: string, data: unknown) {
   const a = document.createElement('a')
   a.download = name + '.json'
@@ -178,7 +179,7 @@ function App() {
   const create = () => pop('new')
   const actTool = (v: Tool) => {
     setTool(v)
-    if (v === 'paint') showRight(true)
+    if (v === 'paint' || v === 'path') showRight(true)
   }
   const context = (x: number, y: number, id: string) => {
     select(id)
@@ -187,7 +188,8 @@ function App() {
   const entity = doc.entities.find((e) => e.id === menu?.id)
   const commandView = (name: string) => {
     issue({ name })
-    if (name === 'home' || name === 'top' || name === 'iso')
+    if (name === 'ortho') setCamera('Orthographique')
+    else if (name === 'home' || name === 'top' || name === 'iso')
       setCamera(name === 'top' ? 'Dessus' : name === 'iso' ? 'Isométrique' : 'Perspective')
     close()
   }
@@ -477,6 +479,9 @@ function App() {
                     remote.seat >= 0 &&
                     remote.connected === remote.game.players.length &&
                     (gm || !remote.turns || remote.seat === remote.game.active)),
+            orthographic: camera !== 'Perspective',
+            onBox: (selected) => useEditor.setState({ selected }),
+            path: remote?.path ?? doc.settings.path,
             onPick: select,
             onDrop: (kind, p) => {
               setTool('move')
@@ -486,15 +491,27 @@ function App() {
           }}
           onView={(angle, zoom) => setView({ angle, zoom })}
           onPaint={(p) =>
-            edit('Peinture', (d) => {
-              const { i, j } = nearest(d.board, p[0], p[2])
-              d.board.terrain[i + ',' + j] = brush
-              for (const e of d.entities) {
-                const t = e.components.Transform.position,
-                  q = nearest(d.board, t[0], t[2])
-                if (q.i === i && q.j === j) t[1] = brush.height
-              }
-            })
+            tool === 'path'
+              ? edit('Ajouter une étape', (d) => {
+                  const pt = place(d.board, p[0], p[2], true),
+                    prev = d.settings.path.at(-1)
+                  if (!prev || prev[0] !== pt[0] || prev[2] !== pt[2]) d.settings.path.push(pt)
+                  const goal = d.rules.nodes.find((n) => n.id === 'path_goal')
+                  if (goal) goal.value = d.settings.path.length - 1
+                })
+              : edit('Peinture', (d) => {
+                  const { i, j } = nearest(d.board, p[0], p[2])
+                  d.board.terrain[i + ',' + j] = brush
+                  for (const pt of d.settings.path) {
+                    const q = nearest(d.board, pt[0], pt[2])
+                    if (q.i === i && q.j === j) pt[1] = brush.height
+                  }
+                  for (const e of d.entities) {
+                    const t = e.components.Transform.position,
+                      q = nearest(d.board, t[0], t[2])
+                    if (q.i === i && q.j === j) t[1] = brush.height
+                  }
+                })
           }
           onTransform={(id, t) => {
             if (game) send({ type: 'move', id, position: t.position })
@@ -513,8 +530,8 @@ function App() {
           </Button>
           {popup === 'view' && (
             <div className="popup">
-              {['Perspective', 'Dessus', 'Isométrique'].map((v, i) => (
-                <Button key={v} onClick={() => commandView(['home', 'top', 'iso'][i])}>
+              {['Perspective', 'Dessus', 'Isométrique', 'Orthographique'].map((v, i) => (
+                <Button key={v} onClick={() => commandView(['home', 'top', 'iso', 'ortho'][i])}>
                   {v}
                   {camera === v && <Check />}
                 </Button>
@@ -582,7 +599,11 @@ function App() {
           {game ? (
             <PlayPanel online={!!remote} viewer={remote?.seat} />
           ) : (
-            <Inspector brush={tool === 'paint' ? brush : undefined} setBrush={setBrush} />
+            <Inspector
+              path={tool === 'path'}
+              brush={tool === 'paint' ? brush : undefined}
+              setBrush={setBrush}
+            />
           )}
         </aside>
       )}

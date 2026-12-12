@@ -1,5 +1,5 @@
 import { Canvas, useThree } from '@react-three/fiber'
-import { Grid } from '@react-three/drei'
+import { Grid, Line } from '@react-three/drei'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -10,7 +10,7 @@ import { cell, dimensions, place, round } from '@tableverse/shared'
 import { dieBounce } from '@tableverse/physics'
 import { model } from './models'
 
-export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'paint'
+export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'paint' | 'path'
 type Transform = Entity['components']['Transform']
 export type SceneProps = {
   roll?: { id: string; revision: number }
@@ -20,6 +20,9 @@ export type SceneProps = {
   tool: Tool
   snap: boolean
   grid: boolean
+  onBox: (ids: string[]) => void
+  orthographic: boolean
+  path: Vec[]
   onPick: (id: string, shift: boolean) => void
   onTransform: (id: string, t: Transform) => void
   onDrop: (kind: Kind, p: Vec) => void
@@ -296,20 +299,39 @@ function World(props: SceneProps) {
   const [drag, setDrag] = useState<{ id: string; t: Transform }>()
   const [width, depth] = dimensions(props.board)
   const distance = useRef(15)
+  const baseZoom = useRef(1)
   const command = props.command
   useLayoutEffect(() => {
-    const cam = camera as T.PerspectiveCamera
-    const fit = Math.max(
-      (width * 0.94 + depth * 0.39 + 0.8) / cam.aspect,
-      (width * 0.36 + depth * 0.94) * 0.84 + 1.42,
-    )
-    distance.current = (fit / (2 * Math.tan((cam.fov * Math.PI) / 360))) * 1.13
+    const orthographic = camera instanceof T.OrthographicCamera
+    const aspect = size.width / size.height
+    const iso = command.name === 'iso'
+    const top = command.name === 'top'
+    const fit = top
+      ? Math.max((width + 0.5) / aspect, depth + 0.5)
+      : iso
+        ? Math.max(((width + depth) * 0.71) / aspect, (width + depth) * 0.42 + 1.2)
+        : Math.max(
+            (width * 0.94 + depth * 0.39 + 0.8) / aspect,
+            (width * 0.36 + depth * 0.94) * 0.84 + 1.42,
+          )
+    distance.current = (fit / (2 * Math.tan((32 * Math.PI) / 360))) * 1.13
+    baseZoom.current = size.height / (fit * 1.13)
+    controls.minZoom = baseZoom.current * 0.16
+    controls.maxZoom = baseZoom.current * 12
     const name = command.name
     if (['zoomIn', 'zoomOut'].includes(name)) {
-      camera.position
-        .sub(controls.target)
-        .multiplyScalar(name === 'zoomIn' ? 0.82 : 1.22)
-        .add(controls.target)
+      if (orthographic) {
+        camera.zoom = T.MathUtils.clamp(
+          camera.zoom * (name === 'zoomIn' ? 1.22 : 0.82),
+          controls.minZoom,
+          controls.maxZoom,
+        )
+        camera.updateProjectionMatrix()
+      } else
+        camera.position
+          .sub(controls.target)
+          .multiplyScalar(name === 'zoomIn' ? 0.82 : 1.22)
+          .add(controls.target)
     } else if (name === 'focus') {
       const p = latest.current.entities.find((e) => latest.current.selection.includes(e.id))
         ?.components.Transform.position
@@ -319,8 +341,12 @@ function World(props: SceneProps) {
         camera.position.add(controls.target)
       }
     } else {
+      if (orthographic) {
+        camera.zoom = baseZoom.current
+        camera.updateProjectionMatrix()
+      }
       controls.target.set(0, -0.05, 0)
-      const dir = name === 'top' ? [0, 1, 0.001] : name === 'iso' ? [1, 1.18, 1] : [0.39, 1.03, 1]
+      const dir = name === 'top' ? [0, 1, 0.001] : name === 'iso' ? [1, 1, 1] : [0.39, 1.03, 1]
       camera.position
         .set(...(dir as Vec))
         .normalize()
@@ -331,7 +357,11 @@ function World(props: SceneProps) {
     invalidate()
     latest.current.onView(
       controls.getAzimuthalAngle(),
-      Math.round((100 * distance.current) / controls.getDistance()),
+      Math.round(
+        camera instanceof T.OrthographicCamera
+          ? (100 * camera.zoom) / baseZoom.current
+          : (100 * distance.current) / controls.getDistance(),
+      ),
     )
   }, [command, width, depth, size.width, size.height, controls, camera, invalidate])
   useEffect(() => {
@@ -344,7 +374,11 @@ function World(props: SceneProps) {
       invalidate()
       latest.current.onView(
         controls.getAzimuthalAngle(),
-        Math.round((100 * distance.current) / controls.getDistance()),
+        Math.round(
+          camera instanceof T.OrthographicCamera
+            ? (100 * camera.zoom) / baseZoom.current
+            : (100 * distance.current) / controls.getDistance(),
+        ),
       )
     }
     controls.addEventListener('change', update)
@@ -366,11 +400,17 @@ function World(props: SceneProps) {
         new T.Vector3()
       )
     }
+    const box = document.createElement('div')
+    box.className = 'marquee'
+    box.style.cssText =
+      'pointer-events:none;position:fixed;z-index:5;background:#946cfa26;border:1px solid #bb9dff;display:none'
+    document.body.append(box)
     let gesture:
       | {
           x: number
           y: number
           id: string
+          extend?: string[]
           axis?: string
           start: T.Vector3
           initial?: Transform
@@ -404,10 +444,14 @@ function World(props: SceneProps) {
       }
       if (ev.button !== 0) return
       el.setPointerCapture(ev.pointerId)
-      if (p.tool === 'paint') {
+      if (p.tool === 'paint' || p.tool === 'path') {
         const q = plane()
         p.onPaint([q.x, 0, q.z])
         gesture = undefined
+        return
+      }
+      if (!id && !p.playing) {
+        gesture.extend = ev.shiftKey ? p.selection : []
         return
       }
       if (!axis) p.onPick(id, ev.shiftKey)
@@ -424,6 +468,18 @@ function World(props: SceneProps) {
     function move(ev: PointerEvent) {
       const g = gesture,
         p = latest.current
+      if (g?.extend) {
+        const x = Math.min(g.x, ev.clientX),
+          y = Math.min(g.y, ev.clientY)
+        Object.assign(box.style, {
+          display: 'block',
+          left: x + 'px',
+          top: y + 'px',
+          width: Math.abs(ev.clientX - g.x) + 'px',
+          height: Math.abs(ev.clientY - g.y) + 'px',
+        })
+        return
+      }
       if (!g || !g.initial || g.button !== 0) return
       const dx = ev.clientX - g.x,
         dy = ev.clientY - g.y
@@ -454,6 +510,7 @@ function World(props: SceneProps) {
       setDrag({ id: g.id, t })
     }
     function cancel() {
+      box.style.display = 'none'
       if (gesture?.next) latest.current.onHold?.(gesture.id, true)
       gesture = undefined
       setDrag(undefined)
@@ -463,6 +520,23 @@ function World(props: SceneProps) {
     }
     function up(ev: PointerEvent) {
       const g = gesture
+      if (g?.extend) {
+        const rect = el.getBoundingClientRect(),
+          ids = new Set(g.extend)
+        for (const e of latest.current.entities) {
+          if (e.hidden) continue
+          const point = new T.Vector3(...e.components.Transform.position).project(camera)
+          const x = rect.left + (rect.width * (point.x + 1)) / 2,
+            y = rect.top + (rect.height * (1 - point.y)) / 2
+          if (
+            Math.abs(point.z) <= 1 &&
+            (x - g.x) * (x - ev.clientX) <= 0 &&
+            (y - g.y) * (y - ev.clientY) <= 0
+          )
+            ids.add(e.id)
+        }
+        latest.current.onBox([...ids])
+      }
       if (g?.button === 2 && Math.hypot(ev.clientX - g.x, ev.clientY - g.y) < 5)
         latest.current.onMenu(ev.clientX, ev.clientY, g.id)
       if (g?.next) latest.current.onTransform(g.id, g.next)
@@ -499,6 +573,7 @@ function World(props: SceneProps) {
     el.addEventListener('drop', drop)
     window.addEventListener('keydown', key)
     return () => {
+      box.remove()
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
@@ -542,6 +617,46 @@ function World(props: SceneProps) {
         </mesh>
       )}
       <Table b={props.board} grid={props.grid} />
+      {props.path.length > 1 && (
+        <Line
+          points={props.path.map(([x, y, z]) => new T.Vector3(x, y + 0.045, z))}
+          color="#ffe9b1"
+          lineWidth={3}
+        />
+      )}
+      {props.path.map(([x, y, z], i) => (
+        <mesh key={i} position={[x, y + 0.055, z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.13 * props.board.cellSize, 0.21 * props.board.cellSize, 24]} />
+          <meshBasicMaterial
+            color={i === 0 ? '#6fffd6' : i === props.path.length - 1 ? '#fa658c' : '#ffe9b1'}
+          />
+        </mesh>
+      ))}
+      {!props.playing &&
+        props.entities.map(({ components: c, id, hidden }) => {
+          const zone = c.Zone
+          if (!zone || hidden) return null
+          const [x, y, z] = c.Transform.position,
+            w = zone.width / 2,
+            h = zone.depth / 2
+          return (
+            <Line
+              key={id}
+              points={[
+                [x - w, y + 0.05, z - h],
+                [x + w, y + 0.05, z - h],
+                [x + w, y + 0.05, z + h],
+                [x - w, y + 0.05, z + h],
+                [x - w, y + 0.05, z - h],
+              ]}
+              color="#c8a1ff"
+              dashed
+              dashSize={0.18}
+              gapSize={0.1}
+              lineWidth={2}
+            />
+          )
+        })}
       {props.entities
         .filter((e) => !e.hidden)
         .map((e) => (
@@ -561,10 +676,12 @@ function World(props: SceneProps) {
 export function Scene(props: SceneProps) {
   return (
     <Canvas
+      key={props.orthographic ? 'ortho' : 'perspective'}
+      orthographic={props.orthographic}
       frameloop="demand"
       shadows="percentage"
       dpr={[1, 2]}
-      camera={{ fov: 32, near: 0.05, far: 400 }}
+      camera={{ ...(props.orthographic ? {} : { fov: 32 }), near: 0.05, far: 400 }}
       gl={{ antialias: true, toneMapping: T.NoToneMapping, alpha: true }}
       fallback={<p>WebGL 2 indisponible. Activez l’accélération graphique.</p>}
     >

@@ -25,6 +25,7 @@ export type RoomView = {
   game: GameState
   turns: boolean
   board: GameDefinition['board']
+  path: GameDefinition['settings']['path']
   metadata: GameDefinition['metadata']
   seatKey?: string
   chat: Line[]

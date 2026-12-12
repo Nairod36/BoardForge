@@ -260,6 +260,7 @@ class TableRoom extends Room {
           seat,
           game: filtered,
           board,
+          path: settings.path,
           metadata,
           turns: settings.turns,
           connected,

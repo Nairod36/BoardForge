@@ -1,3 +1,4 @@
+import { configureCourse } from './course'
 import { useState } from 'react'
 import {
   SlidersHorizontal,
@@ -371,9 +372,11 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
   )
 }
 export function Inspector({
+  path,
   brush,
   setBrush,
 }: {
+  path: boolean
   brush?: { color: string; height: number }
   setBrush: (b: { color: string; height: number }) => void
 }) {
@@ -388,7 +391,59 @@ export function Inspector({
         <SlidersHorizontal /> Inspecteur
       </h2>
       <div className="scroll">
-        {brush ? (
+        {path ? (
+          <Section name="Parcours">
+            <p>
+              Cliquez sur le plateau dans l’ordre du trajet. Le départ est vert, l’arrivée rose.
+              Échap pour terminer.
+            </p>
+            <strong>{doc.settings.path.length} étapes</strong>
+            <Button
+              variant="outline"
+              disabled={
+                !doc.settings.path.length ||
+                (doc.settings.path.length <= 2 && doc.rules.nodes.some((n) => n.id === 'path_goal'))
+              }
+              onClick={() =>
+                edit('Retirer une étape', (d) => {
+                  d.settings.path.pop()
+                  delete d.settings.bonuses[d.settings.path.length]
+                  const goal = d.rules.nodes.find((n) => n.id === 'path_goal')
+                  if (goal) goal.value = d.settings.path.length - 1
+                })
+              }
+            >
+              Retirer la dernière étape
+            </Button>
+            <p>
+              Ajoutez les pions et le dé manquants. Le lancer fait avancer le joueur actif. Le
+              premier arrivé gagne.
+            </p>
+            <Button
+              variant="default"
+              disabled={doc.settings.path.length < 2}
+              onClick={() => edit('Configurer la course', configureCourse)}
+            >
+              Configurer la course
+            </Button>
+            {!!doc.settings.path.length && <p>Points gagnés ou perdus à chaque étape</p>}
+            {doc.settings.path.map((pt, i) => (
+              <label key={i}>
+                Étape {i + 1}
+                <NumberBox
+                  value={doc.settings.bonuses[i] ?? 0}
+                  step={1}
+                  label={'Bonus ' + (i + 1)}
+                  onChange={(v) =>
+                    edit('Bonus du parcours', (d) => {
+                      d.settings.bonuses[i] = v
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </Section>
+        ) : brush ? (
           <Section name="Peindre le terrain">
             <p>Cliquez sur les cases à modifier. Échap pour quitter.</p>
             <Tint color={brush.color} set={(color) => setBrush({ ...brush, color })} />
