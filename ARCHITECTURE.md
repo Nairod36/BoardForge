@@ -1,0 +1,21 @@
+# Tableverse · architecture de BoardForge
+
+## État de départ
+Le dépôt GitHub est vide. Aucun historique, contrat, outillage ou branche à préserver. La première livraison est un monorepo pnpm et Turborepo, en TypeScript strict. Le parcours local doit fonctionner même sans serveur et sans compte.
+
+## Frontières et dépendances
+
+- apps/web assemble l'espace de travail React, le stockage local et les services facultatifs. Le navigateur garde le brouillon et permet son téléchargement.
+- packages/game-schema définit les contrats et la validation Zod. packages/shared porte les utilitaires communs. packages/asset-library construit des entités sérialisables, sans charger de modèle distant.
+- packages/editor gère les commandes, la sélection, les instantanés d'annulation et l'état d'essai via Zustand. Un geste produit une seule entrée d'historique. Sortir du test jette la copie.
+- packages/renderer dessine des primitives et figurines procédurales Three.js avec React Three Fiber et Drei. Il convertit les coordonnées écran en points du plan XZ. packages/ui regroupe les contrôles. Les composants graphiques ne décident jamais du résultat d'une action.
+- packages/engine transforme une intention validée et un état en nouvel état et événements. packages/rules-engine interprète des graphes bornés indépendamment de React Flow. Ils fonctionnent sous Node sans GPU. packages/physics isolera les simulations Rapier du calcul des résultats.
+- apps/multiplayer héberge les salles Colyseus. packages/networking définit les messages. La session détermine le joueur. L'hôte transmet une définition validée à la création. Le serveur conserve le paquet, la graine et les mains, applique les tours et construit une projection par destinataire.
+- apps/api fournit les routes Fastify. packages/database isole PostgreSQL et Prisma. Une sauvegarde réseau exige une identité vérifiée et une requête limitée à son propriétaire. Rien de privé ne doit être placé dans une définition publique.
+
+## Choix
+Une définition est un document portable. Une entité possède une table de composants indexée par type, sans classe par jeu. Les transformations utilisent des mètres, des degrés et l'axe Y vertical. Le moteur et le rendu partagent les mêmes fonctions de grille. Les prototypes sont matérialisés avant sauvegarde. Les extensions de composants sont des données validées et inertes par défaut. Aucun script utilisateur n'est interprété.
+
+Les sources de vérité sont séparées. Le projet en édition fait autorité localement. Une partie en ligne s'exécute exclusivement sur le serveur. Les versions publiées seront append-only, épinglées par identifiant dans les sauvegardes de parties. Les objets importés seront mis en quarantaine avant conversion, puis servis via stockage S3. Redis deviendra utile au passage à plusieurs processus. Aucun paiement dans le MVP.
+
+Voir TASKS.md pour distinguer les éléments livrés des objectifs.
