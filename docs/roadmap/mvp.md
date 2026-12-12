@@ -17,3 +17,9 @@ Les numéros correspondent aux priorités du cahier des charges. Une étape est 
 | 23 | Copies en base et accès par propriétaire | Inscription et restauration via l’interface, rejet de la lecture par l’autre compte |
 
 Les tests automatiques n’attestent ni la qualité graphique de toutes les configurations ni le comportement en charge. Les captures contrôlées utilisent Chromium avec SwiftShader, aux formats 1440 × 900 et 1024 × 768. Les essais de la base utilisent un PostgreSQL 17.5 temporaire sur l’interface locale. Le fichier Compose n’a pas été exécuté.
+
+## Contrôles complémentaires 0.2
+
+La vérification finale comprend 23 tests Vitest et 12 scénarios Playwright. Les mêmes parcours incluent le stockage PostgreSQL, un service de test S3rver et des connexions Colyseus réelles. Les versions de bureau et tablette ont été exercées sous Chromium avec SwiftShader. Le parcours tactile utilise des événements tactiles émulés sur une surface de 1 024 × 768. La configuration Docker et le service MinIO réel restent à valider séparément.
+
+Les parcours incluent la rupture d’une connexion pendant un tour, l’insertion d’un modèle privé, la création d’une salle à partir d’une publication, la relecture d’un scénario, une course construite sans code, les textures, les imports, la simulation physique et le changement de langue. La procédure de charge figure dans [le scénario réseau](../architecture/load.md).

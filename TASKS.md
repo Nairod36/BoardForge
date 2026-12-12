@@ -16,12 +16,32 @@
 
 Voir [la matrice de validation](docs/roadmap/mvp.md) pour le détail des 23 priorités.
 
-## Suite du développement
 
-- [x] Reconnexion, reprise persistante, envoi différentiel, interpolation et salles publiques
-- [x] Modèles de visibilité par équipe et par zone, spectateurs, maître du jeu
-- [ ] Projections orthographiques, sélection rectangulaire, import de modèles, gestion des textures et physique libre
-- [ ] Extension du format, actions de cartes, règles avancées, outils de création des parcours
-- [ ] Publication de versions immuables, galerie, modération, profil, internationalisation complète
-- [ ] Tests de charge, audits de sécurité et compatibilité des appareils tactiles
-- [ ] API de commandes IA et isolation d’un futur moteur de scripts
+## Itération 0.2
+
+- [x] Reconnexion, reprise persistante, annuaire public, chat, spectateurs, verrous et interpolation
+- [x] Projections par siège, équipe et zone, rôle de maître du jeu et envois différentiels
+- [x] Projections orthographiques, sélection rectangulaire et tracé de parcours avec bonus
+- [x] Modèles statiques glTF/GLB à données intégrées et textures PNG/JPEG/WebP
+- [x] Laboratoire Rapier local, pause, relecture et avance image par image
+- [x] Distribution et défausse, import CSV/JSON de cartes, phases et variables de test
+- [x] Extension des règles et validation de la profondeur des graphes partagés
+- [x] Publication immuable, galerie, recherche, favoris, avis, profil et modération
+- [x] Sauvegarde de modèles réutilisables dans un bucket privé compatible S3
+- [x] Commandes structurées, validation, annulation et relecture de scénarios
+- [x] Macros JSON bornées dans un processus séparé et interface de fournisseur IA
+- [x] Choix français/anglais pour les contrôles de l’atelier et les services
+- [x] Scénario de charge à 16 clients, contrôle des dépendances, tests Chromium dont gestes tactiles émulés
+
+## Travaux ouverts
+
+- [ ] Vérifier sur appareils physiques, mesurer les performances GPU et auditer le déploiement avant exposition publique
+- [ ] Vérification d’adresse et récupération de compte avec distribution de courriels, administration et modération détaillée
+- [ ] Étendre le lobby, la gestion d’hôte, les rôles, le brouillard de guerre et la physique continue multijoueur
+- [ ] Ajouter les formats audio et SVG assaini, les scènes glTF complexes et la gestion de gros fichiers
+- [ ] Étendre la programmation visuelle, les plateaux modulaires, les règles de campagne et les outils de cartes
+- [ ] Localiser les diagnostics moteur et serveur, les textes des exemples et les journaux produits en français
+- [ ] Ajouter les abonnements et licences de duplication, la navigation communautaire complète et les profils enrichis
+- [ ] Intégrer un fournisseur IA sur consentement explicite et isoler tout éventuel langage général dans une infrastructure dédiée
+
+Les paiements et la marketplace ne font pas partie du MVP.

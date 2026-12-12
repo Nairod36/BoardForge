@@ -15,3 +15,13 @@
 2. Améliorer l’atelier. Tester la projection orthographique, la sélection de plusieurs pièces, les parcours, la gestion des cartes et les commandes structurées annulables.
 3. Séparer les copies privées des publications. Tester le gel d’une version, les droits du créateur, la découverte, le profil, le signalement et le retrait.
 4. Rejouer les tests de bout en bout, mesurer un scénario de charge et préciser les limites de cette livraison dans TASKS.md.
+
+## Passage à la version 0.3
+
+Le suivi détaillé de l’itération 0.2 figure dans [TASKS.md](TASKS.md). La priorité suivante est la préparation d’un pilote fermé.
+
+1. Valider sur tablette physique, sur GPU intégré et sur réseau à latence variable. Mesurer les temps de rendu et les reprises après interruption prolongée.
+2. Configurer les envois de courriels, contrôler le parcours de récupération de compte, auditer les autorisations et éprouver les sauvegardes sur l’infrastructure cible.
+3. Étendre les salles avec un véritable lobby, des sièges configurables, une gestion d’hôte et un moteur de déplacement physique autoritaire. Mesurer la charge de plusieurs salles avec écritures persistantes.
+4. Étendre les bibliothèques, les outils de terrain et les règles modulaires. Compléter la localisation puis intégrer les fonctions communautaires restantes.
+5. Introduire un fournisseur IA facultatif et réexaminer l’isolation avant toute extension du langage de macros. Aucune exécution de code utilisateur général dans le serveur de jeu.

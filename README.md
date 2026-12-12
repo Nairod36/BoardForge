@@ -1,10 +1,10 @@
 # Tableverse · BoardForge
 
-Atelier de création et de simulation de jeux de plateau 3D. Première livraison locale avec services facultatifs pour les salles privées et les projets en base. Le dépôt initial était vide. Le code est en TypeScript strict, avec un moteur sans DOM.
+Atelier de création et de simulation de jeux de plateau 3D. Version 0.2 avec un atelier local et des services facultatifs de jeu en ligne, de publication et de stockage. Le dépôt initial était vide. Le code est en TypeScript strict, avec un moteur sans DOM.
 
 ## Ouvrir l’éditeur
 
-Le fichier autonome Tableverse.html s’ouvre directement dans Chrome, Edge ou Firefox avec WebGL 2. Téléchargez-le et ouvrez-le dans le navigateur. La prévisualisation d’un fichier dans une messagerie peut bloquer le JavaScript. Le fichier contient les polices, les modèles procéduraux et les exemples. Aucune connexion n’est nécessaire. Les comptes et les salles utilisent la version avec serveurs ci-dessous.
+Le fichier autonome apps/web/portable/index.html, produit par `pnpm portable`, s’ouvre directement dans Chrome, Edge ou Firefox avec WebGL 2. Téléchargez-le et ouvrez-le dans le navigateur. La prévisualisation d’un fichier dans une messagerie peut bloquer le JavaScript. Le fichier contient les polices, les modèles procéduraux et les exemples. Aucune connexion n’est nécessaire. Les comptes et les salles utilisent la version avec serveurs ci-dessous.
 
 1. Dans « Les Îles d’Astral », faites glisser le mage ou un modèle de la bibliothèque. Clic droit maintenu pour tourner, molette pour zoomer, bouton central pour décaler. Le menu Perspective donne accès aux vues prédéfinies.
 2. Le bouton + de la scène crée un nouveau plateau. Choisissez les dimensions et la grille. Cliquez sur Plateau pour modifier un plateau existant. Le pinceau modifie la couleur et la hauteur des cases.
@@ -12,6 +12,18 @@ Le fichier autonome Tableverse.html s’ouvre directement dans Chrome, Edge ou F
 4. « Enregistrer » écrit le brouillon local. Chaque modification valide déclenche aussi une sauvegarde. Pour conserver plusieurs projets, utilisez la flèche de téléchargement ou le menu du nom de projet, puis « Importer un JSON ». Le stockage local dépend du navigateur et du chemin du fichier. Exportez une copie avant de le déplacer.
 5. Ouvrez « Règles » pour relier un événement à une condition ou à une action. « Tester » crée une partie temporaire et donne accès au journal. Les déplacements et les mains du test ne sont pas enregistrés dans le projet.
 6. Le menu du projet contient « Jeux de démonstration ». Chargez un jeu et cliquez sur « Tester ». Le test local simule les joueurs sur un seul écran. Utilisez des postes séparés en salle pour garder les mains confidentielles.
+
+## Nouveautés de la version 0.2
+
+- Dans le menu du nom de projet, choisissez English ou Français pour changer la langue de l’atelier. Le brouillon est enregistré avant le changement de langue.
+- Depuis une zone vide, tracez un rectangle pour sélectionner des objets. Le menu de la caméra propose les projections orthographiques. Sur un plateau neuf, P ouvre le tracé de parcours. Choisissez au moins deux cases puis « Configurer la course ».
+- Importez un modèle GLB ou glTF intégré par le menu du projet. Ajoutez une texture dans Apparence ou activez Physique locale pour essayer les collisions. Les limites de ces outils figurent dans [la documentation de rendu](docs/architecture/rendering.md).
+- Dans le test local, le scénario enregistre les actions, permet de les rejouer et s’exporte. Le menu « Commandes du projet » permet de vérifier le scénario avec le même plateau ou d’appliquer une suite d’opérations annulable.
+- La boussole ouvre la galerie. Pour publier, ouvrez « Mon compte », connectez-vous puis revenez dans la galerie. Chaque publication possède une version propre. Le jeu en ligne démarre sur cette copie.
+
+## Mise à niveau depuis 0.1
+
+Conservez le fichier .env et effectuez une sauvegarde de la base existante. Mettez à jour les sources, puis lancez `pnpm install --frozen-lockfile`, `pnpm db:generate` et, si vous utilisez PostgreSQL, `pnpm db:deploy`. Redémarrez tous les services après configuration. Le format JSON v1 et la clé du brouillon local restent identiques. Un remplacement de fichier HTML peut changer l’emplacement du stockage du navigateur. Exportez le jeu avant de changer de fichier.
 
 ## Développement
 
@@ -44,7 +56,7 @@ pnpm db:deploy
 pnpm api
 ```
 
-Dans le menu du projet, « Mes projets en ligne » permet l’inscription, la connexion et l’enregistrement de copies privées. La commande pnpm api charge le fichier .env racine. Avec un PostgreSQL existant, adaptez DATABASE_URL et omettez Compose. Le profil Compose assets prépare MinIO pour une phase ultérieure.
+Dans le menu du projet, « Mes projets en ligne » permet l’inscription, la connexion et l’enregistrement de copies privées. La commande pnpm api charge le fichier .env racine. Avec un PostgreSQL existant, adaptez DATABASE_URL et omettez Compose. Pour les publications, Colyseus doit utiliser la même base. Relancez pnpm dev après avoir configuré .env. Le profil Compose assets fournit MinIO pour les [modèles privés](docs/api/models.md).
 
 ## Vérifier et reconstruire
 
@@ -61,11 +73,15 @@ Le build vérifie tous les espaces TypeScript, puis Vite génère apps/web/dist.
 
 Pour inclure les tests de base de données, exportez DATABASE_URL, BETTER_AUTH_URL, BETTER_AUTH_SECRET et TEST_DATABASE=1 dans le terminal avant les tests. Utilisez une base distincte et migrée, les tests y créent des comptes et des copies. Libérez les ports 2567, 26573, 3001 et 4173. Pour reconstruire les définitions de démonstration, lancez node --import tsx scripts/examples.ts.
 
+Pour tester les modèles privés, ajoutez TEST_S3=1 avec les variables S3 sur un bucket de test. Le scénario de charge se lance séparément via `node --import tsx scripts/load.ts`. L’audit des dépendances utilise `pnpm audit`.
+
 ## Documentation
 
 - [Architecture](ARCHITECTURE.md) et [rendu](docs/architecture/rendering.md)
 - [Format JSON](docs/game-format/README.md) et [règles](docs/rules-engine/README.md)
 - [Salles](docs/api/rooms.md) et [projets privés](docs/api/projects.md)
+- [Galerie et modération](docs/api/community.md), [modèles S3](docs/api/models.md) et [commandes](docs/api/commands.md)
+- [Mesures réseau](docs/architecture/load.md) et [vérifications de sécurité](docs/architecture/security.md)
 - [Feuille de route](ROADMAP.md) et [état de livraison](TASKS.md)
 
 Si l’archive comprend BoardForge.bundle, elle contient également l’historique Git complet de cette livraison. Pour le récupérer dans un dossier de travail, exécutez git clone -b main BoardForge.bundle Tableverse depuis le dossier contenant le bundle.
