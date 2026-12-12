@@ -39,7 +39,7 @@ export type Patch = {
   removed: string[]
   order?: string[]
   players: Array<[number, GameState['players'][number]]>
-  state: Pick<GameState, 'actions' | 'active' | 'turn' | 'phase' | 'used' | 'winner'>
+  state: Pick<GameState, 'played' | 'actions' | 'active' | 'turn' | 'phase' | 'used' | 'winner'>
   variables?: GameState['variables']
   event?: GameState['events'][number]
   oldest: number
@@ -60,7 +60,15 @@ export function difference(previous: GameState, s: GameState): Patch {
     players: s.players.flatMap((p, i) =>
       differs(p, previous.players[i]) ? [[i, p] as [number, typeof p]] : [],
     ),
-    state: { active, turn, phase, used, winner, ...(s.actions ? { actions: s.actions } : {}) },
+    state: {
+      active,
+      turn,
+      phase,
+      used,
+      winner,
+      ...(differs(s.played, previous.played) ? { played: s.played } : {}),
+      ...(s.actions ? { actions: s.actions } : {}),
+    },
     ...(differs(s.variables, previous.variables) ? { variables: s.variables } : {}),
     ...(s.events[0]?.revision === s.revision ? { event: s.events[0] } : {}),
     oldest: s.events.at(-1)?.revision ?? s.revision + 1,

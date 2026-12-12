@@ -1584,9 +1584,7 @@ footer .sep {
 .starter .players-grid input {
   width: 60%;
 }
-.template.blank {
-  grid-column: 1/-1;
-}
+
 .template.blank .pick {
   padding-block: 6px;
 }
@@ -1793,4 +1791,225 @@ footer .sep {
   .simple .toolbar {
     gap: 1px;
   }
+}
+/* Card library */
+.pack-builder {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #494065;
+  border-radius: 10px;
+  background: linear-gradient(165deg, #302b46, #1d1c29);
+  min-width: 0;
+}
+.pack-builder > select,
+.card-selector select {
+  width: 100%;
+  min-width: 0;
+}
+.pack-builder .row .btn:first-child {
+  flex: 1;
+}
+.card-face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 34px;
+  padding: 4px 5px;
+  border-radius: 5px;
+  background: #faf7ec;
+  border: 1px solid #fff;
+  color: #25253a;
+  font-size: 14px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  box-shadow: 0 2px 5px #10102266;
+}
+.card-face.red {
+  color: #bd2444;
+}
+.pack-fan {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 69px;
+}
+.pack-fan .card-face {
+  width: 45px;
+  flex-shrink: 0;
+  height: 61px;
+  margin: 0 -7px;
+  padding: 4px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  font-size: 12px;
+  border: 2px solid #d9cfb8;
+}
+.pack-fan .card-face:nth-child(1) {
+  transform: translateY(5px) rotate(-14deg);
+}
+.pack-fan .card-face:nth-child(2) {
+  transform: rotate(-7deg);
+}
+.pack-fan .card-face:nth-child(3) {
+  transform: translateY(-3px);
+}
+.pack-fan .card-face:nth-child(4) {
+  transform: rotate(7deg);
+}
+.pack-fan .card-face:nth-child(5) {
+  transform: translateY(5px) rotate(14deg);
+}
+.pack-fan .card-face:only-child {
+  transform: none;
+}
+.table-cards {
+  display: flex;
+  gap: 9px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.table-cards div {
+  text-align: center;
+  flex: 0 0 56px;
+}
+.table-cards small {
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.table-cards .card-face {
+  min-width: 44px;
+  min-height: 62px;
+}
+main:has(.measure-ui) canvas {
+  cursor: crosshair;
+}
+.measure-ui {
+  position: absolute;
+  bottom: 18px;
+  left: 16px;
+  z-index: 3;
+  width: 258px;
+  border-radius: 12px;
+  border: 1px solid #4a4860;
+  color: #f3edff;
+  padding: 10px;
+  box-shadow: 0 5px 16px #10102255;
+  background: #1b1c26f7;
+}
+.measure-ui .row {
+  justify-content: space-between;
+  gap: 2px;
+}
+.measure-ui output {
+  display: grid;
+  gap: 3px;
+  padding: 8px 6px;
+  font-variant-numeric: tabular-nums;
+}
+.measure-ui output b {
+  color: #ffe39a;
+  font-size: 16px;
+}
+.measure-ui small {
+  display: block;
+  color: #bdbbd2;
+  padding: 4px 6px 0;
+}
+.guide[hidden] {
+  display: none;
+}
+.pattern {
+  padding: 13px;
+  background: linear-gradient(130deg, #33284e, #212330);
+  border-radius: 11px;
+  border: 1px solid #4e406b;
+}
+.pattern h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #dac7ff;
+}
+.pattern label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.pattern input {
+  width: 70px;
+}
+.pattern p {
+  color: #d6d3e6;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.pattern .btn {
+  justify-content: center;
+}
+@media (max-width: 800px) {
+  .top .rule-button svg {
+    display: block;
+  }
+}
+.card-rack {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: end;
+  gap: 7px;
+  max-width: calc(100% - 134px);
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 8px 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.card-rack button {
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+.card-rack button:enabled:hover,
+.card-rack button:focus-visible {
+  transform: translateY(-8px);
+}
+.card-rack button:disabled {
+  cursor: default;
+  filter: brightness(0.8);
+}
+.card-rack .card-face {
+  display: grid;
+  align-content: space-between;
+  justify-content: stretch;
+  width: clamp(58px, 7.6vw, 88px);
+  height: clamp(84px, 15vh, 128px);
+  font-size: 12px;
+  border-radius: 8px;
+  border: 3px solid #fff8ed;
+  box-shadow:
+    inset 0 0 0 1px currentColor,
+    0 3px 6px #0005;
+  padding: 7px;
+}
+.card-rack .card-face b {
+  font-size: clamp(10px, 1.05vw, 13px);
+  max-height: 2.3em;
+  overflow: hidden;
+}
+.card-rack .card-face strong {
+  font-size: clamp(19px, 2.7vw, 36px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-rack .card-face i {
+  font-weight: 600;
+  font-style: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }

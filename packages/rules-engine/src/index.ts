@@ -1,20 +1,6 @@
 import type { Graph, RuleNode, GameAction } from '@tableverse/game-schema'
 
-export function node(kind: RuleNode['kind'], id: string, x: number, y: number): RuleNode {
-  return {
-    kind,
-    id,
-    x,
-    y,
-    trigger: 'roll',
-    source: kind === 'condition' ? 'die' : 'constant',
-    op: '>=',
-    value: 1,
-    key: 'score',
-    effect: 'score',
-    text: 'Bien joué !',
-  }
-}
+export { node } from './node'
 // Nodes are declarative. Only these two engine callbacks can access the game.
 export function run(
   graph: Graph,
@@ -49,3 +35,4 @@ export function run(
   for (const n of graph.nodes) if (n.kind === 'event' && n.trigger === event) execute(n, 0)
   return trace
 }
+export { patterns, appendPattern } from './patterns'

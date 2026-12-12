@@ -93,7 +93,8 @@ test('two browsers join and share authoritative dice and turns', async ({ page: 
     await expect(b.getByText('Terminer le tour')).toBeDisabled()
     await a.getByText('Lancer D6', { exact: false }).click()
     await expect(b.locator('.banner')).toContainText('D6 →')
-    expect(await b.locator('.banner').innerText()).toBe(await a.locator('.banner').innerText())
+    // A server broadcast may be rendered by either tab first.
+    await expect(a.locator('.banner')).toHaveText(await b.locator('.banner').innerText())
     await a.getByText('Terminer le tour').click()
     await expect(b.getByText('Terminer le tour')).toBeEnabled()
     const reconnect = b.waitForEvent('websocket', { timeout: 10000 })

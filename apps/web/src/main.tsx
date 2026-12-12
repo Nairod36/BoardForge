@@ -1,3 +1,7 @@
+import { CardRack, rackFor } from './Cards'
+import { MeasurePanel } from './MeasurePanel'
+import { Ruler } from 'lucide-react'
+import type { Measure } from '@tableverse/shared'
 import { translate, locale, changeLanguage } from './i18n'
 import { project, options } from '@tableverse/engine'
 import { Start, demos } from './Start'
@@ -11,7 +15,7 @@ import { Projects } from './Projects'
 import { Rules } from './Rules'
 import { Commands } from './Commands'
 import { Workflow, Braces, Globe } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, useMemo, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RoomDialog, hosted, useRoom, leave, hold } from './Rooms'
 import {
@@ -169,6 +173,12 @@ function App() {
   const [tool, setTool] = useState<Tool>(simple ? 'select' : 'move'),
     [snap, snapTo] = useState(true),
     [grid, showGrid] = useState(true)
+  const [measure, setMeasure] = useState<Measure>()
+  function toggleMeasure() {
+    if (!measure) setTool('select')
+    setMeasure(measure ? undefined : { shape: 'line', snap: false })
+  }
+  useEffect(() => setMeasure(undefined), [!!game, rulesOpen])
   const [version, setVersion] = useState<{ id: string; listed: boolean }>()
   const [popup, pop] = useState(
       hosted && new URLSearchParams(location.search).has('room')
@@ -194,6 +204,7 @@ function App() {
   }
   const create = () => pop('new')
   const actTool = (v: Tool) => {
+    setMeasure(undefined)
     setTool(v)
     if (v === 'paint' || v === 'path') showRight(true)
   }
@@ -216,6 +227,7 @@ function App() {
     close()
   }
   function reset() {
+    setMeasure(undefined)
     setTool('select')
     commandView('home')
   }
@@ -248,11 +260,14 @@ function App() {
         return
       const k = e.key.toLowerCase()
       if (k === 'escape') {
+        setMeasure(undefined)
         if (rulesOpen) navigate('/')
         close()
         setTool('select')
         return
       }
+      if (!popup && !rulesOpen && k === 'm' && !e.ctrlKey && !e.metaKey && !e.repeat)
+        toggleMeasure()
       if (popup || game || rulesOpen) return
       if (e.ctrlKey || e.metaKey) {
         if (!['s', 'd', 'v', 'c', 'z', 'y'].includes(k)) return
@@ -271,11 +286,15 @@ function App() {
     return () => window.removeEventListener('keydown', key)
   })
   const { view: remote, retrying } = useRoom()
-  const display = game && !remote ? project(game, game.active) : game
+  const display = useMemo(
+    () => (game && !remote ? project(game, game.active) : game),
+    [game, !!remote],
+  )
   const gm = display?.gameMaster && (remote?.seat ?? display.active) === 0
   const board = remote?.board ?? doc.board
   const entities = display?.entities ?? doc.entities
   const me = remote?.seat ?? display?.active
+  const rack = display && me !== undefined ? rackFor(display, me) : undefined
   const activePiece = entities.find((e) => e.id === selected[0])
   const choices =
     display &&
@@ -478,7 +497,7 @@ function App() {
           <CloudCheck />
           {translate(status)}
         </div>
-        {!game && !simple && (
+        {!game && (
           <Button
             title={translate('Éditeur de règles')}
             className="rule-button"
@@ -571,6 +590,8 @@ function App() {
       )}
       <main>
         <Scene
+          measure={measure}
+          onMeasure={setMeasure}
           animate={!!game && motion}
           event={display?.events[0]}
           destinations={choices?.points}
@@ -744,7 +765,14 @@ function App() {
             <circle cx="40" cy="43" r="4" fill="#ddd" />
           </svg>
         </button>
+        {measure && (
+          <MeasurePanel board={board} entities={entities} value={measure} set={setMeasure} />
+        )}
         <div className="camera-bar">
+          <Icon title={translate('Mesurer · M')} active={!!measure} onClick={toggleMeasure}>
+            <Ruler />
+          </Icon>
+          <hr />
           <Icon title={translate('Zoom avant')} onClick={() => commandView('zoomIn')}>
             <Plus />
           </Icon>
@@ -757,7 +785,18 @@ function App() {
             <Maximize />
           </Icon>
         </div>
-        <div className="guide">
+        {rack && display && !measure && (
+          <CardRack
+            cards={rack}
+            can={
+              display.winner === null &&
+              !retrying &&
+              (!remote || remote.connected === display.players.length) &&
+              (!(remote?.turns ?? doc.settings.turns) || me === display.active)
+            }
+          />
+        )}
+        <div className="guide" hidden={!!measure || !!rack}>
           <Mouse /> {translate('Clic droit · Orbite')} <i /> {translate('Molette · Zoom')} <i />{' '}
           {translate('Clic milieu · Panoramique')}
         </div>
@@ -947,6 +986,7 @@ function App() {
             'Sélection, déplacement, rotation, échelle|Q W E R',
             'Peindre le terrain|B',
             'Parcours|P',
+            'Mesurer le terrain|M',
             'Centrer la sélection|F',
             'Ajouter à la sélection|Maj + clic',
             'Annuler / rétablir|Ctrl + Z / Maj + Z',

@@ -1,3 +1,6 @@
+import { entity, packs, pack, type Pack } from '@tableverse/asset-library'
+import { uid } from '@tableverse/shared'
+import { appendPattern } from '@tableverse/rules-engine'
 import { useState } from 'react'
 import { Copy, Play, ArrowRight, Check, ChevronLeft } from 'lucide-react'
 import { assets, blank, palette } from '@tableverse/asset-library'
@@ -44,6 +47,13 @@ const templates = [
     demo: arcane,
   },
   {
+    kind: 'table',
+    name: 'Table de cartes',
+    text: 'Associez les familles ou les valeurs.',
+    art: ['card', 'deck', 'token'],
+    demo: undefined,
+  },
+  {
     kind: 'blank',
     name: 'Plateau libre',
     text: 'Choisissez la grille et inventez vos règles.',
@@ -64,6 +74,7 @@ export function Art({ items }: { items: readonly Kind[] }) {
 export function Start({ close, examples }: { close: () => void; examples: boolean }) {
   const [choice, choose] = useState<Template>()
   const [name, rename] = useState('')
+  const [packId, setPack] = useState<Pack>('colors')
   const [count, setCount] = useState(2)
   const [players, setPlayers] = useState<string[]>([])
   const [board, setBoard] = useState(blank().board)
@@ -87,11 +98,11 @@ export function Start({ close, examples }: { close: () => void; examples: boolea
   }
   function project(): GameDefinition {
     const d =
-      kind === 'blank'
+      kind === 'blank' || kind === 'table'
         ? blank()
         : parseProject(kind === 'race' ? [c2, c3, c4][count - 2] : choice?.demo)
     d.metadata.name = name.trim() || t('Mon jeu') + ' · ' + t(choice!.name)
-    if (kind === 'blank') {
+    if (kind === 'blank' || kind === 'table') {
       d.board = board
       while (d.players.length < count)
         d.players.push({
@@ -100,6 +111,27 @@ export function Start({ close, examples }: { close: () => void; examples: boolea
           gold: 3,
           color: palette[d.players.length + 1],
         })
+    }
+    if (kind === 'table') {
+      d.board = { ...d.board, grid: 'none', color: '#34796d', rows: 5, cols: 8 }
+      d.metadata.description = t(
+        'Jouez une carte de même famille ou valeur, ou piochez. Pioche vide, jouez librement. Terminez votre tour. Videz votre main pour gagner.',
+      )
+      const draw = entity('deck', [-1.05, 0, 0]),
+        face = entity('card', [1.05, 0, 0])
+      draw.components.Deck = { cards: pack(packId), opening: 5, shuffleOnStart: true }
+      draw.components.Transform.scale = [1.7, 1.2, 1.7]
+      face.name = t('Cartes jouées')
+      face.components.Card = {
+        data: { name: face.name, effect: 'none', cost: 0, power: 0 },
+        faceUp: false,
+        showPlayed: true,
+      }
+      face.components.Transform.scale = [1.7, 1.2, 1.7]
+      face.locked = true
+      d.entities = [draw, face]
+      for (const k of ['freeEnd', 'singlePlay', 'singleDraw', 'noDeal', 'keep', 'empty'])
+        appendPattern(d.rules, k, 1, uid)
     }
     d.players.forEach((p, i) => (p.name = players[i]?.trim() || p.name))
     if (kind === 'battle' || kind === 'land') {
@@ -199,7 +231,7 @@ export function Start({ close, examples }: { close: () => void; examples: boolea
                 placeholder={t('Mon jeu')}
               />
             </label>
-            {(kind === 'race' || kind === 'blank') && (
+            {(kind === 'race' || kind === 'blank' || kind === 'table') && (
               <label>
                 {t('Joueurs')}
                 <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
@@ -209,7 +241,22 @@ export function Start({ close, examples }: { close: () => void; examples: boolea
                 </select>
               </label>
             )}
-            {kind === 'blank' ? (
+            {kind === 'table' ? (
+              <label>
+                {t('Jeu de cartes')}
+                <select
+                  aria-label={t('Jeu de cartes')}
+                  value={packId}
+                  onChange={(ev) => setPack(ev.target.value as Pack)}
+                >
+                  {(['colors', 'classic', 'jokers', 'short', 'double'] as const).map((k) => (
+                    <option value={k} key={k}>
+                      {t(packs[k])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : kind === 'blank' ? (
               <BoardFields board={board} set={setBoard} />
             ) : (
               <label>

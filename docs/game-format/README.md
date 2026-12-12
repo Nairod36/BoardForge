@@ -35,13 +35,17 @@ Les définitions ne contiennent aucun code. Les noms et les identifiants des qua
 
 Le schéma reste en version 1. Les champs facultatifs comprennent players[].team, settings.gameMaster, settings.phases, components.Visibility, Zone, PhysicsBody et Mesh.triangles ou Mesh.texture. Les paramètres de parcours et le plateau sont publics en salle. Les données privées sont portées par les composants ou les mains et filtrées avant sérialisation.
 
-Un paquet accepte aussi l’ajout d’un fichier JSON de cartes ou d’un CSV UTF-8 de 100 ko au plus. Le total ne peut pas dépasser 100 cartes. Utiliser une ligne par carte et un séparateur virgule ou point-virgule. Le coût et la puissance sont des entiers de 0 à 100, l’effet est damage, heal ou gain.
+Un paquet accepte aussi l’ajout d’un fichier JSON de cartes ou d’un CSV UTF-8 de 100 ko au plus. Un paquet et une main sont chacun limités à 250 cartes. Utiliser une ligne par carte et un séparateur virgule ou point-virgule. Le coût et la puissance sont des entiers de 0 à 100, l’effet est damage, heal, gain ou none. Une carte sans effet utilise normalement un coût et une puissance de zéro.
 
 ```csv
 name,cost,power,effect
 "Soin, niveau 1",1,2,heal
 Impulsion,2,3,damage
 ```
+
+Pour les paquets partagés, `Deck.opening` indique combien de cartes distribuer par joueur au démarrage, de 0 à 20. Seuls les tours de distribution complets sont exécutés. Avec un propriétaire, le paquet sert ce seul joueur et utilise par défaut `settings.startingHand`. `Deck.shuffleOnStart` permet de forcer ou désactiver le mélange, activé par défaut pour une distribution initiale. Les anciens paquets partagés restent dans leur ordre initial sans distribution si aucune option n’est définie.
+
+Une carte JSON peut contenir les champs texte `family` et `rank`. Par exemple, `{"name":"7♥","effect":"none","cost":0,"power":0,"family":"♥","rank":"7"}`. Les cartes neutres jouées alimentent un historique public de douze entrées, `GameState.played`. Une entité Carte avec `Card.showPlayed` affiche automatiquement la dernière sur la table. Les mains adverses, les cartes défaussées en privé et l’ordre du paquet restent masqués.
 
 ## Composants tactiques
 
@@ -60,3 +64,10 @@ Impulsion,2,3,damage
 Les déplacements utilisent les quatre voisins d’une grille carrée ou les six voisins d’une grille hexagonale, sans traverser les obstacles ou les unités. La portée est une distance sur cette grille et ignore les obstacles. Le moteur décompte une action même en cas d’esquive. Un résultat de six augmente la puissance d’un point. Les effets graphiques utilisent le résultat validé et sont limités aux spectateurs autorisés à voir les deux pièces. En local, la graine de la partie permet de rejouer les mêmes résultats.
 
 Le graphe de cette démonstration ajoute le nombre de relais contrôlés au score en fin de tour, puis vérifie le seuil de cinq points. La seconde branche déclare la victoire après une impulsion si aucune unité adverse ne reste en jeu. Les noms des factions, le nombre d’unités, le décor et les seuils de victoire viennent du JSON.
+
+
+### Échelle et visibilité
+
+La valeur facultative `board.cmPerCell` fixe l’échelle physique de la règle. La distance entre centres voisins vaut 2,54 cm par défaut. La longueur au sol, le dénivelé et la distance 3D sont distincts des pas sur la grille. Le gabarit inclut les unités actives dont le centre se trouve dans sa projection horizontale. L’origine du cône est exclue. Les mesures ne sont ni enregistrées ni envoyées à la salle.
+
+Avec `board.blockSight` actif, le segment entre centres ne peut pas traverser une case marquée Obstacle visible. Une tangence est autorisée. Sans grille, l’empreinte est un carré d’un côté égal à `cellSize`. La ligne de vue est calculée dans le plan, sans analyse du maillage ni de la hauteur. L’option est désactivée pour les anciens projets.

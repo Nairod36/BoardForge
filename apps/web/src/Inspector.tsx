@@ -1,3 +1,4 @@
+import { CardFields, DeckFields } from './Cards'
 import { ExportMiniature, Quick, TacticalFields } from './Quick'
 import { translate } from './i18n'
 import { Body } from './Lab'
@@ -11,13 +12,12 @@ import {
   Trash2,
   Link2,
   Unlink,
-  Plus,
   Eye,
   EyeOff,
 } from 'lucide-react'
 import { useEditor } from '@tableverse/editor'
-import { palette, assets, cards, deckFile, readTexture } from '@tableverse/asset-library'
-import type { Entity, Board, Card } from '@tableverse/game-schema'
+import { palette, assets, readTexture } from '@tableverse/asset-library'
+import type { Entity, Board } from '@tableverse/game-schema'
 import { place } from '@tableverse/shared'
 import { Icon, Section, Button, NumberBox, Name, Toggle } from './controls'
 type Change = (f: (e: Entity) => void) => void
@@ -85,6 +85,25 @@ export function BoardFields({ board: b, set }: { board: Board; set: (b: Board) =
         )
       })}
       <label>
+        {translate('Obstacles opaques')}
+        <Toggle
+          label={translate('Obstacles opaques')}
+          value={b.blockSight ?? false}
+          onChange={(blockSight) => set({ ...b, blockSight })}
+        />
+      </label>
+      <label>
+        {translate('Centimètres par case')}
+        <NumberBox
+          label={translate('Centimètres par case')}
+          min={0.1}
+          max={1000}
+          step={0.1}
+          value={b.cmPerCell ?? 2.54}
+          onChange={(cmPerCell) => set({ ...b, cmPerCell })}
+        />
+      </label>
+      <label>
         {translate('Couleur de base')}
         <input
           type="color"
@@ -101,38 +120,7 @@ export function BoardFields({ board: b, set }: { board: Board; set: (b: Board) =
     </>
   )
 }
-function CardFields({ card, set }: { card: Card; set: (v: Card) => void }) {
-  return (
-    <div className="stack">
-      <Name label={translate('Titre')} value={card.name} save={(name) => set({ ...card, name })} />
-      <select
-        value={card.effect}
-        onChange={(e) => set({ ...card, effect: e.target.value as Card['effect'] })}
-      >
-        <option value="damage">{translate('Dégâts')}</option>
-        <option value="heal">{translate('Soins')}</option>
-        <option value="gain">{translate('Gain de ressources')}</option>
-      </select>
-      <div className="row">
-        {(['power', 'cost'] as const).map((k) => (
-          <label key={k}>
-            {k === 'power' ? translate('Valeur') : translate('Coût')}
-            <NumberBox
-              label={k}
-              min={0}
-              max={100}
-              step={1}
-              value={card[k]}
-              onChange={(v) => set({ ...card, [k]: Math.round(v) })}
-            />
-          </label>
-        ))}
-      </div>
-    </div>
-  )
-}
 function ObjectFields({ e, change }: { e: Entity; change: Change }) {
-  const deckInput = useRef<HTMLInputElement>(null)
   const textureFile = useRef<HTMLInputElement>(null)
   const [linked, setLinked] = useState(true)
   const { Transform: t, Mesh: m, Dice: d, Card: c, Deck: deck } = e.components
@@ -162,7 +150,8 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
         </Icon>
       </div>
       <fieldset disabled={e.locked}>
-        <Section name={translate('Transformation')}>
+        {deck && <DeckFields e={e} change={change} />}
+        <Section name={translate('Transformation')} closed={!!deck}>
           {(['position', 'rotation', 'scale'] as const).map((k, i) => {
             const label = ['Position', 'Rotation', translate('Échelle')][i]
             return (
@@ -294,6 +283,14 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
               set={(data) => change((x) => (x.components.Card!.data = data))}
             />
             <label>
+              {translate('Afficher la dernière carte jouée')}
+              <Toggle
+                label={translate('Afficher la dernière carte jouée')}
+                value={c.showPlayed ?? false}
+                onChange={(v) => change((x) => (x.components.Card!.showPlayed = v))}
+              />
+            </label>
+            <label>
               {translate('Recto visible')}
               <Toggle
                 label={translate('Recto visible')}
@@ -301,57 +298,6 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
                 onChange={(v) => change((x) => (x.components.Card!.faceUp = v))}
               />
             </label>
-          </Section>
-        )}
-        {deck && (
-          <Section name={translate('Paquet ·') + ' ' + deck.cards.length}>
-            {deck.cards.map((card, i) => (
-              <details key={i}>
-                <summary>{card.name}</summary>
-                <CardFields
-                  card={card}
-                  set={(v) => change((x) => (x.components.Deck!.cards[i] = v))}
-                />
-                <Button onClick={() => change((x) => x.components.Deck!.cards.splice(i, 1))}>
-                  {translate('Retirer')}
-                </Button>
-              </details>
-            ))}
-            <Button
-              variant="outline"
-              onClick={() => change((x) => x.components.Deck!.cards.push(cards[0]))}
-            >
-              <Plus /> {translate('Ajouter une carte')}
-            </Button>
-            <input
-              ref={deckInput}
-              type="file"
-              aria-label={translate('Importer des cartes')}
-              hidden
-              accept=".csv,.json"
-              onChange={async (ev) => {
-                const f = ev.target.files?.[0]
-                ev.target.value = ''
-                if (!f) return
-                try {
-                  if (f.size > 100000) throw Error(translate('Paquet supérieur à 100 ko'))
-                  const list = deckFile(await f.text())
-                  if (deck.cards.length + list.length > 100)
-                    throw Error(translate('Maximum 100 cartes par paquet'))
-                  change((item) => item.components.Deck!.cards.push(...list))
-                } catch (e) {
-                  useEditor.getState().notify((e as Error).message.slice(0, 160))
-                }
-              }}
-            />
-            <Button variant="outline" onClick={() => deckInput.current?.click()}>
-              {translate('Ajouter depuis CSV ou JSON')}
-            </Button>
-            <small>
-              CSV · name,cost,power,effect
-              <br />
-              {translate('Effets · damage, heal, gain')}
-            </small>
           </Section>
         )}
         <TacticalFields e={e} change={change} />

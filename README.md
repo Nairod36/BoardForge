@@ -6,12 +6,20 @@ Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/RE
 
 ## Créer son premier jeu
 
-1. Choisissez **Créer un jeu** puis Parcours, Escarmouche, Conquête, Duel de cartes ou Plateau libre. Les quatre premiers incluent les règles et les pièces.
+1. Choisissez **Créer un jeu** puis Parcours, Escarmouche, Conquête, Duel de cartes, Table de cartes ou Plateau libre. Les cinq premiers incluent les règles et les pièces.
 2. Nommez le projet et les joueurs, choisissez les paramètres proposés puis cliquez sur **Créer mon jeu**.
 3. Cherchez un objet en bas de la scène, glissez-le sur la table et choisissez sa couleur et sa taille. Le bouton **Objets** agrandit la bibliothèque. Les 48 nouvelles pièces peuvent aussi être exportées en GLB pour [Blender](models/README.md).
-4. Cliquez sur **Tester**. Quitter le test conserve la création. Le **Mode expert** en bas à gauche donne accès à la hiérarchie, aux transformations détaillées, aux composants et aux règles visuelles.
+4. Cliquez sur **Tester**. Quitter le test conserve la création. Le **Mode expert** en bas à gauche donne accès à la hiérarchie, aux transformations détaillées, aux composants.
 
 Le bouton **Démos** permet de jouer sans changer de brouillon ou de modifier une copie. Dans **Les Veilleurs d’Éther**, déplacez une des trois unités sur les cases turquoise puis choisissez une cible rouge à portée. Chaque joueur dispose de deux actions. Les relais contrôlés à la fin du tour rapportent un point chacun. Le premier camp à cinq points ou le dernier avec une unité en jeu gagne. Pour une partie à deux navigateurs, ouvrez une copie puis créez une salle.
+
+## Cartes, figurines et règles
+
+- **Créer un jeu → Table de cartes** lance une création pour deux à quatre joueurs. Choisissez 50 cartes en cinq familles, un jeu court de 32, un classique de 52, un paquet de 54 avec jokers ou un double de 108. Chaque joueur reçoit cinq cartes. Jouez la même famille ou la même valeur que la dernière carte visible, ou piochez. Terminez le tour. Pioche vide, la correspondance devient libre. Le premier à vider sa main gagne.
+- **Objets → Paquet** ouvre la bibliothèque de cartes dans l’inspecteur. « Remplacer par » renouvelle la liste et « + » complète le paquet. Alchimie propose 60 cartes à effets. Le générateur numéroté accepte de 1 à 250 cartes. Réglez la distribution, cherchez une carte par titre et modifiez son nom, sa famille, sa valeur ou ses effets. Les changements sont annulables. Le [format de cartes](docs/game-format/README.md) accepte aussi CSV et JSON.
+- **M** ou l’icône de règle au-dessus du zoom active la mesure en édition et en jeu. Glissez sur le terrain ou cliquez sur deux points. L’aimant vise le centre des cases et figurines. Choisissez le disque ou le cône à 60° pour compter les unités visibles dans le gabarit. Échap quitte la mesure. Ces repères restent locaux et ne consomment aucune action.
+- **Plateau** règle les centimètres par case et permet d’activer les obstacles opaques. Le jeu contrôle alors la ligne de vue des impulsions. Ce calcul utilise l’empreinte des obstacles sur le plateau, indépendamment du relief. Le nombre de pas indique la distance théorique sur la grille. Les cases de déplacement en surbrillance tiennent également compte des obstacles.
+- **Règles → Modèles de règles** insère l’un des [18 modèles modifiables](docs/rules-engine/README.md). Le menu est accessible en mode simple. Les règles ajoutées se cumulent. Vérifiez les règles déjà présentes avant d’ajouter un second bonus ou une seconde condition de victoire.
 
 ## Ouvrir l’éditeur
 
@@ -21,7 +29,7 @@ Le fichier autonome apps/web/portable/index.html, produit par `pnpm portable`, s
 2. En mode expert, le bouton + de la scène crée un nouveau plateau. Choisissez les dimensions et la grille. Cliquez sur Plateau pour modifier un plateau existant. Le pinceau modifie la couleur et la hauteur des cases.
 3. Sélectionnez une pièce et ajustez ses axes, son matériau, sa couleur ou ses permissions. Le menu contextuel et le bouton Raccourcis complètent les outils. W déplace, E tourne et R change l’échelle en glissant. Maj + clic sélectionne plusieurs objets pour les dupliquer ou les supprimer.
 4. « Enregistrer » écrit le brouillon local. Chaque modification valide déclenche aussi une sauvegarde. Pour conserver plusieurs projets, utilisez la flèche de téléchargement ou le menu du nom de projet, puis « Importer un JSON ». Le stockage local dépend du navigateur et du chemin du fichier. Exportez une copie avant de le déplacer.
-5. En mode expert, ouvrez « Règles » pour relier un événement à une condition ou à une action. « Tester » crée une partie temporaire et donne accès au journal. Les déplacements et les mains du test ne sont pas enregistrés dans le projet.
+5. Ouvrez « Règles » pour relier un événement à une condition ou à une action. « Tester » crée une partie temporaire et donne accès au journal. Les déplacements et les mains du test ne sont pas enregistrés dans le projet.
 6. Le menu du projet contient « Jeux de démonstration ». Chargez un jeu et cliquez sur « Tester ». Le test local simule les joueurs sur un seul écran. Utilisez des postes séparés en salle pour garder les mains confidentielles.
 
 ## Nouveautés de la version 0.2

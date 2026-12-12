@@ -2,15 +2,20 @@ import { translate } from './i18n'
 import { useMemo, useState } from 'react'
 import { ReactFlow, Background, Controls, type Node, applyNodeChanges } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { node } from '@tableverse/rules-engine'
+import { node, patterns, appendPattern } from '@tableverse/rules-engine'
 import { useEditor } from '@tableverse/editor'
 import { uid } from '@tableverse/shared'
 import { triggers, effects, type RuleNode, type Graph } from '@tableverse/game-schema'
-import { X, Workflow, Plus, Trash2, Undo2, Redo2 } from 'lucide-react'
+import { WandSparkles, X, Workflow, Plus, Trash2, Undo2, Redo2 } from 'lucide-react'
 import { Button, Icon, NumberBox } from './controls'
 
 const titles = { event: translate('Événement'), condition: 'Condition', effect: 'Action' }
 const labels: Record<string, string> = {
+  reject: translate('Refuser cette action'),
+  stock: translate('Cartes à piocher'),
+  cardUsed: translate('Carte jouée ou piochée'),
+  matches: translate('Carte compatible'),
+  repeated: translate('Action déjà faite'),
   pulse: translate('Impulsion lancée'),
   control: translate('Relais contrôlés'),
   rivals: translate('Unités adverses'),
@@ -55,6 +60,10 @@ const sources = [
   'rivals',
   'phase',
   'handSize',
+  'stock',
+  'cardUsed',
+  'matches',
+  'repeated',
   'turn',
   'die',
   'health',
@@ -69,6 +78,10 @@ export function Rules({ close }: { close: () => void }) {
   const { doc, edit, undo, past, future } = useEditor(),
     g = doc.rules
   const [selected, select] = useState(g.nodes[0]?.id ?? '')
+  const [key, pick] = useState('empty')
+  const [value, setValue] = useState(1)
+  const [fit, refit] = useState(0)
+  const pattern = patterns[key]
   const [draft, preview] = useState<Node[]>()
   const current = g.nodes.find((n) => n.id === selected)
   const nodes = useMemo<Node[]>(
@@ -159,6 +172,7 @@ export function Rules({ close }: { close: () => void }) {
       </header>
       <div className="diagram">
         <ReactFlow
+          key={fit}
           colorMode="dark"
           fitView
           nodes={draft ?? nodes}
@@ -187,6 +201,58 @@ export function Rules({ close }: { close: () => void }) {
         </ReactFlow>
       </div>
       <aside className="scroll stack">
+        <div className="pattern stack">
+          <h3>
+            <WandSparkles />
+            {translate('Modèles de règles')}
+          </h3>
+          <select
+            aria-label={translate('Modèle de règle')}
+            value={key}
+            onChange={(ev) => {
+              pick(ev.target.value)
+              setValue(patterns[ev.target.value].initial ?? 1)
+            }}
+          >
+            {Object.entries(patterns).map(([id, p]) => (
+              <option value={id} key={id}>
+                {translate(p.name)}
+              </option>
+            ))}
+          </select>
+          <p>{translate(pattern.hint)}</p>
+          {pattern.field && (
+            <label>
+              {translate(pattern.field)}
+              <NumberBox
+                key={key}
+                label={translate(pattern.field)}
+                min={1}
+                max={10000}
+                step={1}
+                value={value}
+                onChange={(v) => setValue(Math.round(v))}
+              />
+            </label>
+          )}
+          <Button
+            variant="default"
+            onClick={() => {
+              let first = ''
+              update((graph) => {
+                first = appendPattern(graph, key, value, uid)
+              })
+              if (first) {
+                select(first)
+                preview(undefined)
+                refit(fit + 1)
+              }
+            }}
+          >
+            <Plus />
+            {translate('Ajouter la règle')}
+          </Button>
+        </div>
         <h3>{translate('Ajouter un nœud')}</h3>
         {(Object.keys(titles) as RuleNode['kind'][]).map((k) => (
           <Button key={k} variant="outline" onClick={() => add(k)}>
@@ -208,7 +274,9 @@ export function Rules({ close }: { close: () => void }) {
               choice('op', translate('Comparaison'), ['>=', '>', '=', '<', '<='])}
             {current.kind === 'effect' && choice('effect', translate('Effet'), effects)}
             {current.kind !== 'event' &&
-              !(current.kind === 'effect' && ['win', 'message'].includes(current.effect)) && (
+              !(
+                current.kind === 'effect' && ['win', 'message', 'reject'].includes(current.effect)
+              ) && (
                 <>
                   {choice(
                     'source',
@@ -238,7 +306,7 @@ export function Rules({ close }: { close: () => void }) {
                   )}
                 </>
               )}
-            {current.kind === 'effect' && current.effect === 'message' && (
+            {current.kind === 'effect' && ['message', 'reject'].includes(current.effect) && (
               <input
                 maxLength={120}
                 aria-label="Message"

@@ -1,6 +1,12 @@
 import { master, visible, audience } from './visibility'
 export { master, visible } from './visibility'
-import { GameAction, GameDefinition, type GameState, type Entity } from '@tableverse/game-schema'
+import {
+  maxCards,
+  GameAction,
+  GameDefinition,
+  type GameState,
+  type Entity,
+} from '@tableverse/game-schema'
 import { run } from '@tableverse/rules-engine'
 import { options, controller, standing } from './tactics'
 export { options, controller, standing } from './tactics'
@@ -36,10 +42,36 @@ export function start(raw: GameDefinition, seed = raw.settings.seed): GameState 
       : {}),
     used: [],
   }
-  for (const { components: c } of state.entities) {
-    if (c.Deck && c.Ownership !== undefined && d.settings.startingHand) {
-      shuffle(c.Deck.cards, state)
-      state.players[c.Ownership].hand.push(...c.Deck.cards.splice(0, d.settings.startingHand))
+  // Advertise unconditional denials to clients without exposing the rule graph.
+  // The server still evaluates the graph for every submitted intention.
+  const denied = new Set(
+    d.rules.nodes.filter((n) => n.kind === 'effect' && n.effect === 'reject').map((n) => n.id),
+  )
+  const blocked = d.rules.nodes
+    .filter(
+      (n) =>
+        n.kind === 'event' && d.rules.edges.some((e) => e.source === n.id && denied.has(e.target)),
+    )
+    .map((n) => n.trigger)
+  if (blocked.length) state.blockedActions = blocked
+  for (const entity of state.entities) {
+    const c = entity.components
+    if (!c.Deck) continue
+    const count = c.Deck.opening ?? (c.Ownership === undefined ? 0 : d.settings.startingHand)
+    if (c.Deck.shuffleOnStart ?? count > 0) shuffle(c.Deck.cards, state)
+    const recipients =
+      c.Ownership === undefined
+        ? state.players.filter((_, seat) => visible(state, entity, seat))
+        : [state.players[c.Ownership]]
+    if (!recipients.length) continue
+    // Deal complete rounds only. A short pack must not favour the first seat.
+    for (let n = 0; n < count; n++) {
+      if (
+        c.Deck.cards.length < recipients.length ||
+        recipients.some((p) => p.hand.length >= maxCards)
+      )
+        break
+      for (const p of recipients) p.hand.push(c.Deck.cards.shift()!)
     }
   }
   return state
@@ -75,6 +107,7 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
     if (!e || !standing(e)) throw Error('Unité inactive')
     if (s.actions && s.actions.remaining-- <= 0) throw Error('Terminez votre tour')
   }
+  let matches = 1
   let message = '',
     die = 0
   if (a.type === 'pulse' && e && c?.Unit) {
@@ -109,7 +142,7 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
     if (!p.hand.splice(a.index, 1).length) throw Error('Carte absente')
     message = 'Défausse une carte'
   } else if (a.type === 'deal' && c?.Deck) {
-    if (c.Deck.cards.length < s.players.length || s.players.some((x) => x.hand.length >= 100))
+    if (c.Deck.cards.length < s.players.length || s.players.some((x) => x.hand.length >= maxCards))
       throw Error('Distribution impossible')
     for (const player of s.players) player.hand.push(c.Deck.cards.shift()!)
     message = 'Distribution à tous les joueurs'
@@ -138,7 +171,7 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
     shuffle(c.Deck.cards, s)
     message = 'Paquet mélangé'
   } else if (a.type === 'draw' && c?.Deck) {
-    if (p.hand.length >= 100) throw Error('Main pleine')
+    if (p.hand.length >= maxCards) throw Error('Main pleine')
     const card = c.Deck.cards.shift()
     if (!card) throw Error('Paquet vide')
     p.hand.push(card)
@@ -151,7 +184,29 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
     if (card.effect === 'damage') enemy.health -= card.power
     if (card.effect === 'heal') p.health += card.power
     if (card.effect === 'gain') p.gold += card.power
-    message = 'Joue ' + card.name + ' · ' + card.power
+    if (card.effect === 'none') {
+      const top = s.played?.[0]
+      if (
+        top?.family &&
+        card.family &&
+        top.family !== card.family &&
+        (!card.rank || top.rank !== card.rank)
+      )
+        matches = 0
+      const { name, family, rank } = card
+      s.played = [
+        { player: actor, name, ...(family ? { family } : {}), ...(rank ? { rank } : {}) },
+        ...(s.played ?? []).slice(0, 11),
+      ]
+      for (const piece of s.entities) {
+        const face = piece.components.Card
+        if (face?.showPlayed) {
+          face.data = { ...card }
+          face.faceUp = true
+        }
+      }
+    }
+    message = 'Joue ' + card.name + (card.effect === 'none' ? '' : ' · ' + card.power)
   } else if (
     a.type === 'claim' &&
     c &&
@@ -169,6 +224,17 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
   const tactical = d.rules.nodes.some((n) => n.source === 'control' || n.source === 'rivals')
     ? shown()
     : []
+  const stock = d.rules.nodes.some((n) => n.source === 'stock')
+    ? shown().reduce((sum, e) => {
+        const c = e.components
+        return (
+          sum +
+          (!e.locked && (c.Ownership === undefined || c.Ownership === actor)
+            ? (c.Deck?.cards.length ?? 0)
+            : 0)
+        )
+      }, 0)
+    : 0
   const control = tactical.filter(
     (o) => o.components.Objective && controller(d.board, tactical, o) === actor,
   ).length
@@ -183,6 +249,10 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
         phase: s.phase + 1,
         turn: s.turn,
         handSize: p.hand.length,
+        stock,
+        cardUsed: s.used.some((t) => t === 'play' || t === 'draw') ? 1 : 0,
+        matches,
+        repeated: s.used.includes(a.type) ? 1 : 0,
         constant: n.value,
         die,
         gold: p.gold,
@@ -197,6 +267,8 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
       })[n.source],
     (n, v) => {
       switch (n.effect) {
+        case 'reject':
+          throw Error(n.text || 'Action refusée par les règles')
         case 'set':
           s.variables[n.key] = v
           break
@@ -214,7 +286,7 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
               visible(s, x, actor) &&
               (x.components.Ownership === undefined || x.components.Ownership === actor),
           )?.components.Deck
-          if (!deck || p.hand.length >= 100) throw Error('Pioche impossible')
+          if (!deck || p.hand.length >= maxCards) throw Error('Pioche impossible')
           p.hand.push(deck.cards.shift()!)
           break
         }

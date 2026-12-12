@@ -44,6 +44,13 @@ Voir [la matrice de validation](docs/roadmap/mvp.md) pour le détail des 23 prio
 - [ ] Activer le minuteur sur le VPS et comparer la révision HTTPS à main après une mise à jour réelle
 - [ ] Installer sur le VPS, vérifier le certificat public, réaliser un renouvellement à blanc et tester une restauration hors site
 
+## Paquets, mesures et règles
+
+- [x] Ajouter six paquets intégrés, un générateur numéroté, un départ Table de cartes et un éditeur de 250 cartes
+- [x] Distribuer des mains privées et synchroniser les faces des cartes neutres jouées
+- [x] Mesurer en 3D, calibrer les distances, compter les unités dans un disque ou un cône et valider les obstacles opaques
+- [x] Ajouter 18 modèles sous forme de graphes éditables et testables en mode simple
+
 ## Création guidée et figurines
 
 - [x] Ajouter les modes simple et expert, cinq points de départ et la prévisualisation sans écraser le brouillon

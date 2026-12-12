@@ -35,12 +35,15 @@ export const kinds = [
 ] as const
 export type Kind = (typeof kinds)[number]
 const size = z.number().min(0.1).max(8)
+export const maxCards = 250
 export const Card = z
   .object({
     name,
+    family: name.optional(),
+    rank: name.optional(),
     power: z.int().min(0).max(100),
     cost: z.int().min(0).max(100),
-    effect: z.enum(['damage', 'heal', 'gain']),
+    effect: z.enum(['damage', 'heal', 'gain', 'none']),
   })
   .strict()
 export type Card = z.infer<typeof Card>
@@ -74,8 +77,16 @@ export const Entity = z
         Dice: z
           .object({ sides: z.int().min(2).max(100), value: z.int().min(1).max(100) })
           .optional(),
-        Deck: z.object({ cards: z.array(Card).max(100) }).optional(),
-        Card: z.object({ data: Card, faceUp: z.boolean() }).optional(),
+        Deck: z
+          .object({
+            cards: z.array(Card).max(maxCards),
+            shuffleOnStart: z.boolean().optional(),
+            opening: z.int().min(0).max(20).optional(),
+          })
+          .optional(),
+        Card: z
+          .object({ data: Card, faceUp: z.boolean(), showPlayed: z.boolean().optional() })
+          .optional(),
         Ownership: z.int().min(0).max(15).optional(),
         Visibility: z.enum(['public', 'owner', 'team', 'gm']).optional(),
         Zone: z
@@ -135,6 +146,8 @@ export const Board = z.object({
   grid: z.enum(['square', 'hex', 'none']),
   color,
   thickness: z.number().min(0.1).max(2),
+  blockSight: z.boolean().optional(),
+  cmPerCell: z.number().min(0.1).max(1000).optional(),
   cellSize: z.number().min(0.5).max(3),
   terrain: z.record(z.string().regex(/^\d{1,2},\d{1,2}$/), Cell),
 })
@@ -167,6 +180,7 @@ export const effects = [
   'multiply',
   'drawCard',
   'nextPhase',
+  'reject',
 ] as const
 export const RuleNode = z.object({
   id,
@@ -189,6 +203,10 @@ export const RuleNode = z.object({
     'variable',
     'phase',
     'handSize',
+    'matches',
+    'stock',
+    'cardUsed',
+    'repeated',
     'turn',
   ]),
   value: number,
@@ -265,10 +283,26 @@ export const GameAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('claim'), id }).strict(),
   z.object({ type: z.literal('end') }).strict(),
   z.object({ type: z.literal('phase') }).strict(),
-  z.object({ type: z.literal('discard'), index: z.int().min(0).max(99) }).strict(),
+  z
+    .object({
+      type: z.literal('discard'),
+      index: z
+        .int()
+        .min(0)
+        .max(maxCards - 1),
+    })
+    .strict(),
   z.object({ type: z.literal('deal'), id }).strict(),
   z.object({ type: z.literal('reveal'), id }).strict(),
-  z.object({ type: z.literal('play'), index: z.int().min(0).max(99) }).strict(),
+  z
+    .object({
+      type: z.literal('play'),
+      index: z
+        .int()
+        .min(0)
+        .max(maxCards - 1),
+    })
+    .strict(),
   ...(['roll', 'draw', 'flip', 'shuffle'] as const).map((type) =>
     z.object({ type: z.literal(type), id }).strict(),
   ),
@@ -302,6 +336,8 @@ export type GameState = {
   winner: number | null
   actions?: { remaining: number; limit: number }
   used: string[]
+  blockedActions?: GameAction['type'][]
+  played?: ({ player: number } & Pick<Card, 'name' | 'family' | 'rank'>)[]
   events: GameEvent[]
 }
 export type GameSnapshot = { versionId: string; state: GameState }
@@ -368,7 +404,11 @@ export const Command = z.discriminatedUnion('op', [
   }),
   z.strictObject({ op: z.literal('createVariable'), key: id, value: number }),
   z.strictObject({ op: z.literal('createRule'), graph: Graph }),
-  z.strictObject({ op: z.literal('createDeck'), ...itemFields, cards: z.array(Card).max(100) }),
+  z.strictObject({
+    op: z.literal('createDeck'),
+    ...itemFields,
+    cards: z.array(Card).max(maxCards),
+  }),
   z.strictObject({ op: z.literal('createCard'), ...itemFields, card: Card }),
   z.strictObject({
     op: z.literal('createTeam'),

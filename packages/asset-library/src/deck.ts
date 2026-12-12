@@ -1,9 +1,9 @@
-import { Card } from '@tableverse/game-schema'
+import { Card, maxCards } from '@tableverse/game-schema'
 
 export function deckFile(text: string) {
   if (new TextEncoder().encode(text).length > 100000) throw Error('Paquet trop volumineux')
   const trimmed = text.trim()
-  if (trimmed.startsWith('[')) return Card.array().min(1).max(100).parse(JSON.parse(trimmed))
+  if (trimmed.startsWith('[')) return Card.array().min(1).max(maxCards).parse(JSON.parse(trimmed))
   const [header, ...lines] = trimmed.split(/\r?\n/)
   const separator = header.includes(';') ? ';' : ','
   if (header.split(separator).join(',') !== 'name,cost,power,effect')
@@ -32,5 +32,5 @@ export function deckFile(text: string) {
         throw Error('Ligne CSV invalide · ' + (i + 2))
       return { name, cost: Number(cost), power: Number(power), effect }
     })
-  return Card.array().min(1).max(100).parse(data)
+  return Card.array().min(1).max(maxCards).parse(data)
 }

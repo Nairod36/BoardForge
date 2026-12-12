@@ -286,8 +286,10 @@ export function model(kind: Kind, c: string, face = 5, sides = 6, front = false)
       box(c, 0, h + 0.01, 0, 0.78, 0.025, 1.111)
       box(gold, 0, h + 0.026, 0, 0.68, 0.01, 1.013)
       box(front ? ivory : c, 0, h + 0.035, 0, 0.641, 0.01, 0.973)
-      box(gold, 0, h + 0.05, 0, 0.278, 0.021, 0.278, 0.785)
-      gem(front ? c : ivory, 0, h + 0.058, 0, 0.135, 0.19)
+      if (!front) {
+        box(gold, 0, h + 0.05, 0, 0.278, 0.021, 0.278, 0.785)
+        gem(ivory, 0, h + 0.058, 0, 0.135, 0.19)
+      }
       break
     }
     case 'flag':

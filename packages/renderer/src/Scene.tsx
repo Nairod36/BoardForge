@@ -1,3 +1,6 @@
+import { CardFace } from './CardFace'
+import { MeasureOverlay } from './MeasureOverlay'
+import type { Measure } from '@tableverse/shared'
 import { Pulse, UnitMark } from './Effects'
 import type { GameEvent } from '@tableverse/game-schema'
 import { Canvas, useThree } from '@react-three/fiber'
@@ -16,6 +19,8 @@ import { model } from './models'
 export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'paint' | 'path'
 type Transform = Entity['components']['Transform']
 export type SceneProps = {
+  measure?: Measure
+  onMeasure?: (v: Measure) => void
   animate?: boolean
   event?: GameEvent
   destinations?: Vec[]
@@ -141,7 +146,7 @@ function Table({ b, grid }: { b: Board; grid: boolean }) {
         <boxGeometry args={[w + 0.24, 0.116, d + 0.24]} />
         <meshStandardMaterial color="#52392c" />
       </mesh>
-      <mesh geometry={surface} castShadow receiveShadow>
+      <mesh userData={{ terrain: true }} geometry={surface} castShadow receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.88} />
       </mesh>
     </>
@@ -368,6 +373,7 @@ function Piece({
               transparent={m.opacity < 1}
               opacity={m.opacity}
             />
+            {c?.faceUp && <CardFace card={c.data} />}
           </mesh>
         </group>
       </group>
@@ -519,10 +525,39 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           button: number
         }
       | undefined
+    let measuring: { x: number; y: number; first: Vec; second: boolean } | undefined
+    function measurePoint(ev: PointerEvent): Vec | undefined {
+      coords(ev)
+      const p = latest.current
+      const hit = ray
+        .intersectObjects(scene.children, true)
+        .find((h) => h.object.userData.terrain || (p.measure?.snap && h.object.userData.id))
+      if (!hit) return
+      if (hit.object.userData.id)
+        return p.entities.find((e) => e.id === hit.object.userData.id)?.components.Transform
+          .position
+      const { x, y, z } = hit.point
+      return p.measure?.snap && p.board.grid !== 'none' ? place(p.board, x, z, true) : [x, y, z]
+    }
     function down(ev: PointerEvent) {
       if (ev.button === 1) return
       if (!ev.isPrimary) {
         cancel()
+        return
+      }
+      const state = latest.current.measure
+      if (state && ev.button === 0) {
+        const pos = measurePoint(ev)
+        if (!pos) return
+        el.setPointerCapture(ev.pointerId)
+        const first = state.from && !state.fixed ? state.from : undefined
+        measuring = { x: ev.clientX, y: ev.clientY, first: first ?? pos, second: !!first }
+        latest.current.onMeasure?.({
+          ...state,
+          from: first ?? pos,
+          to: first ? pos : undefined,
+          fixed: !!first,
+        })
         return
       }
       coords(ev)
@@ -583,6 +618,18 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     function move(ev: PointerEvent) {
       const g = gesture,
         p = latest.current
+      if (p.measure && !g && (ev.buttons === 0 || ev.buttons === 1) && ev.isPrimary) {
+        const m = p.measure
+        const first = measuring?.first ?? (m.fixed ? undefined : m.from)
+        if (
+          first &&
+          (!measuring || Math.hypot(ev.clientX - measuring.x, ev.clientY - measuring.y) > 3)
+        ) {
+          const pos = measurePoint(ev)
+          if (pos) p.onMeasure?.({ ...m, from: first, to: pos, fixed: false })
+        }
+        return
+      }
       if (g?.extend) {
         const x = Math.min(g.x, ev.clientX),
           y = Math.min(g.y, ev.clientY)
@@ -625,6 +672,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       setDrag({ id: g.id, t })
     }
     function cancel() {
+      measuring = undefined
       box.style.display = 'none'
       if (gesture?.next) latest.current.onHold?.(gesture.id, true)
       gesture = undefined
@@ -634,6 +682,18 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       if (e.key === 'Escape') cancel()
     }
     function up(ev: PointerEvent) {
+      if (measuring && ev.button === 0) {
+        const p = latest.current
+        if (
+          p.measure &&
+          (measuring.second || Math.hypot(measuring.x - ev.clientX, measuring.y - ev.clientY) > 3)
+        ) {
+          const to = measurePoint(ev) ?? p.measure.to
+          if (to) p.onMeasure?.({ ...p.measure, from: measuring.first, to, fixed: true })
+        }
+        measuring = undefined
+        return
+      }
       const g = gesture
       if (g?.extend) {
         const rect = el.getBoundingClientRect(),
@@ -652,7 +712,11 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         }
         latest.current.onBox([...ids])
       }
-      if (g?.button === 2 && Math.hypot(ev.clientX - g.x, ev.clientY - g.y) < 5)
+      if (
+        !latest.current.measure &&
+        g?.button === 2 &&
+        Math.hypot(ev.clientX - g.x, ev.clientY - g.y) < 5
+      )
         latest.current.onMenu(ev.clientX, ev.clientY, g.id)
       if (g?.next) latest.current.onTransform(g.id, g.next)
       cancel()
@@ -732,6 +796,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         </mesh>
       )}
       <Table b={props.board} grid={props.grid} />
+      {props.measure && <MeasureOverlay measure={props.measure} scale={props.board.cellSize} />}
       {props.animate && props.event?.pulse && (
         <Pulse hit={props.event.pulse} key={props.event.revision} />
       )}

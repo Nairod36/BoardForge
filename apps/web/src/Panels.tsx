@@ -1,3 +1,4 @@
+import { Face, rackFor } from './Cards'
 import { translate } from './i18n'
 import { Library, Tile, type ShelfProps } from './Library'
 import { Squad } from './Squad'
@@ -340,7 +341,12 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
               )}
             </Section>
             {!online && <Lab key={game.revision} game={game} />}
-            <Section name={item?.name ?? 'Actions'}>
+          </>
+        )}
+        {(!tactical ||
+          s.entities.some((e) => e.components.Deck || e.components.Card || e.components.Dice)) && (
+          <>
+            <Section name={(tactical ? undefined : item?.name) ?? 'Actions'}>
               {s.gameMaster && me === 0 && item && c?.Visibility && c.Visibility !== 'public' && (
                 <Button variant="outline" onClick={() => send({ type: 'reveal', id: item.id })}>
                   {translate('Rendre public')}
@@ -351,7 +357,9 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                   {translate('Manipulation ·')} {s.players[remote.locks[item.id]].name}
                 </small>
               )}
-              {!item && <p>{translate('Sélectionnez une pièce ou glissez-la sur le plateau.')}</p>}
+              {!tactical && !item && (
+                <p>{translate('Sélectionnez une pièce ou glissez-la sur le plateau.')}</p>
+              )}
               {s.entities
                 .filter((e) => !e.hidden)
                 .filter(
@@ -364,7 +372,9 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                       e.components.Ownership === undefined),
                 )
                 .filter(
-                  (e) => e.components.Ownership === undefined || e.components.Ownership === me,
+                  (e) =>
+                    !e.components.Card?.showPlayed &&
+                    (e.components.Ownership === undefined || e.components.Ownership === me),
                 )
                 .map((e) => {
                   const { Deck, Dice, Card } = e.components
@@ -403,7 +413,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                           translate('Conquérir')
                         )}
                       </Button>
-                      {Deck && (
+                      {Deck && !s.blockedActions?.includes('deal') && (
                         <Button
                           disabled={!can || e.locked || Deck.cards.length < s.players.length}
                           onClick={() => send({ type: 'deal', id: e.id })}
@@ -424,7 +434,19 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                 })}
               {c && !c.Draggable && <small>{translate('Position fixe')}</small>}
             </Section>
-            {me >= 0 && (
+            {s.played?.length ? (
+              <Section name={translate('Cartes jouées')}>
+                <div className="table-cards">
+                  {s.played.map(({ name, player }, i) => (
+                    <div key={i}>
+                      <Face name={name} />
+                      <small>{s.players[player].name}</small>
+                    </div>
+                  ))}
+                </div>
+              </Section>
+            ) : null}
+            {me >= 0 && !rackFor(s, me) && (
               <Section name={translate('Ma main')}>
                 {s.players[me].hand.map((card, index) => (
                   <div className="row hand-card" key={index}>
@@ -434,17 +456,28 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                       variant="outline"
                       onClick={() => send({ type: 'play', index })}
                     >
-                      {card.name} · {card.effect === 'damage' ? '−' : '+'}
-                      {card.power} {card.effect === 'gain' ? translate('or') : translate('PV')} ·{' '}
-                      {card.cost} {translate('or')}
+                      {card.effect === 'none' ? (
+                        <>
+                          <Face name={card.name} />
+                          {translate('Jouer')}
+                        </>
+                      ) : (
+                        <>
+                          {card.name} · {card.effect === 'damage' ? '−' : '+'}
+                          {card.power} {card.effect === 'gain' ? translate('or') : translate('PV')}{' '}
+                          · {card.cost} {translate('or')}
+                        </>
+                      )}
                     </Button>
-                    <Icon
-                      title={translate('Défausser')}
-                      disabled={!can}
-                      onClick={() => send({ type: 'discard', index })}
-                    >
-                      <Minus />
-                    </Icon>
+                    {!s.blockedActions?.includes('discard') && (
+                      <Icon
+                        title={translate('Défausser')}
+                        disabled={!can}
+                        onClick={() => send({ type: 'discard', index })}
+                      >
+                        <Minus />
+                      </Icon>
+                    )}
                   </div>
                 ))}
                 {!s.players[me].hand.length && <small>{translate('Main vide')}</small>}
