@@ -68,6 +68,12 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
       const get = async (path: string, cookie = '') =>
         app.inject({ url: '/api/' + path, headers: { cookie } })
       const { database } = await import('../packages/database/src')
+      expect((await post('compile', [{ op: 'validateGame' }], '')).statusCode).toBe(401)
+      const expanded = await post('compile', [
+        { op: 'repeat', count: 2, commands: [{ op: 'validateGame' }] },
+      ])
+      expect(expanded.statusCode, expanded.body).toBe(200)
+      expect(expanded.json()).toHaveLength(2)
       if (process.env.TEST_S3 === '1') {
         expect((await get('models')).statusCode).toBe(401)
         const created = await post('models', d.entities[0])

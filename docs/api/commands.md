@@ -20,3 +20,19 @@ L’interface CreationProvider de packages/editor/src/commands.ts accepte une co
 ## Relecture
 
 En test local, la section Scénario permet de revenir en arrière et de rejouer les intentions depuis la graine initiale. Une nouvelle action remplace la suite du scénario. Le fichier exporté contient une commande simulateGame et exige la même définition. Une modification directe de variable ou une lecture physique arrête l’enregistrement des intentions. Redémarrer le test pour enregistrer à nouveau.
+
+## Macros déclaratives
+
+Dans la version avec API, connecter un compte puis ouvrir Commandes du projet → Macros en ligne. L’utilisateur choisit explicitement d’envoyer le seul lot de texte à POST /api/compile. La réponse est validée et prévisualisée localement. Seul le clic sur Appliquer change le projet.
+
+```json
+[
+  {"op":"repeat","count":3,"commands":[
+    {"op":"createEntity","id":"pin_${i}","kind":"tree","name":"Pin ${i}","position":[{"$axis":[-1,1]},0,0]}
+  ]}
+]
+```
+
+Le compteur part de zéro. La chaîne `$i` devient un entier. Le marqueur `${i}` insère son texte. L’expression `$axis` calcule la position initiale plus le compteur multiplié par le pas. Les répétitions imbriquées et tout langage externe sont refusés.
+
+Chaque requête lance un processus Node dédié avec un environnement vide, droits restreints, entrée et sortie bornées, limite de 32 Mio de vieux tas V8 et délai maximal de 1,5 seconde. Le compilateur n’interprète que des valeurs JSON. Son budget est de 6 000 visites et de 64 commandes produites. L’API admet deux traitements simultanés par instance et dix demandes par minute par adresse. Ces bornes ne sont pas une isolation système pour du JavaScript arbitraire. Tout langage général nécessiterait un exécuteur distinct, une limite mémoire système, une politique réseau et un audit.

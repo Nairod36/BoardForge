@@ -421,5 +421,9 @@
   "Projet valide": "Valid project",
   "publique": "public",
   "(vous)": "(you)",
-  "Avis": "Reviews"
+  "Avis": "Reviews",
+  "Vérifiez la macro et la connexion au compte.": "Check your macro and sign in to your account.",
+  "Macros en ligne": "Online macros",
+  "Avec un compte, envoyez uniquement le JSON ci-dessus au serveur pour développer les répétitions.": "Sign in to send just the JSON above to the server to expand repeated commands.",
+  "Développer la macro": "Expand macro"
 }

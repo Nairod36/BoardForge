@@ -1,3 +1,5 @@
+import { request } from './Projects'
+import { hosted } from './Rooms'
 import { translate } from './i18n'
 import { useState } from 'react'
 import { prepare, useEditor } from '@tableverse/editor'
@@ -22,6 +24,23 @@ export function Commands({ close }: { close: () => void }) {
   const [source, type] = useState(example),
     [error, fail] = useState(''),
     [plan, preview] = useState<ReturnType<typeof prepare>>()
+  const [busy, setBusy] = useState(false)
+  async function expand() {
+    setBusy(true)
+    preview(undefined)
+    fail('')
+    try {
+      const raw = JSON.parse(source)
+      const list = await request('compile', raw)
+      const plan = prepare(doc, list)
+      type(JSON.stringify(list, null, 2))
+      preview(plan)
+    } catch {
+      fail(translate('Vérifiez la macro et la connexion au compte.'))
+    } finally {
+      setBusy(false)
+    }
+  }
   function check() {
     fail('')
     preview(undefined)
@@ -42,6 +61,7 @@ export function Commands({ close }: { close: () => void }) {
         )}
       </p>
       <textarea
+        disabled={busy}
         rows={11}
         aria-label={translate('Commandes JSON')}
         spellCheck="false"
@@ -53,9 +73,43 @@ export function Commands({ close }: { close: () => void }) {
           fail('')
         }}
       />
-      <Button variant="outline" onClick={check}>
+      <Button variant="outline" disabled={busy} onClick={check}>
         {translate('Vérifier les commandes')}
       </Button>
+      {hosted && (
+        <details>
+          <summary>{translate('Macros en ligne')}</summary>
+          <p>
+            {translate(
+              'Avec un compte, envoyez uniquement le JSON ci-dessus au serveur pour développer les répétitions.',
+            )}
+          </p>
+          <pre className="whitespace-pre-wrap text-xs select-text">
+            {JSON.stringify(
+              [
+                {
+                  op: 'repeat',
+                  count: 3,
+                  commands: [
+                    {
+                      op: 'createEntity',
+                      id: 'tree_${i}',
+                      name: 'Sapin ${i}',
+                      kind: 'tree',
+                      position: [{ $axis: [-1, 1] }, 0, 0],
+                    },
+                  ],
+                },
+              ],
+              null,
+              1,
+            )}
+          </pre>
+          <Button variant="outline" disabled={busy} onClick={expand}>
+            {translate('Développer la macro')}
+          </Button>
+        </details>
+      )}
       {error && <p role="alert">{error}</p>}
       {plan && (
         <>

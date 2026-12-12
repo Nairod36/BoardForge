@@ -1,3 +1,4 @@
+import { compile } from './macros'
 import { models } from './models'
 import { community } from './community'
 import Fastify, { type FastifyRequest } from 'fastify'
@@ -49,6 +50,19 @@ export async function createApi() {
   })
   const owner = async (req: FastifyRequest) =>
     (await auth.api.getSession({ headers: fromNodeHeaders(req.headers) }))?.user.id
+  app.post(
+    '/api/compile',
+    { bodyLimit: 64000, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, rep) => {
+      if (req.headers.origin !== new URL(baseURL).origin) return rep.code(403).send()
+      if (!(await owner(req))) return rep.code(401).send()
+      try {
+        return await compile(req.body)
+      } catch {
+        return rep.code(400).send({ message: 'Macro invalide ou limite atteinte' })
+      }
+    },
+  )
   models(app, owner, new URL(baseURL).origin)
   community(app, owner, new URL(baseURL).origin)
   app.get('/api/projects', async (req, reply) => {

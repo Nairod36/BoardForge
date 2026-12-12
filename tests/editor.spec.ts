@@ -339,3 +339,32 @@ test('English studio keeps user content and can switch back', async ({ page: p }
   await p.getByRole('button', { name: 'Français' }).click()
   await expect(p.getByText('Tester', { exact: true })).toBeVisible({ timeout: 10000 })
 })
+
+test('touch tablet adds and moves a piece with one finger', async ({ browser }) => {
+  const p = await browser.newPage({ viewport: { width: 1024, height: 768 }, hasTouch: true })
+  try {
+    await p.goto('http://127.0.0.1:4173/')
+    await p.getByRole('button', { name: 'Nouveau plateau', exact: true }).tap()
+    await p.getByLabel('Type de grille').last().selectOption('square')
+    await p.getByRole('button', { name: 'Créer le plateau' }).tap()
+    await p.getByRole('button', { name: 'Mage', exact: true }).tap()
+    const before = await saved(p)
+    await p.waitForTimeout(850)
+    const box = (await p.locator('canvas').boundingBox())!
+    const x = box.x + box.width / 2 - 14,
+      y = box.y + box.height / 2 - 34
+    const cdp = await p.context().newCDPSession(p)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    for (let i = 1; i <= 5; i++)
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: x + 20 * i, y }],
+      })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect
+      .poll(async () => (await saved(p)).entities[0].components.Transform.position)
+      .not.toEqual(before.entities[0].components.Transform.position)
+  } finally {
+    await p.close()
+  }
+})
