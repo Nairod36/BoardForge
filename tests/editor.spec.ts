@@ -63,7 +63,7 @@ test('edit, drag, undo, orbit, play and exchange JSON', async ({ page: p }) => {
   await p.getByLabel('Exporter en JSON').click()
   const path = await (await download).path()
   await btn('Mage').click()
-  await p.locator('input[type=file]').setInputFiles(path!)
+  await p.locator('input[accept*=json]').setInputFiles(path!)
   await expect.poll(async () => await saved(p)).toEqual(before)
   expect(errors).toEqual([])
 })
@@ -239,5 +239,30 @@ test('orthographic box selection and a custom playable path', async ({ page: p }
   await btn('Tester').click()
   await p.getByText('Lancer D6', { exact: false }).click()
   await expect(p.getByText(/8 pts/)).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+import { sampleModel } from './sample'
+test('a local GLB and PNG survive reload with no external asset requests', async ({ page: p }) => {
+  const errors: string[] = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.goto('/')
+  await p
+    .getByLabel('Fichier 3D')
+    .setInputFiles({ name: 'Fanion.glb', mimeType: 'model/gltf-binary', buffer: sampleModel().glb })
+  await expect
+    .poll(async () => (await saved(p)).entities.at(-1).components.Mesh.triangles?.length)
+    .toBe(9)
+  const png = await p.locator('.brand svg').screenshot()
+  await p
+    .getByLabel('Fichier de texture')
+    .setInputFiles({ name: 'Logo.png', mimeType: 'image/png', buffer: png })
+  await expect
+    .poll(async () => (await saved(p)).entities.at(-1).components.Mesh.texture?.length)
+    .toBe(87384)
+  await p.reload()
+  await expect(p.getByText('Fanion', { exact: true })).toBeVisible()
+  await p.waitForTimeout(600)
+  await p.screenshot({ path: 'test-results/texture.png' })
   expect(errors).toEqual([])
 })

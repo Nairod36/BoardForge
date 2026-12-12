@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Board, Entity, Kind, Vec } from '@tableverse/game-schema'
 import { cell, dimensions, place, round } from '@tableverse/shared'
 import { dieBounce } from '@tableverse/physics'
+import { meshFromTriangles, mappedUV, pixelTexture } from './imports'
 import { model } from './models'
 
 export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'paint' | 'path'
@@ -238,10 +239,14 @@ function Piece({
     }
     return () => cancelAnimationFrame(frame)
   }, [interpolate, x, y, z, !!preview, invalidate])
-  const geo = useMemo(
-    () => model(m.kind, m.color, d?.value, d?.sides, c?.faceUp),
-    [m.kind, m.color, d?.value, d?.sides, c?.faceUp],
-  )
+  const texture = useMemo(() => (m.texture ? pixelTexture(m.texture) : undefined), [m.texture])
+  useEffect(() => () => texture?.dispose(), [texture])
+  const geo = useMemo(() => {
+    const geometry = m.triangles
+      ? meshFromTriangles(m.triangles, m.color)
+      : model(m.kind, m.color, d?.value, d?.sides, c?.faceUp)
+    return texture ? mappedUV(geometry) : geometry
+  }, [m.kind, m.color, m.triangles, d?.value, d?.sides, c?.faceUp, texture])
   useEffect(() => () => geo.dispose(), [geo])
   const size = Math.max(t.scale[0], t.scale[2])
   return (
@@ -261,6 +266,9 @@ function Piece({
         >
           <meshStandardMaterial
             vertexColors
+            map={texture ?? null}
+            side={m.triangles ? T.DoubleSide : T.FrontSide}
+            alphaTest={texture ? 0.1 : 0}
             roughness={m.material === 'matte' ? 0.97 : 0.46}
             metalness={m.material === 'metal' ? 0.6 : 0.06}
             transparent={m.opacity < 1}

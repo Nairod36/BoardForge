@@ -1,5 +1,5 @@
 import { configureCourse } from './course'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import {
   SlidersHorizontal,
   Lock,
@@ -13,7 +13,7 @@ import {
   EyeOff,
 } from 'lucide-react'
 import { useEditor } from '@tableverse/editor'
-import { palette, assets, cards } from '@tableverse/asset-library'
+import { palette, assets, cards, readTexture } from '@tableverse/asset-library'
 import type { Entity, Board, Card } from '@tableverse/game-schema'
 import { place } from '@tableverse/shared'
 import { Icon, Section, Button, NumberBox, Name, Toggle } from './controls'
@@ -124,6 +124,7 @@ function CardFields({ card, set }: { card: Card; set: (v: Card) => void }) {
   )
 }
 function ObjectFields({ e, change }: { e: Entity; change: Change }) {
+  const textureFile = useRef<HTMLInputElement>(null)
   const [linked, setLinked] = useState(true)
   const { Transform: t, Mesh: m, Dice: d, Card: c, Deck: deck } = e.components
   const { doc, paste, remove } = useEditor()
@@ -136,7 +137,7 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
         <div>
           <Name label="Nom de l’objet" value={e.name} save={(n) => change((x) => (x.name = n))} />
           <small>
-            {e.group} · {assets[m.kind][0]}
+            {e.group} · {m.triangles ? m.triangles.length / 9 + ' triangles' : assets[m.kind][0]}
           </small>
         </div>
         <Icon
@@ -211,6 +212,45 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
             />
             <small>{Math.round(m.opacity * 100)} %</small>
           </label>
+          {!d && !deck && !c && (
+            <>
+              <input
+                hidden
+                aria-label="Fichier de texture"
+                type="file"
+                accept="image/png,image/webp,image/jpeg"
+                ref={textureFile}
+                onChange={async (ev) => {
+                  const file = ev.target.files?.[0]
+                  ev.target.value = ''
+                  if (!file) return
+                  try {
+                    const texture = await readTexture(file)
+                    change((x) => {
+                      x.components.Mesh.texture = texture
+                      x.components.Mesh.color = '#ffffff'
+                    })
+                  } catch (err) {
+                    useEditor.getState().notify((err as Error).message)
+                  }
+                }}
+              />
+              <Button variant="outline" onClick={() => textureFile.current?.click()}>
+                {m.texture ? 'Changer la texture' : 'Ajouter une texture'}
+              </Button>
+              {m.texture && (
+                <Button
+                  onClick={() =>
+                    change((x) => {
+                      delete x.components.Mesh.texture
+                    })
+                  }
+                >
+                  Retirer la texture
+                </Button>
+              )}
+            </>
+          )}
         </Section>
         {d && (
           <Section name="Dé">

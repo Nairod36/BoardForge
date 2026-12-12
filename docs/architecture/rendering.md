@@ -7,3 +7,9 @@ Scénario de référence à mesurer sur un portable 16 Go avec iGPU Intel Iris X
 Les vues Dessus, Isométrique et Orthographique utilisent une caméra orthographique. Le glisser depuis le fond projette les pieds des objets visibles dans un rectangle de sélection. Maj préserve la sélection précédente. Les zones restent alignées sur les axes X et Z, indépendamment de la rotation du marqueur.
 
 P ouvre le tracé du parcours. Chaque clic crée une étape publique centrée sur une case. Les bonus changent le score du joueur à son arrivée. Sur un plateau neuf, « Configurer la course » ajoute les pions, le dé et un graphe modifiable. Un graphe qui fait déjà avancer les pions reste sous le contrôle du créateur. Les positions sont absolues, recalculer le parcours si les dimensions du plateau changent.
+
+## Modèles et textures
+
+Menu du projet → Importer un modèle 3D. GLB 2 ou glTF 2 à buffer base64 intégré, au plus 2 Mo, un seul maillage et une primitive TRIANGLES, 1 500 triangles maximum. Le lecteur extrait les positions locales et les indices, recentre le modèle et ramène son plus grand côté à une unité. Les transformations de nœuds, matériaux, UV, normales et extensions optionnelles ne sont pas importés. Les images embarquées, le squelette et les animations sont refusés. Aucun chargement d’URI externe.
+
+Dans Apparence, le choix d’une image PNG, JPEG ou WebP pour une figurine ou un décor remplace la teinte par du blanc. Le projet enregistre les pixels RGBA 128 × 128, appliqués par projection sur les axes locaux. Limites de 4 Mo et 8 millions de pixels en entrée, 4 096 par côté. Le schéma refuse les textures sur les cartes, dés et paquets. Un fichier JSON complet est limité à 2 Mo et une partie en ligne à 256 000 octets. Utiliser de petits modèles pour rester dans ces limites. L’import ne transmet rien au serveur.

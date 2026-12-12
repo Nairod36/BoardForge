@@ -53,6 +53,17 @@ export const Entity = z
         Transform: z.object({ position: vec, rotation: vec, scale: z.tuple([size, size, size]) }),
         Mesh: z.object({
           kind: z.enum(kinds),
+          triangles: z
+            .array(z.number().min(-1).max(1))
+            .min(9)
+            .max(13500)
+            .refine((v) => v.length % 9 === 0)
+            .optional(),
+          texture: z
+            .string()
+            .length(87384)
+            .regex(/^[A-Za-z0-9+/]+==$/)
+            .optional(),
           color,
           material: z.enum(['matte', 'satin', 'metal']),
           opacity: z.number().min(0.1).max(1),
@@ -78,6 +89,8 @@ export const Entity = z
   .strict()
   .superRefine(({ components: c }, ctx) => {
     if (
+      (c.Mesh.triangles !== undefined && c.Mesh.kind !== 'cube') ||
+      (c.Mesh.texture !== undefined && !!(c.Card || c.Deck || c.Dice)) ||
       !!c.Deck !== (c.Mesh.kind === 'deck') ||
       !!c.Card !== (c.Mesh.kind === 'card') ||
       !!c.Dice !== (c.Mesh.kind === 'die') ||
@@ -278,6 +291,8 @@ export function parseProject(input: unknown): GameDefinition {
     const err = result.error.issues[0]
     throw Error('Projet invalide · ' + err.path.join('.') + ' · ' + err.message)
   }
+  if (new TextEncoder().encode(JSON.stringify(result.data)).length > maxBytes)
+    throw Error('Projet trop volumineux · maximum 2 Mo')
   return result.data
 }
 export function fromJSON(text: string) {

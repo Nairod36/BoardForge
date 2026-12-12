@@ -53,7 +53,7 @@ import {
 } from 'lucide-react'
 import { useEditor } from '@tableverse/editor'
 import { fromJSON, maxBytes, type Board } from '@tableverse/game-schema'
-import { blank, island } from '@tableverse/asset-library'
+import { blank, island, entity as makeEntity, triangles } from '@tableverse/asset-library'
 import { nearest, place } from '@tableverse/shared'
 import { Scene, type Tool } from '@tableverse/renderer'
 import { Inspector, BoardFields } from './Inspector'
@@ -74,9 +74,7 @@ const keys = ['q', 'w', 'e', 'r', 'p', 'b']
 function exportJSON(name: string, data: unknown) {
   const a = document.createElement('a')
   a.download = name + '.json'
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-  )
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
@@ -171,6 +169,7 @@ function App() {
     [left, showLeft] = useState(innerWidth > 980),
     [right, showRight] = useState(true)
   const [widths, resize] = useState([224, 274])
+  const modelFile = useRef<HTMLInputElement>(null)
   const file = useRef<HTMLInputElement>(null)
   const close = () => {
     pop('')
@@ -310,6 +309,15 @@ function App() {
                 <Map />
                 Les Îles d’Astral
               </Button>
+              <Button
+                onClick={() => {
+                  modelFile.current?.click()
+                  close()
+                }}
+              >
+                <Box />
+                Importer un modèle 3D
+              </Button>
               <details className="examples">
                 <summary>Jeux de démonstration</summary>
                 {[c2, c3, c4, kingdom, arcane].map((d, i) => (
@@ -346,6 +354,31 @@ function App() {
             </div>
           )}
         </div>
+        <input
+          hidden
+          ref={modelFile}
+          aria-label="Fichier 3D"
+          accept=".glb,.gltf"
+          type="file"
+          onChange={async (ev) => {
+            const f = ev.target.files?.[0]
+            ev.target.value = ''
+            if (!f) return
+            try {
+              if (f.size > maxBytes) throw Error('Modèle supérieur à 2 Mo')
+              const points = triangles(await f.arrayBuffer())
+              const e = makeEntity('cube', place(doc.board, 0, 0, true))
+              e.group = 'Mes modèles'
+              e.name = f.name.replace(/\.gltf?$|\.glb$/i, '').slice(0, 70) || 'Modèle'
+              e.components.Mesh.triangles = points
+              e.components.Mesh.color = '#ffffff'
+              edit('Import du modèle', (d) => d.entities.push(e))
+              if (useEditor.getState().doc.entities.some((item) => item.id === e.id)) select(e.id)
+            } catch (err) {
+              notify((err as Error).message)
+            }
+          }}
+        />
         <input
           hidden
           ref={file}
