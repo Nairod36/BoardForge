@@ -23,7 +23,7 @@ pnpm db:generate
 pnpm dev
 ```
 
-Ouvrir http://127.0.0.1:5173. La commande dev lance Vite et Colyseus. La commande pnpm web démarre seulement Vite. Pour jouer à deux en local, ouvrez deux fenêtres, cliquez sur Multijoueur dans la première puis sur « Créer une salle ». Saisissez le code dans la seconde. La salle démarre une fois le nombre de joueurs atteint. Un départ clôt la salle.
+Ouvrir http://127.0.0.1:5173. La commande dev lance Vite et Colyseus. La commande pnpm web démarre seulement Vite. Pour jouer à deux en local, ouvrez deux fenêtres, cliquez sur Multijoueur dans la première puis sur « Créer une salle ». Saisissez le code dans la seconde. La salle démarre une fois le nombre de joueurs atteint. Un départ met la salle en attente. Le même navigateur peut reprendre le siège depuis Multijoueur pendant sept jours. Le serveur conserve la partie dans son répertoire .tableverse.
 
 Par défaut, Colyseus écoute sur 127.0.0.1:2567. Pour un essai sur un réseau privé de confiance, lancez le serveur avec HOST défini sur son adresse LAN et Vite avec --host sur la même adresse. Le client cible le nom d’hôte courant et le port 2567. VITE_ROOM_URL permet de préciser une autre URL à la compilation. Ces services de développement ne doivent pas être exposés tels quels à Internet.
 

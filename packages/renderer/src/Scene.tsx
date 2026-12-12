@@ -28,6 +28,11 @@ export type SceneProps = {
   onView: (angle: number, zoom: number) => void
   command: { name: string }
   playing: boolean
+  onHold?: (id: string, release: boolean) => void
+  locks?: Record<string, number>
+  viewer?: number
+  master?: boolean
+  online?: boolean
   canMove: boolean
 }
 function terrain(b: Board, grid: boolean) {
@@ -159,11 +164,13 @@ function Piece({
   tool,
   preview,
   roll,
+  interpolate,
 }: {
   e: Entity
   selected: boolean
   tool: Tool
   preview?: Transform
+  interpolate?: boolean
   roll?: number
 }) {
   const moving = useRef<T.Group>(null)
@@ -201,6 +208,33 @@ function Piece({
   }, [roll, invalidate])
   const { Mesh: m, Dice: d, Card: c } = e.components
   const t = preview ?? e.components.Transform
+  const root = useRef<T.Group>(null)
+  const [x, y, z] = t.position
+  const last = useRef<Vec>([x, y, z])
+  useLayoutEffect(() => {
+    const group = root.current!
+    let frame = 0
+    const from = last.current
+    const start = performance.now()
+    function animate(now: number) {
+      const progress = 1 - (1 - Math.min(1, (now - start) / 145)) ** 3
+      group.position.set(
+        from[0] + (x - from[0]) * progress,
+        from[1] + (y - from[1]) * progress,
+        from[2] + (z - from[2]) * progress,
+      )
+      last.current = group.position.toArray()
+      invalidate()
+      if (progress < 1) frame = requestAnimationFrame(animate)
+    }
+    if (interpolate && !preview && from.some((v, i) => v !== t.position[i])) animate(start)
+    else {
+      group.position.set(x, y, z)
+      last.current = [x, y, z]
+      invalidate()
+    }
+    return () => cancelAnimationFrame(frame)
+  }, [interpolate, x, y, z, !!preview, invalidate])
   const geo = useMemo(
     () => model(m.kind, m.color, d?.value, d?.sides, c?.faceUp),
     [m.kind, m.color, d?.value, d?.sides, c?.faceUp],
@@ -208,7 +242,7 @@ function Piece({
   useEffect(() => () => geo.dispose(), [geo])
   const size = Math.max(t.scale[0], t.scale[2])
   return (
-    <group position={t.position}>
+    <group ref={root}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 0]}>
         <planeGeometry args={[1.63 * size, 1.63 * size]} />
         <meshBasicMaterial map={shadow} transparent depthWrite={false} opacity={0.8} />
@@ -377,7 +411,14 @@ function World(props: SceneProps) {
         return
       }
       if (!axis) p.onPick(id, ev.shiftKey)
-      if (!e || e.locked || ev.shiftKey || !p.canMove || (p.playing && !e.components.Draggable))
+      if (
+        !e ||
+        e.locked ||
+        ev.shiftKey ||
+        !p.canMove ||
+        (p.playing && !p.master && !e.components.Draggable) ||
+        (p.locks?.[id] !== undefined && p.locks[id] !== p.viewer)
+      )
         gesture = undefined
     }
     function move(ev: PointerEvent) {
@@ -408,10 +449,12 @@ function World(props: SceneProps) {
           p.snap,
         )
       }
+      if (!g.next) p.onHold?.(g.id, false)
       g.next = t
       setDrag({ id: g.id, t })
     }
     function cancel() {
+      if (gesture?.next) latest.current.onHold?.(gesture.id, true)
       gesture = undefined
       setDrag(undefined)
     }
@@ -505,6 +548,7 @@ function World(props: SceneProps) {
           <Piece
             key={e.id}
             e={e}
+            interpolate={props.online}
             roll={props.roll?.id === e.id ? props.roll.revision : undefined}
             selected={props.selection.includes(e.id)}
             tool={props.tool}

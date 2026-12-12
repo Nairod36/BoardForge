@@ -1,89 +1,299 @@
 import { randomBytes, randomInt } from 'node:crypto'
+import { createServer as createHttpServer } from 'node:http'
 import { Server, Room, ServerError, type Client } from '@colyseus/core'
 import { WebSocketTransport } from '@colyseus/ws-transport'
-import { Intent, type RoomView } from '@tableverse/networking'
-import { parseProject, type GameDefinition, type GameState } from '@tableverse/game-schema'
-import { act, project, start } from '@tableverse/engine'
+import {
+  Intent,
+  Chat,
+  Hold,
+  difference,
+  type RoomView,
+  type RoomListing,
+  type Line,
+} from '@tableverse/networking'
+import { parseProject, type GameState } from '@tableverse/game-schema'
+import { act, project, start, visible, master } from '@tableverse/engine'
+import { Vault, lookup, digest, type Checkpoint } from './vault'
 
+type Options = {
+  definition?: unknown
+  open?: boolean
+  spectate?: boolean
+  token?: string
+  resume?: string
+  patches?: boolean
+  versionId?: string
+}
+type Services = {
+  vault: Vault
+  rooms: Map<string, RoomListing>
+  loadVersion?: (id: string) => Promise<unknown>
+}
 class TableRoom extends Room {
-  private definition!: GameDefinition
-  private game!: GameState
+  private data!: Checkpoint
+  private services!: Services
   private seats = new Map<string, number>()
   private counts = new Map<string, { time: number; n: number }>()
-  async onCreate(options: { definition: unknown }) {
-    if (!options?.definition || Buffer.byteLength(JSON.stringify(options.definition)) > 256_000)
-      throw new ServerError(400, 'Projet absent ou trop volumineux')
-    try {
-      this.definition = parseProject(options.definition)
-    } catch {
-      throw new ServerError(400, 'Projet invalide')
-    }
-    this.roomId = randomBytes(9).toString('hex')
-    this.maxClients = this.definition.players.length
-    this.game = start(this.definition, randomInt(1, 2147483647))
-    await this.setPrivate(true)
-    this.onMessage('intent', (client, data) => {
-      const seat = this.seats.get(client.sessionId)
-      if (seat === undefined) return
-      const now = Date.now()
-      let count = this.counts.get(client.sessionId)
-      if (!count || now - count.time > 1000) {
-        count = { time: now, n: 0 }
-        this.counts.set(client.sessionId, count)
-      }
-      if (++count.n > 15) {
-        client.send('rejected', 'Trop de requêtes')
-        return
-      }
-      const parsed = Intent.safeParse(data)
-      if (
-        this.seats.size !== this.maxClients ||
-        !parsed.success ||
-        parsed.data.revision !== this.game.revision
-      ) {
-        client.send('rejected', 'Salle incomplète ou action périmée')
-        return
-      }
+  private views = new Map<string, GameState>()
+  private patches = new Set<string>()
+  private chat: Line[] = []
+  private locks = new Map<string, { seat: number; until: number }>()
+  private get online() {
+    return Array.from(this.seats.values())
+      .filter((i) => i >= 0)
+      .sort((a, b) => a - b)
+  }
+  private get full() {
+    return this.online.length === this.data.game.players.length
+  }
+  async onCreate(options: Options & { services: Services }) {
+    this.services = options.services
+    const { vault, loadVersion } = this.services
+    if (vault.active.size >= 100) throw new ServerError(429, 'Capacité atteinte')
+    if (options.resume) {
       try {
-        this.game = act(this.definition, this.game, parsed.data.action, seat)
+        this.data = vault.read(options.resume, options.token)
+        this.roomId = options.resume
+      } catch {
+        throw new ServerError(403, 'Reprise indisponible')
+      }
+    } else {
+      const versionId = options.versionId
+      const raw = versionId ? await loadVersion?.(versionId) : options.definition
+      if (!raw || Buffer.byteLength(JSON.stringify(raw)) > 256000)
+        throw new ServerError(400, 'Projet absent ou trop volumineux')
+      try {
+        const definition = parseProject(raw)
+        this.roomId = randomBytes(9).toString('hex')
+        this.data = {
+          format: 1,
+          definition,
+          game: start(definition, randomInt(1, 2147483647)),
+          keys: [],
+          open: options.open === true,
+          versionId,
+        }
+      } catch {
+        throw new ServerError(400, 'Projet invalide')
+      }
+    }
+    vault.active.add(this.roomId)
+    this.maxClients = this.data.game.players.length + 8
+    await this.setPrivate(true) // only the curated directory below is public
+    this.clock.setInterval(() => this.releaseExpired(), 1000)
+    this.onMessage('resync', (client) => {
+      if (this.rate(client)) this.sync(true, client)
+    })
+    this.onMessage('chat', (client, raw) => {
+      const seat = this.seats.get(client.sessionId),
+        text = Chat.safeParse(raw)
+      if (seat === undefined || !text.success || !this.rate(client)) return
+      this.chat = [...this.chat.slice(-39), { seat, text: text.data }]
+      this.broadcast('chat', this.chat.at(-1))
+    })
+    this.onMessage('hold', (client, raw) => {
+      const seat = this.seats.get(client.sessionId),
+        req = Hold.safeParse(raw)
+      if (seat === undefined || seat < 0 || !this.full || !req.success || !this.rate(client)) return
+      const { game, definition } = this.data
+      const { id, release } = req.data
+      const e = game.entities.find((item) => item.id === id)
+      const lock = this.locks.get(id)
+      if (!e || !visible(game, e, seat) || e.locked || (lock && lock.seat !== seat)) return
+      if (release) this.locks.delete(id)
+      else {
+        if (
+          !master(game, seat) &&
+          (!e.components.Draggable ||
+            (definition.settings.turns && game.active !== seat) ||
+            (e.components.Ownership !== undefined && e.components.Ownership !== seat))
+        )
+          return
+        this.free(seat)
+        this.locks.set(id, { seat, until: Date.now() + 8000 })
+      }
+      this.sendLocks()
+    })
+    this.onMessage('intent', (client, raw) => {
+      const seat = this.seats.get(client.sessionId)
+      if (seat === undefined || !this.rate(client)) return
+      const parsed = Intent.safeParse(raw)
+      if (
+        seat < 0 ||
+        !this.full ||
+        !parsed.success ||
+        parsed.data.revision !== this.data.game.revision
+      ) {
+        client.send('rejected', 'Action non autorisée, périmée ou salle en attente')
+        return
+      }
+      const { action } = parsed.data
+      const lock = 'id' in action ? this.locks.get(action.id) : undefined
+      if (lock && lock.seat !== seat && lock.until > Date.now()) {
+        client.send('rejected', 'Objet déjà manipulé')
+        return
+      }
+      let game: GameState
+      try {
+        game = act(this.data.definition, this.data.game, action, seat)
       } catch (e) {
         client.send('rejected', (e as Error).message)
         return
       }
-      this.sync()
+      const next = { ...this.data, game }
+      try {
+        vault.write(this.roomId, next)
+      } catch {
+        client.send('rejected', 'Sauvegarde impossible, action annulée')
+        return
+      }
+      this.data = next
+      if (action.type === 'end' || game.winner !== null) this.locks.clear()
+      else this.free(seat)
+      this.sync(false)
+      this.sendLocks()
     })
   }
-  onJoin(client: Client) {
-    this.seats.set(client.sessionId, this.seats.size)
-    this.sync()
+  private rate(client: Client) {
+    const now = Date.now()
+    let count = this.counts.get(client.sessionId)
+    if (!count || now - count.time > 1000) {
+      count = { time: now, n: 0 }
+      this.counts.set(client.sessionId, count)
+    }
+    if (++count.n > 20) {
+      if (count.n > 60) client.leave(4008)
+      return false
+    }
+    return true
+  }
+  onJoin(client: Client, opts: Options) {
+    let seat = -1,
+      token: string | undefined
+    const { game, keys } = this.data
+    if (opts.spectate === true) {
+      if (this.seats.size - this.online.length >= 8) throw new ServerError(403, 'Tribune complète')
+    } else if (opts.token !== undefined) {
+      seat = lookup(keys, opts.token)
+      if (seat < 0 || this.online.includes(seat)) throw new ServerError(403, 'Siège indisponible')
+    } else {
+      seat = keys.length
+      if (seat >= game.players.length) throw new ServerError(403, 'Aucune place libre')
+      token = randomBytes(32).toString('hex')
+      const next = { ...this.data, keys: [...keys, digest(token)] }
+      this.services.vault.write(this.roomId, next)
+      this.data = next
+    }
+    this.seats.set(client.sessionId, seat)
+    if (opts.patches === true) this.patches.add(client.sessionId)
+    this.sync(true, undefined, client, token)
   }
   onLeave(client: Client) {
-    // A seat must never be reassigned with another guest's private hand.
-    if (this.seats.delete(client.sessionId) && this.clients.length) void this.disconnect()
+    const id = client.sessionId,
+      seat = this.seats.get(id)
+    if (seat === undefined) return
+    this.free(seat)
+    this.seats.delete(id)
+    this.views.delete(id)
+    this.counts.delete(id)
+    this.patches.delete(id)
+    this.sync(true)
   }
-  private sync() {
-    const { board, metadata, settings } = this.definition
+  onDispose() {
+    this.services?.vault.active.delete(this.roomId)
+    this.services?.rooms.delete(this.roomId)
+  }
+  private free(seat: number) {
+    for (const [id, lock] of this.locks) if (lock.seat === seat) this.locks.delete(id)
+  }
+  private releaseExpired() {
+    const old = this.locks.size
+    for (const [id, lock] of this.locks) if (lock.until <= Date.now()) this.locks.delete(id)
+    if (this.locks.size !== old) this.sendLocks()
+  }
+  private locksFor(seat: number) {
+    return Object.fromEntries(
+      this.data.game.entities
+        .filter((e) => this.locks.has(e.id) && visible(this.data.game, e, seat))
+        .map((e) => [e.id, this.locks.get(e.id)!.seat]),
+    )
+  }
+  private sendLocks() {
     for (const client of this.clients) {
       const seat = this.seats.get(client.sessionId)
+      if (seat !== undefined) client.send('locks', this.locksFor(seat))
+    }
+  }
+  private sync(full: boolean, only?: Client, joining?: Client, token?: string) {
+    const {
+      definition: { board, metadata, settings },
+      game,
+      keys,
+      open,
+      versionId,
+    } = this.data
+    const online = this.online,
+      connected = online.length,
+      capacity = game.players.length
+    if (open && connected)
+      this.services.rooms.set(this.roomId, {
+        id: this.roomId,
+        name: metadata.name,
+        connected,
+        capacity,
+        available: capacity - keys.length,
+      })
+    else this.services.rooms.delete(this.roomId)
+    for (const client of this.clients) {
+      if (only && only !== client) continue
+      const id = client.sessionId,
+        seat = this.seats.get(id)
       if (seat === undefined) continue
-      const view: RoomView = {
-        board,
-        metadata,
-        turns: settings.turns,
-        seat,
-        connected: this.seats.size,
-        game: project(this.game, seat),
+      const filtered = project(game, seat)
+      const previous = this.views.get(id)
+      if (!full && previous && this.patches.has(id)) {
+        client.send('patch', difference(previous, filtered))
+      } else {
+        const view: RoomView = {
+          seat,
+          game: filtered,
+          board,
+          metadata,
+          turns: settings.turns,
+          connected,
+          online,
+          open,
+          spectators: this.seats.size - connected,
+          chat: this.chat,
+          locks: this.locksFor(seat),
+          versionId,
+          ...(joining === client && token ? { seatKey: token } : {}),
+        }
+        client.send('view', view)
       }
-      client.send('view', view)
+      this.views.set(id, filtered)
     }
   }
 }
-export function createServer() {
+export function createServer(dir?: string, loadVersion?: Services['loadVersion']) {
+  const services: Services = { vault: new Vault(dir), rooms: new Map(), loadVersion }
+  const http = createHttpServer((req, res) => {
+    if (req.url !== '/tables' || req.method !== 'GET') {
+      res.writeHead(404).end()
+      return
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'no-store',
+    })
+    res.end(JSON.stringify(Array.from(services.rooms.values())))
+  })
   const server = new Server({
-    transport: new WebSocketTransport({ maxPayload: 8192 }),
+    transport: new WebSocketTransport({ server: http, maxPayload: 8192 }),
     greet: false,
     gracefullyShutdown: false,
   })
-  server.define('table', TableRoom)
+  server.define('table', TableRoom, { services })
   return server
 }

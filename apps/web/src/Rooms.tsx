@@ -1,62 +1,170 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { Client, type Room } from 'colyseus.js'
 import { useEditor } from '@tableverse/editor'
-import type { RoomView } from '@tableverse/networking'
-import { Button, Modal } from './controls'
-import { Users, Copy } from 'lucide-react'
-
-type Online = { room?: Room; view?: RoomView }
+import {
+  applyPatch,
+  type Patch,
+  type RoomView,
+  type RoomListing,
+  type Line,
+} from '@tableverse/networking'
+import { Button, Modal, Toggle } from './controls'
+import { Users, Copy, Eye, Send, RefreshCw, Link2 } from 'lucide-react'
+type Online = { room?: Room; view?: RoomView; retrying?: boolean }
 export const useRoom = create<Online>(() => ({}))
 const local = useEditor.getState().send
 export const hosted = ['http:', 'https:'].includes(location.protocol)
 const endpoint =
   import.meta.env.VITE_ROOM_URL ||
   (location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.hostname + ':2567'
-export function leave() {
-  const { room } = useRoom.getState()
-  if (room) {
-    useRoom.setState({ room: undefined, view: undefined })
-    useEditor.setState({ game: undefined, selected: [], send: local })
-    void room.leave()
+const key = 'tableverse.seats.' + endpoint
+type Saved = { id: string; token: string; name: string }
+function saved(): Saved[] {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? '[]')
+  } catch {
+    return []
   }
 }
-async function connect(code: string) {
+function remember(data: Saved) {
+  try {
+    localStorage.setItem(
+      key,
+      JSON.stringify([data, ...saved().filter((s) => s.id !== data.id)].slice(0, 20)),
+    )
+  } catch {
+    useEditor
+      .getState()
+      .notify('Stockage local indisponible. La reprise sera limitée à cet onglet.')
+  }
+}
+let generation = 0
+export function leave() {
+  generation++
+  const { room } = useRoom.getState()
+  useRoom.setState({ room: undefined, view: undefined, retrying: false })
+  useEditor.setState({ game: undefined, selected: [], send: local })
+  if (room?.connection.isOpen) void room.leave()
+}
+type Join = { id?: string; token?: string; spectate?: boolean; open?: boolean; versionId?: string }
+async function connect(params: Join, attempt = ++generation) {
   const client = new Client(endpoint)
-  const room = code
-    ? await client.joinById(code)
-    : await client.create('table', { definition: useEditor.getState().doc })
+  const opts = { patches: true, token: params.token, spectate: params.spectate }
+  let room: Room
+  if (params.id) {
+    try {
+      room = await client.joinById(params.id, opts)
+    } catch (e) {
+      if (!params.token) throw e
+      room = await client.create('table', { ...opts, resume: params.id })
+    }
+  } else
+    room = await client.create('table', {
+      patches: true,
+      open: params.open,
+      ...(params.versionId
+        ? { versionId: params.versionId }
+        : { definition: useEditor.getState().doc }),
+    })
+  if (generation !== attempt) {
+    void room.leave()
+    return
+  }
   useRoom.setState({ room })
-  room.onMessage('rejected', (s: string) => useEditor.getState().notify(s))
-  room.onMessage('view', (view: RoomView) => {
-    if (useRoom.getState().room !== room) return
-    useRoom.setState({ view })
+  let token = params.token
+  const active = () => useRoom.getState().room === room && generation === attempt
+  function display(view: RoomView) {
+    if (!active()) return
+    useRoom.setState({ view, retrying: false })
     useEditor.setState({
       game: view.game,
-      send: (action) => room.send('intent', { revision: view.game.revision, action }),
+      send: (action) => {
+        if (active() && room.connection.isOpen)
+          room.send('intent', { revision: view.game.revision, action })
+      },
     })
+  }
+  room.onMessage('rejected', (s: string) => {
+    if (active()) useEditor.getState().notify(s)
   })
-  room.onLeave(() => {
-    if (useRoom.getState().room !== room) return
-    useRoom.setState({ room: undefined, view: undefined })
-    useEditor.setState({ game: undefined, send: local, selected: [] })
-    useEditor.getState().notify('La salle a été fermée après une déconnexion.')
+  room.onMessage('view', ({ seatKey, ...view }: RoomView) => {
+    if (!active()) return
+    token = seatKey ?? token
+    if (token) remember({ id: room.roomId, token, name: view.metadata.name })
+    display(view)
+  })
+  room.onMessage('patch', (patch: Patch) => {
+    const v = useRoom.getState().view
+    if (!active() || !v) return
+    const game = applyPatch(v.game, patch)
+    if (game) display({ ...v, game })
+    else room.send('resync')
+  })
+  room.onMessage('chat', (line: Line) => {
+    const v = useRoom.getState().view
+    if (active() && v) useRoom.setState({ view: { ...v, chat: [...v.chat.slice(-39), line] } })
+  })
+  room.onMessage('locks', (locks: Record<string, number>) => {
+    const v = useRoom.getState().view
+    if (active() && v) useRoom.setState({ view: { ...v, locks } })
+  })
+  room.onLeave(async () => {
+    if (!active()) return
+    useRoom.setState({ retrying: true })
+    for (const wait of [350, 800, 1800, 3000, 5000, 8000]) {
+      await new Promise((resolve) => setTimeout(resolve, wait))
+      if (!active()) return
+      try {
+        await connect({ id: room.roomId, token, spectate: params.spectate }, attempt)
+        return
+      } catch {
+        /* The previous WebSocket may not have timed out yet. */
+      }
+    }
+    if (active()) {
+      leave()
+      useEditor.getState().notify('Connexion perdue. Retrouvez votre siège dans Multijoueur.')
+    }
   })
   useEditor.setState({ selected: [] })
 }
-export function RoomDialog({ close }: { close: () => void }) {
-  const [code, set] = useState(''),
+export function hold(id: string, release: boolean) {
+  const { room, view } = useRoom.getState()
+  if (room?.connection.isOpen && view && view.seat >= 0) room.send('hold', { id, release })
+}
+export function RoomDialog({ close, versionId }: { close: () => void; versionId?: string }) {
+  const [code, set] = useState(new URLSearchParams(location.search).get('room') ?? ''),
     [busy, setBusy] = useState(false),
     [error, fail] = useState('')
-  async function join(id: string) {
+  const [open, setOpen] = useState(false),
+    [list, setList] = useState<RoomListing[]>([]),
+    [unavailable, setUnavailable] = useState(false)
+  const seats = saved()
+  function refresh() {
+    fetch(endpoint.replace(/^ws/, 'http') + '/tables')
+      .then((r) => r.json())
+      .then((rows) => {
+        setList(rows)
+        setUnavailable(false)
+      })
+      .catch(() => setUnavailable(true))
+  }
+  useEffect(refresh, [])
+  async function join(opts: Join) {
+    if (busy) return
     setBusy(true)
     try {
-      await connect(id.trim())
+      await connect(opts)
       close()
     } catch {
-      fail('Connexion impossible. Vérifiez le code et le serveur de jeu.')
+      fail('Accès refusé ou salle indisponible. Vérifiez le code, le siège et le serveur.')
       setBusy(false)
     }
+  }
+  function enter(id: string, spectate = false) {
+    const token = spectate ? undefined : seats.find((s) => s.id === id)?.token
+    void join({ id, token, spectate })
   }
   return (
     <Modal
@@ -66,11 +174,17 @@ export function RoomDialog({ close }: { close: () => void }) {
       }}
     >
       <p>
-        Créez une salle privée avec ce plateau. La partie commence quand toutes les places sont
-        occupées. Un départ ferme la salle.
+        {versionId ? 'Cette partie utilise la version publiée. ' : ''}La partie démarre quand tous
+        les joueurs sont connectés. Votre siège reste réservé sur ce navigateur pendant sept jours
+        après la dernière activité.
       </p>
-      <Button variant="default" disabled={busy} onClick={() => join('')}>
-        <Users /> Créer une salle
+      <label>
+        Répertorier publiquement
+        <Toggle label="Salle publique" value={open} onChange={setOpen} />
+      </label>
+      <Button variant="default" disabled={busy} onClick={() => join({ open, versionId })}>
+        <Users />
+        Créer une salle
       </Button>
       <hr />
       <input
@@ -79,36 +193,133 @@ export function RoomDialog({ close }: { close: () => void }) {
         onChange={(e) => set(e.target.value)}
         placeholder="Code de salle"
       />
-      <Button variant="outline" disabled={busy || !code.trim()} onClick={() => join(code)}>
-        Rejoindre
-      </Button>
+      <div className="row room-buttons">
+        <Button
+          variant="outline"
+          disabled={busy || !code.trim()}
+          onClick={() => enter(code.trim())}
+        >
+          Rejoindre
+        </Button>
+        <Button
+          variant="outline"
+          disabled={busy || !code.trim()}
+          onClick={() => enter(code.trim(), true)}
+        >
+          <Eye />
+          Observer
+        </Button>
+      </div>
       {error && <p role="alert">{error}</p>}
+      {seats.length > 0 && (
+        <details open>
+          <summary>Reprendre une partie</summary>
+          {seats.map((s) => (
+            <Button key={s.id} className="room-row" disabled={busy} onClick={() => enter(s.id)}>
+              <span>{s.name}</span>
+              <small>{s.id.slice(-6)}</small>
+            </Button>
+          ))}
+        </details>
+      )}
+      <div className="row">
+        <strong>Salles publiques</strong>
+        <Button size="small" onClick={refresh}>
+          <RefreshCw /> Actualiser
+        </Button>
+      </div>
+      {list.map((r) => (
+        <div key={r.id} className="row">
+          <Button
+            className="room-row"
+            disabled={busy || (!r.available && !seats.some((s) => s.id === r.id))}
+            onClick={() => enter(r.id)}
+          >
+            <span>{r.name}</span>
+            <small>
+              {r.connected}/{r.capacity}
+            </small>
+          </Button>
+          <Button title="Observer cette salle" disabled={busy} onClick={() => enter(r.id, true)}>
+            <Eye />
+          </Button>
+        </div>
+      ))}
+      {!list.length && (
+        <p>{unavailable ? 'Annuaire indisponible' : 'Aucune salle publique pour le moment.'}</p>
+      )}
     </Modal>
   )
 }
 export function Invitation() {
-  const { room, view } = useRoom()
+  const { room, view, retrying } = useRoom()
+  const [message, setMessage] = useState('')
   if (!room || !view) return null
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value)
+      useEditor.getState().notify('Copié')
+    } catch {
+      useEditor.getState().notify(value)
+    }
+  }
   return (
     <div className="invitation">
       <p>
-        Salle privée · {view.connected}/{view.game.players.length}
+        Salle {view.open ? 'publique' : 'privée'} · {view.connected}/{view.game.players.length}
       </p>
-      <Button
-        variant="outline"
-        title="Copier le code"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(room.roomId)
-            useEditor.getState().notify('Code copié')
-          } catch {
-            useEditor.getState().notify(room.roomId)
-          }
-        }}
-      >
-        <code>{room.roomId}</code>
-        <Copy />
-      </Button>
+      <div className="row">
+        <Button variant="outline" title="Copier le code" onClick={() => copy(room.roomId)}>
+          <code>{room.roomId}</code>
+          <Copy />
+        </Button>
+        <Button
+          size="icon"
+          title="Copier le lien"
+          onClick={() => copy(location.origin + location.pathname + '?room=' + room.roomId)}
+        >
+          <Link2 />
+        </Button>
+      </div>
+      {retrying ? (
+        <strong>Reconnexion…</strong>
+      ) : (
+        view.connected < view.game.players.length && <p>En attente des autres joueurs</p>
+      )}
+      <small>
+        {view.seat < 0 ? 'Spectateur · ' : ''}
+        {view.spectators} spectateur(s)
+      </small>
+      <details>
+        <summary>Discussion · {view.chat.length}</summary>
+        <div className="chat">
+          {view.chat.slice(-12).map((l, i) => (
+            <p key={i}>
+              <b>{view.game.players[l.seat]?.name ?? 'Spectateur'}</b> {l.text}
+            </p>
+          ))}
+        </div>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (message.trim() && room.connection.isOpen) {
+              room.send('chat', message)
+              setMessage('')
+            }
+          }}
+        >
+          <input
+            placeholder="Message…"
+            maxLength={400}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+          <Button title="Envoyer" size="icon">
+            <Send />
+          </Button>
+        </form>
+      </details>
     </div>
   )
 }

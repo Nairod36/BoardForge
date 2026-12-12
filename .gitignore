@@ -8,3 +8,4 @@ playwright-report/
 .env
 *.log
 packages/database/generated/
+.tableverse/

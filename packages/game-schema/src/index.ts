@@ -63,6 +63,11 @@ export const Entity = z
         Deck: z.object({ cards: z.array(Card).max(100) }).optional(),
         Card: z.object({ data: Card, faceUp: z.boolean() }).optional(),
         Ownership: z.int().min(0).max(15).optional(),
+        Visibility: z.enum(['public', 'owner', 'team', 'gm']).optional(),
+        Zone: z
+          .object({ width: z.number().min(0.1).max(100), depth: z.number().min(0.1).max(100) })
+          .strict()
+          .optional(),
         Draggable: z.boolean(),
         CustomProperties: z
           .record(id, z.union([number, z.boolean(), z.string().max(256)]))
@@ -92,7 +97,20 @@ export const Board = z.object({
   terrain: z.record(z.string().regex(/^\d{1,2},\d{1,2}$/), Cell),
 })
 export type Board = z.infer<typeof Board>
-export const triggers = ['roll', 'move', 'draw', 'play', 'end', 'claim', 'flip', 'shuffle'] as const
+export const triggers = [
+  'roll',
+  'move',
+  'draw',
+  'play',
+  'end',
+  'claim',
+  'flip',
+  'shuffle',
+  'discard',
+  'deal',
+  'phase',
+  'reveal',
+] as const
 export const effects = [
   'add',
   'score',
@@ -102,6 +120,10 @@ export const effects = [
   'advance',
   'win',
   'message',
+  'set',
+  'multiply',
+  'drawCard',
+  'nextPhase',
 ] as const
 export const RuleNode = z.object({
   id,
@@ -120,6 +142,9 @@ export const RuleNode = z.object({
     'progress',
     'territories',
     'variable',
+    'phase',
+    'handSize',
+    'turn',
   ]),
   value: number,
   key: id,
@@ -158,7 +183,7 @@ export const Graph = z
       ctx.addIssue({ code: 'custom', message: 'Graphe invalide, cyclique ou trop profond' })
   })
 export type Graph = z.infer<typeof Graph>
-const player = z.object({ name, color, health: number, gold: number })
+const player = z.object({ name, color, health: number, gold: number, team: name.optional() })
 export const GameDefinition = z
   .object({
     schemaVersion: z.literal(1),
@@ -170,6 +195,8 @@ export const GameDefinition = z
     rules: Graph,
     settings: z.object({
       turns: z.boolean(),
+      gameMaster: z.boolean().optional(),
+      phases: z.array(name).min(1).max(20).optional(),
       seed: z.int().min(1).max(2147483647),
       path: z.array(vec).max(576),
       bonuses: z.record(z.string().regex(/^\d{1,3}$/), number),
@@ -190,6 +217,10 @@ export const GameAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('move'), id, position: vec }).strict(),
   z.object({ type: z.literal('claim'), id }).strict(),
   z.object({ type: z.literal('end') }).strict(),
+  z.object({ type: z.literal('phase') }).strict(),
+  z.object({ type: z.literal('discard'), index: z.int().min(0).max(99) }).strict(),
+  z.object({ type: z.literal('deal'), id }).strict(),
+  z.object({ type: z.literal('reveal'), id }).strict(),
   z.object({ type: z.literal('play'), index: z.int().min(0).max(99) }).strict(),
   ...(['roll', 'draw', 'flip', 'shuffle'] as const).map((type) =>
     z.object({ type: z.literal(type), id }).strict(),
@@ -197,6 +228,7 @@ export const GameAction = z.discriminatedUnion('type', [
 ])
 export type GameAction = z.infer<typeof GameAction>
 export type GameEvent = {
+  audience?: number[]
   dieId?: string
   type: GameAction['type']
   revision: number
@@ -212,6 +244,9 @@ export type GameState = {
     progress: number
   })[]
   variables: Record<string, number>
+  gameMaster: boolean
+  phases: string[]
+  phase: number
   turn: number
   active: number
   revision: number

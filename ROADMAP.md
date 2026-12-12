@@ -8,3 +8,10 @@
 6. **Produit** · Versions immuables, authentification complète, galerie, gouvernance, import sécurisé, stockage S3, tests de charge et audit. Étendre terrain, visibilité, rôles, cartes, physique et localisation. En dernier lieu ajouter les commandes IA réversibles et le scripting isolé hors processus.
 
 À chaque étape, vérifier les types, les tests, le build et les parcours affectés. Mesurer le rendu sur une référence documentée avant toute revendication de 60 FPS.
+
+## Itération 0.2
+
+1. Rendre les parties récupérables. Vérifier le retour au même siège après une coupure, le refus des usurpations, le filtrage par équipe et zone, la synchronisation des spectateurs et la découverte des seules salles publiques.
+2. Améliorer l’atelier. Tester la projection orthographique, la sélection de plusieurs pièces, les parcours, la gestion des cartes et les commandes structurées annulables.
+3. Séparer les copies privées des publications. Tester le gel d’une version, les droits du créateur, la découverte, le profil, le signalement et le retrait.
+4. Rejouer les tests de bout en bout, mesurer un scénario de charge et préciser les limites de cette livraison dans TASKS.md.

@@ -1,6 +1,8 @@
+import { project } from '@tableverse/engine'
 import { Invitation, useRoom } from './Rooms'
 import { useState } from 'react'
 import {
+  Minus,
   ChevronDown,
   ChevronRight,
   PackageOpen,
@@ -250,12 +252,15 @@ export function Assets({ collapsed, collapse }: { collapsed: boolean; collapse: 
   )
 }
 export function PlayPanel({ viewer, online = false }: { viewer?: number; online?: boolean }) {
-  const { game: s, doc, selected, send, play, select } = useEditor()
-  const remote = useRoom().view
-  if (!s) return null
+  const { game, doc, selected, send, play, select } = useEditor()
+  const { view: remote, retrying } = useRoom()
+  if (!game) return null
+  const s = online ? game : project(game, game.active)
   const description = (remote?.metadata ?? doc.metadata).description
   const me = viewer ?? s.active
   const can =
+    me >= 0 &&
+    !retrying &&
     (!remote || remote.connected === s.players.length) &&
     (!(remote?.turns ?? doc.settings.turns) || me === s.active) &&
     s.winner === null
@@ -282,6 +287,8 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
             <div className="player" key={i} style={{ color: p.color }}>
               {p.name}
               {i === viewer ? ' (vous)' : ''}
+              {s.gameMaster && i === 0 ? ' · MJ' : ''}
+              {remote && !remote.online.includes(i) ? ' · absent' : ''}
               <small>
                 <Heart />
                 {p.health} <Coins />
@@ -295,6 +302,18 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
               </small>
             </div>
           ))}
+          {s.phases.length > 1 && (
+            <label>
+              {s.phases[s.phase]}
+              <Button
+                variant="outline"
+                disabled={!can || s.phase === s.phases.length - 1}
+                onClick={() => send({ type: 'phase' })}
+              >
+                Phase suivante
+              </Button>
+            </label>
+          )}
           <Button variant="default" disabled={!can} onClick={() => send({ type: 'end' })}>
             Terminer le tour <ArrowRight />
           </Button>
@@ -305,6 +324,14 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
           )}
         </Section>
         <Section name={item?.name ?? 'Actions'}>
+          {s.gameMaster && me === 0 && item && c?.Visibility && c.Visibility !== 'public' && (
+            <Button variant="outline" onClick={() => send({ type: 'reveal', id: item.id })}>
+              Rendre public
+            </Button>
+          )}
+          {item && remote?.locks[item.id] !== undefined && (
+            <small>Manipulation · {s.players[remote.locks[item.id]].name}</small>
+          )}
           {!item && <p>Sélectionnez une pièce ou glissez-la sur le plateau.</p>}
           {s.entities
             .filter((e) => !e.hidden)
@@ -356,6 +383,14 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                   </Button>
                   {Deck && (
                     <Button
+                      disabled={!can || e.locked || Deck.cards.length < s.players.length}
+                      onClick={() => send({ type: 'deal', id: e.id })}
+                    >
+                      Distribuer à tous
+                    </Button>
+                  )}
+                  {Deck && (
+                    <Button
                       disabled={!can || e.locked}
                       onClick={() => send({ type: 'shuffle', id: e.id })}
                     >
@@ -367,20 +402,31 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
             })}
           {c && !c.Draggable && <small>Position fixe</small>}
         </Section>
-        <Section name="Ma main">
-          {s.players[me].hand.map((card, index) => (
-            <Button
-              key={index}
-              disabled={!can || card.cost > s.players[me].gold}
-              variant="outline"
-              onClick={() => send({ type: 'play', index })}
-            >
-              {card.name} · {card.effect === 'damage' ? '−' : '+'}
-              {card.power} {card.effect === 'gain' ? 'or' : 'PV'} · {card.cost} or
-            </Button>
-          ))}
-          {!s.players[me].hand.length && <small>Main vide</small>}
-        </Section>
+        {me >= 0 && (
+          <Section name="Ma main">
+            {s.players[me].hand.map((card, index) => (
+              <div className="row hand-card" key={index}>
+                <Button
+                  key={index}
+                  disabled={!can || card.cost > s.players[me].gold}
+                  variant="outline"
+                  onClick={() => send({ type: 'play', index })}
+                >
+                  {card.name} · {card.effect === 'damage' ? '−' : '+'}
+                  {card.power} {card.effect === 'gain' ? 'or' : 'PV'} · {card.cost} or
+                </Button>
+                <Icon
+                  title="Défausser"
+                  disabled={!can}
+                  onClick={() => send({ type: 'discard', index })}
+                >
+                  <Minus />
+                </Icon>
+              </div>
+            ))}
+            {!s.players[me].hand.length && <small>Main vide</small>}
+          </Section>
+        )}
         <Section name="Journal">
           {s.events.map((ev) => (
             <div key={ev.revision}>

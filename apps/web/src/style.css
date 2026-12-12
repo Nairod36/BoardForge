@@ -1181,3 +1181,41 @@ footer .sep {
 .player small {
   font-variant-numeric: tabular-nums;
 }
+.room-row {
+  width: 100%;
+  justify-content: space-between;
+  overflow: hidden;
+  flex-shrink: 1;
+}
+.room-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.room-buttons .btn {
+  flex: 1;
+}
+.chat {
+  max-height: 150px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.invitation summary,
+.dialog summary {
+  font-size: 12px;
+  color: var(--violet);
+  padding: 6px 0;
+}
+.invitation form input {
+  width: 100%;
+}
+.invitation .row > .btn-text {
+  padding-inline: 6px;
+}
+.invitation strong {
+  color: #e2b269;
+  font-size: 12px;
+}
+.hand-card .btn-text {
+  flex: 1;
+  min-width: 0;
+}

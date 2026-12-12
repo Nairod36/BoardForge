@@ -10,6 +10,16 @@ import { Button, Icon, NumberBox } from './controls'
 
 const titles = { event: 'Événement', condition: 'Condition', effect: 'Action' }
 const labels: Record<string, string> = {
+  phase: 'Phase',
+  discard: 'Carte défaussée',
+  deal: 'Distribution',
+  reveal: 'Révélation',
+  set: 'Affecter une variable',
+  multiply: 'Multiplier une variable',
+  nextPhase: 'Phase suivante',
+  drawCard: 'Piocher une carte',
+  handSize: 'Cartes en main',
+  turn: 'Tour',
   move: 'Objet déplacé',
   roll: 'Dé lancé',
   flip: 'Carte retournée',
@@ -37,6 +47,9 @@ const labels: Record<string, string> = {
   variable: 'Variable',
 }
 const sources = [
+  'phase',
+  'handSize',
+  'turn',
   'die',
   'health',
   'enemyHealth',
@@ -206,7 +219,8 @@ export function Rules({ close }: { close: () => void }) {
                       />
                     </label>
                   )}
-                  {(current.source === 'variable' || current.effect === 'add') && (
+                  {(current.source === 'variable' ||
+                    ['add', 'set', 'multiply'].includes(current.effect)) && (
                     <label>
                       Variable
                       <input

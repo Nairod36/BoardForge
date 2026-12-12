@@ -18,8 +18,8 @@ Voir [la matrice de validation](docs/roadmap/mvp.md) pour le détail des 23 prio
 
 ## Suite du développement
 
-- [ ] Reconnexion, reprise persistante, envoi différentiel, interpolation et salles publiques
-- [ ] Modèles de visibilité par équipe et par zone, spectateurs, maître du jeu
+- [x] Reconnexion, reprise persistante, envoi différentiel, interpolation et salles publiques
+- [x] Modèles de visibilité par équipe et par zone, spectateurs, maître du jeu
 - [ ] Projections orthographiques, sélection rectangulaire, import de modèles, gestion des textures et physique libre
 - [ ] Extension du format, actions de cartes, règles avancées, outils de création des parcours
 - [ ] Publication de versions immuables, galerie, modération, profil, internationalisation complète

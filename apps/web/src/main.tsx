@@ -1,3 +1,4 @@
+import { project } from '@tableverse/engine'
 import { HashRouter, useLocation, useNavigate } from 'react-router'
 import c2 from './examples/crystal-2.json'
 import c3 from './examples/crystal-3.json'
@@ -10,7 +11,7 @@ import { Rules } from './Rules'
 import { Workflow } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
-import { RoomDialog, hosted, useRoom, leave } from './Rooms'
+import { RoomDialog, hosted, useRoom, leave, hold } from './Rooms'
 import {
   Users,
   Undo2,
@@ -150,7 +151,9 @@ function App() {
   const [tool, setTool] = useState<Tool>('move'),
     [snap, snapTo] = useState(true),
     [grid, showGrid] = useState(true)
-  const [popup, pop] = useState(''),
+  const [popup, pop] = useState(
+      hosted && new URLSearchParams(location.search).has('room') ? 'room' : '',
+    ),
     [menu, setMenu] = useState<{ x: number; y: number; id: string }>()
   const [brush, setBrush] = useState({ color: '#91b677', height: 0.15 })
   const [command, issue] = useState({ name: 'home' }),
@@ -235,9 +238,11 @@ function App() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  const { view: remote } = useRoom()
+  const { view: remote, retrying } = useRoom()
+  const display = game && !remote ? project(game, game.active) : game
+  const gm = display?.gameMaster && (remote?.seat ?? display.active) === 0
   const board = remote?.board ?? doc.board
-  const entities = game ? game.entities.filter((e) => !e.hidden) : doc.entities
+  const entities = display?.entities ?? doc.entities
   const l = left && !game,
     r = right || !!game
   return (
@@ -428,8 +433,8 @@ function App() {
       <main>
         <Scene
           roll={
-            game?.events[0]?.dieId
-              ? { id: game.events[0].dieId, revision: game.revision }
+            display?.events[0]?.dieId
+              ? { id: display.events[0].dieId, revision: display.revision }
               : undefined
           }
           {...{
@@ -441,10 +446,19 @@ function App() {
             tool: game ? 'select' : tool,
             command,
             playing: !!game,
+            onHold: remote ? hold : undefined,
+            locks: remote?.locks,
+            viewer: remote?.seat,
+            master: gm,
+            online: !!remote,
             canMove:
-              !remote ||
-              (remote.connected === remote.game.players.length &&
-                (!remote.turns || remote.seat === remote.game.active)),
+              game?.winner !== null && game !== undefined
+                ? false
+                : !remote ||
+                  (!retrying &&
+                    remote.seat >= 0 &&
+                    remote.connected === remote.game.players.length &&
+                    (gm || !remote.turns || remote.seat === remote.game.active)),
             onPick: select,
             onDrop: (kind, p) => {
               setTool('move')
@@ -542,7 +556,7 @@ function App() {
         <div className="guide">
           <Mouse /> Clic droit · Orbite <i /> Molette · Zoom <i /> Clic milieu · Panoramique
         </div>
-        {game && <div className="banner">{game.events[0]?.message ?? 'Mode jeu'}</div>}
+        {game && <div className="banner">{display?.events[0]?.message ?? 'Mode jeu'}</div>}
       </main>
       {r && (
         <aside className="right">

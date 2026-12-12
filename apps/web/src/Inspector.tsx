@@ -266,6 +266,59 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
             </Button>
           </Section>
         )}
+        <Section name="Accès et zones" closed>
+          <label>
+            Visible par
+            <select
+              value={e.components.Visibility ?? 'public'}
+              onChange={(ev) =>
+                change(
+                  (x) =>
+                    (x.components.Visibility = ev.target
+                      .value as Entity['components']['Visibility']),
+                )
+              }
+            >
+              <option value="public">Tout le monde</option>
+              <option value="owner">Propriétaire</option>
+              <option value="team">Équipe</option>
+              <option value="gm">Maître du jeu</option>
+            </select>
+          </label>
+          {['team', 'owner'].includes(e.components.Visibility ?? '') &&
+            e.components.Ownership === undefined && (
+              <p>
+                Choisissez un propriétaire dans Interactions. Sans propriétaire, seul le maître du
+                jeu voit cet objet.
+              </p>
+            )}
+          <label>
+            Étendre à une zone
+            <Toggle
+              label="Étendre à une zone"
+              value={!!e.components.Zone}
+              onChange={(v) =>
+                change((x) => {
+                  if (v) x.components.Zone = { width: 2, depth: 2 }
+                  else delete x.components.Zone
+                })
+              }
+            />
+          </label>
+          {e.components.Zone &&
+            (['width', 'depth'] as const).map((k, i) => (
+              <label key={k}>
+                {i ? 'Profondeur' : 'Largeur'}
+                <NumberBox
+                  label={k}
+                  value={e.components.Zone![k]}
+                  min={0.1}
+                  max={100}
+                  onChange={(v) => change((x) => (x.components.Zone![k] = v))}
+                />
+              </label>
+            ))}
+        </Section>
         <Section name="Interactions">
           <label>
             Déplaçable en jeu
@@ -377,6 +430,56 @@ export function Inspector({
                   })
                 }
               />
+            </Section>
+            <Section name="Tours et équipes" closed>
+              <label>
+                Joueur 1 maître du jeu
+                <Toggle
+                  label="Maître du jeu"
+                  value={!!doc.settings.gameMaster}
+                  onChange={(v) => edit('Maître du jeu', (d) => (d.settings.gameMaster = v))}
+                />
+              </label>
+              <p>
+                Le maître peut déplacer et révéler les objets privés. Les mains de cartes restent
+                personnelles.
+              </p>
+              <label>
+                Phases
+                <input
+                  key={doc.settings.phases?.join(',')}
+                  placeholder="Pioche, Action"
+                  defaultValue={doc.settings.phases?.join(', ')}
+                  onBlur={(ev) =>
+                    edit('Phases', (d) => {
+                      const list = ev.target.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                      if (list.length) d.settings.phases = list
+                      else delete d.settings.phases
+                    })
+                  }
+                />
+              </label>
+              {doc.players.map((p, i) => (
+                <label key={i}>
+                  {p.name}
+                  <input
+                    key={p.team}
+                    maxLength={70}
+                    placeholder="Équipe"
+                    defaultValue={p.team}
+                    onBlur={(ev) =>
+                      edit('Équipe', (d) => {
+                        const value = ev.target.value.trim()
+                        if (value) d.players[i].team = value
+                        else delete d.players[i].team
+                      })
+                    }
+                  />
+                </label>
+              ))}
             </Section>
             <Section name="Partie">
               <label>

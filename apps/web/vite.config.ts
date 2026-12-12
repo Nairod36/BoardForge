@@ -6,6 +6,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwind(), ...(mode === 'portable' ? [viteSingleFile()] : [])],
   server: {
     host: '127.0.0.1',
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.tableverse/**'] },
     proxy: {
       '/api': 'http://127.0.0.1:3001',
     },

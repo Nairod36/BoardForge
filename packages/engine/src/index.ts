@@ -1,3 +1,5 @@
+import { master, visible, audience } from './visibility'
+export { master, visible } from './visibility'
 import { GameAction, GameDefinition, type GameState, type Entity } from '@tableverse/game-schema'
 import { run } from '@tableverse/rules-engine'
 import { place, dimensions } from '@tableverse/shared'
@@ -18,6 +20,9 @@ export function start(raw: GameDefinition, seed = raw.settings.seed): GameState 
     entities: d.entities,
     players: d.players.map((p) => ({ ...p, hand: [], points: 0, progress: 0 })),
     variables: d.variables,
+    gameMaster: d.settings.gameMaster ?? false,
+    phase: 0,
+    phases: d.settings.phases ?? ['Action'],
     turn: 1,
     active: 0,
     revision: 0,
@@ -37,11 +42,12 @@ export function start(raw: GameDefinition, seed = raw.settings.seed): GameState 
 
 export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor = prev.active) {
   const a = GameAction.parse(raw)
+  const gm = master(prev, actor) && (a.type === 'move' || a.type === 'reveal')
   if (prev.winner !== null) throw Error('Partie terminée')
   if (
     !Number.isInteger(actor) ||
     !prev.players[actor] ||
-    (d.settings.turns && prev.active !== actor)
+    (d.settings.turns && prev.active !== actor && !gm)
   )
     throw Error('Ce n’est pas votre tour')
   const s = structuredClone(prev),
@@ -51,12 +57,29 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
     c = e?.components
   if (
     'id' in a &&
-    (!e || e.hidden || e.locked || (c?.Ownership !== undefined && c.Ownership !== actor))
+    (!e ||
+      !visible(s, e, actor) ||
+      e.locked ||
+      (!gm && c?.Ownership !== undefined && c.Ownership !== actor))
   )
     throw Error('Objet inaccessible')
   let message = '',
     die = 0
-  if (a.type === 'move' && c?.Draggable) {
+  if (a.type === 'phase') {
+    if (s.phase + 1 >= s.phases.length) throw Error('Dernière phase du tour')
+    message = s.phases[++s.phase]
+  } else if (a.type === 'reveal' && gm && c) {
+    c.Visibility = 'public'
+    message = 'Révélation'
+  } else if (a.type === 'discard') {
+    if (!p.hand.splice(a.index, 1).length) throw Error('Carte absente')
+    message = 'Défausse une carte'
+  } else if (a.type === 'deal' && c?.Deck) {
+    if (c.Deck.cards.length < s.players.length || s.players.some((x) => x.hand.length >= 100))
+      throw Error('Distribution impossible')
+    for (const player of s.players) player.hand.push(c.Deck.cards.shift()!)
+    message = 'Distribution à tous les joueurs'
+  } else if (a.type === 'move' && c && (c.Draggable || gm)) {
     const [x, y, z] = a.position,
       [w, h] = dimensions(d.board)
     if (Math.abs(x) > w / 2 || Math.abs(z) > h / 2 || y < 0 || y > 20)
@@ -107,6 +130,9 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
     a.type,
     (n) =>
       ({
+        phase: s.phase + 1,
+        turn: s.turn,
+        handSize: p.hand.length,
         constant: n.value,
         die,
         gold: p.gold,
@@ -121,6 +147,27 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
       })[n.source],
     (n, v) => {
       switch (n.effect) {
+        case 'set':
+          s.variables[n.key] = v
+          break
+        case 'multiply':
+          s.variables[n.key] = (s.variables[n.key] ?? 0) * v
+          break
+        case 'nextPhase':
+          s.phase = Math.min(s.phase + 1, s.phases.length - 1)
+          break
+        case 'drawCard': {
+          const deck = s.entities.find(
+            (x) =>
+              x.components.Deck?.cards.length &&
+              !x.locked &&
+              visible(s, x, actor) &&
+              (x.components.Ownership === undefined || x.components.Ownership === actor),
+          )?.components.Deck
+          if (!deck || p.hand.length >= 100) throw Error('Pioche impossible')
+          p.hand.push(deck.cards.shift()!)
+          break
+        }
         case 'add':
           s.variables[n.key] = (s.variables[n.key] ?? 0) + v
           break
@@ -162,15 +209,23 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
       }
     },
   )
+  if (
+    [...Object.values(s.variables), p.gold, p.health, p.points, enemy.health].some(
+      (v) => !Number.isFinite(v) || Math.abs(v) > 1e12,
+    )
+  )
+    throw Error('Valeur hors limites')
   if (!s.used.includes(a.type)) s.used.push(a.type)
   if (a.type === 'end') {
     s.active = (actor + 1) % s.players.length
     s.turn++
+    s.phase = 0
     s.used = []
   }
   s.events = [
     {
       ...(a.type === 'roll' ? { dieId: a.id } : {}),
+      ...(e ? { audience: audience(prev, s, e) } : {}),
       player: actor,
       type: a.type,
       revision: ++s.revision,
@@ -189,8 +244,12 @@ export function project(s: GameState, viewer: number): GameState {
   result.players.forEach((p, i) => {
     if (i !== viewer) p.hand = []
   })
-  result.entities = result.entities
-    .filter((e) => !e.hidden)
+  result.events = result.events
+    .filter((ev) => !ev.audience || ev.audience.includes(viewer))
+    .map(({ audience, ...ev }) => ev)
+  result.entities = s.entities
+    .filter((e) => visible(s, e, viewer))
+    .map((e) => structuredClone(e))
     .map((e: Entity) => {
       const c = e.components
       if (c.Deck)
