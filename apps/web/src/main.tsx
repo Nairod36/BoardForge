@@ -1,6 +1,8 @@
 import { CardRack, rackFor } from './Cards'
 import { MeasurePanel } from './MeasurePanel'
-import { Ruler } from 'lucide-react'
+import { Social } from './Social'
+import { useVoice } from './voice'
+import { Ruler, Table2 } from 'lucide-react'
 import type { Measure } from '@tableverse/shared'
 import { translate, locale, changeLanguage } from './i18n'
 import { project, options } from '@tableverse/engine'
@@ -223,6 +225,8 @@ function App() {
   const entity = doc.entities.find((e) => e.id === menu?.id)
   const commandView = (name: string) => {
     issue({ name })
+    if (name === 'table') setCamera('Perspective')
+    if (['ortho', 'top', 'iso'].includes(name)) setTable(false)
     if (name === 'ortho') setCamera(translate('Orthographique'))
     else if (name === 'home' || name === 'top' || name === 'iso')
       setCamera(
@@ -293,7 +297,18 @@ function App() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  const { view: remote, retrying } = useRoom()
+  const { view: remote, retrying, grips, room, waves } = useRoom()
+  const talking = useVoice((s) => s.talking)
+  const [table, setTable] = useState(false)
+  const [panel, setPanel] = useState(() => innerWidth > 720)
+  const wide = !!remote && table
+  useEffect(() => {
+    if (!remote) setTable(false)
+  }, [!!remote])
+  function switchView(showTable: boolean) {
+    setTable(showTable)
+    commandView(showTable ? 'table' : 'home')
+  }
   const display = useMemo(
     () => (game && !remote ? project(game, game.active) : game),
     [game, !!remote],
@@ -324,7 +339,7 @@ function App() {
     expand(false)
   }
   const l = !simple && left && !game,
-    r = right || !!game
+    r = remote ? panel : right || !!game
   return (
     <div
       className={
@@ -332,6 +347,8 @@ function App() {
         (simple ? 'simple ' : 'expert ') +
         (expanded && !collapsed && !game ? 'expanded ' : '') +
         (game ? 'playing ' : '') +
+        (remote ? 'online ' : '') +
+        (wide ? 'wide ' : '') +
         (collapsed ? 'compact ' : '')
       }
       style={
@@ -498,10 +515,12 @@ function App() {
             </Button>
           </>
         )}
-        <div className="saved">
-          <CloudCheck />
-          {translate(status)}
-        </div>
+        {!remote && (
+          <div className="saved">
+            <CloudCheck />
+            {translate(status)}
+          </div>
+        )}
         {!game && (
           <Button
             title={translate('Éditeur de règles')}
@@ -565,9 +584,24 @@ function App() {
             )}
           </>
         )}
+        {remote && (
+          <>
+            <Social key={room?.roomId} />
+            <Icon
+              title={translate('Panneau de partie')}
+              active={panel}
+              aria-pressed={panel}
+              onClick={() => setPanel(!panel)}
+            >
+              <PanelRight />
+            </Icon>
+            <span className="sep" />
+          </>
+        )}
         <Button
           variant="default"
           className="test"
+          aria-label={remote ? translate('Quitter la salle') : undefined}
           onClick={() => {
             if (remote) leave()
             else play(!game)
@@ -578,7 +612,7 @@ function App() {
           {game ? (
             <>
               <Square fill="currentColor" />{' '}
-              {remote ? translate('Quitter la salle') : translate('Quitter le test')}
+              {remote ? <span>{translate('Quitter la salle')}</span> : translate('Quitter le test')}
             </>
           ) : (
             <>
@@ -599,6 +633,24 @@ function App() {
           onMeasure={setMeasure}
           animate={!!game && motion}
           event={display?.events[0]}
+          seats={
+            wide && remote
+              ? remote.game.players.map((p, i) => {
+                  const person = remote.presence[i]
+                  return {
+                    name:
+                      (person?.name || p.name) +
+                      (i === remote.seat ? ' ' + translate('(vous)') : ''),
+                    animal: person?.animal,
+                    speaking: talking.includes(i),
+                    wave: waves?.[i],
+                    active: remote.turns && remote.game.active === i && remote.game.winner === null,
+                    color: p.color,
+                    grip: grips?.[i],
+                  }
+                })
+              : undefined
+          }
           destinations={choices?.points}
           targets={choices?.targets.map((e) => e.id)}
           onDestination={(position) => send({ type: 'move', id: selected[0], position })}
@@ -637,7 +689,7 @@ function App() {
                 send({ type: 'pulse', id: selected[0], target: id })
               else {
                 select(id, multi)
-                if (simple && id) showRight(true)
+                if (simple && id && !remote) showRight(true)
               }
             },
             onDrop: (kind, p) => {
@@ -680,11 +732,40 @@ function App() {
           }}
         />
         <div className="view-picker">
-          <Button className="popup-trigger" onClick={() => pop(popup === 'view' ? '' : 'view')}>
-            <Box />
-            {camera}
-            <ChevronDown />
-          </Button>
+          {remote && (
+            <div className="camera-choice row">
+              <Button
+                aria-pressed={!wide}
+                variant={wide ? 'ghost' : 'active'}
+                onClick={() => switchView(false)}
+              >
+                <Box />
+                {translate('Plateau')}
+              </Button>
+              <Button
+                aria-pressed={wide}
+                variant={wide ? 'active' : 'ghost'}
+                onClick={() => switchView(true)}
+              >
+                <Table2 />
+                {translate('Table')}
+              </Button>
+              <Icon
+                className="popup-trigger"
+                title={translate('Autres vues')}
+                onClick={() => pop(popup === 'view' ? '' : 'view')}
+              >
+                <ChevronDown />
+              </Icon>
+            </div>
+          )}
+          {!remote && (
+            <Button className="popup-trigger" onClick={() => pop(popup === 'view' ? '' : 'view')}>
+              <Box />
+              {camera}
+              <ChevronDown />
+            </Button>
+          )}
           {popup === 'view' && (
             <div className="popup">
               {[
@@ -693,7 +774,13 @@ function App() {
                 translate('Isométrique'),
                 translate('Orthographique'),
               ].map((v, i) => (
-                <Button key={v} onClick={() => commandView(['home', 'top', 'iso', 'ortho'][i])}>
+                <Button
+                  key={v}
+                  onClick={() => {
+                    setTable(false)
+                    commandView(['home', 'top', 'iso', 'ortho'][i])
+                  }}
+                >
                   {v}
                   {camera === v && <Check />}
                 </Button>

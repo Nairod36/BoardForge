@@ -13,6 +13,17 @@ Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/RE
 
 Le bouton **Démos** permet de jouer sans changer de brouillon ou de modifier une copie. Dans **Les Veilleurs d’Éther**, déplacez une des trois unités sur les cases turquoise puis choisissez une cible rouge à portée. Chaque joueur dispose de deux actions. Les relais contrôlés à la fin du tour rapportent un point chacun. Le premier camp à cinq points ou le dernier avec une unité en jeu gagne. Pour une partie à deux navigateurs, ouvrez une copie puis créez une salle.
 
+## Jouer ensemble en ligne
+
+Dans **Multijoueur**, créez une salle et copiez son lien pour inviter les autres joueurs. Chacun peut choisir sa caméra sans changer la vue des autres.
+
+- **Plateau** montre les pièces en gros plan. **Table** élargit le cadre aux joueurs et à leurs gestes. Vous pouvez continuer à jouer dans les deux vues. Le bouton **Animations** permet de désactiver les mouvements.
+- Ouvrez le **Panneau de partie** et cliquez sur le crayon à côté de votre siège pour choisir votre avatar et votre pseudo. Le bouton en forme de main salue les autres joueurs, même avant le début de la partie.
+- **Discussion** affiche les messages des joueurs et spectateurs. Un compteur indique les nouveaux messages quand la fenêtre est fermée.
+- **Vocal** permet aux joueurs de rejoindre en écoute seule. **Activer le micro** demande l’autorisation du navigateur. Pour ne plus transmettre votre voix, cliquez sur le micro. Pour mettre une personne en sourdine, utilisez le haut-parleur à côté de son nom. Le téléphone rouge quitte le vocal.
+
+Le micro fonctionne en HTTPS ou sur localhost. Le vocal reste désactivé à l’arrivée et après une reconnexion. Consultez le [fonctionnement des salles](docs/api/rooms.md) pour les détails sur la confidentialité et le réseau.
+
 ## Cartes, figurines et règles
 
 - **Créer un jeu → Table de cartes** lance une création pour deux à quatre joueurs. Choisissez 50 cartes en cinq familles, un jeu court de 32, un classique de 52, un paquet de 54 avec jokers ou un double de 108. Chaque joueur reçoit cinq cartes. Jouez la même famille ou la même valeur que la dernière carte visible, ou piochez. Terminez le tour. Pioche vide, la correspondance devient libre. Le premier à vider sa main gagne.

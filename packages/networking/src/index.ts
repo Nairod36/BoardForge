@@ -4,10 +4,32 @@ import {
   type GameDefinition,
   type GameState,
   type Entity,
+  type Vec,
 } from '@tableverse/game-schema'
 export const Intent = z.object({ revision: z.int().nonnegative(), action: GameAction }).strict()
 export const Chat = z.string().trim().min(1).max(400)
-export const Hold = z.object({ id: z.string().min(1).max(64), release: z.boolean() }).strict()
+export const Hold = z.strictObject({
+  id: z.string().min(1).max(64),
+  release: z.boolean(),
+  position: z.tuple([z.number(), z.number().min(0).max(20), z.number()]).optional(),
+})
+export type Grip = { id: string; seat: number; position: Vec }
+export const animals = ['fox', 'panda', 'rabbit', 'cat', 'bear', 'koala'] as const
+export const Profile = z.strictObject({
+  animal: z.enum(animals),
+  name: z
+    .string()
+    .trim()
+    .max(20)
+    .regex(/^[^\p{C}]*$/u),
+})
+export type Profile = z.infer<typeof Profile>
+export const Voice = z.enum(['off', 'listen', 'speak'])
+export type Voice = z.infer<typeof Voice>
+export type Presence = Profile & { voice: Voice }
+export const audioRate = 16000
+export const frameSamples = 640 // 40 ms, one μ-law byte per sample
+
 export type RoomListing = {
   id: string
   name: string
@@ -15,11 +37,12 @@ export type RoomListing = {
   capacity: number
   available: number
 }
-export type Line = { seat: number; text: string }
+export type Line = { seat: number; text: string; name?: string; serial: number }
 export type RoomView = {
   seat: number
   connected: number
   online: number[]
+  presence: Record<number, Presence>
   spectators: number
   open: boolean
   game: GameState

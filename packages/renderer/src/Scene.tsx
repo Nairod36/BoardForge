@@ -1,5 +1,6 @@
 import { kitGeometry, useModel } from './kits'
 import { Suspense } from 'react'
+import { Lounge, layout, type Seat } from './Lounge'
 import { CardFace } from './CardFace'
 import { MeasureOverlay } from './MeasureOverlay'
 import type { Measure } from '@tableverse/shared'
@@ -46,7 +47,8 @@ export type SceneProps = {
   onView: (angle: number, zoom: number) => void
   command: { name: string }
   playing: boolean
-  onHold?: (id: string, release: boolean) => void
+  seats?: Seat[]
+  onHold?: (id: string, release: boolean, position?: Vec) => void
   locks?: Record<string, number>
   viewer?: number
   master?: boolean
@@ -101,7 +103,7 @@ function terrain(b: Board, grid: boolean) {
   tiles.forEach((t) => t.dispose())
   return g
 }
-function Table({ b, grid }: { b: Board; grid: boolean }) {
+function Table({ b, grid, wide }: { b: Board; grid: boolean; wide: boolean }) {
   const [w, d] = dimensions(b),
     t = b.thickness
   const surface = useMemo(() => terrain(b, grid && b.grid !== 'none'), [b, grid])
@@ -110,19 +112,21 @@ function Table({ b, grid }: { b: Board; grid: boolean }) {
   useEffect(() => () => plinth.dispose(), [plinth])
   return (
     <>
-      <Grid
-        position={[0, -t - 0.51, 0]}
-        args={[200, 200]}
-        cellSize={1}
-        sectionSize={5}
-        cellThickness={0.65}
-        sectionThickness={0.86}
-        fadeDistance={55}
-        fadeStrength={1.45}
-        cellColor="#404153"
-        sectionColor="#49495f"
-        infiniteGrid
-      />
+      {!wide && (
+        <Grid
+          position={[0, -t - 0.51, 0]}
+          args={[200, 200]}
+          cellSize={1}
+          sectionSize={5}
+          cellThickness={0.65}
+          sectionThickness={0.86}
+          fadeDistance={55}
+          fadeStrength={1.45}
+          cellColor="#404153"
+          sectionColor="#49495f"
+          infiniteGrid
+        />
+      )}
       {[-1, 1].flatMap((a) =>
         [-1, 1].map((c) => (
           <group key={a + ',' + c} position={[a * (w / 2 - 0.07), -t + 0.013, c * (d / 2 - 0.065)]}>
@@ -363,6 +367,7 @@ function Piece({
           <mesh
             rotation={t.rotation.map(T.MathUtils.degToRad) as Vec}
             scale={t.scale}
+            name={'piece:' + e.id}
             userData={{ id: e.id }}
             castShadow
             receiveShadow
@@ -413,24 +418,39 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
   const distance = useRef(15)
   const baseZoom = useRef(1)
   const command = props.command
+  const count = props.seats?.length ?? 0
+  const height = props.board.thickness
+  const lastWide = useRef(false)
   useLayoutEffect(() => {
     const orthographic = camera instanceof T.OrthographicCamera
     const aspect = size.width / size.height
     const iso = command.name === 'iso'
     const top = command.name === 'top'
-    const fit = top
-      ? Math.max((width + 0.5) / aspect, depth + 0.5)
-      : iso
-        ? Math.max(((width + depth) * 0.71) / aspect, (width + depth) * 0.42 + 1.2)
-        : Math.max(
-            (width * 0.94 + depth * 0.39 + 0.8) / aspect,
-            (width * 0.36 + depth * 0.94) * 0.84 + 1.42,
-          )
+    const plan = layout(props.board, count)
+    const fit = count
+      ? Math.max(
+          (plan.width + 4.9 * plan.unit) / aspect,
+          (plan.depth + (count >= 7 ? 3.8 : count >= 3 ? 2.5 : 0) * plan.unit) * 0.65 +
+            5.55 * plan.unit,
+        )
+      : top
+        ? Math.max((width + 0.5) / aspect, depth + 0.5)
+        : iso
+          ? Math.max(((width + depth) * 0.71) / aspect, (width + depth) * 0.42 + 1.2)
+          : Math.max(
+              (width * 0.94 + depth * 0.39 + 0.8) / aspect,
+              (width * 0.36 + depth * 0.94) * 0.84 + 1.42,
+            )
     distance.current = (fit / (2 * Math.tan((32 * Math.PI) / 360))) * 1.13
     baseZoom.current = size.height / (fit * 1.13)
     controls.minZoom = baseZoom.current * 0.16
     controls.maxZoom = baseZoom.current * 12
     const name = command.name
+    controls.maxDistance = Math.max(180, distance.current * 2)
+    camera.far = Math.max(400, controls.maxDistance * 1.6)
+    camera.updateProjectionMatrix()
+    const transition = lastWide.current !== !!count && latest.current.animate && !orthographic
+    lastWide.current = !!count
     if (['zoomIn', 'zoomOut'].includes(name)) {
       if (orthographic) {
         camera.zoom = T.MathUtils.clamp(
@@ -457,13 +477,42 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         camera.zoom = baseZoom.current
         camera.updateProjectionMatrix()
       }
-      controls.target.set(0, -0.05, 0)
-      const dir = name === 'top' ? [0, 1, 0.001] : name === 'iso' ? [1, 1, 1] : [0.39, 1.03, 1]
+      const before = camera.position.clone(),
+        priorTarget = controls.target.clone()
+      controls.target.set(0, count ? plan.height - 0.17 * plan.unit : -0.05, 0)
+      const dir = count
+        ? [0.12, 0.83, 1]
+        : name === 'top'
+          ? [0, 1, 0.001]
+          : name === 'iso'
+            ? [1, 1, 1]
+            : [0.39, 1.03, 1]
       camera.position
         .set(...(dir as Vec))
         .normalize()
         .multiplyScalar(distance.current)
         .add(controls.target)
+      if (transition) {
+        const goal = camera.position.clone(),
+          target = controls.target.clone()
+        const start = performance.now()
+        let frame = 0
+        const step = (now: number) => {
+          const t = T.MathUtils.smoothstep(now - start, 0, 440)
+          camera.position.lerpVectors(before, goal, t)
+          controls.target.lerpVectors(priorTarget, target, t)
+          controls.update()
+          invalidate()
+          if (t < 1) frame = requestAnimationFrame(step)
+        }
+        const stop = () => cancelAnimationFrame(frame)
+        controls.addEventListener('start', stop)
+        step(start)
+        return () => {
+          stop()
+          controls.removeEventListener('start', stop)
+        }
+      }
     }
     controls.update()
     invalidate()
@@ -475,13 +524,12 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           : (100 * distance.current) / controls.getDistance(),
       ),
     )
-  }, [command, width, depth, size.width, size.height, controls, camera, invalidate])
+  }, [command, count, height, width, depth, size.width, size.height, controls, camera, invalidate])
   useEffect(() => {
     controls.mouseButtons = { LEFT: null, MIDDLE: T.MOUSE.PAN, RIGHT: T.MOUSE.ROTATE }
     controls.touches = { ONE: null, TWO: T.TOUCH.DOLLY_ROTATE }
     controls.maxPolarAngle = 1.475
     controls.minDistance = 2
-    controls.maxDistance = 180
     const update = () => {
       invalidate()
       latest.current.onView(
@@ -527,6 +575,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           start: T.Vector3
           initial?: Transform
           next?: Transform
+          previewAt?: number
           button: number
         }
       | undefined
@@ -672,7 +721,10 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           p.snap,
         )
       }
-      if (!g.next) p.onHold?.(g.id, false)
+      if (!g.next || performance.now() - (g.previewAt ?? 0) >= 120) {
+        g.previewAt = performance.now()
+        p.onHold?.(g.id, false, t.position)
+      }
       g.next = t
       setDrag({ id: g.id, t })
     }
@@ -800,7 +852,17 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           <meshBasicMaterial color="#d6b6ff" transparent depthTest={false} />
         </mesh>
       )}
-      <Table b={props.board} grid={props.grid} />
+      <Table b={props.board} grid={props.grid} wide={!!props.seats} />
+      {props.seats && (
+        <Lounge
+          board={props.board}
+          seats={props.seats}
+          locks={props.locks}
+          event={props.event}
+          drag={drag}
+          animate={!!props.animate}
+        />
+      )}
       {props.measure && <MeasureOverlay measure={props.measure} scale={props.board.cellSize} />}
       {props.animate && props.event?.pulse && (
         <Pulse hit={props.event.pulse} key={props.event.revision} />
