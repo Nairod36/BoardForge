@@ -3,7 +3,8 @@ import { assets } from '@tableverse/asset-library'
 import type { Entity } from '@tableverse/game-schema'
 import { atelierKinds } from '@tableverse/game-schema'
 import { Download } from 'lucide-react'
-import { miniatureGLB, thumbnail } from '@tableverse/renderer'
+import { ModelPicture } from './ModelLibraries'
+import { miniatureGLB } from '@tableverse/renderer'
 import {
   Copy,
   Trash2,
@@ -122,7 +123,7 @@ export function TacticalFields({ e, change }: { e: Entity; change: Change }) {
   )
 }
 export function ExportMiniature({ e }: { e: Entity }) {
-  if (!atelierKinds.some((k) => k === e.components.Mesh.kind)) return null
+  if (!e.components.Mesh.kit && !atelierKinds.some((k) => k === e.components.Mesh.kind)) return null
   return (
     <Button
       className="more"
@@ -130,7 +131,7 @@ export function ExportMiniature({ e }: { e: Entity }) {
         try {
           const data = await miniatureGLB(e)
           const a = document.createElement('a')
-          a.download = e.components.Mesh.kind + '.glb'
+          a.download = (e.components.Mesh.kit?.replace(':', '-') ?? e.components.Mesh.kind) + '.glb'
           const url = URL.createObjectURL(new Blob([data], { type: 'model/gltf-binary' }))
           a.href = url
           a.click()
@@ -155,7 +156,7 @@ export function Quick({ e, change, expert }: { e: Entity; change: Change; expert
   return (
     <div className="quick">
       <div className="identity">
-        {!m.triangles && <img src={thumbnail(m.kind, m.color)} alt="" />}
+        {!m.triangles && <ModelPicture mesh={m} />}
         <div>
           <Name
             label={t('Nom de l’objet')}
@@ -163,7 +164,7 @@ export function Quick({ e, change, expert }: { e: Entity; change: Change; expert
             save={(name) => change((x) => (x.name = name))}
           />
           <small>
-            {m.triangles ? '3D' : t(assets[m.kind][2])} <Pencil size={11} />
+            {m.kit ? 'KayKit' : m.triangles ? '3D' : t(assets[m.kind][2])} <Pencil size={11} />
           </small>
         </div>
         <Icon

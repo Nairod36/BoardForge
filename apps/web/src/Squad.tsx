@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import type { Board, GameState } from '@tableverse/game-schema'
 import { standing, controller, options } from '@tableverse/engine'
 import { useEditor } from '@tableverse/editor'
-import { thumbnail } from '@tableverse/renderer'
+import { ModelPicture } from './ModelLibraries'
 import { ArrowRight, Sparkles, RotateCcw, Trophy, Heart } from 'lucide-react'
 import { translate as t } from './i18n'
 import { Button } from './controls'
@@ -78,7 +78,7 @@ export function Squad({
           <div className="roster">
             {units.map((e) => (
               <button key={e.id} aria-pressed={piece === e} onClick={() => select(e.id)}>
-                <img alt="" src={thumbnail(e.components.Mesh.kind, e.components.Mesh.color)} />
+                <ModelPicture mesh={e.components.Mesh} />
                 {e.name}
                 <small>
                   <Heart />

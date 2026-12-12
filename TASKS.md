@@ -54,7 +54,9 @@ Voir [la matrice de validation](docs/roadmap/mvp.md) pour le détail des 23 prio
 ## Création guidée et figurines
 
 - [x] Ajouter les modes simple et expert, cinq points de départ et la prévisualisation sans écraser le brouillon
-- [x] Intégrer les 48 maillages Blender, leur fichier source, le catalogue extensible et la recherche
+- [x] Intégrer 96 maillages Blender, leur fichier source, le catalogue extensible et la recherche
+- [x] Ajouter sept collections KayKit CC0, les favoris locaux et le chargement à la demande
+- [x] Lire OBJ et STL, importer un lien brut GitHub et documenter les bibliothèques externes
 - [x] Ajouter les animations de déplacement, de carte et d’impulsion, avec une commande de réduction des mouvements
 - [x] Ajouter la quatrième démo, le contrôle de relais, les budgets d’actions et les tests de victoire et de synchronisation
 

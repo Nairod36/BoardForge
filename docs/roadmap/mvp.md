@@ -7,7 +7,7 @@ Les numéros correspondent aux priorités du cahier des charges. Une étape est 
 | 1–2 | Trois applications, onze paquets, dépendances verrouillées | Installation pnpm figée, TypeScript strict et production Vite |
 | 3–5 | Scène 3D, hiérarchie, inspecteur, caméra, panneaux | Capture Chromium, rotation de caméra par glissement droit |
 | 6–7 | Nouveau plateau, grille carrée, hexagones, terrain | Création en navigateur, centres de toutes les cases testés dans les deux géométries |
-| 8–9 | 67 objets dont 48 modèles Blender, insertion au clic ou par dépôt | Dépôt sur le canevas à 1024 × 768 |
+| 8–9 | 115 objets dont 96 modèles Blender par clic ou dépôt, 638 modèles KayKit par clic | Dépôt sur le canevas à 1024 × 768 |
 | 10–12 | Sélection, transformation XYZ, rotation, échelle, couleur, matériau | Geste sur la pièce, changement de rotation et vérification de la couleur sérialisée |
 | 13–14 | Duplication, suppression, annulation et rétablissement | Vérification du nombre d’objets et des coordonnées successives dans le brouillon |
 | 15 | JSON versionné, import, export, enregistrement automatique | Téléchargement, modification, réimportation et égalité structurelle |

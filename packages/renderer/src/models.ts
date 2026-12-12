@@ -1,3 +1,4 @@
+import { kitGeometry } from './kits'
 import library from './atelier.json'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -318,8 +319,8 @@ export function model(kind: Kind, c: string, face = 5, sides = 6, front = false)
 
 let renderer: T.WebGLRenderer | undefined
 const icons = new Map<string, string>()
-export function thumbnail(kind: Kind, color: string) {
-  const key = kind + color
+export function thumbnail(kind: Kind, color: string, pack?: string) {
+  const key = (pack ?? kind) + color
   if (icons.has(key)) return icons.get(key)!
   if (!renderer) {
     renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
@@ -327,7 +328,7 @@ export function thumbnail(kind: Kind, color: string) {
   }
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1.1, 1.1, 1, -1, 0.01, 50)
-  const g = model(kind, color),
+  const g = pack ? kitGeometry(pack, color) : model(kind, color),
     m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.58 })
   const object = new T.Mesh(g, m)
   scene.add(object)
@@ -344,6 +345,7 @@ export function thumbnail(kind: Kind, color: string) {
   scene.add(light, new T.HemisphereLight('#fffcff', '#deb9ef', 1.76))
   renderer.render(scene, camera)
   const url = renderer.domElement.toDataURL()
+  if (icons.size >= 256) icons.delete(icons.keys().next().value!)
   icons.set(key, url)
   g.dispose()
   m.dispose()

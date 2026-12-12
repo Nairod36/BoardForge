@@ -109,24 +109,123 @@ export function triangles(bytes: ArrayBuffer) {
   const indices = primitive.indices === undefined ? undefined : read(primitive.indices, false)
   const count = indices?.count ?? positions.count
   if (count % 3) invalid()
-  const min = [Infinity, Infinity, Infinity],
-    max = [-Infinity, -Infinity, -Infinity],
-    values: number[] = []
+  const values: number[] = []
   for (let i = 0; i < count; i++)
-    for (let j = 0; j < 3; j++) {
-      const v = positions.get(indices?.get(i) ?? i, j)
-      if (!Number.isFinite(v)) invalid()
-      min[j] = Math.min(min[j], v)
-      max[j] = Math.max(max[j], v)
-      values.push(v)
-    }
+    for (let j = 0; j < 3; j++) values.push(positions.get(indices?.get(i) ?? i, j))
+  return normalize(values)
+}
+
+function normalize(values: number[]) {
+  if (!values.length || values.length % 9 || values.length > 13500) invalid()
+  const min = [Infinity, Infinity, Infinity],
+    max = [-Infinity, -Infinity, -Infinity]
+  values.forEach((v, i) => {
+    if (!Number.isFinite(v) || Math.abs(v) > 1e30) invalid()
+    const j = i % 3
+    min[j] = Math.min(min[j], v)
+    max[j] = Math.max(max[j], v)
+  })
   const span = Math.max(...max.map((v, i) => v - min[i]))
   if (!span) invalid()
   return values.map((v, i) => {
-    const axis = i % 3,
-      center = axis === 1 ? min[1] : (min[axis] + max[axis]) / 2
+    const j = i % 3,
+      center = j === 1 ? min[j] : (min[j] + max[j]) / 2
     return Math.round(((v - center) / span) * 10000) / 10000
   })
+}
+
+function* lines(bytes: ArrayBuffer) {
+  const file = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  if (file.includes('\0')) invalid()
+  for (const line of file.matchAll(/[^\r\n]+/g)) {
+    if (line[0].length > 32768) invalid()
+    const data = line[0].split('#', 1)[0].trim()
+    if (data) yield data.split(/\s+/)
+  }
+}
+
+// Position indices only. Ignore references to materials, textures and external files.
+function wavefront(bytes: ArrayBuffer) {
+  const vertices: number[][] = [],
+    values: number[] = []
+  for (const [tag, ...args] of lines(bytes)) {
+    if (tag === 'v') {
+      const point = args.slice(0, 3).map(Number)
+      if (point.length !== 3 || !point.every(Number.isFinite) || vertices.length >= 4500) invalid()
+      vertices.push(point)
+    }
+    if (tag === 'f') {
+      if (args.length < 3 || values.length + 9 * (args.length - 2) > 13500) invalid()
+      const face = args.map((ref) => {
+        if (!/^-?\d+(?:\/-?\d*){0,2}$/.test(ref)) invalid()
+        const index = Number(ref.split('/')[0])
+        return vertices[index < 0 ? vertices.length + index : index - 1] ?? invalid()
+      })
+      for (let i = 1; i + 1 < face.length; i++) values.push(...face[0], ...face[i], ...face[i + 1])
+    }
+  }
+  return normalize(values)
+}
+
+// STL files from 3D printing catalogs generally use Z-up.
+function stereolithography(bytes: ArrayBuffer) {
+  const d = new DataView(bytes),
+    values: number[] = []
+  const n = bytes.byteLength >= 84 ? d.getUint32(80, true) : 0
+  if (n && 84 + n * 50 === bytes.byteLength) {
+    if (n > 1500) invalid()
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < 3; j++) {
+        const p = 96 + 50 * i + 12 * j
+        values.push(d.getFloat32(p, true), d.getFloat32(p + 8, true), -d.getFloat32(p + 4, true))
+      }
+  } else {
+    let phase = 0
+    const sequence = [
+      'solid',
+      'facet',
+      'outer',
+      'vertex',
+      'vertex',
+      'vertex',
+      'endloop',
+      'endfacet',
+    ]
+    for (const parts of lines(bytes)) {
+      const tag = parts[0].toLowerCase()
+      if (phase === 1 && tag === 'endsolid') {
+        phase = -1
+        continue
+      }
+      if (sequence[phase] !== tag) invalid()
+      if (tag === 'vertex') {
+        if (parts.length !== 4 || values.length >= 13500) invalid()
+        values.push(Number(parts[1]), Number(parts[3]), -Number(parts[2]))
+      }
+      phase = phase === 7 ? 1 : phase + 1
+    }
+    if (phase !== -1) invalid()
+  }
+  return normalize(values)
+}
+
+export function modelTriangles(name: string, bytes: ArrayBuffer) {
+  if (bytes.byteLength < 4 || bytes.byteLength > 2_000_000) invalid()
+  try {
+    switch (name.toLowerCase().split('.').pop()) {
+      case 'obj':
+        return wavefront(bytes)
+      case 'stl':
+        return stereolithography(bytes)
+      case 'glb':
+      case 'gltf':
+        return triangles(bytes)
+      default:
+        return invalid()
+    }
+  } catch {
+    return invalid()
+  }
 }
 
 export function imageSize(bytes: ArrayBuffer) {

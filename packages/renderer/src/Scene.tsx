@@ -1,3 +1,5 @@
+import { kitGeometry, useModel } from './kits'
+import { Suspense } from 'react'
 import { CardFace } from './CardFace'
 import { MeasureOverlay } from './MeasureOverlay'
 import type { Measure } from '@tableverse/shared'
@@ -329,12 +331,15 @@ function Piece({
   }, [animate, interpolate, x, y, z, !!preview, invalidate])
   const texture = useMemo(() => (m.texture ? pixelTexture(m.texture) : undefined), [m.texture])
   useEffect(() => () => texture?.dispose(), [texture])
+  const packed = useModel(m.kit)
   const geo = useMemo(() => {
-    const geometry = m.triangles
-      ? meshFromTriangles(m.triangles, m.color)
-      : model(m.kind, m.color, d?.value, d?.sides, c?.faceUp)
+    const geometry = packed
+      ? kitGeometry(packed, m.color)
+      : m.triangles
+        ? meshFromTriangles(m.triangles, m.color)
+        : model(m.kind, m.color, d?.value, d?.sides, c?.faceUp)
     return texture ? mappedUV(geometry) : geometry
-  }, [m.kind, m.color, m.triangles, d?.value, d?.sides, c?.faceUp, texture])
+  }, [packed, m.kind, m.color, m.triangles, d?.value, d?.sides, c?.faceUp, texture])
   useEffect(() => () => geo.dispose(), [geo])
   const size = Math.max(t.scale[0], t.scale[2])
   return (
@@ -855,24 +860,25 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       {props.entities
         .filter((e) => !e.hidden && !(props.playing && e.components.Unit?.health === 0))
         .map((e) => (
-          <Piece
-            key={e.id}
-            e={e}
-            interpolate={props.online && props.animate}
-            path={props.path}
-            target={props.targets?.includes(e.id) ?? false}
-            playing={props.playing}
-            animate={!!props.animate}
-            hit={
-              props.event?.pulse?.target === e.id && props.event.pulse.damage
-                ? props.event.revision
-                : undefined
-            }
-            roll={props.roll?.id === e.id ? props.roll.revision : undefined}
-            selected={props.selection.includes(e.id)}
-            tool={props.tool}
-            preview={drag?.id === e.id ? drag.t : undefined}
-          />
+          <Suspense key={e.id} fallback={null}>
+            <Piece
+              e={e}
+              interpolate={props.online && props.animate}
+              path={props.path}
+              target={props.targets?.includes(e.id) ?? false}
+              playing={props.playing}
+              animate={!!props.animate}
+              hit={
+                props.event?.pulse?.target === e.id && props.event.pulse.damage
+                  ? props.event.revision
+                  : undefined
+              }
+              roll={props.roll?.id === e.id ? props.roll.revision : undefined}
+              selected={props.selection.includes(e.id)}
+              tool={props.tool}
+              preview={drag?.id === e.id ? drag.t : undefined}
+            />
+          </Suspense>
         ))}
     </>
   )

@@ -1,6 +1,6 @@
 import { Face, rackFor } from './Cards'
 import { translate } from './i18n'
-import { Library, Tile, type ShelfProps } from './Library'
+import { assetTitle, KitsButton, Library, Tile, type ShelfProps } from './Library'
 import { Squad } from './Squad'
 import { NumberBox } from './controls'
 import { Lab, Timeline } from './Lab'
@@ -150,7 +150,7 @@ export function Tree({
 export function Assets(props: ShelfProps & { simple: boolean }) {
   return props.simple ? <Library {...props} /> : <ExpertShelf {...props} />
 }
-function ExpertShelf({ collapsed, collapse }: ShelfProps) {
+function ExpertShelf({ collapsed, collapse, openKits }: ShelfProps) {
   const { add, past, doc } = useEditor()
   const [tab, setTab] = useState(0),
     [category, setCategory] = useState('Tout'),
@@ -173,6 +173,7 @@ function ExpertShelf({ collapsed, collapse }: ShelfProps) {
         ))}
         {!collapsed && !tab && (
           <>
+            <KitsButton open={openKits} />
             <select
               aria-label={translate('Catégorie')}
               value={category}
@@ -210,7 +211,7 @@ function ExpertShelf({ collapsed, collapse }: ShelfProps) {
               .filter(
                 (k) =>
                   (category === 'Tout' || category === assets[k][2]) &&
-                  translate(assets[k][0]).toLowerCase().includes(search.toLowerCase()),
+                  assetTitle(k).toLowerCase().includes(search.toLowerCase()),
               )
               .map((k) => (
                 <Tile key={k} kind={k} insert={() => add(k)} />

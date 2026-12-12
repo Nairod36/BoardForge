@@ -397,7 +397,7 @@ test('starter makes a playable game and lets a beginner browse and recolour Blen
   expect(draft.players[0].name).toBe('Nova')
   expect(draft.rules.nodes.find((n: { source: string }) => n.source === 'points').value).toBe(3)
   await p.locator('.catalog').click()
-  await expect(p.locator('.asset')).toHaveCount(67)
+  await expect(p.locator('.asset')).toHaveCount(115)
   await p.locator('.library input[type=search]').fill('chene')
   await p.locator('.asset').click()
   await p.getByRole('button', { name: '#e44b50' }).click()

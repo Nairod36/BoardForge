@@ -8,7 +8,7 @@ Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/RE
 
 1. Choisissez **Créer un jeu** puis Parcours, Escarmouche, Conquête, Duel de cartes, Table de cartes ou Plateau libre. Les cinq premiers incluent les règles et les pièces.
 2. Nommez le projet et les joueurs, choisissez les paramètres proposés puis cliquez sur **Créer mon jeu**.
-3. Cherchez un objet en bas de la scène, glissez-le sur la table et choisissez sa couleur et sa taille. Le bouton **Objets** agrandit la bibliothèque. Les 48 nouvelles pièces peuvent aussi être exportées en GLB pour [Blender](models/README.md).
+3. Cherchez un objet en bas de la scène, glissez-le sur la table et choisissez sa couleur et sa taille. Le bouton **Objets** agrandit la bibliothèque. Le catalogue de base compte 115 objets, dont 96 [miniatures Blender](models/README.md). **Bibliothèques 3D** donne accès à 638 modèles KayKit supplémentaires, aux favoris et à l’import.
 4. Cliquez sur **Tester**. Quitter le test conserve la création. Le **Mode expert** en bas à gauche donne accès à la hiérarchie, aux transformations détaillées, aux composants.
 
 Le bouton **Démos** permet de jouer sans changer de brouillon ou de modifier une copie. Dans **Les Veilleurs d’Éther**, déplacez une des trois unités sur les cases turquoise puis choisissez une cible rouge à portée. Chaque joueur dispose de deux actions. Les relais contrôlés à la fin du tour rapportent un point chacun. Le premier camp à cinq points ou le dernier avec une unité en jeu gagne. Pour une partie à deux navigateurs, ouvrez une copie puis créez une salle.
@@ -36,7 +36,7 @@ Le fichier autonome apps/web/portable/index.html, produit par `pnpm portable`, s
 
 - Dans le menu du nom de projet, choisissez English ou Français pour changer la langue de l’atelier. Le brouillon est enregistré avant le changement de langue.
 - Depuis une zone vide, tracez un rectangle pour sélectionner des objets. Le menu de la caméra propose les projections orthographiques. Sur un plateau neuf, P ouvre le tracé de parcours. Choisissez au moins deux cases puis « Configurer la course ».
-- Importez un modèle GLB ou glTF intégré par le menu du projet. Ajoutez une texture dans Apparence ou activez Physique locale pour essayer les collisions. Les limites de ces outils figurent dans [la documentation de rendu](docs/architecture/rendering.md).
+- Importez un modèle OBJ, STL, GLB ou glTF intégré par le menu du projet. Dans **Bibliothèques 3D → Autres sources**, vous pouvez aussi coller un lien brut GitHub public. Ajoutez une texture dans Apparence ou activez Physique locale pour essayer les collisions. Les limites de ces outils figurent dans [la documentation de rendu](docs/architecture/rendering.md).
 - Dans le test local, le scénario enregistre les actions, permet de les rejouer et s’exporte. Le menu « Commandes du projet » permet de vérifier le scénario avec le même plateau ou d’appliquer une suite d’opérations annulable.
 - La boussole ouvre la galerie. Pour publier, ouvrez « Mon compte », connectez-vous puis revenez dans la galerie. Chaque publication possède une version propre. Le jeu en ligne démarre sur cette copie.
 

@@ -2,6 +2,12 @@ import { atelierKinds } from './atelier'
 export { atelierKinds } from './atelier'
 import { z } from 'zod'
 
+import kits from './kits.json'
+export { kits }
+export type Kit = keyof typeof kits
+const catalog = new Set(
+  Object.entries(kits).flatMap(([group, pack]) => pack.names.map((name) => group + ':' + name)),
+)
 const id = z
   .string()
   .regex(/^[a-zA-Z0-9_-]{1,64}$/)
@@ -59,6 +65,11 @@ export const Entity = z
         Transform: z.object({ position: vec, rotation: vec, scale: z.tuple([size, size, size]) }),
         Mesh: z.object({
           kind: z.enum(kinds),
+          kit: z
+            .string()
+            .max(128)
+            .refine((id) => catalog.has(id), 'Modèle inconnu')
+            .optional(),
           triangles: z
             .array(z.number().min(-1).max(1))
             .min(9)
@@ -129,6 +140,7 @@ export const Entity = z
   .strict()
   .superRefine(({ components: c }, ctx) => {
     if (
+      (c.Mesh.kit !== undefined && (c.Mesh.kind !== 'cube' || c.Mesh.triangles !== undefined)) ||
       (c.Mesh.triangles !== undefined && c.Mesh.kind !== 'cube') ||
       (c.Mesh.texture !== undefined && !!(c.Card || c.Deck || c.Dice)) ||
       !!c.Deck !== (c.Mesh.kind === 'deck') ||

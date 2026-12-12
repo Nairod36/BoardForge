@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Box, Search, ChevronDown, ChevronUp, LayoutGrid, Upload, Rows2 } from 'lucide-react'
+import { Boxes, Box, Search, ChevronDown, ChevronUp, LayoutGrid, Upload, Rows2 } from 'lucide-react'
 import { kinds, type Kind } from '@tableverse/game-schema'
 import { thumbnail } from '@tableverse/renderer'
 import { assets } from '@tableverse/asset-library'
 import { useEditor } from '@tableverse/editor'
-import { translate as t } from './i18n'
+import { locale, translate as t } from './i18n'
 import { Icon, Button } from './controls'
 
 const order: Kind[] = [
@@ -34,10 +34,14 @@ const normalized = (s: string) =>
     .trim()
     .toLowerCase()
 
+export function assetTitle(kind: Kind) {
+  return kind === 'rook' && locale === 'en' ? 'Rook' : t(assets[kind][0])
+}
 export function Tile({ kind, insert }: { kind: Kind; insert: () => void }) {
   const ref = useRef<HTMLButtonElement>(null)
   const [seen, mark] = useState(false)
-  const [label, color] = assets[kind]
+  const [, color] = assets[kind]
+  const title = assetTitle(kind)
   useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -55,14 +59,27 @@ export function Tile({ kind, insert }: { kind: Kind; insert: () => void }) {
     <button
       ref={ref}
       className="asset"
-      title={t('Ajouter ·') + ' ' + t(label)}
+      title={t('Ajouter ·') + ' ' + title}
       draggable
       onDragStart={(e) => e.dataTransfer.setData('application/tableverse', kind)}
       onClick={insert}
     >
       {seen ? <img draggable={false} alt="" src={thumbnail(kind, color)} /> : <Box />}
-      <span>{t(label)}</span>
+      <span>{title}</span>
     </button>
+  )
+}
+export function KitsButton({ open }: { open: () => void }) {
+  return (
+    <Button
+      className="kit-toggle"
+      aria-label={t('Bibliothèques 3D')}
+      title={t('Bibliothèques 3D')}
+      onClick={open}
+    >
+      <Boxes />
+      <span>{t('Bibliothèques 3D')}</span>
+    </Button>
   )
 }
 export type ShelfProps = {
@@ -70,16 +87,24 @@ export type ShelfProps = {
   collapse: () => void
   expanded: boolean
   expand: (value: boolean) => void
+  openKits: () => void
   importModel: () => void
 }
-export function Library({ collapsed, collapse, expanded, expand, importModel }: ShelfProps) {
+export function Library({
+  collapsed,
+  collapse,
+  expanded,
+  expand,
+  openKits,
+  importModel,
+}: ShelfProps) {
   const [group, set] = useState('Tout'),
     [search, query] = useState('')
   const { add } = useEditor()
   const matches = all.filter(
     (k) =>
       (group === 'Tout' || group === assets[k][2]) &&
-      normalized(t(assets[k][0]) + ' ' + t(assets[k][2])).includes(normalized(search)),
+      normalized(assetTitle(k) + ' ' + t(assets[k][2])).includes(normalized(search)),
   )
   return (
     <div className="dock library">
@@ -96,8 +121,14 @@ export function Library({ collapsed, collapse, expanded, expand, importModel }: 
         </Button>
         {!collapsed && (
           <>
-            <div className="categories">
-              {groups.map((g) => (
+            <KitsButton open={openKits} />
+            <div
+              className="categories"
+              onWheel={(e) => {
+                e.currentTarget.scrollLeft += e.deltaY
+              }}
+            >
+              {groups.slice(0, 5).map((g) => (
                 <button
                   key={g}
                   aria-pressed={g === group}
@@ -120,7 +151,7 @@ export function Library({ collapsed, collapse, expanded, expand, importModel }: 
             >
               {groups.map((g) => (
                 <option value={g} key={g}>
-                  {t(g)}
+                  {group === 'Tout' && g === 'Tout' ? t('Autres catégories') : t(g)}
                 </option>
               ))}
             </select>

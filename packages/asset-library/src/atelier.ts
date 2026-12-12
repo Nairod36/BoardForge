@@ -239,5 +239,245 @@ export const atelier: Record<typeof import("@tableverse/game-schema").atelierKin
     "Planète",
     "#b580ed",
     "Voyage"
+  ],
+  "whale": [
+    "Baleine",
+    "#3291dc",
+    "Océan"
+  ],
+  "octopus": [
+    "Poulpe",
+    "#b77aee",
+    "Océan"
+  ],
+  "tortoise": [
+    "Tortue",
+    "#23b3ae",
+    "Océan"
+  ],
+  "crab": [
+    "Crabe",
+    "#e45242",
+    "Océan"
+  ],
+  "coral": [
+    "Corail",
+    "#ff7866",
+    "Océan"
+  ],
+  "penguin": [
+    "Manchot",
+    "#33456b",
+    "Océan"
+  ],
+  "torii": [
+    "Torii",
+    "#e45242",
+    "Monuments"
+  ],
+  "moai": [
+    "Moai",
+    "#848db0",
+    "Monuments"
+  ],
+  "ziggurat": [
+    "Ziggourat",
+    "#d49d64",
+    "Monuments"
+  ],
+  "obelisk": [
+    "Obélisque",
+    "#626487",
+    "Monuments"
+  ],
+  "temple": [
+    "Temple",
+    "#fff0cb",
+    "Monuments"
+  ],
+  "circle": [
+    "Cromlech",
+    "#6987a0",
+    "Monuments"
+  ],
+  "rocket": [
+    "Fusée",
+    "#e45242",
+    "Cosmos"
+  ],
+  "ufo": [
+    "Soucoupe",
+    "#899bef",
+    "Cosmos"
+  ],
+  "astro": [
+    "Astronaute",
+    "#3291dc",
+    "Cosmos"
+  ],
+  "satellite": [
+    "Satellite",
+    "#485ba4",
+    "Cosmos"
+  ],
+  "alien": [
+    "Visiteur",
+    "#9adb56",
+    "Cosmos"
+  ],
+  "droid": [
+    "Automate",
+    "#ffcb4a",
+    "Cosmos"
+  ],
+  "barn": [
+    "Grange",
+    "#e45242",
+    "Ferme"
+  ],
+  "tractor": [
+    "Tracteur",
+    "#70bc62",
+    "Ferme"
+  ],
+  "sheep": [
+    "Mouton",
+    "#fff0cb",
+    "Ferme"
+  ],
+  "scarecrow": [
+    "Épouvantail",
+    "#776bb9",
+    "Ferme"
+  ],
+  "hive": [
+    "Ruche",
+    "#ffcb4a",
+    "Ferme"
+  ],
+  "silo": [
+    "Silo",
+    "#3291dc",
+    "Ferme"
+  ],
+  "king": [
+    "Roi",
+    "#fff0cb",
+    "Échecs"
+  ],
+  "queen": [
+    "Dame",
+    "#534d7d",
+    "Échecs"
+  ],
+  "bishop": [
+    "Fou",
+    "#fff0cb",
+    "Échecs"
+  ],
+  "horse": [
+    "Cavalier",
+    "#534d7d",
+    "Échecs"
+  ],
+  "rook": [
+    "Tour",
+    "#fff0cb",
+    "Échecs"
+  ],
+  "footman": [
+    "Soldat",
+    "#534d7d",
+    "Échecs"
+  ],
+  "compass": [
+    "Boussole",
+    "#36497b",
+    "Trésors"
+  ],
+  "trophy": [
+    "Trophée",
+    "#f1a927",
+    "Trésors"
+  ],
+  "key": [
+    "Clé ancienne",
+    "#ffcb4a",
+    "Trésors"
+  ],
+  "jewel": [
+    "Bague",
+    "#55cdff",
+    "Trésors"
+  ],
+  "crown": [
+    "Couronne",
+    "#eeb34f",
+    "Trésors"
+  ],
+  "timer": [
+    "Sablier",
+    "#45dcce",
+    "Trésors"
+  ],
+  "volcano": [
+    "Volcan",
+    "#ff5b31",
+    "Biomes"
+  ],
+  "willow": [
+    "Saule",
+    "#63924d",
+    "Biomes"
+  ],
+  "lilypad": [
+    "Nénuphar",
+    "#f999c0",
+    "Biomes"
+  ],
+  "glacier": [
+    "Glacier",
+    "#8bd0ee",
+    "Biomes"
+  ],
+  "snowman": [
+    "Bonhomme",
+    "#dc5241",
+    "Biomes"
+  ],
+  "bloom": [
+    "Gobe-tout",
+    "#ff615a",
+    "Biomes"
+  ],
+  "blimp": [
+    "Dirigeable",
+    "#be4444",
+    "Voyages"
+  ],
+  "biplane": [
+    "Biplan",
+    "#e45242",
+    "Voyages"
+  ],
+  "train": [
+    "Locomotive",
+    "#23b3ae",
+    "Voyages"
+  ],
+  "sub": [
+    "Sous-marin",
+    "#ffcb4a",
+    "Voyages"
+  ],
+  "tram": [
+    "Tramway",
+    "#f09744",
+    "Voyages"
+  ],
+  "scooter": [
+    "Scooter",
+    "#e37bad",
+    "Voyages"
   ]
 }

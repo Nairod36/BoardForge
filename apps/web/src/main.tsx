@@ -57,7 +57,9 @@ import {
 } from 'lucide-react'
 import { useEditor } from '@tableverse/editor'
 import { fromJSON, maxBytes, type Board } from '@tableverse/game-schema'
-import { blank, island, entity as makeEntity, triangles } from '@tableverse/asset-library'
+import { blank, island } from '@tableverse/asset-library'
+import { ModelLibraries } from './ModelLibraries'
+import { fileModel } from './modelSource'
 import { nearest, place } from '@tableverse/shared'
 import { Scene, type Tool } from '@tableverse/renderer'
 import { Inspector, BoardFields } from './Inspector'
@@ -158,6 +160,12 @@ function App() {
     play,
     send,
   } = useEditor()
+  useEffect(() => {
+    const unavailable = () =>
+      notify(translate('Modèles indisponibles. Rechargez la page pour réessayer.'))
+    window.addEventListener('boardforge:model-unavailable', unavailable)
+    return () => window.removeEventListener('boardforge:model-unavailable', unavailable)
+  }, [notify])
   const doc = preview ?? original
   const [simple, setSimple] = useState(() => {
     try {
@@ -379,6 +387,10 @@ function App() {
                 <Map />
                 Les Îles d’Astral
               </Button>
+              <Button onClick={() => pop('kits')}>
+                <Box />
+                {translate('Bibliothèques 3D')}
+              </Button>
               <Button
                 onClick={() => {
                   modelFile.current?.click()
@@ -441,24 +453,17 @@ function App() {
           hidden
           ref={modelFile}
           aria-label={translate('Fichier 3D')}
-          accept=".glb,.gltf"
+          accept=".glb,.gltf,.obj,.stl"
           type="file"
           onChange={async (ev) => {
             const f = ev.target.files?.[0]
             ev.target.value = ''
             if (!f) return
             try {
-              if (f.size > maxBytes) throw Error(translate('Modèle supérieur à 2 Mo'))
-              const points = triangles(await f.arrayBuffer())
-              const e = makeEntity('cube', place(doc.board, 0, 0, true))
-              e.group = 'Mes modèles'
-              e.name = f.name.replace(/\.gltf?$|\.glb$/i, '').slice(0, 70) || translate('Modèle')
-              e.components.Mesh.triangles = points
-              e.components.Mesh.color = '#ffffff'
-              edit(translate('Import du modèle'), (d) => d.entities.push(e))
-              if (useEditor.getState().doc.entities.some((item) => item.id === e.id)) select(e.id)
+              add('cube', undefined, await fileModel(f))
+              close()
             } catch (err) {
-              notify((err as Error).message)
+              notify(translate((err as Error).message))
             }
           }}
         />
@@ -829,6 +834,7 @@ function App() {
           simple={simple}
           expanded={expanded}
           expand={expand}
+          openKits={() => pop('kits')}
           importModel={() => modelFile.current?.click()}
           collapsed={collapsed}
           collapse={() => collapse(!collapsed)}
@@ -957,6 +963,7 @@ function App() {
           examples={popup === 'demos'}
         />
       )}
+      {popup === 'kits' && <ModelLibraries close={close} file={() => modelFile.current?.click()} />}
       {popup === 'commands' && <Commands close={close} />}
       {popup === 'projects' && <Projects close={reset} />}
       {popup === 'gallery' && (

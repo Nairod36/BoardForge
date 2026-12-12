@@ -1,4 +1,5 @@
 import { CardFields, DeckFields } from './Cards'
+import { assetTitle } from './Library'
 import { ExportMiniature, Quick, TacticalFields } from './Quick'
 import { translate } from './i18n'
 import { Body } from './Lab'
@@ -16,7 +17,7 @@ import {
   EyeOff,
 } from 'lucide-react'
 import { useEditor } from '@tableverse/editor'
-import { palette, assets, readTexture } from '@tableverse/asset-library'
+import { palette, readTexture } from '@tableverse/asset-library'
 import type { Entity, Board } from '@tableverse/game-schema'
 import { place } from '@tableverse/shared'
 import { Icon, Section, Button, NumberBox, Name, Toggle } from './controls'
@@ -139,7 +140,11 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
           />
           <small>
             {e.group} ·{' '}
-            {m.triangles ? m.triangles.length / 9 + ' triangles' : translate(assets[m.kind][0])}
+            {m.kit
+              ? 'KayKit · CC0'
+              : m.triangles
+                ? m.triangles.length / 9 + ' triangles'
+                : assetTitle(m.kind)}
           </small>
         </div>
         <Icon

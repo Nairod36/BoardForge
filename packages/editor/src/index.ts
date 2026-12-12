@@ -16,6 +16,7 @@ import { uid, place, cell } from '@tableverse/shared'
 
 const storageKey = 'tableverse.studio.v1'
 type Entry = { doc: GameDefinition; label: string }
+type Model = { name: string } & ({ kit: string } | { triangles: number[] })
 type State = {
   doc: GameDefinition
   selected: string[]
@@ -30,7 +31,7 @@ type State = {
   notice: string
   edit: (label: string, f: (d: GameDefinition) => void) => void
   select: (id: string, multi?: boolean) => void
-  add: (kind: Kind, p?: Vec) => void
+  add: (kind: Kind, p?: Vec, model?: Model) => void
   remove: () => void
   copy: () => void
   paste: (duplicate?: boolean) => void
@@ -91,7 +92,7 @@ export const useEditor = create<State>((set, get) => ({
         : [],
     })
   },
-  add(kind, p) {
+  add(kind, p, model) {
     const { edit, doc, select, game } = get()
     if (game || !kinds.includes(kind)) return
     let position = p
@@ -111,7 +112,24 @@ export const useEditor = create<State>((set, get) => ({
         ) ?? options[0]
     }
     const e = entity(kind, position)
-    e.name += ' ' + (doc.entities.filter((x) => x.components.Mesh.kind === kind).length + 1)
+    if (model) {
+      e.name = model.name.slice(0, 70)
+      e.components.Mesh.color = '#ffffff'
+      if ('kit' in model) {
+        e.group = 'KayKit'
+        e.components.Mesh.kit = model.kit
+      } else {
+        e.group = 'Mes modèles'
+        e.components.Mesh.triangles = model.triangles
+      }
+    } else {
+      e.name +=
+        ' ' +
+        (doc.entities.filter(
+          ({ components: { Mesh: m } }) => m.kind === kind && !m.kit && !m.triangles,
+        ).length +
+          1)
+    }
     edit('Ajout · ' + e.name, (d) => d.entities.push(e))
     if (get().doc.entities.some((x) => x.id === e.id)) select(e.id)
   },
