@@ -1,3 +1,5 @@
+import { pack } from './packs'
+import { duelRoles } from '@tableverse/game-schema'
 import { atelier } from './atelier'
 import type { Entity, GameDefinition, Kind, Vec, Board, Card } from '@tableverse/game-schema'
 import { cell, uid } from '@tableverse/shared'
@@ -85,6 +87,61 @@ export function blank(): GameDefinition {
     rules: { nodes: [], edges: [] },
     settings: { turns: true, seed: 42, path: [], bonuses: {}, claimCost: 0, startingHand: 0 },
   }
+}
+export function duel(): GameDefinition {
+  const d = blank()
+  d.metadata = {
+    name: 'Duel des remparts',
+    description: 'Brisez le bouclier adverse, puis réduisez les points de vie à zéro.',
+  }
+  d.settings.duel = true
+  Object.assign(d.board, { grid: 'none', cols: 3, rows: 2, cellSize: 3, color: '#165951' })
+  const cards = pack('classic')
+  const take = (name: string) =>
+    cards.splice(
+      cards.findIndex((c) => c.name === name),
+      1,
+    )[0]
+  for (const [seat, player] of d.players.entries()) {
+    player.gold = 0
+    player.color = seat ? '#fbac67' : '#65c9fc'
+    const shield = take(seat ? '6♣' : '6♠')
+    const life = take(seat ? 'K♦' : 'K♥')
+    duelRoles.forEach((role, i) => {
+      const e = entity('card', [[-3.1, -0.82, 1.46][i], 0, seat ? -1.4 : 1.4])
+      e.id = role + '-' + seat
+      e.name = ['Attaque', 'Bouclier', 'Vie'][i]
+      e.locked = true
+      const c = e.components
+      c.Ownership = seat
+      c.Draggable = false
+      c.Mesh.color = player.color
+      c.Transform.scale = [2, 1, 2]
+      if (role === 'shield') c.Transform.rotation[1] = 90
+      // Attack slots are filled from the shuffled pack when the game starts.
+      c.Card = {
+        role,
+        faceUp: true,
+        data:
+          role === 'attack'
+            ? { name: '?', power: 0, effect: 'none', cost: 0 }
+            : role === 'shield'
+              ? { ...shield, power: 6 }
+              : { ...life, power: player.health },
+      }
+      d.entities.push(e)
+    })
+  }
+  const draw = entity('deck', [3.42, 0, 0])
+  draw.id = 'draw'
+  draw.name = 'Pioche'
+  draw.locked = true
+  draw.components.Draggable = false
+  draw.components.Mesh.color = '#39295e'
+  draw.components.Transform.scale = [1.6, 1, 1.6]
+  draw.components.Deck = { cards, shuffleOnStart: true, opening: 0 }
+  d.entities.push(draw)
+  return d
 }
 export function island() {
   const d = blank(),

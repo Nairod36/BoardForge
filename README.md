@@ -13,6 +13,17 @@ Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/RE
 
 Le bouton **Démos** permet de jouer sans changer de brouillon ou de modifier une copie. Dans **Les Veilleurs d’Éther**, déplacez une des trois unités sur les cases turquoise puis choisissez une cible rouge à portée. Chaque joueur dispose de deux actions. Les relais contrôlés à la fin du tour rapportent un point chacun. Le premier camp à cinq points ou le dernier avec une unité en jeu gagne. Pour une partie à deux navigateurs, ouvrez une copie puis créez une salle.
 
+## Duel des remparts
+
+Dans **Démos**, choisissez **Duel des remparts** puis **Jouer en ligne**. Cliquez sur **Créer une salle** et envoyez le lien d’invitation à votre ami. La salle est privée par défaut. Le raccourci `/?duel=1` ouvre directement ce choix. **Jouer en local** permet aussi de se passer la main sur un écran sans toucher au projet ouvert.
+
+Cette variante se joue à deux avec 52 cartes. Chaque rangée présente une attaque, un bouclier horizontal de 6 et 20 points de vie. À votre tour, choisissez une action.
+
+- **Attaquer** réduit le bouclier adverse. Le surplus est perdu. Si le bouclier était déjà à zéro, le coup réduit les points de vie.
+- **Recharger** remplace votre bouclier par votre carte d’attaque si elle est plus forte. Vous avez deux recharges par manche.
+
+Vous recevez ensuite une nouvelle carte d’attaque et le tour passe à votre adversaire. Les figures valent 10 et l’as 11. À zéro point de vie, vous perdez la manche. **Revanche** relance une partie dans la même salle et donne la main au perdant.
+
 ## Jouer ensemble en ligne
 
 Dans **Multijoueur**, créez une salle et copiez son lien pour inviter les autres joueurs. Chacun peut choisir sa caméra sans changer la vue des autres.

@@ -1,3 +1,4 @@
+import { DuelDemo } from './Duel'
 import { entity, packs, pack, type Pack } from '@tableverse/asset-library'
 import { uid } from '@tableverse/shared'
 import { appendPattern } from '@tableverse/rules-engine'
@@ -71,7 +72,15 @@ export function Art({ items }: { items: readonly Kind[] }) {
     </div>
   )
 }
-export function Start({ close, examples }: { close: () => void; examples: boolean }) {
+export function Start({
+  close,
+  examples,
+  onlineDuel,
+}: {
+  close: () => void
+  examples: boolean
+  onlineDuel?: () => void
+}) {
   const [choice, choose] = useState<Template>()
   const [name, rename] = useState('')
   const [packId, setPack] = useState<Pack>('colors')
@@ -164,6 +173,7 @@ export function Start({ close, examples }: { close: () => void; examples: boolea
                     'Choisissez un point de départ. Chaque modèle contient un plateau, des pièces et des règles modifiables.',
                   )}
             </p>
+            {examples && <DuelDemo close={close} online={onlineDuel} />}
             <div className="template-list">
               {templates
                 .filter((v) => !examples || v.demo)

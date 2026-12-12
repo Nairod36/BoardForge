@@ -42,6 +42,8 @@ export const kinds = [
 export type Kind = (typeof kinds)[number]
 const size = z.number().min(0.1).max(8)
 export const maxCards = 250
+export const duelRoles = ['attack', 'shield', 'life'] as const
+export type DuelRole = (typeof duelRoles)[number]
 export const Card = z
   .object({
     name,
@@ -96,7 +98,12 @@ export const Entity = z
           })
           .optional(),
         Card: z
-          .object({ data: Card, faceUp: z.boolean(), showPlayed: z.boolean().optional() })
+          .object({
+            data: Card,
+            faceUp: z.boolean(),
+            role: z.enum(duelRoles).optional(),
+            showPlayed: z.boolean().optional(),
+          })
           .optional(),
         Ownership: z.int().min(0).max(15).optional(),
         Visibility: z.enum(['public', 'owner', 'team', 'gm']).optional(),
@@ -259,6 +266,36 @@ export const Graph = z
   })
 export type Graph = z.infer<typeof Graph>
 const player = z.object({ name, color, health: number, gold: number, team: name.optional() })
+// The built-in duel has a public, fixed layout. Reject incomplete imports before
+// the editor, the server or a replay attempts to use the six card slots.
+function duelLayout(entities: Entity[]) {
+  const deck = entities.find((e) => e.id === 'draw')?.components.Deck
+  if (
+    entities.length !== 7 ||
+    !deck?.shuffleOnStart ||
+    deck.opening !== 0 ||
+    deck.cards.length !== 48 ||
+    entities.some(
+      (e) => e.hidden || !e.locked || (e.components.Visibility ?? 'public') !== 'public',
+    )
+  )
+    return false
+  const pack = [...deck.cards]
+  for (const seat of [0, 1]) {
+    for (const role of duelRoles) {
+      const slot = entities.find((e) => e.id === role + '-' + seat)?.components
+      if (slot?.Ownership !== seat || slot.Card?.role !== role || !slot.Card.faceUp) return false
+      if (role !== 'attack') pack.push(slot.Card.data)
+    }
+  }
+  return (
+    new Set(pack.map((c) => c.name)).size === 52 &&
+    pack.every(
+      (c) => /^(?:[2-9]|10|[JQKA])[♠♥♦♣]$/u.test(c.name) && c.name === String(c.rank) + c.family,
+    )
+  )
+}
+
 export const GameDefinition = z
   .object({
     schemaVersion: z.literal(1),
@@ -270,6 +307,7 @@ export const GameDefinition = z
     rules: Graph,
     settings: z.object({
       turns: z.boolean(),
+      duel: z.literal(true).optional(),
       actions: z.int().min(1).max(10).optional(),
       gameMaster: z.boolean().optional(),
       phases: z.array(name).min(1).max(20).optional(),
@@ -283,6 +321,14 @@ export const GameDefinition = z
   .strict()
   .superRefine((d, ctx) => {
     if (
+      d.settings.duel &&
+      (!d.settings.turns ||
+        d.settings.gameMaster ||
+        d.players.length !== 2 ||
+        !duelLayout(d.entities))
+    )
+      ctx.addIssue({ code: 'custom', message: 'Plateau de duel invalide' })
+    if (
       new Set(d.entities.map((e) => e.id)).size !== d.entities.length ||
       d.entities.some((e) => (e.components.Ownership ?? 0) >= d.players.length)
     )
@@ -294,6 +340,7 @@ export const GameAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('pulse'), id, target: id }).strict(),
   z.object({ type: z.literal('claim'), id }).strict(),
   z.object({ type: z.literal('end') }).strict(),
+  z.strictObject({ type: z.literal('duel'), choice: z.enum(['strike', 'guard', 'again']) }),
   z.object({ type: z.literal('phase') }).strict(),
   z
     .object({
@@ -332,9 +379,11 @@ export type GameEvent = {
   trace: string[]
 }
 export type GameState = {
+  duel?: true
   entities: Entity[]
   players: (GameDefinition['players'][number] & {
     hand: Card[]
+    recharges?: number
     points: number
     progress: number
   })[]

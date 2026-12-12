@@ -1,3 +1,4 @@
+import { DuelPanel } from './Duel'
 import { PlayerList } from './Social'
 import { Face, rackFor } from './Cards'
 import { translate } from './i18n'
@@ -258,6 +259,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
   const { view: remote, retrying } = useRoom()
   if (!game) return null
   const s = online ? game : project(game, game.active)
+  if (s.duel) return <DuelPanel game={s} />
   const description = (remote?.metadata ?? doc.metadata).description
   const me = viewer ?? s.active
   const can =

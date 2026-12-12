@@ -1,3 +1,4 @@
+import { duel } from '@tableverse/asset-library'
 import { VoiceChannel } from './voice'
 import type { Vec } from '@tableverse/game-schema'
 import { translate } from './i18n'
@@ -87,7 +88,14 @@ export function leave() {
   useEditor.setState({ game: undefined, selected: [], send: local })
   if (room?.connection.isOpen) void room.leave()
 }
-type Join = { id?: string; token?: string; spectate?: boolean; open?: boolean; versionId?: string }
+type Join = {
+  duel?: boolean
+  id?: string
+  token?: string
+  spectate?: boolean
+  open?: boolean
+  versionId?: string
+}
 async function connect(params: Join, attempt = ++generation) {
   const client = new Client(endpoint)
   const opts = {
@@ -111,7 +119,7 @@ async function connect(params: Join, attempt = ++generation) {
       open: params.open,
       ...(params.versionId
         ? { versionId: params.versionId }
-        : { definition: useEditor.getState().doc }),
+        : { definition: params.duel ? duel() : useEditor.getState().doc }),
     })
   if (generation !== attempt) {
     void room.leave()
@@ -221,11 +229,14 @@ export function RoomDialog({
   close,
   versionId,
   listed = true,
+  presetDuel = false,
 }: {
   close: () => void
   versionId?: string
   listed?: boolean
+  presetDuel?: boolean
 }) {
+  const [dueling, setDueling] = useState(presetDuel)
   const [code, set] = useState(new URLSearchParams(location.search).get('room') ?? ''),
     [busy, setBusy] = useState(false),
     [error, fail] = useState('')
@@ -273,13 +284,35 @@ export function RoomDialog({
           'La partie démarre quand tous les joueurs sont connectés. Votre siège reste réservé sur ce navigateur pendant sept jours après la dernière activité.',
         )}
       </p>
+      {!versionId && !code && (
+        <label>
+          {translate('Jeu de la salle')}
+          <select
+            value={dueling ? 'duel' : 'project'}
+            onChange={(e) => setDueling(e.target.value === 'duel')}
+          >
+            <option value="project">{translate('Projet actuel')}</option>
+            <option value="duel">{translate('Duel des remparts')}</option>
+          </select>
+        </label>
+      )}
+      {dueling && (
+        <p>
+          {translate('2 joueurs · 52 cartes')} ·{' '}
+          {translate('Brisez le bouclier adverse, puis réduisez les points de vie à zéro.')}
+        </p>
+      )}
       {listed && (
         <label>
           {translate('Répertorier publiquement')}
           <Toggle label={translate('Salle publique')} value={open} onChange={setOpen} />
         </label>
       )}
-      <Button variant="default" disabled={busy} onClick={() => join({ open, versionId })}>
+      <Button
+        variant="default"
+        disabled={busy}
+        onClick={() => join({ open, versionId, duel: dueling })}
+      >
         <Users />
         {translate('Créer une salle')}
       </Button>
@@ -356,17 +389,20 @@ export function RoomDialog({
     </Modal>
   )
 }
+async function copy(value: string) {
+  try {
+    await navigator.clipboard.writeText(value)
+    useEditor.getState().notify(translate('Copié'))
+  } catch {
+    useEditor.getState().notify(value)
+  }
+}
+export function copyInvite(id: string) {
+  return copy(location.origin + location.pathname + '?room=' + id)
+}
 export function Invitation() {
   const { room, view, retrying } = useRoom()
   if (!room || !view) return null
-  async function copy(value: string) {
-    try {
-      await navigator.clipboard.writeText(value)
-      useEditor.getState().notify(translate('Copié'))
-    } catch {
-      useEditor.getState().notify(value)
-    }
-  }
   return (
     <div className="invitation">
       <p>
@@ -385,7 +421,7 @@ export function Invitation() {
         <Button
           size="icon"
           title={translate('Copier le lien')}
-          onClick={() => copy(location.origin + location.pathname + '?room=' + room.roomId)}
+          onClick={() => copyInvite(room.roomId)}
         >
           <Link2 />
         </Button>

@@ -383,7 +383,7 @@ function Piece({
               transparent={m.opacity < 1}
               opacity={m.opacity}
             />
-            {c?.faceUp && <CardFace card={c.data} />}
+            {c?.faceUp && <CardFace card={c.data} role={c.role} />}
           </mesh>
         </group>
       </group>
@@ -419,6 +419,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
   const baseZoom = useRef(1)
   const command = props.command
   const count = props.seats?.length ?? 0
+  const cards = props.entities.some((e) => e.components.Card?.role)
   const height = props.board.thickness
   const lastWide = useRef(false)
   useLayoutEffect(() => {
@@ -486,7 +487,9 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           ? [0, 1, 0.001]
           : name === 'iso'
             ? [1, 1, 1]
-            : [0.39, 1.03, 1]
+            : cards
+              ? [0, 2.6, 1]
+              : [0.39, 1.03, 1]
       camera.position
         .set(...(dir as Vec))
         .normalize()
@@ -524,7 +527,19 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           : (100 * distance.current) / controls.getDistance(),
       ),
     )
-  }, [command, count, height, width, depth, size.width, size.height, controls, camera, invalidate])
+  }, [
+    command,
+    count,
+    cards,
+    height,
+    width,
+    depth,
+    size.width,
+    size.height,
+    controls,
+    camera,
+    invalidate,
+  ])
   useEffect(() => {
     controls.mouseButtons = { LEFT: null, MIDDLE: T.MOUSE.PAN, RIGHT: T.MOUSE.ROTATE }
     controls.touches = { ONE: null, TWO: T.TOUCH.DOLLY_ROTATE }

@@ -1,3 +1,4 @@
+import { DuelControls } from './Duel'
 import { CardRack, rackFor } from './Cards'
 import { MeasurePanel } from './MeasurePanel'
 import { Social } from './Social'
@@ -195,7 +196,9 @@ function App() {
         ? 'room'
         : hosted && new URLSearchParams(location.search).has('game')
           ? 'gallery'
-          : '',
+          : hosted && new URLSearchParams(location.search).get('duel') === '1'
+            ? 'duel'
+            : '',
     ),
     [menu, setMenu] = useState<{ x: number; y: number; id: string }>()
   const [brush, setBrush] = useState({ color: '#91b677', height: 0.15 })
@@ -339,7 +342,7 @@ function App() {
     expand(false)
   }
   const l = !simple && left && !game,
-    r = remote ? panel : right || !!game
+    r = remote || game?.duel ? panel : right || !!game
   return (
     <div
       className={
@@ -348,6 +351,7 @@ function App() {
         (expanded && !collapsed && !game ? 'expanded ' : '') +
         (game ? 'playing ' : '') +
         (remote ? 'online ' : '') +
+        (game?.duel ? 'dueling ' : '') +
         (wide ? 'wide ' : '') +
         (collapsed ? 'compact ' : '')
       }
@@ -584,9 +588,9 @@ function App() {
             )}
           </>
         )}
-        {remote && (
+        {(remote || game?.duel) && (
           <>
-            <Social key={room?.roomId} />
+            {remote && <Social key={room?.roomId} />}
             <Icon
               title={translate('Panneau de partie')}
               active={panel}
@@ -888,12 +892,16 @@ function App() {
             }
           />
         )}
-        <div className="guide" hidden={!!measure || !!rack}>
+        {display?.duel && <DuelControls game={display} />}
+        <div className="guide" hidden={!!measure || !!rack || !!display?.duel}>
           <Mouse /> {translate('Clic droit · Orbite')} <i /> {translate('Molette · Zoom')} <i />{' '}
           {translate('Clic milieu · Panoramique')}
         </div>
         {game && (
-          <div className="banner">{display?.events[0]?.message ?? translate('Mode jeu')}</div>
+          <div className="banner">
+            {display?.events[0]?.message ??
+              (display?.duel ? translate('Duel des remparts') : translate('Mode jeu'))}
+          </div>
         )}
       </main>
       {r && (
@@ -958,16 +966,25 @@ function App() {
             <span className="sep" />
           </>
         )}
-        <Box />
-        {entities.length} {translate('objets')}
-        <span className="sep" />
-        <Hexagon />
-        {board.grid === 'hex'
-          ? translate('Hexagonale')
-          : board.grid === 'square'
-            ? translate('Carrée')
-            : translate('Sans grille')}{' '}
-        · {board.cols} × {board.rows}
+        {display?.duel ? (
+          <>
+            {translate('Tour')} {display.turn} · {translate('Pioche')}{' '}
+            {entities.find((e) => e.id === 'draw')?.components.Deck?.cards.length}
+          </>
+        ) : (
+          <>
+            <Box />
+            {entities.length} {translate('objets')}
+            <span className="sep" />
+            <Hexagon />
+            {board.grid === 'hex'
+              ? translate('Hexagonale')
+              : board.grid === 'square'
+                ? translate('Carrée')
+                : translate('Sans grille')}{' '}
+            · {board.cols} × {board.rows}
+          </>
+        )}
         <span className="spacer" />
         {!game && !simple && selected.length === 1 && (
           <span className="coords">
@@ -1047,6 +1064,7 @@ function App() {
             expand(false)
             showRight(true)
           }}
+          onlineDuel={hosted ? () => pop('duel') : undefined}
           examples={popup === 'demos'}
         />
       )}
@@ -1063,6 +1081,7 @@ function App() {
           }}
         />
       )}
+      {popup === 'duel' && <RoomDialog close={reset} presetDuel />}
       {popup === 'room' && (
         <RoomDialog close={reset} versionId={version?.id} listed={version?.listed} />
       )}

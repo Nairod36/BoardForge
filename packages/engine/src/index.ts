@@ -1,3 +1,5 @@
+import { dealDuel, playDuel } from './duel'
+export { canRecharge, duelCard } from './duel'
 import { master, visible, audience } from './visibility'
 export { master, visible } from './visibility'
 import {
@@ -74,6 +76,7 @@ export function start(raw: GameDefinition, seed = raw.settings.seed): GameState 
       for (const p of recipients) p.hand.push(c.Deck.cards.shift()!)
     }
   }
+  if (d.settings.duel) dealDuel(state)
   return state
 }
 
@@ -84,6 +87,8 @@ export function onBoard(board: GameDefinition['board'], [x, y, z]: [number, numb
 
 export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor = prev.active) {
   const a = GameAction.parse(raw)
+  if (d.settings.duel) return playDuel(prev, actor, a, () => start(d, prev.seed))
+  if (a.type === 'duel') throw Error('Action réservée au duel')
   const gm = master(prev, actor) && (a.type === 'move' || a.type === 'reveal')
   if (prev.winner !== null) throw Error('Partie terminée')
   if (
