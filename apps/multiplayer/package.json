@@ -4,11 +4,12 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "node --watch --import tsx src/index.ts",
+    "dev": "node --env-file-if-exists=../../.env --watch --import tsx src/index.ts",
     "start": "node --import tsx src/index.ts"
   },
   "dependencies": {
     "@tableverse/engine": "workspace:*",
+    "@tableverse/database": "workspace:*",
     "@tableverse/game-schema": "workspace:*",
     "@tableverse/networking": "workspace:*",
     "@colyseus/core": "0.16.26",

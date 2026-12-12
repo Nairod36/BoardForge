@@ -1,3 +1,4 @@
+import { community } from './community'
 import Fastify, { type FastifyRequest } from 'fastify'
 import rateLimit from '@fastify/rate-limit'
 import { betterAuth } from 'better-auth'
@@ -47,6 +48,7 @@ export async function createApi() {
   })
   const owner = async (req: FastifyRequest) =>
     (await auth.api.getSession({ headers: fromNodeHeaders(req.headers) }))?.user.id
+  community(app, owner, new URL(baseURL).origin)
   app.get('/api/projects', async (req, reply) => {
     const ownerId = await owner(req)
     if (!ownerId) return reply.code(401).send()

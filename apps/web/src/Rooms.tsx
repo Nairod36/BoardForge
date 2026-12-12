@@ -133,7 +133,15 @@ export function hold(id: string, release: boolean) {
   const { room, view } = useRoom.getState()
   if (room?.connection.isOpen && view && view.seat >= 0) room.send('hold', { id, release })
 }
-export function RoomDialog({ close, versionId }: { close: () => void; versionId?: string }) {
+export function RoomDialog({
+  close,
+  versionId,
+  listed = true,
+}: {
+  close: () => void
+  versionId?: string
+  listed?: boolean
+}) {
   const [code, set] = useState(new URLSearchParams(location.search).get('room') ?? ''),
     [busy, setBusy] = useState(false),
     [error, fail] = useState('')
@@ -178,10 +186,12 @@ export function RoomDialog({ close, versionId }: { close: () => void; versionId?
         les joueurs sont connectés. Votre siège reste réservé sur ce navigateur pendant sept jours
         après la dernière activité.
       </p>
-      <label>
-        Répertorier publiquement
-        <Toggle label="Salle publique" value={open} onChange={setOpen} />
-      </label>
+      {listed && (
+        <label>
+          Répertorier publiquement
+          <Toggle label="Salle publique" value={open} onChange={setOpen} />
+        </label>
+      )}
       <Button variant="default" disabled={busy} onClick={() => join({ open, versionId })}>
         <Users />
         Créer une salle

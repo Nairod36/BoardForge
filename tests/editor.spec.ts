@@ -70,6 +70,16 @@ test('edit, drag, undo, orbit, play and exchange JSON', async ({ page: p }) => {
 
 test('two browsers join and share authoritative dice and turns', async ({ page: a, browser }) => {
   const b = await browser.newPage()
+  await b.addInitScript(() => {
+    const sockets: WebSocket[] = []
+    window.WebSocket = class extends WebSocket {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols)
+        sockets.push(this)
+      }
+    }
+    window.addEventListener('breakSocket', () => sockets.at(-1)?.close(4001))
+  })
   try {
     await Promise.all([a.goto('/'), b.goto('http://127.0.0.1:4173')])
     await a.getByLabel('Multijoueur').click()
@@ -84,6 +94,11 @@ test('two browsers join and share authoritative dice and turns', async ({ page: 
     await expect(b.locator('.banner')).toContainText('D6 →')
     expect(await b.locator('.banner').innerText()).toBe(await a.locator('.banner').innerText())
     await a.getByText('Terminer le tour').click()
+    await expect(b.getByText('Terminer le tour')).toBeEnabled()
+    const reconnect = b.waitForEvent('websocket', { timeout: 10000 })
+    await b.evaluate(() => window.dispatchEvent(new Event('breakSocket')))
+    await reconnect
+    await expect(a.getByText('Salle privée · 2/2')).toBeVisible()
     await expect(b.getByText('Terminer le tour')).toBeEnabled()
     await b.getByText('Quitter la salle').click()
     await expect(a.getByText('En attente des autres joueurs')).toBeVisible()
@@ -133,6 +148,17 @@ test('register, save and reopen a copy in PostgreSQL', async ({ page: p }) => {
   await p.getByText('Mes projets en ligne').click()
   await p.locator('.load-project').click()
   await expect.poll(async () => (await saved(p)).entities.length).toBe(28)
+  await p.getByTitle('Galerie de jeux').click()
+  await p.getByRole('button', { name: 'Publier', exact: true }).click()
+  await p.getByLabel('Description', { exact: true }).fill('Une aventure à deux')
+  await p.getByRole('dialog').getByRole('combobox', { name: 'Visibilité' }).selectOption('public')
+  await p.getByText('Publier cette version').click()
+  await expect(p.getByText('Jouer en ligne')).toBeVisible()
+  await p.screenshot({ path: 'test-results/gallery.png' })
+  await p.getByText('Jouer en ligne').click()
+  await p.getByText('Créer une salle').click()
+  await expect(p.getByText('Salle privée · 1/2')).toBeVisible({ timeout: 9000 })
+  await p.getByText('Quitter la salle').click()
 })
 
 test('tablet layout and drag an asset onto the scene', async ({ page: p }) => {

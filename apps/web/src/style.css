@@ -1219,3 +1219,93 @@ footer .sep {
   flex: 1;
   min-width: 0;
 }
+.dialog:has(.g-nav) {
+  width: min(790px, 94vw);
+  padding: 24px;
+}
+.g-nav,
+.g-card span,
+.g-detail h4,
+.g-detail summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.g-nav button:last-child {
+  margin-left: auto;
+}
+.g-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(214px, 1fr));
+  gap: 14px;
+}
+.g-card {
+  border-radius: 12px;
+  background: #23242f;
+  border: 1px solid #373948;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  text-align: left;
+  overflow: hidden;
+  padding-bottom: 16px;
+}
+.g-card:hover {
+  border-color: var(--violet);
+}
+.g-card > *:not(div) {
+  margin: 0 14px;
+}
+.g-card > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px;
+  margin-bottom: 8px;
+}
+.g-card > div > svg {
+  width: 34px;
+  height: 34px;
+}
+.g-card b,
+.g-detail h3,
+.dialog form h3 {
+  font-size: 17px;
+  font-weight: 600;
+}
+.g-card p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.g-card p,
+.g-detail p {
+  color: #bcc0d3;
+  white-space: pre-wrap;
+}
+.g-detail,
+.g-card {
+  overflow-wrap: anywhere;
+}
+.g-detail {
+  user-select: text;
+}
+.g-hero {
+  padding: 24px;
+  border-radius: 12px;
+}
+.g-detail form {
+  background: #14151e;
+  padding: 14px;
+  border-radius: 10px;
+}
+.dialog textarea {
+  padding: 10px;
+  resize: vertical;
+  min-height: 65px;
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}

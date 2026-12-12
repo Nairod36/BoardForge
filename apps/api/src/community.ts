@@ -1,0 +1,230 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { database as db } from '@tableverse/database'
+import { GameDefinition } from '@tableverse/game-schema'
+import { z } from 'zod'
+
+const profile = z
+  .object({ alias: z.string().trim().min(2).max(32), bio: z.string().trim().max(240) })
+  .strict()
+const post = z
+  .object({
+    definition: GameDefinition,
+    visibility: z.enum(['private', 'unlisted', 'public']),
+    duration: z.int().min(1).max(1440),
+    summary: z.string().trim().min(1).max(600),
+    tags: z.array(z.string().trim().min(1).max(24)).max(8),
+    manual: z.string().max(4000),
+    credits: z.string().max(500),
+  })
+  .strict()
+const review = z
+  .object({
+    favorite: z.boolean(),
+    rating: z.int().min(1).max(5).nullable(),
+    comment: z.string().trim().max(600),
+  })
+  .strict()
+const filter = z.object({
+  q: z.string().trim().max(100).default(''),
+  tab: z.enum(['public', 'mine', 'favorites', 'reports']).default('public'),
+  page: z.coerce.number().int().min(0).max(500).default(0),
+})
+const card = {
+  id: true,
+  name: true,
+  visibility: true,
+  summary: true,
+  tags: true,
+  duration: true,
+  players: true,
+  color: true,
+  createdAt: true,
+  owner: { select: { alias: true } },
+} as const
+const moderator = (id?: string) =>
+  !!id && (process.env.MODERATOR_USER_IDS || '').split(',').includes(id)
+type ById = { Params: { id: string } }
+export function community(
+  app: FastifyInstance,
+  owner: (req: FastifyRequest) => Promise<string | undefined>,
+  origin: string,
+) {
+  app.register(
+    async (api) => {
+      api.addHook('onRequest', async (req, rep) => {
+        rep.header('Cache-Control', 'private, no-store')
+        if (req.method === 'POST' && req.headers.origin !== origin) return rep.code(403).send()
+      })
+      api.get('/profile', async (req) => {
+        const id = await owner(req)
+        if (!id) return { authenticated: false }
+        const user = await db.user.findUnique({ where: { id }, select: { alias: true, bio: true } })
+        return { authenticated: true, moderator: moderator(id), ...user }
+      })
+      api.post('/profile', async (req, rep) => {
+        const id = await owner(req)
+        if (!id) return rep.code(401).send()
+        const data = profile.safeParse(req.body)
+        if (!data.success) return rep.code(400).send()
+        await db.user.update({ where: { id }, data: data.data })
+        return { ok: true }
+      })
+      api.post('/releases', async (req, rep) => {
+        const ownerId = await owner(req)
+        if (!ownerId) return rep.code(401).send()
+        const parsed = post.safeParse(req.body)
+        if (!parsed.success) return rep.code(400).send()
+        const { definition, ...fields } = parsed.data
+        if (Buffer.byteLength(JSON.stringify(definition)) > 256000) return rep.code(413).send()
+        const data = await db.release.create({
+          data: {
+            ...fields,
+            ownerId,
+            definition,
+            name: definition.metadata.name,
+            players: definition.players.length,
+            color: definition.board.color,
+          },
+          select: card,
+        })
+        return rep.code(201).send(data)
+      })
+      api.get('/releases', async (req, rep) => {
+        const query = filter.safeParse(req.query)
+        if (!query.success) return rep.code(400).send()
+        const { tab, q, page } = query.data,
+          id = await owner(req)
+        if (tab !== 'public' && !id) return rep.code(401).send()
+        if (tab === 'reports' && !moderator(id)) return rep.code(403).send()
+        return db.release.findMany({
+          where: {
+            hidden: false,
+            ...(tab === 'mine'
+              ? { ownerId: id }
+              : tab === 'reports'
+                ? { reports: { some: {} } }
+                : tab === 'favorites'
+                  ? { reviews: { some: { userId: id, favorite: true } } }
+                  : { visibility: 'public' }),
+            OR: [
+              { name: { contains: q, mode: 'insensitive' } },
+              { summary: { contains: q, mode: 'insensitive' } },
+              { tags: { has: q } },
+              { owner: { alias: { contains: q, mode: 'insensitive' } } },
+            ],
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: 12,
+          skip: page * 12,
+          select: card,
+        })
+      })
+      async function access(req: FastifyRequest<ById>) {
+        const userId = await owner(req),
+          id = req.params.id
+        if (!z.uuid().safeParse(id).success) return
+        const item = await db.release.findFirst({
+          where: { id, hidden: false },
+          select: {
+            ...card,
+            ownerId: true,
+            manual: true,
+            credits: true,
+            owner: { select: { alias: true, bio: true } },
+          },
+        })
+        if (!item || (item.visibility === 'private' && item.ownerId !== userId)) return
+        const { ownerId, ...info } = item
+        return { userId, info, mine: userId === ownerId }
+      }
+      api.get<ById>('/releases/:id', async (req, rep) => {
+        const result = await access(req)
+        if (!result) return rep.code(404).send()
+        const { info, mine, userId } = result,
+          releaseId = info.id
+        const [reviews, stats, own, reports] = await Promise.all([
+          db.review.findMany({
+            where: { releaseId, comment: { not: '' } },
+            orderBy: { updatedAt: 'desc' },
+            take: 30,
+            select: { user: { select: { alias: true } }, comment: true, rating: true },
+          }),
+          db.review.aggregate({
+            where: { releaseId },
+            _avg: { rating: true },
+            _count: { rating: true },
+          }),
+          userId
+            ? db.review.findUnique({
+                where: { releaseId_userId: { releaseId, userId } },
+                select: { favorite: true, rating: true, comment: true },
+              })
+            : null,
+          moderator(userId)
+            ? db.report.findMany({ where: { releaseId }, select: { reason: true }, take: 30 })
+            : [],
+        ])
+        return {
+          ...info,
+          mine,
+          reviews,
+          own,
+          reports,
+          rating: stats._avg.rating,
+          votes: stats._count.rating,
+        }
+      })
+      api.get<ById>('/releases/:id/source', async (req, rep) => {
+        const ownerId = await owner(req)
+        if (!ownerId) return rep.code(401).send()
+        const id = req.params.id
+        if (!z.uuid().safeParse(id).success) return rep.code(400).send()
+        const release = await db.release.findFirst({
+          where: { ownerId, id },
+          select: { definition: true },
+        })
+        if (!release) return rep.code(404).send()
+        return release.definition
+      })
+      api.post<ById>('/releases/:id/review', async (req, rep) => {
+        const result = await access(req)
+        if (!result) return rep.code(404).send()
+        const { userId, info, mine } = result,
+          releaseId = info.id
+        if (!userId) return rep.code(401).send()
+        const check = review.safeParse(req.body)
+        if (!check.success || (mine && check.data.rating !== null)) return rep.code(400).send()
+        const data = check.data
+        await db.review.upsert({
+          where: { releaseId_userId: { releaseId, userId } },
+          create: { releaseId, userId, ...data },
+          update: data,
+        })
+        return { ok: true }
+      })
+      api.post<ById>('/releases/:id/report', async (req, rep) => {
+        const result = await access(req)
+        if (!result) return rep.code(404).send()
+        const { userId, info } = result,
+          releaseId = info.id
+        if (!userId) return rep.code(401).send()
+        const check = z.object({ reason: z.string().trim().min(3).max(500) }).safeParse(req.body)
+        if (!check.success) return rep.code(400).send()
+        await db.report.upsert({
+          where: { releaseId_userId: { releaseId, userId } },
+          create: { releaseId, userId, ...check.data },
+          update: check.data,
+        })
+        return { ok: true }
+      })
+      api.post<ById>('/releases/:id/withdraw', async (req, rep) => {
+        const result = await access(req)
+        if (!result) return rep.code(404).send()
+        if (!result.mine && !moderator(result.userId)) return rep.code(403).send()
+        await db.release.update({ where: { id: result.info.id }, data: { hidden: true } })
+        return { ok: true }
+      })
+    },
+    { prefix: '/api' },
+  )
+}

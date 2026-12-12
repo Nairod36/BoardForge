@@ -6,7 +6,7 @@ import { Button, Modal } from './controls'
 import { CloudUpload, FolderOpen } from 'lucide-react'
 
 type Project = { id: string; name: string; createdAt: string }
-async function request<T>(route: string, payload?: unknown): Promise<T> {
+export async function request<T>(route: string, payload?: unknown): Promise<T> {
   const response = await fetch(
     '/api/' + route,
     payload === undefined

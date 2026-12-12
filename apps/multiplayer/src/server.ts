@@ -27,7 +27,7 @@ type Options = {
 type Services = {
   vault: Vault
   rooms: Map<string, RoomListing>
-  loadVersion?: (id: string) => Promise<unknown>
+  loadVersion?: (id: string, listed: boolean) => Promise<unknown>
 }
 class TableRoom extends Room {
   private data!: Checkpoint
@@ -59,7 +59,9 @@ class TableRoom extends Room {
       }
     } else {
       const versionId = options.versionId
-      const raw = versionId ? await loadVersion?.(versionId) : options.definition
+      const raw = versionId
+        ? await loadVersion?.(versionId, options.open === true)
+        : options.definition
       if (!raw || Buffer.byteLength(JSON.stringify(raw)) > 256000)
         throw new ServerError(400, 'Projet absent ou trop volumineux')
       try {

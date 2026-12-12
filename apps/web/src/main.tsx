@@ -6,6 +6,8 @@ import c4 from './examples/crystal-4.json'
 import kingdom from './examples/kingdom.json'
 import arcane from './examples/arcane.json'
 import { parseProject } from '@tableverse/game-schema'
+import { Gallery } from './Gallery'
+import { Compass } from 'lucide-react'
 import { Projects } from './Projects'
 import { Rules } from './Rules'
 import { Workflow } from 'lucide-react'
@@ -151,8 +153,13 @@ function App() {
   const [tool, setTool] = useState<Tool>('move'),
     [snap, snapTo] = useState(true),
     [grid, showGrid] = useState(true)
+  const [version, setVersion] = useState<{ id: string; listed: boolean }>()
   const [popup, pop] = useState(
-      hosted && new URLSearchParams(location.search).has('room') ? 'room' : '',
+      hosted && new URLSearchParams(location.search).has('room')
+        ? 'room'
+        : hosted && new URLSearchParams(location.search).has('game')
+          ? 'gallery'
+          : '',
     ),
     [menu, setMenu] = useState<{ x: number; y: number; id: string }>()
   const [brush, setBrush] = useState({ color: '#91b677', height: 0.15 })
@@ -397,9 +404,20 @@ function App() {
               <span>Enregistrer</span>
             </Button>
             {hosted && (
-              <Icon title="Multijoueur" onClick={() => pop('room')}>
-                <Users />
-              </Icon>
+              <>
+                <Icon title="Galerie de jeux" onClick={() => pop('gallery')}>
+                  <Compass />
+                </Icon>
+                <Icon
+                  title="Multijoueur"
+                  onClick={() => {
+                    setVersion(undefined)
+                    pop('room')
+                  }}
+                >
+                  <Users />
+                </Icon>
+              </>
             )}
           </>
         )}
@@ -663,7 +681,19 @@ function App() {
         </div>
       )}
       {popup === 'projects' && <Projects close={reset} />}
-      {popup === 'room' && <RoomDialog close={reset} />}
+      {popup === 'gallery' && (
+        <Gallery
+          close={close}
+          account={() => pop('projects')}
+          launch={(id, listed) => {
+            setVersion({ id, listed })
+            pop('room')
+          }}
+        />
+      )}
+      {popup === 'room' && (
+        <RoomDialog close={reset} versionId={version?.id} listed={version?.listed} />
+      )}
       {rulesOpen && !game && <Rules close={() => navigate('/')} />}
       {popup === 'new' && (
         <NewProject

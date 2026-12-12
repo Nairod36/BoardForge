@@ -58,6 +58,76 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
           })
         ).statusCode,
       ).toBe(403)
+      const post = async (path: string, payload: object, cookie = a, source = origin) =>
+        app.inject({
+          url: '/api/' + path,
+          method: 'POST',
+          headers: { origin: source, cookie },
+          payload,
+        })
+      const get = async (path: string, cookie = '') =>
+        app.inject({ url: '/api/' + path, headers: { cookie } })
+      const { database } = await import('../packages/database/src')
+      const tag = crypto.randomUUID().slice(0, 18)
+      const publish = async (visibility: string) => {
+        const response = await post('releases', {
+          definition: d,
+          visibility,
+          duration: 18,
+          summary: tag,
+          tags: [tag],
+          manual: 'Instructions',
+          credits: 'Studio',
+        })
+        expect(response.statusCode, response.body).toBe(201)
+        return 'releases/' + response.json().id
+      }
+      expect((await post('profile', { alias: 'Créateur', bio: 'Jeu de test' })).statusCode).toBe(
+        200,
+      )
+      const priv = await publish('private'),
+        unlisted = await publish('unlisted'),
+        published = await publish('public')
+      expect((await get(priv, b)).statusCode).toBe(404)
+      expect((await get(priv, a)).statusCode).toBe(200)
+      expect((await get(unlisted)).statusCode).toBe(200)
+      const gallery = await get('releases?q=' + tag)
+      expect(gallery.json()).toHaveLength(1)
+      expect(gallery.body).not.toContain('definition')
+      expect(gallery.body).not.toContain('email')
+      expect((await get(published + '/source', b)).statusCode).toBe(404)
+      expect((await get(published + '/source', a)).json()).toEqual(d)
+      const id = published.split('/')[1]
+      await expect(
+        database.release.update({ where: { id }, data: { name: 'Mutated' } }),
+      ).rejects.toThrow()
+      expect(
+        (await post(published + '/review', { rating: 5, favorite: true, comment: 'Merci' }, b))
+          .statusCode,
+      ).toBe(200)
+      expect((await get('releases?tab=favorites', b)).json()).toHaveLength(1)
+      expect((await get(published)).json()).toMatchObject({
+        owner: { alias: 'Créateur' },
+        rating: 5,
+        own: null,
+      })
+      expect((await post(published + '/withdraw', {}, b)).statusCode).toBe(403)
+      expect((await post(published + '/withdraw', {}, a, 'https://other.invalid')).statusCode).toBe(
+        403,
+      )
+      expect((await post(published + '/report', { reason: 'Motif privé' }, b)).statusCode).toBe(200)
+      expect((await get(published)).body).not.toContain('Motif privé')
+      expect((await get('releases?tab=reports', a)).statusCode).toBe(403)
+      const old = process.env.MODERATOR_USER_IDS
+      try {
+        process.env.MODERATOR_USER_IDS = (await get('auth/get-session', b)).json().user.id
+        expect((await get('releases?tab=reports&q=' + tag, b)).json()).toHaveLength(1)
+        expect((await get(published, b)).body).toContain('Motif privé')
+        expect((await post(published + '/withdraw', {}, b)).statusCode).toBe(200)
+        expect((await get(published)).statusCode).toBe(404)
+      } finally {
+        process.env.MODERATOR_USER_IDS = old || ''
+      }
     } finally {
       await app.close()
     }

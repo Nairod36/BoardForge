@@ -18,6 +18,11 @@ model User {
   sessions Session[]
   accounts Account[]
   projects Project[]
+  alias String?
+  bio String?
+  releases Release[]
+  reviews Review[]
+  reports Report[]
 }
 model Session {
   id String @id
@@ -65,4 +70,47 @@ model Project {
   definition Json
   createdAt DateTime @default(now())
   @@index([ownerId,createdAt])
+}
+
+model Release {
+  id String @id @default(uuid())
+  ownerId String
+  owner User @relation(fields:[ownerId],references:[id],onDelete:Cascade)
+  name String
+  summary String
+  tags String[]
+  duration Int
+  players Int
+  manual String
+  credits String
+  color String
+  visibility String
+  definition Json
+  hidden Boolean @default(false)
+  createdAt DateTime @default(now())
+  reviews Review[]
+  reports Report[]
+  @@index([ownerId,createdAt])
+  @@index([visibility,hidden,createdAt])
+}
+model Review {
+  releaseId String
+  release Release @relation(fields:[releaseId],references:[id],onDelete:Cascade)
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  favorite Boolean @default(false)
+  rating Int?
+  comment String @default("")
+  updatedAt DateTime @updatedAt
+  @@id([releaseId,userId])
+  @@index([userId,favorite])
+}
+model Report {
+  releaseId String
+  release Release @relation(fields:[releaseId],references:[id],onDelete:Cascade)
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  reason String
+  createdAt DateTime @default(now())
+  @@id([releaseId,userId])
 }
