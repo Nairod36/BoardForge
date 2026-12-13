@@ -1,3 +1,4 @@
+import { Companions, CompanionRoom } from './companion'
 import { Maintenance } from './maintenance'
 const updating =
   'Mise à jour en cours. Vous pourrez démarrer une nouvelle partie après le redémarrage.'
@@ -34,7 +35,7 @@ import {
   type RoomListing,
   type Line,
 } from '@tableverse/networking'
-import { Decor, chair, Emote, emoteDuration, type GameState } from '@tableverse/game-schema'
+import { Decor, onSofa, chair, Emote, emoteDuration, type GameState } from '@tableverse/game-schema'
 import { act, project, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
 
@@ -53,6 +54,7 @@ type Options = {
 }
 type Services = {
   gate: Maintenance
+  companions: Companions
   media: Screening
   vault: Vault
   rooms: Map<string, RoomListing>
@@ -142,6 +144,8 @@ class Session {
   private playback?: Playback
   private frame = 0
   tick() {
+    if (this.owner.roomName === 'activity')
+      for (const c of this.owner.clients) this.services.companions.tick(c)
     if (this.data?.salon?.waiting && this.walking.step()) {
       for (const c of this.owner.clients) c.send('positions', this.walking.positions)
     }
@@ -312,6 +316,7 @@ class Session {
     const id = c.sessionId,
       seat = this.seats.get(id)!
     const profile = this.profiles[seat]
+    this.services.companions.close(c)
     delete profile.vote
     profile.voice = 'off'
     table.seats.set(id, local)
@@ -479,7 +484,11 @@ class Session {
       return c.send('rejected', 'Sauvegarde impossible')
     }
     this.data = next
-    if (!decor.screen && this.playback?.current?.kind === 'video') {
+    if (
+      !decor.screen &&
+      this.playback?.current &&
+      ['youtube', 'link', 'video'].includes(this.playback.current.kind)
+    ) {
       this.playback.clear()
       this.refreshMedia()
     }
@@ -583,9 +592,8 @@ class Session {
         const video =
           typeof raw === 'object' &&
           raw &&
-          'mime' in raw &&
-          typeof raw.mime === 'string' &&
-          raw.mime.startsWith('video/')
+          (('kind' in raw && raw.kind === 'link') ||
+            ('mime' in raw && typeof raw.mime === 'string' && raw.mime.startsWith('video/')))
         const allowed = () =>
           !(video && this.data.salon?.decor?.screen === false) &&
           this.data.salon?.waiting === true &&
@@ -684,10 +692,51 @@ class Session {
       if (this.parent) this.parent.broadcast('presence', this.parent.profiles)
       this.broadcast('presence', this.profiles)
     })
+    if (this.owner.roomName === 'activity')
+      this.onMessage('companion', (client, kind) => {
+        if (kind === 'cancel') {
+          this.services.companions.close(client, 'mic')
+          return
+        }
+        if (!this.rate(client) || (kind !== 'mic' && kind !== 'tv')) return
+        const seat = this.seats.get(client.sessionId)
+        if (seat === undefined || (seat < 0 && kind === 'mic')) return
+        const current = this.playback?.current
+        const profile = this.profiles[seat]
+        const valid = () => {
+          if (
+            (this.parent ?? this).current(client) !== this ||
+            !this.clients.includes(client) ||
+            this.profiles[seat] !== profile
+          )
+            return false
+          if (kind === 'mic') return profile.voice !== 'off'
+          return (
+            !!current &&
+            ['link', 'youtube'].includes(current.kind) &&
+            this.playback?.current?.source === current.source &&
+            onSofa(this.walking.positions[seat])
+          )
+        }
+        if (!valid() || (kind === 'mic' && profile.voice !== 'listen')) return
+        this.services.companions.issue(client, kind, {
+          valid,
+          media: () => this.playback?.current ?? null,
+          microphone: (active) => {
+            if (!valid()) return false
+            profile.voice = active ? 'speak' : 'listen'
+            this.broadcast('presence', this.profiles)
+            client.send('companion', { kind, active })
+            return true
+          },
+          samples: (bytes) => this.handlers.get('audio')?.(client, bytes),
+        })
+      })
     this.onMessage('voice', (client, raw) => {
       const seat = this.seats.get(client.sessionId)
       const mode = Voice.safeParse(raw)
       if (seat === undefined || seat < 0 || !mode.success) return
+      this.services.companions.close(client, 'mic')
       const previous = this.profiles[seat].voice
       if (previous === mode.data) return
       // Stopping audio must work even during a burst of game messages.
@@ -1032,6 +1081,7 @@ class Session {
     this.sync(true)
   }
   private drop(client: Client) {
+    this.services.companions.close(client, undefined, false)
     const id = client.sessionId,
       seat = this.seats.get(id)
     if (seat === undefined) return
@@ -1173,6 +1223,7 @@ export function createServer(
 ) {
   const services: Services = {
     gate,
+    companions: new Companions(),
     media: new Screening(),
     vault: new Vault(dir),
     rooms: new Map(),
@@ -1201,6 +1252,7 @@ export function createServer(
     gracefullyShutdown: false,
   })
   server.define('table', TableRoom, { services })
+  server.define('companion', CompanionRoom, { access: services.companions })
   server.define('activity', TableRoom, { services }).filterBy(['instance'])
   return server
 }

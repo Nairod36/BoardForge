@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { MediaAction, type NowPlaying } from '@tableverse/networking'
+import { MediaAction, parseScreenLink, type NowPlaying } from '@tableverse/networking'
 
 const key = () => randomBytes(24).toString('hex')
 const limit = 32 * 1024 * 1024
@@ -121,6 +121,14 @@ export class Playback {
     const req = MediaAction.safeParse(raw)
     if (!authorized() || !req.success) return
     const cmd = req.data
+    if (cmd.kind === 'link') {
+      const parsed = parseScreenLink(cmd.url)
+      if (!parsed) return
+      this.clear()
+      this.state = { ...parsed, time: 0, updated: Date.now(), playing: true }
+      this.notify()
+      return
+    }
     if (cmd.kind === 'upload') {
       if (this.pending) this.store.remove(this.pending)
       const kind = cmd.mime.startsWith('video') ? 'video' : 'audio'

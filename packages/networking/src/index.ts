@@ -97,8 +97,48 @@ export const TableVisit = z.strictObject({
   table: z.int().min(0).max(2),
   watch: z.boolean().optional(),
 })
+// Never fetch arbitrary URLs from the server. Only canonical YouTube IDs travel
+// over the wire. Other video links require an explicit viewer opt-in.
+export function parseScreenLink(text: string) {
+  if (!text || text.length > 1600 || /[\u0000-\u001f]/.test(text)) return
+  try {
+    const u = new URL(text.trim())
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return
+    const host = u.hostname.toLowerCase()
+    let id: string | null | undefined
+    if (host === 'youtu.be') id = /^\/([\w-]{11})\/?$/.exec(u.pathname)?.[1]
+    else if (
+      [
+        'www.youtube.com',
+        'youtube.com',
+        'm.youtube.com',
+        'music.youtube.com',
+        'www.youtube-nocookie.com',
+        'youtube-nocookie.com',
+      ].includes(host)
+    )
+      id =
+        u.pathname === '/watch'
+          ? u.searchParams.get('v')
+          : /^\/(?:shorts|live|embed)\/([\w-]{11})\/?$/.exec(u.pathname)?.[1]
+    else {
+      if (
+        !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) ||
+        /(?:^|\.)(?:local|localhost|invalid|internal|lan|home)$/.test(host) ||
+        !/[.]((mp4)|(webm))$/i.test(u.pathname)
+      )
+        return
+      u.hash = ''
+      return { kind: 'link' as const, source: u.href, label: host }
+    }
+    if (id && /^[\w-]{11}$/.test(id))
+      return { kind: 'youtube' as const, source: id, label: 'YouTube' }
+  } catch {
+    return
+  }
+}
 export type NowPlaying = {
-  kind: 'music' | 'video' | 'audio'
+  kind: 'music' | 'video' | 'audio' | 'link' | 'youtube'
   source: string
   label: string
   playing: boolean
@@ -106,6 +146,7 @@ export type NowPlaying = {
   updated: number
 }
 export const MediaAction = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('link'), url: z.string().min(1).max(1600) }),
   z.strictObject({ kind: z.literal('track'), track: z.enum(['cafe', 'dusk']) }),
   z.strictObject({
     kind: z.literal('upload'),

@@ -1,3 +1,4 @@
+import { Companion } from './Companion'
 import { DiscordActivity, inDiscord } from './DiscordActivity'
 import { Logo } from './Logo'
 import { Home } from './Home'
@@ -1181,9 +1182,15 @@ function Studio() {
     </div>
   )
 }
+const companion = !inDiscord && /^#\/companion\/([a-f0-9]{48})$/.exec(location.hash)
+if (companion) history.replaceState(null, '', location.pathname)
 createRoot(document.getElementById('root')!).render(
-  <HashRouter>
-    <App />
-    <MaintenanceNotice />
-  </HashRouter>,
+  companion ? (
+    <Companion ticket={companion[1]} />
+  ) : (
+    <HashRouter>
+      <App />
+      <MaintenanceNotice />
+    </HashRouter>
+  ),
 )

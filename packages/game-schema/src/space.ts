@@ -88,3 +88,23 @@ export function chair(d: Desk, n: number): Point {
     z: d.z + (pair < 3 ? -1 : 1) * (d.zEdge + 0.1),
   }
 }
+
+// Coordinates are in the same world as the desks and the avatars.
+export const tvWall = { x: 0, z: -13.3 }
+export const sofaZ = -9.32
+export function onSofa(p?: Point) {
+  return !!p && Math.abs(p.z - sofaZ) < 1.08 && Math.abs(p.x) <= 4.48
+}
+export function televisionGain(p?: Point) {
+  if (!p) return 0
+  const d = Math.max(0, distance(p, tvWall) - 5)
+  const fade = Math.min(1, d / 9)
+  return 1 - fade * fade * (3 - 2 * fade)
+}
+export function sofaPlace(positions: Positions, seat: number) {
+  const places = [-1, 1, -3, 3].map((x) => ({ x, z: sofaZ }))
+  const other = Object.entries(positions).filter(([i]) => +i !== seat)
+  return (
+    places.find((p) => other.every(([, q]) => distance(p, q) > 1.4)) ?? places[Math.abs(seat) % 4]
+  )
+}

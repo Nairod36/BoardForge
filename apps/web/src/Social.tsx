@@ -1,3 +1,4 @@
+import { inDiscord } from './DiscordActivity'
 import { Portrait } from './Portrait'
 import { proximity } from '@tableverse/game-schema'
 import { games as catalog } from './GameShelf'
@@ -19,9 +20,9 @@ import {
   X,
 } from 'lucide-react'
 import { spectatorLimit, type ChatChannel, type RoomView } from '@tableverse/networking'
-import { Button, Icon } from './controls'
+import { Button, Icon, Modal } from './controls'
 import { translate as t } from './i18n'
-import { useRoom, spectatorColor, spectatorName, spectatorSlots } from './Rooms'
+import { useRoom, requestCompanion, spectatorColor, spectatorName, spectatorSlots } from './Rooms'
 import { useVoice } from './voice'
 import { emotes, EmoteWheel } from './Emotes'
 
@@ -340,6 +341,30 @@ export function Social({ inline = false }: { inline?: boolean }) {
   const voice = useRoom((s) => s.voice),
     view = useRoom((s) => s.view)
   const { mode, pending, error } = useVoice()
+  const [pair, showPair] = useState(false)
+  const closePair = () => {
+    showPair(false)
+    useVoice.setState({ error: undefined })
+  }
+  function talk() {
+    if (!voice) return
+    if (mode === 'speak') {
+      voice.silence()
+      return
+    }
+    const policy = document as Document & {
+      featurePolicy?: { allowsFeature: (key: string) => boolean }
+      permissionsPolicy?: { allowsFeature: (key: string) => boolean }
+    }
+    if (
+      inDiscord &&
+      (policy.permissionsPolicy ?? policy.featurePolicy)?.allowsFeature('microphone') === false
+    ) {
+      showPair(true)
+      return
+    }
+    void voice.speak()
+  }
   if (!view) return null
   const live = mode === 'speak'
   const count = Object.values(view.presence).filter((p) => p.voice !== 'off').length
@@ -367,7 +392,7 @@ export function Social({ inline = false }: { inline?: boolean }) {
               disabled={pending}
               title={live ? t('Couper le micro') : t('Activer le micro')}
               aria-label={live ? t('Couper le micro') : t('Activer le micro')}
-              onClick={() => (live ? voice.silence() : voice.speak())}
+              onClick={talk}
             >
               {live ? <Mic /> : <MicOff />}
               <span>{pending ? '…' : live ? t('Micro actif') : t('Activer le micro')}</span>
@@ -377,13 +402,37 @@ export function Social({ inline = false }: { inline?: boolean }) {
             </Icon>
           </div>
         ))}
-      {error && (
-        <div className="voice-error row" role="alert">
-          {error}
-          <Icon title={t('Fermer')} onClick={() => useVoice.setState({ error: undefined })}>
-            <X />
-          </Icon>
-        </div>
+      {inDiscord && mode === 'listen' && (pair || error) ? (
+        <Modal title="Micro de proximité" close={closePair}>
+          <p>
+            Discord ne donne pas accès au micro dans cette activité. Ouvrez le micro BoardForge dans
+            votre navigateur et autorisez-le. Gardez cet onglet ouvert pendant la partie.
+          </p>
+          <p>
+            Coupez votre micro Discord pour éviter l’écho. Vous pouvez ensuite couper le micro
+            BoardForge ici ou dans le navigateur. Le son des autres joueurs reste dans le salon.
+          </p>
+          <Button
+            variant="default"
+            onClick={() => {
+              requestCompanion('mic')
+              closePair()
+            }}
+          >
+            <Mic />
+            Ouvrir le micro BoardForge
+          </Button>
+          <Button onClick={closePair}>Rester en écoute</Button>
+        </Modal>
+      ) : (
+        error && (
+          <div className="voice-error row" role="alert">
+            {error}
+            <Icon title={t('Fermer')} onClick={() => useVoice.setState({ error: undefined })}>
+              <X />
+            </Icon>
+          </div>
+        )
       )}
     </div>
   )

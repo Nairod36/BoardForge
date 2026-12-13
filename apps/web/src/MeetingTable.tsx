@@ -142,16 +142,19 @@ function useWalking(enabled: boolean) {
 
 export const MeetingTable = memo(function MeetingTable({
   view,
+  video,
   focus,
   play,
   onTable,
 }: {
+  video?: HTMLVideoElement
   focus?: boolean
   play?: Play
   view?: RoomView
   onTable?: (index: number) => void
 }) {
   useWalking(!!view && !play)
+  const projection = useRoom((s) => ['video', 'link', 'youtube'].includes(s.media?.kind ?? ''))
   const positions = useRoom((s) => s.positions)
   const previews = useRoom((s) => s.previews)
   const bubbles = useRoom((s) => s.bubbles)
@@ -263,6 +266,9 @@ export const MeetingTable = memo(function MeetingTable({
     return (
       <Hall
         art={art}
+        screen={decor?.screen !== false}
+        video={video}
+        live={projection}
         positions={coords}
         focus={focus}
         play={play}
