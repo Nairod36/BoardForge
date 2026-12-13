@@ -41,11 +41,14 @@ function Wheel({ choose, close }: { choose: (kind: Emote) => void; close: () => 
         e.stopPropagation()
         if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
         const k = e.key.toLowerCase()
+        // On AZERTY the top row produces symbols without Shift.
+        const digit = e.code.startsWith('Digit') ? e.code.slice(5) : k
         if (k === 'escape' || k === 'e') {
           e.preventDefault()
           close()
-        } else if (/^[1-8]$/.test(k)) {
-          choose(choices[Number(k) - 1])
+        } else if (/^[1-8]$/.test(digit)) {
+          e.preventDefault()
+          choose(choices[Number(digit) - 1])
         } else if (k.startsWith('arrow')) {
           e.preventDefault()
           const step = k === 'arrowleft' || k === 'arrowup' ? -1 : 1

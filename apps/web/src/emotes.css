@@ -46,6 +46,14 @@
   display: grid;
   place-items: center;
 }
+.emote-choice > span,
+.emote-trigger b,
+.reaction-feed b,
+.name-tag .avatar-emote {
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-variant-emoji: emoji;
+  font-weight: 400;
+}
 .emote-choice > span {
   display: grid;
   justify-items: center;
