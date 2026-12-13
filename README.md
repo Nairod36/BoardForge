@@ -49,6 +49,15 @@ Dans **Multijoueur**, créez une salle et copiez son lien pour inviter les autre
 
 Le micro fonctionne en HTTPS ou sur localhost. Le vocal reste désactivé à l’arrivée et après une reconnexion. Consultez le [fonctionnement des salles](docs/api/rooms.md) pour les détails sur la confidentialité et le réseau.
 
+## Créer et lancer un dé
+
+1. Ouvrez l’atelier. Dans **Objets → Accessoires**, ajoutez un **Dé**. Sélectionnez un modèle illustré ou saisissez un nombre entier de 2 à 100 dans **Faces du dé** (**Faces** en mode expert). Validez avec **Entrée**.
+2. Choisissez sa couleur et sa taille. Vous pouvez enregistrer le dé avec le jeu ou utiliser **Exporter en GLB** pour récupérer son modèle numéroté.
+3. Cliquez sur **Tester**, puis sur **Lancer D…** dans le panneau de partie. Le D2 est une pièce, le D3 un prisme à trois côtés numérotés et le D4 se lit à la pointe. Le D6 conserve ses points.
+4. Le moteur tire le résultat avant le rebond. En ligne, le serveur transmet la même valeur aux participants qui voient le dé. Le bouton **Animations** permet à chacun d’afficher directement le résultat.
+
+[Voir le lancer du D20 en jeu](docs/game-format/d20.gif) · [Aperçu de douze dés sur le plateau](docs/game-format/dice.jpg)
+
 ## Cartes, figurines et règles
 
 - **Créer un jeu → Table de cartes** lance une création pour deux à quatre joueurs. Choisissez 50 cartes en cinq familles, un jeu court de 32, un classique de 52, un paquet de 54 avec jokers ou un double de 108. Chaque joueur reçoit cinq cartes. Jouez la même famille ou la même valeur que la dernière carte visible, ou piochez. Terminez le tour. Pioche vide, la correspondance devient libre. Le premier à vider sa main gagne.

@@ -1,10 +1,11 @@
+import { DieFields } from './DieFields'
 import { useEditor } from '@tableverse/editor'
 import { assets } from '@tableverse/asset-library'
 import type { Entity } from '@tableverse/game-schema'
 import { atelierKinds } from '@tableverse/game-schema'
 import { Download } from 'lucide-react'
 import { ModelPicture } from './ModelLibraries'
-import { miniatureGLB } from '@tableverse/renderer'
+import { miniatureGLB, thumbnail } from '@tableverse/renderer'
 import {
   Copy,
   Trash2,
@@ -123,7 +124,12 @@ export function TacticalFields({ e, change }: { e: Entity; change: Change }) {
   )
 }
 export function ExportMiniature({ e }: { e: Entity }) {
-  if (!e.components.Mesh.kit && !atelierKinds.some((k) => k === e.components.Mesh.kind)) return null
+  if (
+    !e.components.Dice &&
+    !e.components.Mesh.kit &&
+    !atelierKinds.some((k) => k === e.components.Mesh.kind)
+  )
+    return null
   return (
     <Button
       className="more"
@@ -131,7 +137,9 @@ export function ExportMiniature({ e }: { e: Entity }) {
         try {
           const data = await miniatureGLB(e)
           const a = document.createElement('a')
-          a.download = (e.components.Mesh.kit?.replace(':', '-') ?? e.components.Mesh.kind) + '.glb'
+          a.download = e.components.Dice
+            ? 'D' + e.components.Dice.sides + '.glb'
+            : (e.components.Mesh.kit?.replace(':', '-') ?? e.components.Mesh.kind) + '.glb'
           const url = URL.createObjectURL(new Blob([data], { type: 'model/gltf-binary' }))
           a.href = url
           a.click()
@@ -156,7 +164,11 @@ export function Quick({ e, change, expert }: { e: Entity; change: Change; expert
   return (
     <div className="quick">
       <div className="identity">
-        {!m.triangles && <ModelPicture mesh={m} />}
+        {c.Dice ? (
+          <img alt="" src={thumbnail('die', m.color, undefined, c.Dice.sides)} />
+        ) : (
+          !m.triangles && <ModelPicture mesh={m} />
+        )}
         <div>
           <Name
             label={t('Nom de l’objet')}
@@ -176,6 +188,7 @@ export function Quick({ e, change, expert }: { e: Entity; change: Change; expert
       </div>
       <fieldset disabled={e.locked}>
         <div className="stack quick-fields">
+          {c.Dice && <DieFields e={e} change={change} label={t('Faces du dé')} />}
           <b>{t('Couleur')}</b>
           <Tint color={m.color} set={(value) => change((x) => (x.components.Mesh.color = value))} />
           <label>
@@ -225,21 +238,6 @@ export function Quick({ e, change, expert }: { e: Entity; change: Change; expert
               onChange={(v) => change((x) => (x.components.Draggable = v))}
             />
           </label>
-          {c.Dice && (
-            <label>
-              {t('Faces du dé')}
-              <NumberBox
-                label={t('Faces du dé')}
-                min={2}
-                max={100}
-                step={1}
-                value={c.Dice.sides}
-                onChange={(n) =>
-                  change((x) => (x.components.Dice = { sides: Math.round(n), value: 1 }))
-                }
-              />
-            </label>
-          )}
           <div className="row">
             <Button variant="outline" onClick={() => paste(true)}>
               <Copy />
