@@ -17,6 +17,7 @@ import { Button, Icon, Modal } from './controls'
 import { translate as t } from './i18n'
 import { updateProfile, useRoom } from './Rooms'
 import { useVoice } from './voice'
+import { emotes, EmoteWheel } from './Emotes'
 
 const portraits = {
   fox: ['🦊', 'Renard'],
@@ -69,7 +70,7 @@ function ProfileEditor({ current, close }: { current: Profile; close: () => void
 }
 
 export function PlayerList() {
-  const { view, voice, retrying, room, waves } = useRoom()
+  const { view, voice, retrying, room, reactions } = useRoom()
   const { mode, muted, talking } = useVoice()
   const [editing, edit] = useState(false)
   if (!view) return null
@@ -81,6 +82,7 @@ export function PlayerList() {
           self = i === view.seat,
           speaking = talking.includes(i)
         const mute = muted.includes(i)
+        const reaction = reactions?.[i]
         const status = !person
           ? t('Absent')
           : person.voice === 'off'
@@ -114,13 +116,17 @@ export function PlayerList() {
             {self && (
               <Icon
                 title={t('Saluer la table')}
-                disabled={retrying || !!waves?.[i]}
+                disabled={retrying || !!reaction}
                 onClick={() => room?.send('chat', '👋')}
               >
-                <Hand />
+                {reaction ? emotes[reaction.kind].icon : <Hand />}
               </Icon>
             )}
-            {!self && !!waves?.[i] && <span aria-label={t('Salut !')}>👋</span>}
+            {!self && person && reaction && (
+              <span role="img" aria-label={t(emotes[reaction.kind].label)}>
+                {emotes[reaction.kind].icon}
+              </span>
+            )}
             {self && (
               <Icon title={t('Mon avatar')} disabled={retrying} onClick={() => edit(true)}>
                 <Pencil />
@@ -246,6 +252,7 @@ export function Social() {
   const join = t('Rejoindre le vocal en écoute')
   return (
     <div className="social row">
+      {view.seat >= 0 && <EmoteWheel />}
       <Chat view={view} />
       {voice &&
         (mode === 'off' ? (

@@ -2305,6 +2305,7 @@ main:has(.measure-ui) canvas {
 }
 @media (max-width: 720px) {
   .name-tag[data-lateral='true']:not(
+      [data-emote],
       [data-active='true'],
       [data-holding='true'],
       [data-speaking='true']

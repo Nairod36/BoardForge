@@ -2,14 +2,21 @@ import { Html, RoundedBox } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as T from 'three'
-import type { Board, GameEvent, Vec } from '@tableverse/game-schema'
+import { gesture } from './gestures'
+import {
+  emoteDuration,
+  type Emote,
+  type Board,
+  type GameEvent,
+  type Vec,
+} from '@tableverse/game-schema'
 import { dimensions } from '@tableverse/shared'
 
 export type Seat = {
   color: string
   name: string
   animal?: string
-  wave?: number
+  emote?: { kind: Emote; started: number; icon: string; label: string }
   speaking: boolean
   active: boolean
   grip?: { id: string; position: Vec }
@@ -221,6 +228,50 @@ function connect(mesh: T.Mesh, a: T.Vector3, b: T.Vector3) {
   mesh.quaternion.setFromUnitVectors(axis, delta.normalize())
 }
 
+function useArm(sign: number) {
+  return {
+    sign,
+    hand: useRef<T.Group>(null),
+    elbow: useRef<T.Group>(null),
+    upper: useRef<T.Mesh>(null),
+    lower: useRef<T.Mesh>(null),
+    shoulder: useMemo(() => new T.Vector3(0.51 * sign, 0.46, 0.06), [sign]),
+    rest: useMemo(() => new T.Vector3(0.61 * sign, 0.24, 1), [sign]),
+  }
+}
+type Limb = ReturnType<typeof useArm>
+
+function Arm({ arm, color }: { arm: Limb; color: string }) {
+  const { hand, elbow, upper, lower, sign } = arm
+  return (
+    <>
+      {[upper, lower].map((ref, i) => (
+        <mesh ref={ref} key={i}>
+          <cylinderGeometry args={[i ? 0.149 : 0.19, i ? 0.19 : 0.22, 1, 14]} />
+          <meshStandardMaterial color={color} />
+        </mesh>
+      ))}
+      <group ref={elbow}>
+        <Ball at={[0, 0, 0]} size={[0.197, 0.197, 0.197]} color={color} />
+      </group>
+      <group ref={hand}>
+        <Ball at={[0, 0, 0]} size={[0.235, 0.213, 0.265]} color={cream} />
+        <Ball at={[-sign * 0.183, -0.016, 0.075]} size={[0.11, 0.13, 0.15]} color={cream} />
+      </group>
+    </>
+  )
+}
+
+function bend(arm: Limb, extension: number) {
+  const { shoulder, sign, elbow, hand } = arm
+  const paw = hand.current!.position
+  const joint = elbow.current!.position.lerpVectors(shoulder, paw, 0.42)
+  joint.x += sign * 0.25
+  joint.y += -0.22 + extension * (0.53 + Math.min(1.1, paw.distanceTo(shoulder) * 0.13))
+  connect(arm.upper.current!, shoulder, joint)
+  connect(arm.lower.current!, joint, paw)
+}
+
 function Avatar({
   seat,
   place,
@@ -237,16 +288,14 @@ function Avatar({
   animate: boolean
 }) {
   const body = useRef<T.Group>(null),
-    head = useRef<T.Group>(null),
-    hand = useRef<T.Group>(null)
-  const upper = useRef<T.Mesh>(null),
-    lower = useRef<T.Mesh>(null),
-    elbow = useRef<T.Group>(null)
+    head = useRef<T.Group>(null)
   const initial = useRef(event?.revision)
   const action = useRef<{ until: number; id?: string }>({ until: 0 })
   const { angle } = place
   const sign = angle > 0 ? -1 : 1
-  const rest = useMemo(() => new T.Vector3(0.61 * sign, 0.24, 1.0), [sign])
+  const lead = useArm(sign)
+  const other = useArm(-sign)
+  const { rest } = lead
   const motion = useRef({ extension: 0, target: rest.clone() })
   const animal = seat.animal!
   useLayoutEffect(() => {
@@ -261,16 +310,19 @@ function Avatar({
   }, [event, animate])
   useFrame(({ scene, invalidate }, delta) => {
     const { current: state } = motion
-    const current = performance.now() < action.current.until
+    const now = performance.now()
+    const current = now < action.current.until
     const id = held ?? (current ? action.current.id : undefined)
-    const wave = !!seat.wave && !held && !current
-    const active = animate && (!!held || current || wave)
+    const active = animate && (!!held || current)
+    // Manipulating a piece takes priority. Switching cameras never restarts a reaction.
+    const emote = animate && !active ? seat.emote : undefined
+    const progress = emote ? (now - emote.started) / emoteDuration : 1
+    const pose = emote && progress < 1 ? gesture(emote.kind, progress) : undefined
     const dt = Math.min(0.05, delta)
     let following = false
     if (active) {
       const obj = id ? (scene.getObjectByName('piece:' + id) as T.Mesh | undefined) : undefined
       const goal = new T.Vector3(0.73 * sign, 1.61, 1.13)
-      if (wave) goal.set(sign * (1.18 + 0.23 * Math.sin(performance.now() * 0.016)), 1.91, 0.55)
       if (obj) {
         if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox()
         goal.set(0, obj.geometry.boundingBox!.max.y, 0)
@@ -291,24 +343,35 @@ function Avatar({
       : 0
     const u = state.extension
     const smooth = u * u * (3 - 2 * u)
-    const paw = hand.current!
+    const paw = lead.hand.current!
     paw.position.lerpVectors(rest, state.target, smooth)
     paw.position.y += Math.sin(u * Math.PI) * 0.94
     paw.rotation.x = -0.65 * smooth
-    head.current!.position.y =
-      1.48 + (seat.speaking && animate ? 0.041 * Math.sin(performance.now() * 0.018) : 0)
-    head.current!.rotation.x = 0.025 + (wave ? 0 : 0.28 * smooth)
-    head.current!.position.z = 0.26 * smooth
-    head.current!.rotation.y =
-      sign * (Math.abs(angle) === Math.PI / 2 ? 0.77 : 0) * (wave ? 1 : 1 - 0.81 * smooth)
-    // Bend the elbow and keep the sleeve clear of nearby pieces.
-    const shoulder = new T.Vector3(0.51 * sign, 0.46, 0.06)
-    const joint = elbow.current!.position.lerpVectors(shoulder, paw.position, 0.42)
-    joint.x += sign * 0.25
-    joint.y += -0.22 + smooth * (0.53 + Math.min(1.1, paw.position.distanceTo(shoulder) * 0.13))
-    connect(upper.current!, shoulder, joint)
-    connect(lower.current!, joint, paw.position)
-    if (animate && (following || current || wave || seat.speaking || (active ? u < 1 : u > 0)))
+    const second = other.hand.current!
+    second.position.copy(other.rest)
+    second.rotation.x = 0
+    const face = head.current!
+    face.position.y = 1.48 + (seat.speaking && animate ? 0.041 * Math.sin(now * 0.018) : 0)
+    face.position.z = 0.26 * smooth
+    const gaze = Math.abs(angle) === Math.PI / 2 ? sign * 0.77 : 0
+    face.rotation.set(0.025 + 0.28 * smooth, gaze * (1 - 0.81 * smooth), 0)
+    if (pose) {
+      const weight = T.MathUtils.smoothstep(Math.min(progress, 1 - progress), 0, 0.15)
+      const move = (hand: T.Group, target: Vec) => {
+        const [x, y, z] = target
+        hand.position.lerp(new T.Vector3(sign * x, y, z), weight)
+        hand.rotation.x -= weight * 0.65
+      }
+      if (pose.paw) move(paw, pose.paw)
+      if (pose.other) move(second, pose.other)
+      face.rotation.x += weight * (pose.pitch ?? 0)
+      face.rotation.y += weight * sign * (pose.yaw ?? 0)
+      face.rotation.z += weight * sign * (pose.tilt ?? 0)
+      face.position.y += weight * (pose.bounce ?? 0)
+    }
+    bend(lead, smooth)
+    bend(other, 0)
+    if (animate && (following || current || pose || seat.speaking || (active ? u < 1 : u > 0)))
       invalidate()
   })
   return (
@@ -319,21 +382,8 @@ function Avatar({
       <group ref={head} position-y={1.48}>
         <Face animal={animal} />
       </group>
-      <Ball at={[-sign * 0.59, 0.259, 0.47]} size={[0.26, 0.25, 0.58]} color={seat.color} />
-      <Ball at={[-sign * 0.61, 0.24, 1.0]} size={[0.24, 0.224, 0.262]} color={cream} />
-      {[upper, lower].map((ref, i) => (
-        <mesh ref={ref} key={i}>
-          <cylinderGeometry args={[i ? 0.149 : 0.19, i ? 0.19 : 0.22, 1, 14]} />
-          <meshStandardMaterial color={seat.color} />
-        </mesh>
-      ))}
-      <group ref={elbow}>
-        <Ball at={[0, 0, 0]} size={[0.197, 0.197, 0.197]} color={seat.color} />
-      </group>
-      <group ref={hand}>
-        <Ball at={[0, 0, 0]} size={[0.235, 0.213, 0.265]} color={cream} />
-        <Ball at={[-sign * 0.183, -0.016, 0.075]} size={[0.11, 0.13, 0.15]} color={cream} />
-      </group>
+      <Arm arm={lead} color={seat.color} />
+      <Arm arm={other} color={seat.color} />
       <Html
         center
         zIndexRange={[1, 1]}
@@ -342,6 +392,7 @@ function Avatar({
       >
         <div
           className="name-tag"
+          data-emote={seat.emote?.kind}
           data-lateral={place.lateral}
           data-speaking={seat.speaking}
           data-active={seat.active}
@@ -349,7 +400,11 @@ function Avatar({
         >
           <i style={{ background: seat.color }} />
           <span>{seat.name}</span>
-          {!!seat.wave && <b>👋</b>}
+          {seat.emote && (
+            <b className="avatar-emote" role="img" aria-label={seat.emote.label}>
+              {seat.emote.icon}
+            </b>
+          )}
         </div>
       </Html>
     </group>

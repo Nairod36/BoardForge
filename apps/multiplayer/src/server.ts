@@ -16,7 +16,7 @@ import {
   type RoomListing,
   type Line,
 } from '@tableverse/networking'
-import { parseProject, type GameState } from '@tableverse/game-schema'
+import { Emote, emoteDuration, parseProject, type GameState } from '@tableverse/game-schema'
 import { act, project, start, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
 
@@ -42,6 +42,7 @@ class TableRoom extends Room {
   private counts = new Map<string, { time: number; n: number }>()
   private views = new Map<string, GameState>()
   private patches = new Set<string>()
+  private lastEmote = new Map<string, number>()
   private chat: Line[] = []
   private serial = 0
   private profiles: Record<number, Presence> = {}
@@ -94,6 +95,17 @@ class TableRoom extends Room {
     this.clock.setInterval(() => this.releaseExpired(), 1000)
     this.onMessage('resync', (client) => {
       if (this.rate(client)) this.sync(true, client)
+    })
+    this.onMessage('emote', (client, raw) => {
+      const id = client.sessionId
+      const seat = this.seats.get(id)
+      if (seat === undefined || seat < 0 || !this.rate(client)) return
+      const now = Date.now()
+      if (now - (this.lastEmote.get(id) ?? 0) < emoteDuration) return
+      const emote = Emote.safeParse(raw)
+      if (!emote.success) return
+      this.lastEmote.set(id, now)
+      this.broadcast('emote', { seat, kind: emote.data })
     })
     this.onMessage('chat', (client, raw) => {
       const seat = this.seats.get(client.sessionId),
@@ -285,6 +297,7 @@ class TableRoom extends Room {
     this.views.delete(id)
     this.counts.delete(id)
     this.audioCounts.delete(id)
+    this.lastEmote.delete(id)
     delete this.profiles[seat]
     this.patches.delete(id)
     this.sync(true)

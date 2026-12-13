@@ -3,6 +3,7 @@ import {
   GameAction,
   type GameDefinition,
   type GameState,
+  type Emote,
   type Entity,
   type Vec,
 } from '@tableverse/game-schema'
@@ -13,6 +14,7 @@ export const Hold = z.strictObject({
   release: z.boolean(),
   position: z.tuple([z.number(), z.number().min(0).max(20), z.number()]).optional(),
 })
+export type Reaction = { seat: number; kind: Emote }
 export type Grip = { id: string; seat: number; position: Vec }
 export const animals = ['fox', 'panda', 'rabbit', 'cat', 'bear', 'koala'] as const
 export const Profile = z.strictObject({

@@ -1,6 +1,6 @@
 import { duel } from '@tableverse/asset-library'
 import { VoiceChannel } from './voice'
-import type { Vec } from '@tableverse/game-schema'
+import { emoteDuration, type Emote, type Vec } from '@tableverse/game-schema'
 import { translate } from './i18n'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
@@ -10,6 +10,7 @@ import {
   applyPatch,
   Profile,
   type Grip,
+  type Reaction,
   type Patch,
   type RoomView,
   type RoomListing,
@@ -18,7 +19,7 @@ import {
 import { Button, Modal, Toggle } from './controls'
 import { Users, Copy, Eye, RefreshCw, Link2 } from 'lucide-react'
 type Online = {
-  waves?: Record<number, number>
+  reactions?: Record<number, { kind: Emote; started: number }>
   room?: Room
   view?: RoomView
   retrying?: boolean
@@ -81,7 +82,7 @@ export function leave() {
     room: undefined,
     voice: undefined,
     grips: undefined,
-    waves: undefined,
+    reactions: undefined,
     view: undefined,
     retrying: false,
   })
@@ -125,7 +126,7 @@ async function connect(params: Join, attempt = ++generation) {
     void room.leave()
     return
   }
-  useRoom.setState({ room, voice: undefined, grips: undefined })
+  useRoom.setState({ room, voice: undefined, grips: undefined, reactions: undefined })
   let token = params.token
   const active = () => useRoom.getState().room === room && generation === attempt
   function display(view: RoomView) {
@@ -146,6 +147,10 @@ async function connect(params: Join, attempt = ++generation) {
     if (!active()) return
     if (view.seat >= 0 && !useRoom.getState().voice)
       useRoom.setState({ voice: new VoiceChannel(room, view.seat) })
+    // Full views also arrive when a seat disconnects. Drop that player's gesture.
+    for (const seat of timers.keys()) {
+      if (!view.presence[seat]) clearReaction(seat)
+    }
     useRoom.setState({ grips: undefined })
     token = seatKey ?? token
     if (token) remember({ id: room.roomId, token, name: view.metadata.name })
@@ -158,22 +163,31 @@ async function connect(params: Join, attempt = ++generation) {
     if (game) display({ ...v, game })
     else room.send('resync')
   })
-  const waveTimers = new Map<number, number>()
+  const timers = new Map<number, number>()
+  function clearReaction(seat: number) {
+    window.clearTimeout(timers.get(seat))
+    timers.delete(seat)
+    if (!active()) return
+    const reactions = { ...useRoom.getState().reactions }
+    delete reactions[seat]
+    useRoom.setState({ reactions })
+  }
+  function react({ seat, kind }: Reaction) {
+    const { view, reactions } = useRoom.getState()
+    if (!active() || !view?.presence[seat]) return
+    window.clearTimeout(timers.get(seat))
+    useRoom.setState({ reactions: { ...reactions, [seat]: { kind, started: performance.now() } } })
+    timers.set(
+      seat,
+      window.setTimeout(() => clearReaction(seat), emoteDuration),
+    )
+  }
+  room.onMessage('emote', react)
   room.onMessage('chat', (line: Line) => {
     const v = useRoom.getState().view
     if (!active() || !v) return
     useRoom.setState({ view: { ...v, chat: [...v.chat.slice(-39), line] } })
-    if (line.seat < 0 || line.text !== '👋') return
-    const wave = (value: number) =>
-      useRoom.setState((s) => ({ waves: { ...s.waves, [line.seat]: value } }))
-    wave(line.serial)
-    window.clearTimeout(waveTimers.get(line.seat))
-    waveTimers.set(
-      line.seat,
-      window.setTimeout(() => {
-        if (active()) wave(0)
-      }, 1800),
-    )
+    if (line.text === '👋' && line.seat >= 0) react({ seat: line.seat, kind: 'wave' })
   })
   room.onMessage('presence', (presence: RoomView['presence']) => {
     const v = useRoom.getState().view
@@ -197,10 +211,10 @@ async function connect(params: Join, attempt = ++generation) {
     }
   })
   room.onLeave(async () => {
-    waveTimers.forEach((id) => clearTimeout(id))
+    timers.forEach((id) => clearTimeout(id))
     if (!active()) return
     useRoom.getState().voice?.close()
-    useRoom.setState({ retrying: true, voice: undefined, grips: undefined, waves: undefined })
+    useRoom.setState({ retrying: true, voice: undefined, grips: undefined, reactions: undefined })
     for (const wait of [350, 800, 1800, 3000, 5000, 8000]) {
       await new Promise((resolve) => setTimeout(resolve, wait))
       if (!active()) return

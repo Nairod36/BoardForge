@@ -2,6 +2,7 @@ import { DuelControls } from './Duel'
 import { CardRack, rackFor } from './Cards'
 import { MeasurePanel } from './MeasurePanel'
 import { Social } from './Social'
+import { emotes, ReactionFeed } from './Emotes'
 import { useVoice } from './voice'
 import { Ruler, Table2 } from 'lucide-react'
 import type { Measure } from '@tableverse/shared'
@@ -300,7 +301,7 @@ function App() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  const { view: remote, retrying, grips, room, waves } = useRoom()
+  const { view: remote, retrying, grips, room, reactions } = useRoom()
   const talking = useVoice((s) => s.talking)
   const [table, setTable] = useState(false)
   const [panel, setPanel] = useState(() => innerWidth > 720)
@@ -641,13 +642,18 @@ function App() {
             wide && remote
               ? remote.game.players.map((p, i) => {
                   const person = remote.presence[i]
+                  const reaction = reactions?.[i]
                   return {
                     name:
                       (person?.name || p.name) +
                       (i === remote.seat ? ' ' + translate('(vous)') : ''),
                     animal: person?.animal,
                     speaking: talking.includes(i),
-                    wave: waves?.[i],
+                    emote: reaction && {
+                      ...reaction,
+                      icon: emotes[reaction.kind].icon,
+                      label: translate(emotes[reaction.kind].label),
+                    },
                     active: remote.turns && remote.game.active === i && remote.game.winner === null,
                     color: p.color,
                     grip: grips?.[i],
@@ -735,6 +741,7 @@ function App() {
               })
           }}
         />
+        {remote && !wide && <ReactionFeed view={remote} reactions={reactions} />}
         <div className="view-picker">
           {remote && (
             <div className="camera-choice row">

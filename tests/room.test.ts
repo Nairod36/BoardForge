@@ -180,7 +180,13 @@ it('replicates a tactical turn and the same resolved pulse on two real sockets',
   }
 })
 
-import { frameSamples, type Grip, type Line, type Presence } from '../packages/networking/src'
+import {
+  frameSamples,
+  type Grip,
+  type Line,
+  type Presence,
+  type Reaction,
+} from '../packages/networking/src'
 
 it('keeps live hands, identities and opt-in voice scoped to the right audience', async () => {
   const server = createServer()
@@ -198,6 +204,7 @@ it('keeps live hands, identities and opt-in voice scoped to the right audience',
   function attach(room: Room) {
     rooms.push(room)
     const state = {
+      reactions: [] as Reaction[],
       grips: [] as Grip[],
       audio: [] as Uint8Array[],
       chat: [] as Line[],
@@ -211,6 +218,7 @@ it('keeps live hands, identities and opt-in voice scoped to the right audience',
     })
     room.onMessage('presence', (p) => (state.people = p))
     room.onMessage('locks', (l) => (state.locks = l))
+    room.onMessage('emote', (e) => state.reactions.push(e))
     room.onMessage('grip', (g) => state.grips.push(g))
     room.onMessage('audio', (f) => state.audio.push(f))
     room.onMessage('chat', (l) => state.chat.push(l))
@@ -222,6 +230,24 @@ it('keeps live hands, identities and opt-in voice scoped to the right audience',
     const spectator = attach(await client().joinById(a.room.roomId, { spectate: true }))
     await expect.poll(() => spectator.state.view?.spectators).toBe(1)
     expect(b.state.people[0].voice).toBe('off')
+    spectator.room.send('emote', 'cheer')
+    b.room.send('emote', { seat: 0, kind: 'wave' })
+    b.room.send('emote', 'unknown')
+    b.room.send('emote', 'heart')
+    b.room.send('emote', 'no')
+    await expect.poll(() => a.state.reactions.length).toBe(1)
+    a.room.send('emote', 'clap')
+    await expect.poll(() => spectator.state.reactions.length).toBe(2)
+    for (const { state } of [a, b, spectator]) {
+      await expect
+        .poll(() => state.reactions)
+        .toEqual([
+          { seat: 1, kind: 'heart' },
+          { seat: 0, kind: 'clap' },
+        ])
+      expect(state.chat).toHaveLength(0)
+      expect(state.view?.game.revision).toBe(0)
+    }
     a.room.send('profile', { animal: 'rabbit', name: 'Lila' })
     b.room.send('profile', { seat: 0, animal: 'cat', name: 'Fake' })
     spectator.room.send('voice', 'speak')

@@ -17,6 +17,12 @@ const color = z.string().regex(/^#[0-9a-f]{6}$/i)
 const number = z.number().finite().min(-10000).max(10000)
 const vec = z.tuple([number, number, number])
 export type Vec = z.infer<typeof vec>
+
+// Live avatar gestures are shared by the room and renderer, never saved as game actions.
+export const Emote = z.enum(['wave', 'clap', 'laugh', 'cheer', 'heart', 'think', 'no', 'yes'])
+export type Emote = z.infer<typeof Emote>
+export const emoteDuration = 1800
+
 export const kinds = [
   'wizard',
   'knight',
