@@ -686,8 +686,8 @@ function App() {
           targets={choices?.targets.map((e) => e.id)}
           onDestination={(position) => send({ type: 'move', id: selected[0], position })}
           roll={
-            motion && display?.events[0]?.dieId
-              ? { id: display.events[0].dieId, revision: display.revision }
+            display?.events[0]?.dieId
+              ? { id: display.events[0].dieId, revision: display.events[0].revision }
               : undefined
           }
           {...{

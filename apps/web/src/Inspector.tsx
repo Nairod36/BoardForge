@@ -1,3 +1,4 @@
+import { DieFields } from './DieFields'
 import { CardFields, DeckFields } from './Cards'
 import { assetTitle } from './Library'
 import { ExportMiniature, Quick, TacticalFields } from './Quick'
@@ -155,6 +156,11 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
         </Icon>
       </div>
       <fieldset disabled={e.locked}>
+        {d && (
+          <Section name={translate('Dé') + ' · D' + d.sides}>
+            <DieFields e={e} change={change} label={translate('Faces')} />
+          </Section>
+        )}
         {deck && <DeckFields e={e} change={change} />}
         <Section name={translate('Transformation')} closed={!!deck}>
           {(['position', 'rotation', 'scale'] as const).map((k, i) => {
@@ -264,23 +270,6 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
             </>
           )}
         </Section>
-        {d && (
-          <Section name={translate('Dé')}>
-            <label>
-              {translate('Faces')}
-              <NumberBox
-                label={translate('Faces')}
-                min={2}
-                max={100}
-                step={1}
-                value={d.sides}
-                onChange={(v) =>
-                  change((x) => (x.components.Dice = { sides: Math.round(v), value: 1 }))
-                }
-              />
-            </label>
-          </Section>
-        )}
         {c && (
           <Section name={translate('Carte')}>
             <CardFields

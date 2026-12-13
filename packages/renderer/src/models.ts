@@ -1,3 +1,4 @@
+import { dieGeometry } from './dice'
 import { kitGeometry } from './kits'
 import library from './atelier.json'
 import * as T from 'three'
@@ -247,37 +248,8 @@ export function model(kind: Kind, c: string, face = 5, sides = 6, front = false)
       box(gold, 0, 0.342, 0.299, 0.139, 0.175, 0.063)
       orb(dark, 0, 0.343, 0.333, 0.025)
       break
-    case 'die': {
-      box(c, 0, 0.4, 0, 0.8, 0.8, 0.8, 0, 0, 0.095)
-      const dot = new T.Color(c).getHSL({ h: 0, s: 0, l: 0 }).l > 0.52 ? dark : white
-      function pips(n: number, f: number) {
-        const points = [
-          [0, 0],
-          [-1, 1],
-          [1, -1],
-          [1, 1],
-          [-1, -1],
-          [-1, 0],
-          [1, 0],
-        ]
-        for (let i = n % 2 ? 0 : 1; i <= (n % 2 ? n - 1 : n); i++) {
-          const [x, y] = points[i]
-          orb(
-            dot,
-            f === 2 ? 0.39 : x * 0.215,
-            f === 0 ? 0.79 : 0.4 + y * 0.215,
-            f === 0 ? y * 0.215 : f === 1 ? 0.39 : x * 0.215,
-            0.063,
-          )
-        }
-      }
-      if (sides === 6) {
-        pips(face, 0)
-        pips([2, 3, 1, 1, 3, 2][face - 1], 1)
-        pips([3, 1, 2, 2, 1, 3][face - 1], 2)
-      } else gem(dot, 0, 0.804, 0, 0.186, 0.072)
-      break
-    }
+    case 'die':
+      return dieGeometry(sides, face, c)
     case 'deck':
     case 'card': {
       const h = kind === 'deck' ? 0.27 : 0.028
@@ -319,8 +291,8 @@ export function model(kind: Kind, c: string, face = 5, sides = 6, front = false)
 
 let renderer: T.WebGLRenderer | undefined
 const icons = new Map<string, string>()
-export function thumbnail(kind: Kind, color: string, pack?: string) {
-  const key = (pack ?? kind) + color
+export function thumbnail(kind: Kind, color: string, pack?: string, sides = 6) {
+  const key = (pack ?? kind) + color + sides
   if (icons.has(key)) return icons.get(key)!
   if (!renderer) {
     renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
@@ -328,14 +300,14 @@ export function thumbnail(kind: Kind, color: string, pack?: string) {
   }
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1.1, 1.1, 1, -1, 0.01, 50)
-  const g = pack ? kitGeometry(pack, color) : model(kind, color),
+  const g = pack ? kitGeometry(pack, color) : model(kind, color, sides === 6 ? 5 : sides, sides),
     m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.58 })
   const object = new T.Mesh(g, m)
   scene.add(object)
   const box = new T.Box3().setFromObject(object)
   const center = box.getCenter(new T.Vector3())
   object.position.copy(center.negate())
-  camera.position.set(2.8, kind === 'deck' || kind === 'card' ? 6 : 2.8, 5)
+  camera.position.set(2.8, kind === 'deck' || kind === 'card' || kind === 'die' ? 6 : 2.8, 5)
   camera.lookAt(0, 0, 0)
   const size = box.getSize(new T.Vector3())
   camera.zoom = 1.71 / Math.max(size.x * 0.93 + size.z * 0.41, size.y * 0.88 + size.z * 0.46)

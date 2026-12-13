@@ -15,7 +15,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Board, Entity, Kind, Vec } from '@tableverse/game-schema'
 import { cell, dimensions, place, round } from '@tableverse/shared'
-import { dieBounce } from '@tableverse/physics'
+import { DieRoll } from './DieRoll'
 import { meshFromTriangles, mappedUV, pixelTexture } from './imports'
 import { model } from './models'
 
@@ -208,37 +208,6 @@ function Piece({
 }) {
   const moving = useRef<T.Group>(null)
   const invalidate = useThree((state) => state.invalidate)
-  useEffect(() => {
-    if (!roll) return
-    let raf = 0,
-      cancelled = false
-    const target = moving.current!
-    dieBounce()
-      .then((heights) => {
-        if (cancelled) return
-        const start = performance.now()
-        function step(time: number) {
-          const frame = Math.min(heights.length - 1, Math.max(0, Math.floor((time - start) * 0.06)))
-          const progress = frame / (heights.length - 1)
-          target.position.y = heights[frame]
-          target.rotation.y = 2 * Math.PI * (1 - (1 - progress) ** 2)
-          target.rotation.x = Math.sin(progress * 2 * Math.PI) * heights[frame]
-          invalidate()
-          if (frame < heights.length - 1) raf = requestAnimationFrame(step)
-        }
-        raf = requestAnimationFrame(step)
-      })
-      .catch(() => {
-        /* The validated face remains usable without WebAssembly. */
-      })
-    return () => {
-      cancelled = true
-      cancelAnimationFrame(raf)
-      target.position.y = 0
-      target.rotation.set(0, 0, 0)
-      invalidate()
-    }
-  }, [roll, invalidate])
   const { Mesh: m, Dice: d, Card: c } = e.components
   const t = preview ?? e.components.Transform
   const root = useRef<T.Group>(null)
@@ -316,7 +285,7 @@ function Piece({
         a[1] + (b[1] - a[1]) * t,
         a[2] + (b[2] - a[2]) * t,
       )
-      if (animate && !roll) moving.current!.position.y = 0.27 * 4 * u * (1 - u)
+      if (animate) moving.current!.position.y = 0.27 * 4 * u * (1 - u)
       last.current = group.position.toArray()
       invalidate()
       if (progress < 1) frame = requestAnimationFrame(motion)
@@ -331,7 +300,7 @@ function Piece({
     const piece = moving.current!
     return () => {
       cancelAnimationFrame(frame)
-      if (!roll) piece.position.y = 0
+      piece.position.y = 0
     }
   }, [animate, interpolate, x, y, z, !!preview, invalidate])
   const texture = useMemo(() => (m.texture ? pixelTexture(m.texture) : undefined), [m.texture])
@@ -346,6 +315,33 @@ function Piece({
     return texture ? mappedUV(geometry) : geometry
   }, [packed, m.kind, m.color, m.triangles, d?.value, d?.sides, c?.faceUp, texture])
   useEffect(() => () => geo.dispose(), [geo])
+  const mesh = (
+    <mesh
+      rotation={
+        d && playing
+          ? [0, T.MathUtils.degToRad(t.rotation[1]), 0]
+          : (t.rotation.map(T.MathUtils.degToRad) as Vec)
+      }
+      scale={t.scale}
+      name={'piece:' + e.id}
+      userData={{ id: e.id }}
+      castShadow
+      receiveShadow
+      geometry={geo}
+    >
+      <meshStandardMaterial
+        vertexColors
+        map={texture ?? null}
+        side={m.triangles ? T.DoubleSide : T.FrontSide}
+        alphaTest={texture ? 0.1 : 0}
+        roughness={m.material === 'matte' ? 0.97 : 0.46}
+        metalness={m.material === 'metal' ? 0.6 : 0.06}
+        transparent={m.opacity < 1}
+        opacity={m.opacity}
+      />
+      {c?.faceUp && <CardFace card={c.data} role={c.role} />}
+    </mesh>
+  )
   const size = Math.max(t.scale[0], t.scale[2])
   return (
     <group ref={root}>
@@ -365,27 +361,13 @@ function Piece({
       )}
       <group ref={moving}>
         <group ref={pulseGroup}>
-          <mesh
-            rotation={t.rotation.map(T.MathUtils.degToRad) as Vec}
-            scale={t.scale}
-            name={'piece:' + e.id}
-            userData={{ id: e.id }}
-            castShadow
-            receiveShadow
-            geometry={geo}
-          >
-            <meshStandardMaterial
-              vertexColors
-              map={texture ?? null}
-              side={m.triangles ? T.DoubleSide : T.FrontSide}
-              alphaTest={texture ? 0.1 : 0}
-              roughness={m.material === 'matte' ? 0.97 : 0.46}
-              metalness={m.material === 'metal' ? 0.6 : 0.06}
-              transparent={m.opacity < 1}
-              opacity={m.opacity}
-            />
-            {c?.faceUp && <CardFace card={c.data} role={c.role} />}
-          </mesh>
+          {d && playing ? (
+            <DieRoll dice={d} transform={t} geometry={geo} roll={roll} animate={animate}>
+              {mesh}
+            </DieRoll>
+          ) : (
+            mesh
+          )}
         </group>
       </group>
       {selected && (
