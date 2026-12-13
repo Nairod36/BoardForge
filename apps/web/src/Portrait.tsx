@@ -13,6 +13,14 @@ export function Portrait({ person }: { person: Pick<Profile, 'animal' | 'look'> 
       <path d="M20 51Q32 64 44 51" fill="none" stroke={look.accent} strokeWidth="4" />
       {[-1, 1].map((s) => (
         <g key={s} transform={'translate(32 0) scale(' + s + ' 1)'}>
+          {animal === 'deer' && (
+            <path
+              d="M11 16L14 2M13 9L20 4"
+              stroke="#845444"
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+          )}
           {point ? (
             <>
               <path d="M5 17Q23 -2 24 7L23 32Z" fill={fur} />
@@ -21,14 +29,14 @@ export function Portrait({ person }: { person: Pick<Profile, 'animal' | 'look'> 
           ) : (
             <>
               <ellipse
-                cx={long ? 10 : 18}
+                cx={long ? 10 : animal === 'deer' ? 22 : 18}
                 cy={long ? 15 : 21}
                 rx={long ? 6 : 11}
                 ry={long ? 15 : 11}
                 fill={animal === 'panda' ? ink : fur}
               />
               <ellipse
-                cx={long ? 10 : 18}
+                cx={long ? 10 : animal === 'deer' ? 22 : 18}
                 cy={long ? 15 : 21}
                 rx={long ? 3 : 6}
                 ry={long ? 11 : 6}
@@ -46,8 +54,20 @@ export function Portrait({ person }: { person: Pick<Profile, 'animal' | 'look'> 
       />
       {[-1, 1].map((s) => (
         <g key={s} transform={'translate(32 0) scale(' + s + ' 1)'}>
+          {animal === 'raccoon' && <path d="M1 33Q6 26 23 28L19 39Q10 45 1 37Z" fill="#373148" />}
+          {animal === 'deer' && (
+            <path
+              d="M6 21L11 23M3 25L6 26"
+              stroke="#ffedc4"
+              strokeWidth="2.3"
+              strokeLinecap="round"
+            />
+          )}
+          {animal === 'cat' && <path d="M13 41L29 40M14 43L27 47" stroke={ink} strokeWidth="1.3" />}
           {animal === 'panda' && <ellipse cx="10" cy="34" rx="7" ry="8" fill={ink} />}
-          {look.eyes === 'happy' ? (
+          {look.eyes === 'star' ? (
+            <path d="M10 27L12 32L16 34L12 36L10 41L8 36L4 34L8 32Z" fill="#ffda77" stroke={ink} />
+          ) : look.eyes === 'happy' ? (
             <path
               d="M6 35Q10 29 14 35"
               fill="none"
@@ -60,11 +80,12 @@ export function Portrait({ person }: { person: Pick<Profile, 'animal' | 'look'> 
               <ellipse
                 cx="10"
                 cy="34"
-                rx="3.25"
-                ry={look.eyes === 'sleepy' ? 1.4 : 4.4}
+                rx="4.25"
+                ry={look.eyes === 'sleepy' ? 1.5 : 5.1}
                 fill={look.iris}
               />
-              <circle cx="9" cy="32" r="1.45" fill="white" />
+              <circle cx="9" cy="32" r="1.6" fill="white" />
+              <circle cx="12" cy="36" r=".8" fill="white" />
             </>
           )}
           {look.marking === 'blush' && (

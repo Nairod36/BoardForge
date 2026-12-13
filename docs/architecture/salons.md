@@ -14,6 +14,10 @@ En attendant la partie, les joueurs indiquent qu’ils sont prêts et proposent 
 
 Les bulles de texte correspondent uniquement aux nouveaux messages effectivement reçus. Elles restent visibles de cinq à dix secondes, se remplacent par auteur, et disparaissent au changement de rôle. Le canal des joueurs n’est jamais transmis aux spectateurs. La discussion commune reste accessible pendant la session.
 
+## Salons personnels
+
+Chaque compte web peut ouvrir son salon par **Mon salon**. Le serveur crée le décor à la première ouverture et le recharge par identifiant stable. Seule la personne ayant présenté un justificatif à usage unique peut le modifier, même si le rôle d’hôte change. La connexion limitée aux avatars depuis Discord ne donne pas accès au salon personnel. Voir le [protocole des salons personnels](../api/rooms.md#salons-personnels).
+
 ## Apparence et compte
 
 La migration Prisma `0004_avatar` ajoute un champ JSON facultatif. `GET /api/avatar` charge le profil de la session. `POST /api/avatar` valide le profil et écrit uniquement sur le compte de la session. Le salon reçoit le pseudo et l’apparence, sans adresse électronique ni identifiant de compte. Un identifiant aléatoire temporaire permet de garder les réglages de sourdine quand les sièges changent.

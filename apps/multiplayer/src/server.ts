@@ -1,3 +1,4 @@
+import { homeDecor, spendPass, storeDecor } from './personal'
 import { Companions, CompanionRoom } from './companion'
 import { Maintenance } from './maintenance'
 const updating =
@@ -40,6 +41,8 @@ import { act, project, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
 
 type Options = {
+  personal?: string
+  pass?: string
   salon?: string
   decor?: unknown
   instance?: string
@@ -90,7 +93,7 @@ class TableRoom extends Room {
   onJoin(c: Client, opts: Options) {
     if (this.instance && opts.instance !== this.instance)
       throw new ServerError(403, 'Instance différente')
-    this.root.onJoin(c, opts)
+    return this.root.onJoin(c, opts)
   }
   onLeave(c: Client) {
     this.root?.onLeave(c)
@@ -171,7 +174,8 @@ class Session {
       }
       this.parent.save(root)
       this.parent.data = root
-    } else if (this.owner.roomName !== 'activity') this.services.vault.write(this.roomId, next)
+    } else if (this.owner.roomName !== 'activity' && !next.salon?.personal)
+      this.services.vault.write(this.roomId, next)
   }
   private get multiple() {
     return !this.parent && this.walking.tables.length > 1
@@ -464,11 +468,16 @@ class Session {
     game.sync(true)
     this.sync(true)
   }
-  private decorate(c: Client, raw: unknown) {
+  private homeowner?: string
+  private decorating = false
+  private async decorate(c: Client, raw: unknown) {
     if (
       this.parent ||
       !this.data.salon?.waiting ||
-      this.seats.get(c.sessionId) !== this.host ||
+      (this.data.salon.personal
+        ? this.homeowner !== c.sessionId
+        : this.seats.get(c.sessionId) !== this.host) ||
+      this.decorating ||
       !this.rate(c)
     )
       return
@@ -478,7 +487,23 @@ class Session {
     const resize = decor.layout !== this.walking.tables.length
     if (resize && (this.children.size || this.loading.size))
       return c.send('rejected', 'Terminez les parties avant de déplacer les tables.')
-    const next = { ...this.data, salon: { ...this.data.salon, name: decor.name, decor } }
+    const personal = this.data.salon.personal
+    if (personal) {
+      this.decorating = true
+      try {
+        await storeDecor(this.roomId, decor)
+      } catch {
+        return c.send('rejected', 'Sauvegarde impossible')
+      } finally {
+        this.decorating = false
+      }
+    }
+    // Other members can move or join while the write is pending.
+    const next = {
+      ...this.data,
+      open: personal ? decor.listed === true : this.data.open,
+      salon: { ...this.data.salon, name: decor.name, decor },
+    }
     try {
       this.save(next)
     } catch {
@@ -524,9 +549,28 @@ class Session {
   async create(options: Options) {
     const { vault, loadVersion } = this.services
     if (vault.active.size >= 100) throw new ServerError(429, 'Capacité atteinte')
-    if (options.resume) {
+    if (options.personal !== undefined) {
+      const decor = await homeDecor(options.personal, options.pass)
+      if (
+        !decor ||
+        vault.active.has(options.personal) ||
+        options.resume ||
+        options.definition ||
+        options.versionId
+      )
+        throw new ServerError(403, 'Salon personnel indisponible')
+      this.owner.roomId = options.personal
+      this.data = {
+        format: 1,
+        salon: { personal: true, name: decor.name, waiting: true, decor },
+        ...prepareTable(undefined, true),
+        keys: [],
+        open: decor.listed === true,
+      }
+    } else if (options.resume) {
       try {
         this.data = vault.read(options.resume, options.token)
+        if (this.data.salon?.personal) throw Error('Salon personnel')
         this.owner.roomId = options.resume
       } catch {
         throw new ServerError(403, 'Reprise indisponible')
@@ -929,6 +973,7 @@ class Session {
   }
 
   private async changeTable(client: Client, bytes: unknown) {
+    if (this.decorating) return client.send('rejected', 'Sauvegarde en cours')
     const salon = this.data.salon
     if (
       !salon ||
@@ -1030,7 +1075,10 @@ class Session {
     }
     return true
   }
-  onJoin(client: Client, opts: Options) {
+  async onJoin(client: Client, opts: Options) {
+    const mine = this.data.salon?.personal && opts.pass !== undefined
+    if (mine && !(await spendPass(this.roomId, opts.pass)))
+      throw new ServerError(403, 'Invitation expirée')
     const notice = this.services.gate.state
     if (
       notice &&
@@ -1071,6 +1119,10 @@ class Session {
     }
     if (this.data.salon?.waiting) this.walking.enter(seat)
     this.seats.set(client.sessionId, seat)
+    if (mine && seat >= 0) {
+      this.homeowner = client.sessionId
+      this.host = seat
+    }
     if (opts.patches === true) this.patches.add(client.sessionId)
     this.sync(true, undefined, client, token)
     this.refreshMedia()
@@ -1097,6 +1149,7 @@ class Session {
     const id = client.sessionId,
       seat = this.seats.get(id)
     if (seat === undefined) return
+    if (this.homeowner === id) this.homeowner = undefined
     this.playback?.cancelUpload(id)
     this.free(seat)
     this.walking.leave(seat)
@@ -1113,6 +1166,7 @@ class Session {
   onDispose() {
     this.services?.gate.floors.delete(this.floor)
     this.playback?.clear()
+    if (!this.data) return
     this.services?.vault.active.delete(this.roomId)
     this.services?.rooms.delete(this.roomId)
   }
@@ -1195,6 +1249,7 @@ class Session {
                 salon: {
                   ...salon,
                   host: this.host,
+                  ...(salon.personal ? { canDecorate: this.homeowner === id } : {}),
                   ...(this.last
                     ? {
                         last: {

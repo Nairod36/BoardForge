@@ -1674,3 +1674,92 @@
     display: none;
   }
 }
+
+.my-space {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 15px;
+  width: 100%;
+  margin: 18px 0 6px;
+  padding: 14px 18px;
+  border: 1px solid #594979;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 5% 50%, #57447a77, transparent 55%),
+    linear-gradient(112deg, #2a223f, #1c1930);
+  color: #fff;
+  cursor: pointer;
+}
+.my-space:hover {
+  border-color: #b59bff;
+}
+.my-space > span:first-child {
+  background: linear-gradient(142deg, #af87ff, #6632bd);
+  border-radius: 14px;
+  box-shadow: 0 5px 16px #15122d44;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+}
+.my-space > svg {
+  margin-left: auto;
+  color: #cdb7ff;
+  flex-shrink: 0;
+}
+.my-space b {
+  font-size: 16px;
+}
+.my-space small {
+  display: block;
+  margin-top: 4px;
+  color: #d2c8ef;
+  font-size: 13px;
+}
+.wardrobe .animals {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.wardrobe .animals .mini-face {
+  width: 44px;
+  height: 44px;
+}
+.wardrobe .looks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.wardrobe .looks button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  padding: 7px 1px;
+  margin: 0;
+  font-size: clamp(10px, 1vw, 12px);
+  background: linear-gradient(#393054, #232032);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.wardrobe .looks .mini-face {
+  width: 42px;
+  height: 42px;
+}
+.wardrobe :is(.looks, .animals) button:hover {
+  border-color: #c2a4ff;
+  background: #463464;
+}
+.wardrobe .mirror {
+  background: radial-gradient(ellipse at 50% 45%, #bba4ff, #6547a8 51%, #312452 83%, #231c38);
+  box-shadow: inset 0 0 0 5px #efdcff09;
+}
+.wardrobe .mirror:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(#fff7 1px, transparent 1.5px) 0 0/61px 51px,
+    radial-gradient(#fff4 1.5px, transparent 2px) 28px 14px/96px 82px;
+  mask-image: linear-gradient(150deg, black, transparent);
+  pointer-events: none;
+}

@@ -22,6 +22,7 @@ model User {
   alias String?
   bio String?
   avatar Json?
+  personalSalon PersonalSalon?
   releases Release[]
   reviews Review[]
   reports Report[]
@@ -123,4 +124,13 @@ model SavedModel {
   owner User @relation(fields:[ownerId],references:[id],onDelete:Cascade)
   entity Json
   @@id([ownerId,id])
+}
+
+model PersonalSalon {
+  id String @id
+  ownerId String @unique
+  owner User @relation(fields:[ownerId],references:[id],onDelete:Cascade)
+  decor Json
+  passHash String?
+  expires DateTime
 }

@@ -7,6 +7,7 @@ import { MediaCenter, MediaButton } from './MediaCenter'
 import { inDiscord } from './DiscordActivity'
 import './club.css'
 import { useState } from 'react'
+import type { Decor } from '@tableverse/game-schema'
 import { useEditor } from '@tableverse/editor'
 import { type RoomView, spectatorLimit } from '@tableverse/networking'
 import {
@@ -100,6 +101,7 @@ export function Salon({ view }: { view: RoomView }) {
   const { play } = usePlay(view)
   const immersive = inDiscord || !!play
   const [clean, hide] = useState(false)
+  const [draft, preview] = useState<Decor>()
   const [follow, focus] = useState(() => matchMedia('(max-aspect-ratio: 1/1)').matches)
   const [panel, setPanel] = useState<HTMLDivElement | null>(null)
   const [controls, toggle] = useState(false)
@@ -168,7 +170,15 @@ export function Salon({ view }: { view: RoomView }) {
             <b>{salon.name}</b>
             <small>
               {view.open ? <Globe2 /> : <Lock />}
-              {t(view.open ? 'Salon public' : 'Salon privé')}
+              {t(
+                salon.personal
+                  ? view.open
+                    ? 'Salon personnel public'
+                    : 'Salon personnel privé'
+                  : view.open
+                    ? 'Salon public'
+                    : 'Salon privé',
+              )}
             </small>
           </div>
           <Social inline />
@@ -196,6 +206,7 @@ export function Salon({ view }: { view: RoomView }) {
           {!inDiscord && (
             <>
               <Button
+                aria-label={t('Copier le code')}
                 className="copy-code"
                 variant="outline"
                 onClick={() => copy(code)}
@@ -228,18 +239,21 @@ export function Salon({ view }: { view: RoomView }) {
             </>
           )}
           {view.tables && <DeskButton open={() => inspect(-1)} />}
-          {!play && owner && <Settings view={view} />}
+          {!play && (salon.personal ? salon.canDecorate : owner) && (
+            <Settings view={view} preview={preview} />
+          )}
+          <Icon
+            title={t(follow ? 'Voir tout le salon' : 'Suivre mon avatar')}
+            onClick={() => focus(!follow)}
+          >
+            {follow ? <ZoomOut /> : <ZoomIn />}
+          </Icon>
+
           <MediaButton open={() => toggle(true)} />
           {inDiscord && (
             <>
               <RoomAccount compact />
               <LegalMenu />
-              <Icon
-                title={t(follow ? 'Voir tout le salon' : 'Suivre mon avatar')}
-                onClick={() => focus(!follow)}
-              >
-                {follow ? <ZoomOut /> : <ZoomIn />}
-              </Icon>
               <Icon title={t('Masquer les commandes')} onClick={() => hide(true)}>
                 <EyeOff />
               </Icon>
@@ -257,7 +271,8 @@ export function Salon({ view }: { view: RoomView }) {
               panel={panel}
               onScreen={play ? undefined : () => toggle(true)}
               play={play}
-              focus={inDiscord ? follow : undefined}
+              decorPreview={draft}
+              focus={!draft && follow}
               view={view}
               onTable={inspect}
             />

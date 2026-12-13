@@ -1,8 +1,10 @@
 import { useRef, useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import type { Group } from 'three'
+import { SphereGeometry, type Group } from 'three'
 import { RoundedBox } from '@react-three/drei'
 import { naturalFur, type Look, type Vec } from '@tableverse/game-schema'
+
+const plush = new SphereGeometry(1, 24, 16)
 export function Ball({
   at,
   size,
@@ -15,20 +17,165 @@ export function Ball({
   tilt?: number
 }) {
   return (
-    <mesh position={at} scale={size} rotation-z={tilt}>
-      <sphereGeometry args={[1, 22, 16]} />
+    <mesh position={at} scale={size} rotation-z={tilt} geometry={plush}>
       <meshStandardMaterial color={color} roughness={0.65} />
     </mesh>
   )
 }
 const ink = '#282535',
   cream = '#fff4d9'
+/** The cheeks, ear linings and eye patches follow the shape of each species. */
+function Details({ animal, coat }: { animal: string; coat: string }) {
+  const cat = animal === 'cat',
+    fox = animal === 'fox',
+    deer = animal === 'deer',
+    mask = animal === 'raccoon'
+  return (
+    <>
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          {(fox || mask) && (
+            <Ball
+              at={[s * 0.426, -0.26, 0.49]}
+              size={[0.487, 0.232, 0.176]}
+              tilt={0.3 * s}
+              color={cream}
+            />
+          )}
+          {fox && (
+            <Ball
+              at={[s * 0.64, -0.164, 0.31]}
+              size={[0.358, 0.192, 0.147]}
+              color={coat}
+              tilt={-0.28 * s}
+            />
+          )}
+          {mask && (
+            <Ball
+              at={[s * 0.4, 0.048, 0.62]}
+              size={[0.378, 0.217, 0.13]}
+              color="#393345"
+              tilt={s * 0.2}
+            />
+          )}
+          {(mask || fox || deer) && (
+            <Ball
+              at={[s * 0.36, 0.348, 0.616]}
+              size={[0.114, 0.051, 0.048]}
+              color={cream}
+              tilt={s * -0.22}
+            />
+          )}
+          {cat && (
+            <>
+              {[0, 1].map((i) => (
+                <Ball
+                  key={i}
+                  at={[s * 0.646, -0.159 - i * 0.095, 0.643]}
+                  size={[0.218, 0.014, 0.015]}
+                  tilt={s * (i ? -0.21 : 0.1)}
+                  color="#69414a"
+                />
+              ))}
+              <Ball
+                at={[0.18 * s, 0.563, 0.505]}
+                size={[0.053, 0.148, 0.051]}
+                color="#ae5b42"
+                tilt={-s * 0.2}
+              />
+            </>
+          )}
+          {deer && (
+            <>
+              <group position={[0.484 * s, 0.736, -0.08]} rotation-z={-s * 0.28}>
+                <Ball at={[0, 0.167, 0]} size={[0.062, 0.367, 0.07]} color="#714235" />
+                <Ball
+                  at={[0.092 * s, 0.24, 0]}
+                  size={[0.052, 0.185, 0.066]}
+                  color="#714235"
+                  tilt={-0.79 * s}
+                />
+              </group>
+              {[0, 1, 2].map((i) => (
+                <Ball
+                  key={i}
+                  at={[s * (0.105 + i * 0.069), 0.474 - i * 0.03, 0.602]}
+                  size={[0.035, 0.048, 0.035]}
+                  color={cream}
+                />
+              ))}
+            </>
+          )}
+        </group>
+      ))}
+    </>
+  )
+}
+
+export function Tail({
+  animal,
+  look,
+  stride,
+}: {
+  animal: string
+  look: Look
+  stride?: { current: number }
+}) {
+  const root = useRef<Group>(null)
+  useFrame(() => {
+    if (root.current) root.current.rotation.y = 0.35 + (stride?.current ?? 0) * 0.24
+  })
+  const coat = look.fur ?? naturalFur[animal as keyof typeof naturalFur]
+  const fox = animal === 'fox',
+    mask = animal === 'raccoon'
+  return (
+    <group ref={root} position={[0, -0.53, -0.475]}>
+      {fox || mask ? (
+        <group rotation-z={1.06} rotation-x={-0.62}>
+          <Ball at={[0, 0.702, -0.045]} size={[0.337, 0.82, 0.339]} color={coat} />
+          {mask ? (
+            [0.4, 0.77, 1.105, 1.38].map((y, i) => (
+              <Ball
+                key={i}
+                at={[0, y, -0.044]}
+                size={[i === 3 ? 0.226 : 0.348, 0.163, i === 3 ? 0.226 : 0.349]}
+                color={ink}
+              />
+            ))
+          ) : (
+            <Ball at={[0, 1.343, -0.037]} size={[0.24, 0.366, 0.24]} color={cream} />
+          )}
+        </group>
+      ) : animal === 'cat' ? (
+        <group rotation-y={0.12}>
+          {Array.from({ length: 9 }, (_, i) => (
+            <Ball
+              key={i}
+              at={[-i * 0.11, -0.189 * Math.sin(i * 0.56) + i * i * 0.013, -0.078 * i]}
+              size={[0.142, 0.19, 0.15]}
+              color={i > 6 ? cream : coat}
+            />
+          ))}
+        </group>
+      ) : (
+        <Ball
+          at={[0, 0, -0.23]}
+          size={[0.281, 0.295, 0.274]}
+          color={animal === 'panda' ? ink : cream}
+        />
+      )}
+    </group>
+  )
+}
+
 export function Face({
+  emotion,
   animal,
   look,
   speaking,
   animate,
 }: {
+  emotion?: import('@tableverse/game-schema').Emote
   animal: string
   look: Look
   speaking: boolean
@@ -65,19 +212,26 @@ export function Face({
     long = animal === 'rabbit',
     koala = animal === 'koala'
   const pointed = animal === 'cat' || animal === 'fox'
+  const deer = animal === 'deer',
+    happy = emotion === 'laugh' || emotion === 'cheer' || emotion === 'clap'
+  const eyesStyle = happy ? 'happy' : emotion === 'heart' ? 'star' : look.eyes
   const coat = look.fur ?? naturalFur[animal as keyof typeof naturalFur]
   return (
     <>
       {[-1, 1].map((s) => (
         <group
           key={s}
-          position={[s * (koala ? 0.74 : long ? 0.38 : 0.61), long ? 0.85 : 0.55, 0]}
-          rotation-z={-s * (long ? 0.16 : 0.44)}
+          position={[
+            s * (koala ? 0.74 : deer ? 0.789 : long ? 0.38 : 0.61),
+            long ? 0.85 : deer ? 0.49 : 0.55,
+            0,
+          ]}
+          rotation-z={-s * (long ? 0.16 : deer ? 0.94 : 0.44)}
         >
           {pointed ? (
             <>
               <mesh>
-                <coneGeometry args={[0.394, 0.9, 12]} />
+                <coneGeometry args={[0.432, animal === 'fox' ? 1.08 : 0.876, 20]} />
                 <meshStandardMaterial color={coat} />
               </mesh>
               <mesh position={[0, 0.005, 0.14]}>
@@ -89,12 +243,22 @@ export function Face({
             <>
               <Ball
                 at={[0, 0, 0]}
-                size={long ? [0.23, 0.65, 0.19] : koala ? [0.42, 0.42, 0.26] : [0.316, 0.32, 0.219]}
+                size={
+                  long
+                    ? [0.23, 0.65, 0.19]
+                    : deer
+                      ? [0.187, 0.44, 0.16]
+                      : koala
+                        ? [0.42, 0.42, 0.26]
+                        : [0.316, 0.32, 0.219]
+                }
                 color={panda ? ink : coat}
               />
               <Ball
                 at={[0, 0, 0.105]}
-                size={long ? [0.135, 0.53, 0.115] : [0.22, 0.22, 0.14]}
+                size={
+                  long ? [0.135, 0.53, 0.115] : deer ? [0.115, 0.32, 0.094] : [0.22, 0.22, 0.14]
+                }
                 color={panda ? '#524453' : koala ? cream : '#ffa9ad'}
               />
             </>
@@ -107,9 +271,11 @@ export function Face({
           <Ball at={[0.09, 0.01, 0]} size={[0.12, 0.15, 0.11]} color={coat} tilt={-0.57} />
         </group>
       )}
+      <Details animal={animal} coat={coat} />
       <Cap look={look} />
       <Spectacles look={look} />
       <Ball at={[0, 0, 0]} size={[0.91, 0.791, 0.78]} color={coat} />
+      <Ball at={[0, -0.292, 0.417]} size={[0.757, 0.427, 0.342]} color={cream} />
       <group ref={eyes}>
         {[-1, 1].map((s) => (
           <group key={s}>
@@ -121,20 +287,22 @@ export function Face({
                 color={ink}
               />
             )}
-            <group name="eye" position={[0.336 * s, 0.084, 0.739]}>
-              {look.eyes === 'star' ? (
+            <group name="eye" position={[0.336 * s, 0.072, 0.757]}>
+              {eyesStyle === 'star' ? (
                 <>
-                  {[0, 1, 2, 3].map((i) => (
+                  <Ball at={[0, 0, 0]} size={[0.148, 0.17, 0.07]} color={look.iris} />
+                  {[0, 1].map((i) => (
                     <Ball
                       key={i}
-                      at={[0, 0, 0]}
-                      size={[0.038, 0.146, 0.047]}
-                      tilt={(i * Math.PI) / 4}
-                      color={look.iris}
+                      at={[0, 0, 0.071]}
+                      size={[0.041, i ? 0.106 : 0.128, 0.024]}
+                      tilt={(i * Math.PI) / 2}
+                      color="#ffcf59"
                     />
                   ))}
+                  <Ball at={[-0.064, 0.09, 0.066]} size={[0.022, 0.022, 0.014]} color={cream} />
                 </>
-              ) : look.eyes === 'happy' ? (
+              ) : eyesStyle === 'happy' ? (
                 <mesh>
                   <torusGeometry args={[0.094, 0.024, 8, 24, Math.PI]} />
                   <meshStandardMaterial color={look.iris} />
@@ -143,17 +311,37 @@ export function Face({
                 <>
                   <Ball
                     at={[0, 0, 0]}
-                    size={[0.105, look.eyes === 'sleepy' ? 0.041 : 0.14, 0.066]}
+                    size={[0.144, eyesStyle === 'sleepy' ? 0.039 : 0.176, 0.072]}
                     color={look.iris}
                   />
-                  {look.eyes === 'round' && (
-                    <Ball at={[-0.02, 0.05, 0.054]} size={[0.041, 0.041, 0.025]} color="#fff" />
+                  {eyesStyle === 'round' && (
+                    <>
+                      <Ball at={[0, 0.014, 0.035]} size={[0.115, 0.14, 0.059]} color="#201830" />
+                      <Ball
+                        at={[-0.042, 0.074, 0.086]}
+                        size={[0.048, 0.048, 0.022]}
+                        color="#ffffff"
+                      />
+                      <Ball
+                        at={[0.048, -0.046, 0.086]}
+                        size={[0.022, 0.022, 0.015]}
+                        color="#ffdfcf"
+                      />
+                    </>
                   )}
                 </>
               )}
             </group>
+            {(emotion === 'think' || emotion === 'fuck' || emotion === 'no') && (
+              <Ball
+                at={[s * 0.335, 0.293, 0.742]}
+                size={[0.135, 0.033, 0.04]}
+                tilt={emotion === 'think' ? -0.34 : s * 0.4}
+                color={ink}
+              />
+            )}
             {look.marking === 'blush' && (
-              <Ball at={[0.532 * s, -0.104, 0.621]} size={[0.123, 0.062, 0.035]} color="#fb9994" />
+              <Ball at={[0.546 * s, -0.124, 0.691]} size={[0.14, 0.064, 0.036]} color="#fb9994" />
             )}
             {look.marking === 'freckles' &&
               [-1, 0, 1].map((i) => (
@@ -179,18 +367,31 @@ export function Face({
         ))}
       </group>
       <group ref={mouth} position={[0, -0.22, 0.859]}>
-        {speaking ? (
+        {speaking || happy ? (
           <>
-            <Ball at={[0, 0, 0]} size={[0.09, 0.061, 0.021]} color={ink} />
-            <Ball at={[0, -0.021, 0.016]} size={[0.062, 0.028, 0.008]} color="#ff8d8d" />
+            <Ball
+              at={[0, 0, 0]}
+              size={[happy ? 0.157 : 0.09, happy ? 0.116 : 0.061, 0.024]}
+              color={ink}
+            />
+            <Ball
+              at={[0, happy ? -0.059 : -0.021, 0.021]}
+              size={[0.062, 0.028, 0.008]}
+              color="#ff8d8d"
+            />
           </>
         ) : (
-          <mesh rotation-z={Math.PI * 1.16}>
+          <mesh rotation-z={Math.PI * (emotion === 'fuck' || emotion === 'no' ? 0.16 : 1.16)}>
             <torusGeometry args={[0.102, 0.018, 7, 20, Math.PI * 0.68]} />
             <meshStandardMaterial color={ink} />
           </mesh>
         )}
       </group>
+      <Ball
+        at={[-0.028, -0.041, koala ? 0.918 : 0.903]}
+        size={[0.032, 0.014, 0.01]}
+        color="#c6a8a1"
+      />
       <Ball
         at={[0, -0.063, 0.837]}
         size={koala ? [0.15, 0.188, 0.084] : [0.106, 0.073, 0.061]}
@@ -316,6 +517,8 @@ export function Clothes({ look: l }: { look: Look }) {
         size={[0.84, 0.24, 0.721]}
         color={outfit === 'royal' || outfit === 'sailor' ? accent : top}
       />
+      <Ball at={[0, -0.573, 0]} size={[0.676, 0.195, 0.533]} color={top} />
+      <Ball at={[0, -0.647, 0]} size={[0.647, 0.115, 0.516]} color={accent} />
       {outfit === 'sweater' && (
         <group position={[0, 0.04, 0.619]}>
           <mesh rotation-z={Math.PI / 4}>
@@ -445,9 +648,19 @@ export function Legs({
             )}
             <group position-z={seated ? 0.957 : 0}>
               <mesh position-y={-1.43}>
-                <cylinderGeometry args={[0.27, 0.22, 1.55, 12]} />
+                <cylinderGeometry args={[0.31, 0.246, 1.55, 18]} />
                 <meshStandardMaterial color={l.pants} />
               </mesh>
+              <Ball at={[0, -1.149, 0]} size={[0.313, 0.522, 0.305]} color={l.pants} />
+              {l.shoes !== 'boots' && (
+                <>
+                  <Ball at={[0, -1.849, 0]} size={[0.269, 0.119, 0.267]} color={l.pants} />
+                  <mesh position-y={-1.964}>
+                    <cylinderGeometry args={[0.248, 0.248, 0.089, 18]} />
+                    <meshStandardMaterial color={l.accent} />
+                  </mesh>
+                </>
+              )}
               {l.shoes === 'boots' && (
                 <mesh position-y={-1.892}>
                   <cylinderGeometry args={[0.29, 0.27, 0.56, 12]} />

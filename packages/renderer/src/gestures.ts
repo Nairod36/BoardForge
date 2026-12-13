@@ -46,6 +46,8 @@ export function gesture(kind: Emote, progress: number): Pose {
       return { paw: [0.25, 1.02, 0.94], tilt: -0.22, yaw: -0.32 + 0.12 * Math.sin(cycle) }
     case 'no':
       return { yaw: 0.49 * beat, paw: [0.89 + 0.15 * beat, 1.16, 0.91] }
+    case 'fuck':
+      return { paw: [1.14, 1.55 + 0.08 * beat, 0.85], tilt: 0.14, pitch: -0.09 }
     case 'yes':
       return { pitch: 0.12 + 0.34 * beat, paw: [0.76, 1.01 + 0.14 * beat, 1.07] }
   }

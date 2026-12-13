@@ -1,6 +1,6 @@
 import faces from './faces.webp'
 import covers from './tables.webp'
-import { chair, desks, type Positions } from '@tableverse/game-schema'
+import { chair, desks, type Decor, type Positions } from '@tableverse/game-schema'
 const art = { faces, covers }
 import { useMemo, useEffect, memo } from 'react'
 import { blank, entity } from '@tableverse/asset-library'
@@ -145,11 +145,13 @@ export const MeetingTable = memo(function MeetingTable({
   panel,
   onScreen,
   focus,
+  decorPreview,
   play,
   onTable,
 }: {
   panel?: HTMLElement | null
   onScreen?: () => void
+  decorPreview?: Decor
   focus?: boolean
   play?: Play
   view?: RoomView
@@ -210,7 +212,7 @@ export const MeetingTable = memo(function MeetingTable({
   }
   if (view) {
     const { hall, game } = view
-    const decor = hall?.decor ?? view.salon?.decor
+    const decor = decorPreview ?? hall?.decor ?? view.salon?.decor
     const plan = desks(decor?.layout)
     const all = hall?.presence ?? view.presence
     const coords: Positions = { ...positions }
@@ -268,6 +270,7 @@ export const MeetingTable = memo(function MeetingTable({
     return (
       <Hall
         art={art}
+        interior={decor?.interior}
         screen={decor?.screen !== false}
         panel={panel}
         onScreen={onScreen}

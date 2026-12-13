@@ -1,5 +1,6 @@
 import type { Decor } from '@tableverse/game-schema'
-import { readIdentity } from './identity'
+import { request } from './Projects'
+import { readIdentity, useIdentity } from './identity'
 import { duel } from '@tableverse/asset-library'
 import { VoiceChannel } from './voice'
 import {
@@ -161,6 +162,7 @@ export function leave() {
   if (room?.connection.isOpen) void room.leave()
 }
 export type Join = {
+  personal?: boolean
   decor?: Decor
   instance?: string
   salon?: string
@@ -173,21 +175,37 @@ export type Join = {
   versionId?: string
 }
 export async function connect(params: Join, attempt = ++generation) {
-  const { profile } = await readIdentity()
+  const { profile, authenticated, personalId } = await readIdentity()
+  const own =
+    params.personal ||
+    (authenticated && !!personalId && personalId === params.id && !params.spectate)
+  const home = own ? await request<{ id: string; pass: string }>('personal', {}) : undefined
   // The root Discord mapping already serves both matchmaking and sockets at /rooms.
   // Colyseus would otherwise add /.proxy/colyseus, which expects a separate mapping.
   const client = new Client(
     endpoint,
     params.instance ? { urlBuilder: (url) => url.href } : undefined,
   )
+  const tokenForSeat =
+    params.token ?? (home ? saved().find((s) => s.id === home.id)?.token : undefined)
   const opts = {
     patches: true,
     profile,
-    token: params.token,
+    token: tokenForSeat,
     spectate: params.spectate,
   }
   let room: Room
-  if (params.instance) {
+  if (home) {
+    const entry = {
+      ...opts,
+      pass: home.pass,
+    }
+    try {
+      room = await client.joinById(home.id, entry)
+    } catch {
+      room = await client.create('table', { ...entry, personal: home.id, salon: 'Mon salon' })
+    }
+  } else if (params.instance) {
     let cached: string | undefined
     try {
       cached = sessionStorage.getItem('activity-seat.' + params.instance) ?? undefined
@@ -225,6 +243,7 @@ export async function connect(params: Join, attempt = ++generation) {
     void room.leave()
     return
   }
+  if (home) useIdentity.setState({ personalId: home.id })
   useRoom.setState({
     room,
     maintenance: null,
@@ -235,7 +254,7 @@ export async function connect(params: Join, attempt = ++generation) {
     bubbles: undefined,
     reactions: undefined,
   })
-  let token = params.token,
+  let token = tokenForSeat,
     observing = params.spectate
   const active = () => useRoom.getState().room === room && generation === attempt
   function display(view: RoomView) {

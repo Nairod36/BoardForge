@@ -44,6 +44,25 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
       expect(await loadAvatar(a)).toEqual({ authenticated: true, profile: outfit })
       expect((await loadAvatar(b)).profile).not.toEqual(outfit)
       expect(await loadAvatar('')).toEqual({ authenticated: false })
+      const personal = (cookie: string) =>
+        app.inject({
+          method: 'POST',
+          url: '/api/personal',
+          headers: { origin, cookie },
+          payload: {},
+        })
+      expect((await personal('')).statusCode).toBe(401)
+      const room = (await personal(a)).json()
+      expect(room.id).toMatch(/^[0-9a-f]{18}$/)
+      expect((await loadAvatar(a)).personalId).toEqual(room.id)
+      expect((await personal(b)).json().id).not.toEqual(room.id)
+      const renew = (await personal(a)).json()
+      expect(renew.id).toBe(room.id)
+      const { homeDecor, spendPass } = await import('../apps/multiplayer/src/personal')
+      expect(await homeDecor(room.id, room.pass)).toBeUndefined()
+      expect((await homeDecor(room.id, renew.pass))?.listed).toBe(false)
+      expect(await spendPass(room.id, renew.pass)).toBe(true)
+      expect(await spendPass(room.id, renew.pass)).toBe(false)
       expect((await app.inject('/api/projects')).statusCode).toBe(401)
       const r = await app.inject({
         url: '/api/projects',
@@ -105,6 +124,7 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
       ])
       expect(redeemed.map((v) => v.statusCode).sort()).toEqual([200, 401])
       const avatar = redeemed.find((v) => v.statusCode === 200)!.json()
+      expect(avatar).not.toHaveProperty('personalId')
       const { token } = avatar
       expect(avatar).toEqual({
         token: expect.stringMatching(/^[a-f0-9]{48}$/),

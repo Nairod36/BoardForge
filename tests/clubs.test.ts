@@ -267,3 +267,61 @@ it('shares a FIFO across players and spectators with removal and playback reserv
     await server.gracefullyShutdown(false)
   }
 }, 65000)
+
+it.skipIf(process.env.TEST_DATABASE !== '1')(
+  'keeps decor bound to the personal owner across host transfer',
+  async () => {
+    const { database } = await import('../packages/database/src')
+    const { randomBytes } = await import('node:crypto')
+    const { digest } = await import('../apps/multiplayer/src/vault')
+    const id = randomBytes(9).toString('hex'),
+      pass = randomBytes(32).toString('hex')
+    const ownerId = crypto.randomUUID()
+    const data = { ...settings, name: 'Mon atelier', listed: false }
+    const server = createServer()
+    await server.listen(26926, '127.0.0.1')
+    const connect = () => new Client('ws://127.0.0.1:26926')
+    const rooms: Room[] = []
+    try {
+      await database.user.create({
+        data: {
+          id: ownerId,
+          name: 'Nova',
+          email: ownerId + '@example.org',
+          personalSalon: {
+            create: {
+              id,
+              passHash: digest(pass),
+              expires: new Date(Date.now() + 90000),
+              decor: data,
+            },
+          },
+        },
+      })
+      const owner = attach(
+        await connect().create('table', { personal: id, pass, salon: 'Mon salon' }),
+      )
+      rooms.push(owner.room)
+      await expect.poll(() => owner.view()?.salon?.canDecorate).toBe(true)
+      expect(owner.room.roomId).toBe(id)
+      const guest = attach(await connect().joinById(id))
+      rooms.push(guest.room)
+      await expect.poll(() => guest.view()?.salon?.canDecorate).toBe(false)
+      await owner.room.leave()
+      await expect.poll(() => guest.view().salon?.host).toBe(guest.view().seat)
+      guest.room.send('decorate', { ...data, name: 'Intrus', listed: true })
+      const watcher = attach(await connect().joinById(id, { spectate: true }))
+      rooms.push(watcher.room)
+      await expect.poll(() => watcher.view()?.salon?.name).toBe(data.name)
+      expect(guest.view().salon?.canDecorate).toBe(false)
+      const record = await database.personalSalon.findUniqueOrThrow({ where: { id } })
+      expect(record.decor).toEqual(data)
+      expect(record.passHash).toBeNull()
+    } finally {
+      await Promise.allSettled(rooms.filter((r) => r.connection.isOpen).map((r) => r.leave()))
+      await server.gracefullyShutdown(false)
+      await database.user.deleteMany({ where: { id: ownerId } })
+    }
+  },
+  45000,
+)

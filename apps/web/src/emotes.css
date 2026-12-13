@@ -1,101 +1,144 @@
 .emote-wheel {
   position: fixed;
   inset: 0;
-  width: min(370px, 92vw, 92dvh);
-  aspect-ratio: 1;
+  width: min(410px, 95vw, 108dvh);
+  max-height: 96dvh;
   margin: auto;
-  padding: 0;
-  border: 1px solid #9281cf80;
-  border-radius: 50%;
-  background: #10101df5;
+  padding: clamp(9px, 2dvh, 16px);
+  border: 1px solid #8272ad88;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 40% 0%, #39305a, transparent 75%), #151326;
   color: white;
-  box-shadow:
-    0 18px 70px #08051b99,
-    inset 0 0 24px #8771c233;
-  container-type: inline-size;
+  box-shadow: 0 20px 80px #09071cc2;
   touch-action: manipulation;
 }
+.emote-wheel[open] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(5px, 1dvh, 9px);
+}
 .emote-wheel::backdrop {
-  background: #08081880;
+  background: #07071791;
+  backdrop-filter: blur(3px);
+}
+.emote-wheel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  grid-column: 1/-1;
+  padding: 0 3px 4px;
+  font-size: 18px;
+}
+.emote-center {
+  background: #ffffff12;
+  color: #e3dafa;
+  border-radius: 11px;
+  padding: 7px;
+}
+.emote-center:hover {
+  background: #ffffff26;
 }
 .emote-choice {
-  position: absolute;
-  width: 38%;
-  height: 30%;
-  left: 31%;
-  top: 1%;
-  transform-origin: 50% 163.333%;
-  transform: rotate(var(--angle));
-  clip-path: polygon(
-    2% 13%,
-    14% 8%,
-    25% 4%,
-    38% 1.6%,
-    50% 1%,
-    62% 1.6%,
-    75% 4%,
-    86% 8%,
-    98% 13%,
-    68% 100%,
-    59% 97%,
-    50% 96%,
-    41% 97%,
-    32% 100%
-  );
-  background: linear-gradient(#39364d, #242234);
+  position: relative;
+  padding: 0;
   display: grid;
   place-items: center;
+  min-height: clamp(70px, 18dvh, 105px);
+  border: 1px solid #887da644;
+  border-radius: 15px;
+  color: #f6f2ff;
+  background: linear-gradient(145deg, #ffffff13, #ffffff04), #26243b;
 }
-.emote-choice > span,
-.emote-trigger b,
-.reaction-feed b,
-.name-tag .avatar-emote {
-  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
-  font-variant-emoji: emoji;
-  font-weight: 400;
+.emote-choice:is(:hover, :focus-visible) {
+  background: linear-gradient(155deg, #704dbe, #4a3185);
+  border-color: #cbaaff;
+  outline: none;
+}
+.emote-choice[data-kind='fuck']:is(:hover, :focus-visible) {
+  background: #77334b;
+  border-color: #fc93b2;
 }
 .emote-choice > span {
   display: grid;
   justify-items: center;
-  gap: 1.4cqw;
-  font-size: 9.4cqw;
-  line-height: 1;
-  transform: rotate(calc(-1 * var(--angle)));
+  gap: clamp(4px, 1dvh, 9px);
+  font-size: clamp(11px, 3.1vw, 13px);
+  padding: 4px;
   pointer-events: none;
 }
 .emote-choice kbd {
-  color: #ded9fd;
-  font:
-    600 3.1cqw/1 system-ui,
-    sans-serif;
-}
-.emote-choice:is(:hover, :focus-visible) {
-  background: linear-gradient(#9a73ff, #5c37b8);
-}
-.emote-choice:active {
-  background: #7650e9;
-}
-.emote-center {
   position: absolute;
-  inset: 31.5%;
-  border-radius: 50%;
-  background: radial-gradient(circle at top, #322d4c, #191825);
-  border: 1px solid #736997;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 2cqw;
-  font-size: 4.1cqw;
-  line-height: 1.15;
-  padding: 3cqw;
+  top: 7px;
+  left: 8px;
+  color: #d8d3ea;
+  font: 600 11px/1 system-ui;
 }
-.emote-center svg.lucide {
-  width: 5.3cqw;
-  height: 5.3cqw;
-  color: #c4afff;
+.emote-choice .reaction-sticker {
+  width: clamp(31px, 9dvh, 48px);
+  height: auto;
+  filter: drop-shadow(0 4px 3px #10072559);
 }
-.emote-center:hover {
-  border-color: var(--violet);
+.emote-trigger b .reaction-sticker {
+  width: 22px;
+  height: 22px;
+}
+.reaction-feed b,
+.name-tag .avatar-emote {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.name-tag .avatar-emote {
+  background: #fff4db;
+  color: #2e1b3b;
+  box-shadow: 0 4px 18px #1e0c3f66;
+  padding: 3px 10px 3px 4px;
+  border-radius: 16px;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.name-tag .avatar-emote:after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 5px);
+  bottom: -4px;
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  background: #fff4db;
+}
+.reaction-feed b small,
+.name-tag .avatar-emote small {
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+.name-tag .avatar-emote .reaction-sticker,
+.reaction-feed b .reaction-sticker {
+  width: 32px;
+  height: 32px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .emote-choice:is(:hover, :focus-visible) .reaction-sticker {
+    transform: scale(1.12) rotate(-6deg);
+  }
+  .reaction-sticker {
+    transition: transform 140ms ease-out;
+  }
+  .avatar-emote .reaction-sticker {
+    animation: pop-sticker 280ms ease-out;
+  }
+  @keyframes pop-sticker {
+    0% {
+      transform: scale(0.55);
+    }
+    65% {
+      transform: scale(1.18);
+    }
+  }
 }
 .social .emote-trigger:disabled:has(b) {
   opacity: 1;

@@ -13,7 +13,7 @@ import {
 import { AvatarPreview } from '@tableverse/renderer'
 import { useEditor } from '@tableverse/editor'
 import { Modal, Button, Icon } from './controls'
-import { updateProfile } from './Rooms'
+import { leave, useRoom, updateProfile } from './Rooms'
 import { request } from './Projects'
 import { readIdentity, useIdentity, saveAppearance } from './identity'
 import { translate as t } from './i18n'
@@ -25,6 +25,8 @@ const portraits = {
   cat: 'Chat',
   bear: 'Ours',
   koala: 'Koala',
+  raccoon: 'Raton',
+  deer: 'Faon',
 }
 const labels = {
   eyes: 'Yeux',
@@ -70,6 +72,68 @@ const choices = {
   sneakers: 'Baskets',
   boots: 'Bottes',
 }
+const ensembles: [string, Partial<Look>][] = [
+  [
+    'Explorateur',
+    {
+      outfit: 'varsity',
+      hat: 'cap',
+      hatColor: '#317b77',
+      top: '#21515c',
+      accent: '#efba5b',
+      pants: '#343656',
+      neck: 'medal',
+    },
+  ],
+  [
+    'Astral',
+    {
+      outfit: 'royal',
+      neck: 'medal',
+      hat: 'wizard',
+      hatColor: '#5733b4',
+      top: '#39407e',
+      accent: '#b77cee',
+      eyes: 'star',
+    },
+  ],
+  [
+    'Douceur',
+    {
+      outfit: 'hoodie',
+      hat: 'flower',
+      hatColor: '#ff8e99',
+      top: '#da668b',
+      accent: '#ffce96',
+      iris: '#654054',
+      neck: 'bow',
+    },
+  ],
+  [
+    'Glacier',
+    {
+      outfit: 'sweater',
+      hat: 'beanie',
+      hatColor: '#38c1c8',
+      top: '#4165be',
+      accent: '#91ecff',
+      neck: 'scarf',
+      shoes: 'boots',
+    },
+  ],
+  [
+    'Marin',
+    {
+      outfit: 'sailor',
+      neck: 'bow',
+      hat: 'cap',
+      top: '#2d4377',
+      hatColor: '#fff0ca',
+      accent: '#f2805e',
+      pants: '#263554',
+    },
+  ],
+]
 const groups = ['Visage', 'Tenue', 'Accessoires', 'Couleurs']
 const slots: (keyof typeof cosmetics)[][] = [
   ['eyes', 'marking'],
@@ -192,6 +256,17 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
               ))}
             </div>
           )}
+          {tab === 1 && (
+            <fieldset className="looks">
+              <legend>{t('Styles complets')}</legend>
+              {ensembles.map(([title, v]) => (
+                <button key={title} onClick={() => wear({ ...defaultLook, fur: look.fur, ...v })}>
+                  <Portrait person={{ animal, look: { ...defaultLook, fur: look.fur, ...v } }} />
+                  {t(title)}
+                </button>
+              ))}
+            </fieldset>
+          )}
           {slots[tab].map((slot) => (
             <fieldset key={slot}>
               <legend>{t(labels[slot])}</legend>
@@ -264,7 +339,7 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
 }
 
 export function MemberDialog({ close, dress }: { close: () => void; dress: () => void }) {
-  const { authenticated, profile } = useIdentity()
+  const { authenticated, profile, personalId } = useIdentity()
   const [create, setCreate] = useState(false),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState('')
@@ -275,8 +350,11 @@ export function MemberDialog({ close, dress }: { close: () => void; dress: () =>
     start(true)
     fail('')
     try {
-      if (authenticated) await request('auth/sign-out', {})
-      else
+      if (authenticated) {
+        await request('auth/sign-out', {})
+        // Do not leave the owner connection open on a shared computer.
+        if (personalId && useRoom.getState().room?.roomId === personalId) leave()
+      } else
         await request(create ? 'auth/sign-up/email' : 'auth/sign-in/email', {
           email,
           password,

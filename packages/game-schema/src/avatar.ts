@@ -2,7 +2,16 @@ import { z } from 'zod'
 
 // Stable cosmetic IDs are shared by persistence, room presence and the renderer.
 // This catalog contains only free items. An outfit is not proof of ownership.
-export const animals = ['fox', 'panda', 'rabbit', 'cat', 'bear', 'koala'] as const
+export const animals = [
+  'fox',
+  'panda',
+  'rabbit',
+  'cat',
+  'bear',
+  'koala',
+  'raccoon',
+  'deer',
+] as const
 export const cosmetics = {
   eyes: ['round', 'happy', 'sleepy', 'star'],
   marking: ['blush', 'freckles', 'stripes', 'plain'],
@@ -37,6 +46,8 @@ export const naturalFur = {
   cat: '#ffbd54',
   bear: '#bf7443',
   koala: '#a9b6cc',
+  raccoon: '#8d95b7',
+  deer: '#ca7945',
 }
 export const defaultLook: Look = {
   eyes: 'round',

@@ -1,5 +1,6 @@
+import { ReactionIcon } from './ReactionIcon'
 import { defaultLook, type Look, type Profile } from '@tableverse/game-schema'
-import { Ball, Face, Clothes, Legs } from './Costume'
+import { Ball, Face, Clothes, Legs, Tail } from './Costume'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 const cream = '#fff4d9'
@@ -180,7 +181,7 @@ function useArm(sign: number, standing: boolean) {
 }
 type Limb = ReturnType<typeof useArm>
 
-function Arm({ arm, color }: { arm: Limb; color: string }) {
+function Arm({ arm, color, raised }: { arm: Limb; color: string; raised?: boolean }) {
   const { hand, elbow, upper, lower, sign } = arm
   return (
     <>
@@ -194,6 +195,19 @@ function Arm({ arm, color }: { arm: Limb; color: string }) {
         <Ball at={[0, 0, 0]} size={[0.197, 0.197, 0.197]} color={color} />
       </group>
       <group ref={hand}>
+        {raised && (
+          <>
+            <Ball at={[0, 0.292, 0]} size={[0.083, 0.326, 0.095]} color={cream} />
+            {[-1, 0, 1].map((s) => (
+              <Ball
+                key={s}
+                at={[s * 0.132, 0.123, 0.147]}
+                size={[0.086, 0.104, 0.112]}
+                color={cream}
+              />
+            ))}
+          </>
+        )}
         <Ball at={[0, 0, 0]} size={[0.235, 0.213, 0.265]} color={cream} />
         <Ball at={[-sign * 0.183, -0.016, 0.075]} size={[0.11, 0.13, 0.15]} color={cream} />
       </group>
@@ -333,7 +347,7 @@ export function Avatar({
     const paw = lead.hand.current!
     paw.position.lerpVectors(rest, state.target, smooth)
     paw.position.y += Math.sin(u * Math.PI) * 0.94
-    paw.rotation.x = -0.65 * smooth
+    paw.rotation.x = (emote?.kind === 'fuck' ? -0.1 : -0.65) * smooth
     const second = other.hand.current!
     second.position.copy(other.rest)
     second.rotation.x = 0
@@ -369,12 +383,19 @@ export function Avatar({
   const sleeve = look.outfit === 'varsity' ? look.accent : look.top
   return (
     <group ref={body}>
+      {standing && !seated && <Tail animal={animal} look={look} stride={stride} />}
       <Clothes look={look} />
       <Legs stride={stride} look={look} seated={!standing || seated} />
-      <group ref={head} position-y={1.48} scale={stride ? 1.17 : 1.05}>
-        <Face animal={animal} look={look} speaking={seat.speaking} animate={animate} />
+      <group ref={head} position-y={1.48} scale={standing ? 1.18 : 1.05}>
+        <Face
+          emotion={seat.emote?.kind}
+          animal={animal}
+          look={look}
+          speaking={seat.speaking}
+          animate={animate}
+        />
       </group>
-      <Arm arm={lead} color={sleeve} />
+      <Arm arm={lead} color={sleeve} raised={animate && seat.emote?.kind === 'fuck'} />
       <Arm arm={other} color={sleeve} />
       {seat.name && (
         <Html
@@ -383,7 +404,7 @@ export function Avatar({
           style={{ pointerEvents: 'none' }}
           position={
             stride
-              ? [0, 3.88, 0]
+              ? [0, look.hat === 'wizard' ? 4.78 : 4.17, 0]
               : standing
                 ? [0, 1.45, 0]
                 : place.lateral
@@ -418,7 +439,8 @@ export function Avatar({
             {seat.bubble && <Speech bubble={seat.bubble} key={seat.bubble.id} />}
             {seat.emote && (
               <b className="avatar-emote" role="img" aria-label={seat.emote.label}>
-                {seat.emote.icon}
+                <ReactionIcon {...seat.emote} />
+                <small>{seat.emote.label}</small>
               </b>
             )}
           </div>
@@ -554,13 +576,22 @@ export function AvatarPreview({ profile, angle }: { profile: Profile; angle: num
     <Canvas
       frameloop="demand"
       dpr={[1, 2]}
-      camera={{ position: [0, 0.74, 9.7], fov: 36 }}
+      camera={{ position: [0, 0.74, 10.54], fov: 36 }}
       gl={{ alpha: true, antialias: true, toneMapping: T.NoToneMapping }}
     >
-      <hemisphereLight intensity={1.82} color="#ffffff" groundColor="#ffebf4" />
+      <hemisphereLight intensity={1.54} color="#ffffff" groundColor="#ffebf4" />
       <directionalLight position={[3, 5, 6]} intensity={2.12} />
       <directionalLight position={[-4, 2, -4]} color="#ccb8ff" intensity={2} />
+      <directionalLight position={[-4, 4, 3]} color="#ffcaad" intensity={0.78} />
       <group rotation-y={angle}>
+        <mesh position-y={-2.666}>
+          <cylinderGeometry args={[1.48, 1.4, 0.132, 64]} />
+          <meshStandardMaterial color="#332256" />
+        </mesh>
+        <mesh rotation-x={Math.PI / 2} position-y={-2.59}>
+          <torusGeometry args={[1.447, 0.026, 8, 60]} />
+          <meshBasicMaterial color="#ffca84" />
+        </mesh>
         <mesh position-y={-2.56}>
           <cylinderGeometry args={[1.38, 1.45, 0.26, 48]} />
           <meshStandardMaterial color="#7252bd" />
@@ -579,12 +610,12 @@ export function AvatarPreview({ profile, angle }: { profile: Profile; angle: num
             speaking: false,
             active: false,
           }}
-          animate={false}
+          animate={!matchMedia('(prefers-reduced-motion: reduce)').matches}
           place={{ angle: 0, x: 0, z: 0, scale: 1, lateral: false }}
         />
       </group>
       <OrbitControls
-        target={[0, 0.23, 0]}
+        target={[0, 0.365, 0]}
         enablePan={false}
         minDistance={5}
         maxDistance={12}

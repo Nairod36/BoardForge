@@ -30,9 +30,9 @@ Les deux canaux de discussion acceptent 400 caractères par message. Chacun cons
 
 Le bouton de salut envoie 👋 dans le canal partagé. Le texte 👋 déclenche un salut pendant 1,8 seconde. Les messages déjà présents à la connexion ne rejouent pas les saluts.
 
-La roue envoie un message `emote` contenant uniquement l’identifiant du geste (`wave`, `clap`, `laugh`, `cheer`, `heart`, `think`, `no` ou `yes`). Le serveur accepte un geste par participant toutes les 1,8 seconde. Il diffuse `{ seat, kind }` à toute la salle, spectateurs compris, indépendamment du tour et du vocal. Le geste ne modifie ni la partie ni le chat. Il expire localement et ne se rejoue pas à la reconnexion. La manipulation des pièces est prioritaire. Si les animations sont coupées, le symbole reste visible.
+La grille envoie un message `emote` contenant uniquement l’identifiant du geste (`wave`, `clap`, `laugh`, `cheer`, `heart`, `think`, `no`, `yes` ou `fuck`). Le serveur accepte un geste par participant toutes les 1,8 seconde. Il diffuse `{ seat, kind }` à toute la salle, spectateurs compris, indépendamment du tour et du vocal. Le geste ne modifie ni la partie ni le chat. Il expire localement et ne se rejoue pas à la reconnexion. La manipulation des pièces est prioritaire. Si les animations sont coupées, le symbole reste visible.
 
-![La roue des huit émotes en vue Plateau](emotes.png)
+Le même pictogramme vectoriel et son libellé sont utilisés dans le sélecteur, au-dessus des avatars et en vue rapprochée.
 
 Pendant un glisser, `hold` peut inclure une position temporaire. Le client espace ces envois de 120 ms au minimum. Le serveur vérifie la prise, les limites du plateau et la visibilité de la pièce au départ et au survol pour chaque destinataire de `grip`. Il ne diffuse pas la position des zones en cours de manipulation. La prévisualisation n’écrit rien dans la partie. Le geste final utilise le champ `pieceId` de l’événement filtré par audience. Seule une intention validée déplace la pièce.
 
@@ -41,3 +41,14 @@ Pendant un glisser, `hold` peut inclure une position temporaire. Le client espac
 Chaque joueur rejoint en mode `off`. Le mode `listen` reçoit le son sans demander le micro. Le mode `speak` active aussi la transmission. Les spectateurs n’ont pas accès au son. Le serveur relaie les trames aux autres joueurs de la même salle qui ont rejoint le vocal. Il fixe lui-même l’octet de siège et ne sauvegarde aucune trame. La liaison de production utilise WSS jusqu’au serveur, qui a accès à l’audio en clair. Les participants peuvent entendre et enregistrer ce qui leur est transmis.
 
 Le navigateur capture en mono à 16 kHz avec un AudioWorklet et compresse chaque échantillon sur un octet par loi μ. Une trame binaire `audio` contient 640 échantillons, soit 40 ms. Le client coupe les silences et limite la file de lecture séparément pour chaque voix. Le quota audio distinct accepte 32 trames par seconde. Prévoir environ 128 kbit/s hors en-têtes par personne qui parle et par destinataire, avec une charge sortante proportionnelle au nombre de couples locuteur-auditeur. Aucun port supplémentaire ni service tiers n’est nécessaire.
+
+## Salons personnels
+
+Chaque utilisateur possède au plus une ligne `PersonalSalon`. La suppression du compte la supprime en cascade. Le client web ouvre son espace depuis **Mon salon** ou le reconnaît via `GET /api/avatar` (champ facultatif `personalId`).
+
+1. `POST /api/personal` exige la session Better Auth et la même origine. Il crée le salon au premier accès et renvoie `{ id, pass }` sans mise en cache. L’identifiant de 72 bits constitue le code stable. L’API ne stocke que le SHA-256 du secret de 256 bits, valable 90 secondes. Une nouvelle demande révoque le précédent.
+2. Le client rejoint la salle active avec le secret ou la crée avec `personal` et `pass`. Le serveur lit le décor validé en base et consomme le secret par mise à jour conditionnelle avant d’attribuer la session propriétaire. Les invités utilisent le code habituel. La clé de reprise d’un siège et le rôle d’hôte ne confèrent aucun droit sur le décor personnel.
+3. Seul le propriétaire reçoit `salon.canDecorate` à vrai. Le message `decorate` subit le contrôle de session, de fréquence et du schéma strict `Decor`. Le serveur valide notamment les couleurs et les six emplacements, limités aux modèles intégrés. Après l’écriture PostgreSQL, la vue et l’annuaire sont actualisés. `listed` est désactivé par défaut. Le retrait de l’annuaire ne révoque pas les invitations.
+4. Après le départ de tous les participants, le propriétaire doit rouvrir le salon. Le décor subsiste en base. Les sièges, médias, discussions et parties de ce salon ne sont pas enregistrés dans le coffre des salons classiques. Le salon actif reste attaché à un seul processus Colyseus.
+
+Pour le déploiement, la migration `0005_personal_salon` précède les droits de `deploy/access.sql`. Le service multijoueur ne lit pas l’identifiant du compte et peut uniquement mettre à jour le décor et l’empreinte du secret.

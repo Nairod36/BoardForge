@@ -15,6 +15,7 @@ import {
   Gamepad2,
   Globe2,
   History,
+  House,
   KeyRound,
   LoaderCircle,
   Lock,
@@ -326,7 +327,8 @@ export function Home({ games }: { games: boolean }) {
                 <i />
               </div>
               <div className="welcome-table" aria-hidden>
-                <MeetingTable />
+                {/* Opening an invitation should not allocate a second WebGL scene. */}
+                {!(code && dialog === 'join') && <MeetingTable />}
               </div>
               <div className="welcome-copy">
                 <h1>
@@ -356,6 +358,32 @@ export function Home({ games }: { games: boolean }) {
                 </div>
               </div>
             </section>
+            <button
+              className="my-space"
+              disabled={busy}
+              onClick={() => {
+                if (!authenticated) {
+                  show('account')
+                  return
+                }
+                void join({ personal: true })
+              }}
+            >
+              <span>
+                <House />
+              </span>
+              <span>
+                <b>{t('Mon salon')}</b>
+                <small>
+                  {t(
+                    authenticated
+                      ? 'Retrouvez votre décor et invitez vos amis.'
+                      : 'Connectez-vous pour créer votre espace personnel.',
+                  )}
+                </small>
+              </span>
+              <ChevronRight />
+            </button>
             {recent.length > 0 && (
               <button
                 className="resume"

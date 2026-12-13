@@ -1,3 +1,5 @@
+import { finishes, type Interior } from '@tableverse/game-schema'
+import { DisplayGame, GalleryArt, Pool } from './SalonArt'
 import { Cinema } from './Cinema'
 import { Tabletop, type LiveTable, type Play } from './Tabletop'
 import { frameSize, radians, shortAngle } from './tableCamera'
@@ -37,45 +39,58 @@ function Block({ at, size, color }: { at: Vec; size: Vec; color: string }) {
 }
 
 type Theme = Decor['theme']
-const palette = {
-  twilight: { wood: '#663840', gold: '#f5ae62', wall: '#443962', light: '#ffb264' },
-  garden: { wood: '#584431', gold: '#ffda94', wall: '#326460', light: '#fff59e' },
-  neon: { wood: '#3b2763', gold: '#53e1ed', wall: '#342376', light: '#ff6ae7' },
-}
-const Room = memo(function Room({ theme }: { theme: Theme }) {
-  const { wood, gold, wall, light } = palette[theme]
+const Room = memo(function Room({ theme, interior }: { theme: Theme; interior?: Interior }) {
+  const base = finishes[theme]
+  const { wood, trim: gold, wall } = { ...base, ...interior }
+  const light = interior?.lights === 'moon' ? '#9fbdff' : theme === 'neon' ? '#fa88f7' : '#ffb264'
+  const bright = interior?.lights === 'day',
+    cool = interior?.lights === 'moon'
   return (
     <>
-      <hemisphereLight args={['#fff7ee', '#bb9bea', 1.57]} />
-      <directionalLight position={[-8, 12, 6]} color="#fff4dc" intensity={2.22} />
+      <hemisphereLight
+        args={[cool ? '#aac3ff' : '#fff7ee', '#bb9bea', bright ? 2.05 : cool ? 0.85 : 1.12]}
+      />
+      <directionalLight
+        position={[-8, 12, 6]}
+        color={cool ? '#b6bcff' : bright ? '#fff9f4' : '#ffd6a3'}
+        intensity={bright ? 2.6 : 1.91}
+      />
       <directionalLight position={[5, 4, -8]} color="#bbdeff" intensity={1.28} />
+      <GalleryArt interior={interior} wood={wood} trim={gold} />
+      <RoundedBox args={[26.92, 0.46, 19.45]} radius={0.21} position-y={-0.71}>
+        <meshStandardMaterial color={gold} metalness={0.27} />
+      </RoundedBox>
+      <RoundedBox args={[27, 0.6, 19.5]} radius={0.26} position-y={-0.986}>
+        <meshStandardMaterial color="#251835" />
+      </RoundedBox>
       <Block at={[0, -0.46, 0]} size={[26.6, 0.71, 19]} color="#422838" />
       <mesh position-y={0} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[26, 19]} />
-        <Inlay theme={theme} art="floor" />
+        <Inlay theme={theme} interior={interior} art="floor" />
       </mesh>
-      {[-1, 1].map((s) => (
-        <group key={s} position={[s * 12.33, 0, 8.72]}>
-          <mesh position-y={0.43}>
-            <cylinderGeometry args={[0.62, 0.39, 0.82, 12]} />
-            <meshStandardMaterial color="#97565e" />
-          </mesh>
-          <mesh position-y={0.83}>
-            <cylinderGeometry args={[0.68, 0.68, 0.16, 12]} />
-            <meshStandardMaterial color={gold} />
-          </mesh>
-          {Array.from({ length: 9 }, (_, i) => (
-            <group key={i} rotation-y={i * 2.4}>
-              <Ball
-                at={[0.49, 1.58 + i * 0.07, 0]}
-                size={[0.25, 1.1, 0.19]}
-                tilt={-0.97 + i * 0.114}
-                color={['#2b7869', '#4eac95', '#36777b'][i % 3]}
-              />
-            </group>
-          ))}
-        </group>
-      ))}
+      {interior?.plants !== false &&
+        [-1, 1].map((s) => (
+          <group key={s} position={[s * 12.33, 0, 8.72]}>
+            <mesh position-y={0.43}>
+              <cylinderGeometry args={[0.62, 0.39, 0.82, 12]} />
+              <meshStandardMaterial color="#97565e" />
+            </mesh>
+            <mesh position-y={0.83}>
+              <cylinderGeometry args={[0.68, 0.68, 0.16, 12]} />
+              <meshStandardMaterial color={gold} />
+            </mesh>
+            {Array.from({ length: 9 }, (_, i) => (
+              <group key={i} rotation-y={i * 2.4}>
+                <Ball
+                  at={[0.49, 1.58 + i * 0.07, 0]}
+                  size={[0.25, 1.1, 0.19]}
+                  tilt={-0.97 + i * 0.114}
+                  color={['#2b7869', '#4eac95', '#36777b'][i % 3]}
+                />
+              </group>
+            ))}
+          </group>
+        ))}
       <Block at={[0, 1.52, -9.5]} size={[26.6, 3.7, 0.48]} color={wall} />
       <Block at={[0, 3.45, -9.5]} size={[26.8, 0.23, 0.6]} color={wood} />
       <Block at={[0, 0.35, -9.15]} size={[26, 0.7, 0.24]} color={wood} />
@@ -119,9 +134,10 @@ const Room = memo(function Room({ theme }: { theme: Theme }) {
       <Block at={[0, 2, -9]} size={[4.56, 2.41, 0.17]} color="#59479e" />
       <mesh position={[0, 2, -8.9]}>
         <planeGeometry args={[4.58, 2.4]} />
-        <Inlay theme={theme} art="sky" />
+        <Inlay theme={theme} interior={interior} art="sky" />
       </mesh>
       {theme === 'garden' &&
+        interior?.plants !== false &&
         [-1, 1].map((s) => (
           <group key={s} position={[s * 11.75, 0, -8.7]}>
             {Array.from({ length: 13 }, (_, i) => (
@@ -145,10 +161,22 @@ const Room = memo(function Room({ theme }: { theme: Theme }) {
     </>
   )
 })
-const Furniture = memo(function Furniture({ theme, playing }: { theme: Theme; playing: boolean }) {
-  const { gold, wood } = palette[theme]
+const Furniture = memo(function Furniture({
+  theme,
+  playing,
+  interior,
+}: {
+  theme: Theme
+  playing: boolean
+  interior?: Interior
+}) {
+  const { trim: gold, wood } = { ...finishes[theme], ...interior }
   return (
     <>
+      <Pool at={[0, 0.023, 0.39]} size={[12.4, 8.63]} strength={0.92} />
+      <RoundedBox args={[8.24, 0.127, 4.73]} radius={0.061} smoothness={1} position-y={1.25}>
+        <meshStandardMaterial color={gold} metalness={0.38} />
+      </RoundedBox>
       {[-1, 1].flatMap((x) =>
         [-1, 1].map((z) => (
           <Block
@@ -167,31 +195,9 @@ const Furniture = memo(function Furniture({ theme, playing }: { theme: Theme; pl
       </RoundedBox>
       <mesh position-y={1.96} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[7.73, 4.15]} />
-        <Inlay theme={theme} art="table" />
+        <Inlay theme={theme} interior={interior} art="table" />
       </mesh>
-      {!playing &&
-        [-1, 1].map((s) => (
-          <group key={s} position={[2.35 * s, 2, -0.3 * s]}>
-            <mesh rotation-y={0.3 * s}>
-              <boxGeometry args={[1, 0.28, 1.45]} />
-              <meshStandardMaterial color="#f9e1ba" />
-            </mesh>
-            <mesh position-y={0.16} rotation-y={0.3 * s}>
-              <boxGeometry args={[0.87, 0.04, 1.32]} />
-              <meshStandardMaterial color={s < 0 ? '#9151b5' : '#db6357'} />
-            </mesh>
-          </group>
-        ))}
-      {!playing &&
-        ['#ffaf58', '#8e78ef', '#ff7586'].map((color, i) => (
-          <group key={i} position={[i - 1, 2.4, i === 1 ? -0.6 : 0.45]}>
-            <mesh>
-              <cylinderGeometry args={[0.17, 0.41, 0.81, 24]} />
-              <meshStandardMaterial color={color} />
-            </mesh>
-            <Ball at={[0, 0.51, 0]} size={[0.35, 0.35, 0.35]} color={color} />
-          </group>
-        ))}
+      {!playing && <DisplayGame theme={theme} />}
     </>
   )
 })
@@ -406,6 +412,7 @@ export function Hall({
   participants,
   layout = 1,
   theme = 'twilight',
+  interior,
   tables,
   onTable,
   positions,
@@ -422,6 +429,7 @@ export function Hall({
   focus?: boolean
   layout?: LayoutSize
   theme?: Theme
+  interior?: Interior
   tables?: LiveTable[]
   onTable?: (id: number) => void
   participants: Record<number, Seat | Spectator>
@@ -458,7 +466,7 @@ export function Hall({
         animate={animate}
       />
       <group scale={[1.5, 1.5, 1.5]}>
-        <Room theme={theme} />
+        <Room theme={theme} interior={interior} />
       </group>
       {screen && (
         <Cinema
@@ -484,7 +492,7 @@ export function Hall({
               }
             }}
           >
-            <Furniture theme={theme} playing={!!t?.surface} />
+            <Furniture theme={theme} interior={interior} playing={!!t?.surface} />
             {t?.surface && (
               <group position-y={1.977}>
                 <Tabletop

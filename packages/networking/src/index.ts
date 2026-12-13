@@ -60,7 +60,7 @@ export const TableRequest = z.discriminatedUnion('kind', [
   }),
 ])
 export type TableRequest = z.infer<typeof TableRequest>
-export type Salon = { name: string; waiting: boolean; decor?: Decor }
+export type Salon = { personal?: boolean; name: string; waiting: boolean; decor?: Decor }
 export const Preview = z.strictObject({
   revision: z.int().nonnegative(),
   lift: z
@@ -197,7 +197,11 @@ export type RoomView = {
   tables?: TableStatus[]
   playingAt?: number
   positions?: Positions
-  salon?: Salon & { host: number | null; last?: { name: string; players: number } }
+  salon?: Salon & {
+    canDecorate?: boolean
+    host: number | null
+    last?: { name: string; players: number }
+  }
   seat: number
   connected: number
   online: number[]

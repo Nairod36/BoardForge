@@ -1,5 +1,5 @@
-import { createPortal } from 'react-dom'
-import { useState } from 'react'
+import { InteriorControls } from './InteriorControls'
+import { useState, useEffect } from 'react'
 import {
   Armchair,
   Check,
@@ -26,13 +26,25 @@ export function Customize({
   value,
   set,
   locked = false,
+  personal = false,
 }: {
   value: Decor
   set: (d: Decor) => void
   locked?: boolean
+  personal?: boolean
 }) {
   return (
     <div className="club-options">
+      {personal && (
+        <label className="screen-switch">
+          <input
+            type="checkbox"
+            checked={!!value.listed}
+            onChange={(e) => set({ ...value, listed: e.target.checked })}
+          />
+          {t('Afficher dans les salons publics')}
+        </label>
+      )}
       <b>{t('Format du salon')}</b>
       <div>
         {([1, 2, 3] as LayoutSize[]).map((n) => (
@@ -82,13 +94,28 @@ export function Customize({
         />
         {t('Afficher l’écran mural')}
       </label>
+      <InteriorControls value={value} set={set} />
     </div>
   )
 }
-export function Settings({ view }: { view: RoomView }) {
+export function Settings({ view, preview }: { view: RoomView; preview: (decor?: Decor) => void }) {
   const [open, show] = useState(false)
   const salon = view.salon!
   const [value, set] = useState<Decor>({ ...template, ...salon.decor, name: salon.name })
+  useEffect(() => {
+    if (!open) return
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') show(false)
+    }
+    window.addEventListener('keydown', escape)
+    return () => {
+      preview()
+      window.removeEventListener('keydown', escape)
+    }
+  }, [open, preview])
+  useEffect(() => {
+    if (open) preview(value)
+  }, [open, value, preview])
   return (
     <>
       <Button
@@ -101,36 +128,45 @@ export function Settings({ view }: { view: RoomView }) {
         }}
       >
         <SlidersHorizontal />
+        <span className="decor-label">{t('Décorer')}</span>
       </Button>
-      {open &&
-        createPortal(
-          <Modal title={t('Modifier le salon')} close={() => show(false)}>
-            <form
-              className="member-form"
-              onSubmit={(e) => {
-                e.preventDefault()
-                useRoom.getState().room?.send('decorate', value)
-                show(false)
-              }}
-            >
-              <label>
-                {t('Nom du salon')}
-                <input
-                  required
-                  maxLength={48}
-                  value={value.name}
-                  onChange={(e) => set({ ...value, name: e.target.value })}
-                />
-              </label>
-              <Customize value={value} set={set} locked={view.tables?.some((t) => !!t.game)} />
+      {open && (
+        <Modal title={t('Modifier le salon')} close={() => show(false)}>
+          <form
+            className="member-form room-design"
+            onSubmit={(e) => {
+              e.preventDefault()
+              useRoom.getState().room?.send('decorate', value)
+              show(false)
+            }}
+          >
+            <label>
+              {t('Nom du salon')}
+              <input
+                required
+                maxLength={48}
+                value={value.name}
+                onChange={(e) => set({ ...value, name: e.target.value })}
+              />
+            </label>
+            <Customize
+              personal={salon.personal}
+              value={value}
+              set={set}
+              locked={view.tables?.some((t) => !!t.game)}
+            />
+            <footer>
+              <Button type="button" variant="outline" onClick={() => show(false)}>
+                {t('Annuler')}
+              </Button>
               <Button type="submit" variant="default" disabled={!Decor.safeParse(value).success}>
                 <Check />
-                {t('Appliquer')}
+                {t(salon.personal ? 'Enregistrer le salon' : 'Appliquer')}
               </Button>
-            </form>
-          </Modal>,
-          document.body,
-        )}
+            </footer>
+          </form>
+        </Modal>
+      )}
     </>
   )
 }

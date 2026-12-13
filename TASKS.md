@@ -2,6 +2,12 @@
 
 ## Validé
 
+- [x] Enrichir les avatars 3D et les portraits avec huit animaux et cinq tenues complètes
+- [x] Afficher neuf émotes illustrées avec libellés, raccourcis et gestes synchronisés
+- [x] Conserver les salons classiques et ajouter un salon personnel privé par défaut avec code stable
+- [x] Prévisualiser et sauvegarder le décor, les matériaux, les lumières et six figurines au choix
+- [x] Distinguer l’hôte de session du propriétaire, y compris après déconnexion
+
 - [x] Examiner le dépôt et documenter l’architecture, les étapes et le format
 - [x] Structurer les espaces pnpm, verrouiller les dépendances et contrôler les types
 - [x] Créer une scène 3D, une caméra pilotable, un plateau et deux grilles

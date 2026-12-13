@@ -10,7 +10,12 @@ export function guestProfile() {
     return undefined
   }
 }
-type Identity = { authenticated: boolean; profile?: Profile; unavailable?: boolean }
+type Identity = {
+  personalId?: string | null
+  authenticated: boolean
+  profile?: Profile
+  unavailable?: boolean
+}
 export const useIdentity = create<Identity>(() => ({
   authenticated: false,
   profile: guestProfile(),
@@ -28,14 +33,19 @@ export async function redeemAccountCode(code: string) {
   const profile = Profile.parse(account.profile)
   if (current !== generation || !/^[a-f0-9]{48}$/.test(account.token)) throw Error()
   activityToken = account.token
-  useIdentity.setState({ authenticated: true, profile, unavailable: false })
+  useIdentity.setState({ authenticated: true, personalId: null, profile, unavailable: false })
   return profile
 }
 export async function disconnectActivity() {
   const token = activityToken
   generation++
   activityToken = undefined
-  useIdentity.setState({ authenticated: false, profile: guestProfile(), unavailable: false })
+  useIdentity.setState({
+    authenticated: false,
+    personalId: null,
+    profile: guestProfile(),
+    unavailable: false,
+  })
   if (token) await request('activity-profile', { kind: 'disconnect', token }).catch(() => {})
 }
 export async function readIdentity() {
@@ -47,12 +57,18 @@ export async function readIdentity() {
     if (current === generation)
       useIdentity.setState({
         authenticated: account.authenticated,
+        personalId: account.personalId ?? null,
         profile: account.authenticated ? Profile.parse(account.profile) : guestProfile(),
         unavailable: false,
       })
   } catch {
     if (current === generation)
-      useIdentity.setState({ unavailable: true, authenticated: false, profile: guestProfile() })
+      useIdentity.setState({
+        unavailable: true,
+        personalId: null,
+        authenticated: false,
+        profile: guestProfile(),
+      })
   }
   return useIdentity.getState()
 }

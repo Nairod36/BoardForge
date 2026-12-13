@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { atelierKinds } from './atelier'
 
 export const hallSize = { x: 18, z: 12 }
 export const tableEdge = { x: 6.7675, z: 4.375 }
@@ -41,7 +42,31 @@ export function proximity(positions: Positions | undefined, listener: number, sp
 export const LayoutSize = z.union([z.literal(1), z.literal(2), z.literal(3)])
 export type LayoutSize = z.infer<typeof LayoutSize>
 export const themes = ['twilight', 'garden', 'neon'] as const
+const dye = z.string().regex(/^#[a-f0-9]{6}$/i)
+export const Ornament = z.strictObject({
+  kind: z.enum(atelierKinds),
+  color: dye,
+  angle: z.int().min(0).max(359),
+  scale: z.number().min(0.55).max(1.5),
+})
+export type Ornament = z.infer<typeof Ornament>
+export const Interior = z.strictObject({
+  wall: dye.optional(),
+  wood: dye.optional(),
+  trim: dye.optional(),
+  cloth: dye.optional(),
+  rug: dye.optional(),
+  lights: z.enum(['candle', 'day', 'moon']).optional(),
+  floor: z.enum(['wood', 'tile', 'marble']).optional(),
+  pattern: z.enum(['stars', 'sun', 'plain', 'none']).optional(),
+  plants: z.boolean().optional(),
+  garland: z.boolean().optional(),
+  collection: z.array(Ornament.nullable()).length(6).optional(),
+})
+export type Interior = z.infer<typeof Interior>
 export const Decor = z.strictObject({
+  interior: Interior.optional(),
+  listed: z.boolean().optional(),
   theme: z.enum(themes),
   layout: LayoutSize,
   screen: z.boolean(),
@@ -107,4 +132,18 @@ export function sofaPlace(positions: Positions, seat: number) {
   return (
     places.find((p) => other.every(([, q]) => distance(p, q) > 1.4)) ?? places[Math.abs(seat) % 4]
   )
+}
+
+export const galleryDefaults: Ornament[] = [
+  { kind: 'drake', color: '#83c5b6', scale: 1.18, angle: 30 },
+  { kind: 'rocket', color: '#ed6258', scale: 1, angle: 325 },
+  { kind: 'pagoda', color: '#f38267', scale: 1, angle: 30 },
+  { kind: 'planet', color: '#7da8ff', scale: 1, angle: 335 },
+  { kind: 'fox', color: '#ffab53', scale: 1.17, angle: 45 },
+  { kind: 'trophy', color: '#ffb732', scale: 1.14, angle: 315 },
+]
+export const finishes = {
+  twilight: { wood: '#673944', trim: '#f8bb76', wall: '#484070', cloth: '#146a71', rug: '#40315e' },
+  garden: { wood: '#6c4337', trim: '#ffd18f', wall: '#346a61', cloth: '#3c7958', rug: '#255352' },
+  neon: { wood: '#3b2763', trim: '#5decf5', wall: '#342376', cloth: '#563591', rug: '#402d6b' },
 }

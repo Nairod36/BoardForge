@@ -22,7 +22,17 @@ const vec = z.tuple([number, number, number])
 export type Vec = z.infer<typeof vec>
 
 // Live avatar gestures are shared by the room and renderer, never saved as game actions.
-export const Emote = z.enum(['wave', 'clap', 'laugh', 'cheer', 'heart', 'think', 'no', 'yes'])
+export const Emote = z.enum([
+  'wave',
+  'clap',
+  'laugh',
+  'cheer',
+  'heart',
+  'think',
+  'no',
+  'yes',
+  'fuck',
+])
 export type Emote = z.infer<typeof Emote>
 export const emoteDuration = 1800
 

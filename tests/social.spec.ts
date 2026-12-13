@@ -63,7 +63,7 @@ test('two players see a live grab, choose views independently and opt into voice
     // React while sending audio, without posting another chat message.
     await a.getByRole('button', { name: 'Émotes', exact: true }).click()
     const wheel = a.getByRole('dialog', { name: 'Roue des émotes' })
-    await expect(wheel.locator('.emote-choice')).toHaveCount(8)
+    await expect(wheel.locator('.emote-choice')).toHaveCount(9)
     await wheel.getByRole('button', { name: 'Applaudir' }).hover()
     await wheel.screenshot({ path: 'test-results/emote-desktop.png' })
     await wheel.getByRole('button', { name: 'Applaudir' }).click()

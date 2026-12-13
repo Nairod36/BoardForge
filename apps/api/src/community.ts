@@ -1,3 +1,4 @@
+import { randomBytes, createHash } from 'node:crypto'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { database as db } from '@tableverse/database'
 import { GameDefinition, Profile, defaultLook } from '@tableverse/game-schema'
@@ -44,14 +45,15 @@ const card = {
 const moderator = (id?: string) =>
   !!id && (process.env.MODERATOR_USER_IDS || '').split(',').includes(id)
 type ById = { Params: { id: string } }
-export async function avatarFor(id: string) {
+export async function avatarFor(id: string, includeSalon = false) {
   const user = await db.user.findUniqueOrThrow({
     where: { id },
-    select: { alias: true, avatar: true },
+    select: { alias: true, avatar: true, personalSalon: includeSalon && { select: { id: true } } },
   })
   const profile = Profile.safeParse(user.avatar)
   return {
     authenticated: true,
+    ...(includeSalon && user.personalSalon ? { personalId: user.personalSalon.id } : {}),
     profile: profile.success
       ? profile.data
       : {
@@ -77,7 +79,30 @@ export function community(
       api.get('/avatar', async (req) => {
         const id = await owner(req)
         if (!id) return { authenticated: false }
-        return avatarFor(id)
+        return avatarFor(id, true)
+      })
+      // Only an authenticated session can mint the short-lived, single-use owner pass.
+      // A public invitation, seat key or display name is never an ownership credential.
+      api.post('/personal', { bodyLimit: 128 }, async (req, rep) => {
+        const ownerId = await owner(req)
+        if (!ownerId) return rep.code(401).send()
+        const pass = randomBytes(32).toString('hex')
+        const ticket = {
+          passHash: createHash('sha256').update(pass).digest('hex'),
+          expires: new Date(Date.now() + 90000),
+        }
+        const room = await db.personalSalon.upsert({
+          where: { ownerId },
+          create: {
+            id: randomBytes(9).toString('hex'),
+            ownerId,
+            ...ticket,
+            decor: { name: 'Mon salon', theme: 'twilight', layout: 1, screen: true, listed: false },
+          },
+          update: ticket,
+          select: { id: true },
+        })
+        return { id: room.id, pass }
       })
       api.post('/avatar', { bodyLimit: 2048 }, async (req, rep) => {
         const id = await owner(req)

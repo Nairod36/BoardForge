@@ -11,11 +11,21 @@ BoardForge réunit des joueurs autour de tables virtuelles en 3D. L’accueil en
 5. Cliquez sur **Prêt** ou **Proposer un jeu**. La proposition la plus soutenue apparaît sous la table. L’hôte peut la lancer ou choisir un jeu intégré, une publication de la communauté ou son projet en cours. Les personnes en tribune restent spectatrices. Les joueurs gardent leur vue rapprochée ou leur vue de table et se parlent au volume normal pendant la partie.
 6. Avec **Retour au salon**, l’hôte termine la partie pour tout le monde. Le groupe garde le code du salon et la discussion commune et peut choisir un autre jeu. **Rejouer** relance le dernier jeu avec une nouvelle distribution.
 
+### Votre salon personnel
+
+Ouvrez **Mon salon** depuis l’accueil avec votre compte. Vous gardez le même code d’invitation et le même décor sur tous vos appareils. Le salon est privé au départ. Toute personne qui possède le lien peut vous rejoindre pendant la session. Cochez **Afficher dans les salons publics** pour apparaître dans l’annuaire. Le décocher retire le salon de la liste et conserve les liens déjà partagés.
+
+Ouvrez **Modifier le salon** près de la liste des tables. Essayez les ambiances, le sol, le tapis et les couleurs. Dans **Figurines exposées**, choisissez un des six socles, son modèle, sa couleur, sa taille et son orientation. **Emplacement vide** retire le socle. Vous seul voyez l’aperçu jusqu’à **Enregistrer le salon**. **Annuler** abandonne les changements.
+
+Si vous partez, un autre joueur peut animer la session. Vous gardez le contrôle du décor. Lorsque tout le monde quitte un salon personnel, la session se termine. Le propriétaire peut rouvrir le salon depuis son compte. Les parties et la discussion de la session terminée ne sont pas conservées.
+
+Dans **Mon avatar**, choisissez parmi huit animaux. L’onglet **Tenue** propose cinq styles complets que vous pouvez modifier pièce par pièce. La loupe du salon rapproche la caméra de votre avatar.
+
 ### Jouer à plusieurs tables
 
 Choisissez **Cocon** pour une table commune, **Café jeux** pour deux tables ou **Grand club** pour trois. Dans les deux grands formats, sélectionnez une table et cliquez sur **Rejoindre**. La première personne assise choisit le jeu. Les autres tables continuent leurs parties. **Observer** permet de suivre un jeu en cours sans voir les mains privées. Les messages, le micro et les cartes restent dans la partie pendant que vous jouez.
 
-**Modifier le salon** permet à l’hôte de renommer le salon, de changer son ambiance et d’activer l’écran mural. Pour changer le nombre de tables, terminez d’abord les parties.
+**Modifier le salon** permet à l’hôte d’un salon classique ou au propriétaire d’un salon personnel de renommer le salon, de changer son ambiance et d’activer l’écran mural. Pour changer le nombre de tables, terminez d’abord les parties.
 
 ### Regarder une vidéo ensemble
 
@@ -115,7 +125,7 @@ Dans **Multijoueur**, créez une salle et copiez son lien pour inviter les autre
 - En vue **Table**, les joueurs sont assis et les spectateurs se tiennent debout sur les côtés, avec un badge turquoise en forme d’œil. Seuls les joueurs peuvent manipuler les pièces et rejoindre le vocal.
 - **Plateau** montre les pièces en gros plan. **Table** élargit le cadre aux joueurs et à leurs gestes. Vous pouvez continuer à jouer dans les deux vues. Le bouton **Animations** permet de désactiver les mouvements.
 - Ouvrez le **Panneau de partie** et cliquez sur le crayon à côté de votre nom pour choisir votre avatar et votre pseudo. Le bouton en forme de main salue toute la salle, même avant le début de la partie.
-- **Émotes** ouvre la roue des huit gestes, même sans rejoindre le vocal. Cliquez ou touchez une réaction, ou appuyez sur **E** puis sur un chiffre de **1** à **8**. Les flèches et **Entrée** fonctionnent aussi. **Échap** annule. En vue **Table**, les avatars jouent les gestes. En vue **Plateau**, une pastille identifie la personne et sa réaction. Joueurs et spectateurs peuvent tous utiliser la roue.
+- **Émotes** ouvre la grille des neuf gestes, même sans rejoindre le vocal. Cliquez ou touchez une réaction, ou appuyez sur **E** puis sur un chiffre de **1** à **9**. La touche **9** correspond au doigt d’honneur « Fuck ». Les flèches et **Entrée** fonctionnent aussi. **Échap** annule. En vue **Table**, les avatars jouent les gestes. En vue **Plateau**, une pastille identifie la personne et sa réaction. Joueurs et spectateurs peuvent tous utiliser la grille.
 - **Discussion** ouvre le canal **Joueurs** pour les joueurs et **Spectateurs** pour les spectateurs. Les joueurs peuvent basculer entre les deux. Tout le monde peut lire et écrire dans **Spectateurs**. Le canal **Joueurs** reste privé. Chaque canal conserve son brouillon et son compteur de messages non lus.
 - **Vocal** permet aux joueurs de rejoindre en écoute seule. **Activer le micro** demande l’autorisation du navigateur. Pour ne plus transmettre votre voix, cliquez sur le micro. Pour mettre une personne en sourdine, utilisez le haut-parleur à côté de son nom. Le téléphone rouge quitte le vocal.
 

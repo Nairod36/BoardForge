@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Eye, SmilePlus, X } from 'lucide-react'
+import { ReactionIcon } from '@tableverse/renderer'
 import { Emote } from '@tableverse/game-schema'
 import type { RoomView } from '@tableverse/networking'
 import { Button } from './controls'
@@ -15,6 +16,7 @@ export const emotes: Record<Emote, { icon: string; label: string }> = {
   heart: { icon: '❤️', label: 'Envoyer un cœur' },
   think: { icon: '🤔', label: 'Réfléchir' },
   no: { icon: '🙅', label: 'Dire non' },
+  fuck: { icon: '🖕', label: 'Fuck' },
   yes: { icon: '👍', label: 'Dire oui' },
 }
 const choices = Emote.options
@@ -46,43 +48,46 @@ function Wheel({ choose, close }: { choose: (kind: Emote) => void; close: () => 
         if (k === 'escape' || k === 'e') {
           e.preventDefault()
           close()
-        } else if (/^[1-8]$/.test(digit)) {
+        } else if (/^[1-9]$/.test(digit)) {
           e.preventDefault()
           choose(choices[Number(digit) - 1])
         } else if (k.startsWith('arrow')) {
           e.preventDefault()
-          const step = k === 'arrowleft' || k === 'arrowup' ? -1 : 1
+          const step = k === 'arrowleft' ? -1 : k === 'arrowup' ? -3 : k === 'arrowdown' ? 3 : 1
           const n = choices.length
-          const i = highlight ? choices.indexOf(highlight) : step > 0 ? -1 : 0
+          const i = highlight ? choices.indexOf(highlight) : step > 0 ? -step : 0
           dialog
             .current!.querySelectorAll<HTMLButtonElement>('.emote-choice')
             [(i + step + n) % n].focus()
         }
       }}
     >
-      <button
-        className="emote-center"
-        aria-label={t('Fermer')}
-        onClick={close}
-        onPointerEnter={() => setHighlight(undefined)}
-        onFocus={() => setHighlight(undefined)}
-      >
-        <X />
-        <strong>{highlight ? t(emotes[highlight].label) : t('Émotes')}</strong>
-      </button>
+      <header>
+        <strong>{t('Émotes')}</strong>
+        <button
+          className="emote-center"
+          aria-label={t('Fermer')}
+          onClick={close}
+          onPointerEnter={() => setHighlight(undefined)}
+          onFocus={() => setHighlight(undefined)}
+        >
+          <X />
+        </button>
+      </header>
       {choices.map((kind, i) => (
         <button
           key={kind}
           className="emote-choice"
           aria-label={t(emotes[kind].label)}
           aria-keyshortcuts={String(i + 1)}
-          style={{ '--angle': (360 * i) / choices.length + 'deg' } as CSSProperties}
+          data-kind={kind}
           onPointerEnter={() => setHighlight(kind)}
           onFocus={() => setHighlight(kind)}
           onClick={() => choose(kind)}
         >
           <span aria-hidden="true">
-            {emotes[kind].icon}
+            <ReactionIcon kind={kind} icon={emotes[kind].icon} />
+            <strong>{t(emotes[kind].label)}</strong>
             <kbd>{i + 1}</kbd>
           </span>
         </button>
@@ -133,7 +138,13 @@ export function EmoteWheel() {
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
-        {active ? <b aria-hidden="true">{emotes[active.kind].icon}</b> : <SmilePlus />}
+        {active ? (
+          <b aria-hidden="true">
+            <ReactionIcon kind={active.kind} icon={emotes[active.kind].icon} />
+          </b>
+        ) : (
+          <SmilePlus />
+        )}
         <span>{t('Émotes')}</span>
       </Button>
       {open && !disabled && (
@@ -173,7 +184,8 @@ export function ReactionFeed({
             )}
             <span>{person.name || player?.name || spectatorName(Number(seat))}</span>
             <b role="img" aria-label={t(label)}>
-              {icon}
+              <ReactionIcon kind={reaction.kind} icon={icon} />
+              <small>{t(label)}</small>
             </b>
           </div>
         )
