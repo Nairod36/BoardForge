@@ -479,5 +479,125 @@ export const atelier: Record<typeof import("@tableverse/game-schema").atelierKin
     "Scooter",
     "#e37bad",
     "Voyages"
+  ],
+  "bard": [
+    "Barde",
+    "#c24771",
+    "Figurines"
+  ],
+  "alchemist": [
+    "Alchimiste",
+    "#159988",
+    "Figurines"
+  ],
+  "samurai": [
+    "Samouraï",
+    "#c73742",
+    "Figurines"
+  ],
+  "druid": [
+    "Druidesse",
+    "#649e41",
+    "Figurines"
+  ],
+  "buccaneer": [
+    "Pirate",
+    "#ae3d39",
+    "Figurines"
+  ],
+  "monk": [
+    "Moine",
+    "#ef872e",
+    "Figurines"
+  ],
+  "tinkerer": [
+    "Mécanicienne",
+    "#e99736",
+    "Figurines"
+  ],
+  "necromancer": [
+    "Nécromancien",
+    "#994ad6",
+    "Figurines"
+  ],
+  "polar": [
+    "Exploratrice polaire",
+    "#e85b34",
+    "Figurines"
+  ],
+  "jester": [
+    "Bouffon",
+    "#9450e7",
+    "Figurines"
+  ],
+  "diver": [
+    "Scaphandrier",
+    "#138591",
+    "Figurines"
+  ],
+  "automaton": [
+    "Automate",
+    "#2195b8",
+    "Figurines"
+  ],
+  "owl": [
+    "Hibou",
+    "#97664c",
+    "Créatures"
+  ],
+  "slime": [
+    "Gélatine royale",
+    "#27c7a9",
+    "Créatures"
+  ],
+  "spider": [
+    "Araignée de cristal",
+    "#8d5ed6",
+    "Créatures"
+  ],
+  "stag": [
+    "Cerf sylvestre",
+    "#bb683a",
+    "Créatures"
+  ],
+  "mimic": [
+    "Coffre mimique",
+    "#904e37",
+    "Créatures"
+  ],
+  "golem": [
+    "Golem de lave",
+    "#53566c",
+    "Créatures"
+  ],
+  "snail": [
+    "Escargot lunaire",
+    "#4a7eca",
+    "Créatures"
+  ],
+  "moth": [
+    "Papillon astral",
+    "#8250c9",
+    "Créatures"
+  ],
+  "cobra": [
+    "Cobra solaire",
+    "#259177",
+    "Créatures"
+  ],
+  "sprout": [
+    "Mandragore",
+    "#64bc46",
+    "Créatures"
+  ],
+  "ghost": [
+    "Fantôme",
+    "#9ed4ee",
+    "Créatures"
+  ],
+  "gryphon": [
+    "Griffon",
+    "#bd6f35",
+    "Créatures"
   ]
 }
