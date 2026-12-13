@@ -1,3 +1,4 @@
+import { LegalMenu } from './Legal'
 import { Settings, TableMap, DeskButton } from './Club'
 import { MediaCenter, MediaButton } from './MediaCenter'
 import { inDiscord } from './DiscordActivity'
@@ -197,6 +198,7 @@ export function Salon({ view }: { view: RoomView }) {
           {view.tables && <DeskButton open={() => inspect(-1)} />}
           {owner && <Settings view={view} />}
           <MediaButton open={() => toggle(true)} />
+          {inDiscord && <LegalMenu />}
         </div>
         <div className="walk-tip">
           <span>{t('Cliquez au sol ou utilisez les flèches, ZQSD ou WASD.')}</span>

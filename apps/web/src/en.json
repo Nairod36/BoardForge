@@ -1015,5 +1015,9 @@
   "Vérifiez le format et la taille du fichier.": "Check file size and type.",
   "Lecture impossible dans ce navigateur.": "This browser cannot play the file.",
   "Le fichier est partagé avec le salon et supprimé à l’arrêt de la diffusion.": "The file is shared with the room and deleted when playback stops.",
-  "L’hôte choisit la diffusion. Le volume est personnel.": "The host chooses what to play. You control your volume."
+  "L’hôte choisit la diffusion. Le volume est personnel.": "The host chooses what to play. You control your volume.",
+  "Conditions d’utilisation": "Terms of use",
+  "Politique de confidentialité": "Privacy policy",
+  "Conditions et confidentialité": "Terms and privacy",
+  "Lien à ouvrir dans votre navigateur": "Link to open in your browser"
 }

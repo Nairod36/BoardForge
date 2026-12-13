@@ -1,3 +1,4 @@
+import { LegalLinks } from './LegalLinks'
 import { Portrait } from './Portrait'
 import { useState, type CSSProperties } from 'react'
 import { Check, ChevronLeft, ChevronRight, Shuffle, RotateCcw, LogOut, Shirt } from 'lucide-react'
@@ -351,6 +352,7 @@ export function MemberDialog({ close, dress }: { close: () => void; dress: () =>
           </>
         )}
         {error && <p role="alert">{error}</p>}
+        {!authenticated && <LegalLinks compact />}
         <Button variant="default" type="submit" disabled={busy}>
           {authenticated && <LogOut />}
           {t(authenticated ? 'Déconnexion' : create ? 'Créer mon compte' : 'Se connecter')}

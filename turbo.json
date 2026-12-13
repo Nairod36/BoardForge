@@ -5,7 +5,7 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/**/src/**"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/**/src/**", "$TURBO_ROOT$/docs/discord/*.html"]
     }
   }
 }

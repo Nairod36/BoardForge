@@ -1,3 +1,4 @@
+import { LegalLinks } from './LegalLinks'
 import { translate } from './i18n'
 import { useState } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
@@ -106,6 +107,7 @@ function Account({ close }: { close: () => void }) {
             />
           </label>
           <p>{translate('Utilisez au moins 10 caractères pour créer un compte.')}</p>
+          <LegalLinks compact />
           <Button variant="default" disabled={busy} onClick={() => login(false)}>
             {translate('Se connecter')}
           </Button>

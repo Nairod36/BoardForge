@@ -1,0 +1,66 @@
+.legal-footer {
+  display: flex;
+  gap: 10px 20px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 36px;
+  border-top: 1px solid #3c354f;
+  padding-top: 20px;
+  color: #bfb7d4;
+  font-size: 13px;
+}
+.legal-footer span {
+  font-weight: 650;
+  margin-right: auto;
+}
+.legal-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.legal-footer a:is(:hover, :focus-visible) {
+  color: #fff;
+}
+.legal-menu {
+  display: grid;
+  gap: 12px;
+}
+.legal-menu .btn {
+  justify-content: space-between;
+  min-height: 44px;
+  text-align: left;
+  white-space: normal;
+}
+.legal-menu input {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  user-select: text;
+}
+@media (max-width: 600px) {
+  .legal-footer span {
+    width: 100%;
+  }
+}
+
+.dialog .legal-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.dialog .legal-inline a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #c9b7f7;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dialog .legal-inline a:is(:hover, :focus-visible) {
+  color: white;
+}

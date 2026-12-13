@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import type { DiscordSDK } from '@discord/embedded-app-sdk'
 import { Gamepad2, RefreshCcw } from 'lucide-react'
 import { connect, useRoom } from './Rooms'
 import { Logo } from './Logo'
@@ -10,10 +11,18 @@ export const inDiscord =
   location.hostname === application + '.discordsays.com' ||
   location.hostname === application + '.discordsez.com'
 let connection: Promise<string> | undefined
+let activity: DiscordSDK | undefined
+export async function showDocument(page: 'conditions' | 'confidentialite') {
+  if (!activity) throw Error('Activity unavailable')
+  return activity.commands.openExternalLink({
+    url: 'https://boardforge.duckdns.org/' + page + '.html',
+  })
+}
 async function ready() {
   const { DiscordSDK } = await import('@discord/embedded-app-sdk')
   const sdk = new DiscordSDK(application, { disableConsoleLogOverride: true })
   await sdk.ready()
+  activity = sdk
   if (!sdk.instanceId) throw Error('Missing instance')
   // Instance routing only. Do not infer identity or account privileges from the Discord frame.
   const bytes = new TextEncoder().encode(application + '/' + sdk.instanceId)

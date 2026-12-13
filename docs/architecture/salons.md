@@ -43,3 +43,11 @@ Le SDK chargé sur le domaine de l’activité attend le signal READY. L’empre
 Pour tester l’activité non vérifiée, activez le mode développeur dans Discord sur ordinateur. Ajoutez votre ami dans **App Testers** et faites-lui accepter l’invitation reçue par e-mail. Le testeur active le mode de test d’application avec l’identifiant ci-dessus. Dans un serveur privé de moins de 25 membres, ouvrez le lanceur d’applications d’un canal vocal, démarrez BoardForge puis rejoignez la même instance et la même table.
 
 [Accès des testeurs](https://support-dev.discord.com/hc/en-us/articles/21204493235991-How-Can-Users-Discover-and-Play-My-Activity) · [Réseau de l’activité](https://docs.discord.com/developers/activities/development-guides/networking)
+
+### Documents destinés aux joueurs
+
+Le site et l’activité utilisent les mêmes pages `/conditions.html` et `/confidentialite.html`. Leur source se trouve dans `docs/discord`. Le pied de page de l’accueil les ouvre dans un nouvel onglet. Dans le club Discord, le bouton en forme de bouclier utilise la commande `openExternalLink` du SDK pour que le joueur reste connecté.
+
+Pour relire les textes dans le contexte du jeu, lancer `pnpm --filter @tableverse/web exec vite --mode legal-preview`. La version en ligne exclut les deux pages et leurs liens tant qu’un document contient un passage marqué par `<mark>` ou la mention « Brouillon à valider ». Le mode portable les exclut toujours.
+
+Avant la publication, vérifier les coordonnées de l’éditeur et de l’hébergeur, les modalités de suppression et de conservation, les destinataires, les bases légales et les éventuels transferts internationaux. Indiquer la date d’entrée en vigueur, retirer les marqueurs de brouillon et vérifier le contenu des deux adresses publiées sans session avant de les renseigner dans Discord.

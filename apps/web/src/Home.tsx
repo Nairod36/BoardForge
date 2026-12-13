@@ -1,3 +1,4 @@
+import { LegalLinks } from './LegalLinks'
 import { Customize, sizes, template } from './Club'
 import type { Decor } from '@tableverse/game-schema'
 import { Portrait } from './Portrait'
@@ -378,6 +379,7 @@ export function Home({ games }: { games: boolean }) {
             </section>
           </>
         )}
+        <LegalLinks />
         {!dialog && error && (
           <div role="alert" className="home-error">
             <span>{error}</span>
