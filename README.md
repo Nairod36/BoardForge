@@ -28,10 +28,12 @@ Vous recevez ensuite une nouvelle carte d’attaque et le tour passe à votre ad
 
 Dans **Multijoueur**, créez une salle et copiez son lien pour inviter les autres joueurs. Chacun peut choisir sa caméra sans changer la vue des autres.
 
+- Pour suivre une partie, ouvrez le lien d’invitation ou entrez le code, puis cliquez sur **Observer**. Les salles publiques ont aussi un bouton **Observer**. Jusqu’à huit spectateurs peuvent entrer, même quand tous les sièges sont pris.
+- En vue **Table**, les joueurs sont assis et les spectateurs se tiennent debout sur les côtés, avec un badge turquoise en forme d’œil. Seuls les joueurs peuvent manipuler les pièces et rejoindre le vocal.
 - **Plateau** montre les pièces en gros plan. **Table** élargit le cadre aux joueurs et à leurs gestes. Vous pouvez continuer à jouer dans les deux vues. Le bouton **Animations** permet de désactiver les mouvements.
-- Ouvrez le **Panneau de partie** et cliquez sur le crayon à côté de votre siège pour choisir votre avatar et votre pseudo. Le bouton en forme de main salue les autres joueurs, même avant le début de la partie.
-- **Émotes** ouvre la roue des huit gestes, même sans rejoindre le vocal. Cliquez ou touchez une réaction, ou appuyez sur **E** puis sur un chiffre de **1** à **8**. Les flèches et **Entrée** fonctionnent aussi. **Échap** annule. En vue **Table**, les avatars jouent les gestes. En vue **Plateau**, une pastille identifie le joueur et sa réaction. Les spectateurs voient les émotes des joueurs.
-- **Discussion** affiche les messages des joueurs et spectateurs. Un compteur indique les nouveaux messages quand la fenêtre est fermée.
+- Ouvrez le **Panneau de partie** et cliquez sur le crayon à côté de votre nom pour choisir votre avatar et votre pseudo. Le bouton en forme de main salue toute la salle, même avant le début de la partie.
+- **Émotes** ouvre la roue des huit gestes, même sans rejoindre le vocal. Cliquez ou touchez une réaction, ou appuyez sur **E** puis sur un chiffre de **1** à **8**. Les flèches et **Entrée** fonctionnent aussi. **Échap** annule. En vue **Table**, les avatars jouent les gestes. En vue **Plateau**, une pastille identifie la personne et sa réaction. Joueurs et spectateurs peuvent tous utiliser la roue.
+- **Discussion** ouvre le canal **Joueurs** pour les joueurs et **Spectateurs** pour les spectateurs. Les joueurs peuvent basculer entre les deux. Tout le monde peut lire et écrire dans **Spectateurs**. Le canal **Joueurs** reste privé. Chaque canal conserve son brouillon et son compteur de messages non lus.
 - **Vocal** permet aux joueurs de rejoindre en écoute seule. **Activer le micro** demande l’autorisation du navigateur. Pour ne plus transmettre votre voix, cliquez sur le micro. Pour mettre une personne en sourdine, utilisez le haut-parleur à côté de son nom. Le téléphone rouge quitte le vocal.
 
 Le micro fonctionne en HTTPS ou sur localhost. Le vocal reste désactivé à l’arrivée et après une reconnexion. Consultez le [fonctionnement des salles](docs/api/rooms.md) pour les détails sur la confidentialité et le réseau.

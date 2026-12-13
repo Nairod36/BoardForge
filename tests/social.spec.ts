@@ -173,7 +173,7 @@ test('a spectator watches from the rail, reacts and chats without seeing player 
     await b.getByLabel('Pseudo de jeu').fill('Lune')
     await b.getByRole('button', { name: 'Appliquer' }).click()
     await expect(a.locator(watcher)).toContainText('Lune')
-    await expect(a.locator('.name-tag[data-spectator="false"]')).toHaveCount(2)
+    await expect(a.locator('.name-tag[data-spectator="false"]')).toHaveCount(1)
     await b.getByRole('button', { name: 'Émotes', exact: true }).click()
     await b.getByRole('button', { name: 'Célébrer' }).click()
     await expect(a.locator(watcher)).toHaveAttribute('data-emote', 'cheer')
