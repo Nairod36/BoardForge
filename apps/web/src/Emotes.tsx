@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { SmilePlus, X } from 'lucide-react'
+import { Eye, SmilePlus, X } from 'lucide-react'
 import { Emote } from '@tableverse/game-schema'
 import type { RoomView } from '@tableverse/networking'
 import { Button } from './controls'
 import { translate as t } from './i18n'
-import { useRoom } from './Rooms'
+import { spectatorName, useRoom } from './Rooms'
 import './emotes.css'
 
 export const emotes: Record<Emote, { icon: string; label: string }> = {
@@ -162,12 +162,16 @@ export function ReactionFeed({
       {Object.entries(reactions ?? {}).map(([seat, reaction]) => {
         const player = view.game.players[Number(seat)]
         const person = view.presence[Number(seat)]
-        if (!player || !person) return null
+        if (!person) return null
         const { icon, label } = emotes[reaction.kind]
         return (
-          <div key={seat} className="name-tag">
-            <i style={{ background: player.color }} />
-            <span>{person.name || player.name}</span>
+          <div key={seat} className="name-tag" data-spectator={!player}>
+            {player ? (
+              <i style={{ background: player.color }} />
+            ) : (
+              <Eye aria-label={t('Spectateur')} />
+            )}
+            <span>{person.name || player?.name || spectatorName(Number(seat))}</span>
             <b role="img" aria-label={t(label)}>
               {icon}
             </b>

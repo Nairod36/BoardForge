@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Hand,
+  Eye,
+  LockKeyhole,
   Headphones,
   MessageCircle,
   Mic,
@@ -12,10 +14,16 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
-import { animals, Profile, type RoomView } from '@tableverse/networking'
+import {
+  animals,
+  Profile,
+  spectatorLimit,
+  type ChatChannel,
+  type RoomView,
+} from '@tableverse/networking'
 import { Button, Icon, Modal } from './controls'
 import { translate as t } from './i18n'
-import { updateProfile, useRoom } from './Rooms'
+import { updateProfile, useRoom, spectatorColor, spectatorName, spectatorSlots } from './Rooms'
 import { useVoice } from './voice'
 import { emotes, EmoteWheel } from './Emotes'
 
@@ -75,78 +83,98 @@ export function PlayerList() {
   const [editing, edit] = useState(false)
   if (!view) return null
   const me = view.presence[view.seat]
+  const watchers = spectatorSlots(view)
+  const players = view.game.players.map((_, i) => i)
+  const groups = view.seat < 0 ? [watchers, players] : [players, watchers]
   return (
     <div className="seats">
-      {view.game.players.map((p, i) => {
-        const person = view.presence[i],
-          self = i === view.seat,
-          speaking = talking.includes(i)
-        const mute = muted.includes(i)
-        const reaction = reactions?.[i]
-        const status = !person
-          ? t('Absent')
-          : person.voice === 'off'
-            ? t('En ligne')
-            : mute
-              ? t('Son coupé')
-              : speaking
-                ? t('Parle')
-                : person.voice === 'listen'
-                  ? t('En écoute')
-                  : t('Micro actif')
-        return (
-          <div
-            className="seat row"
-            key={i}
-            data-online={!!person}
-            data-speaking={speaking && !mute}
-          >
-            <div className="portrait" style={{ borderColor: p.color }} aria-hidden>
-              {person ? portraits[person.animal][0] : i + 1}
-            </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <b>
-                {person?.name || p.name} {self && t('(vous)')}
-              </b>
-              <small>
-                {person?.name && p.name + ' · '}
-                {status}
-              </small>
-            </div>
-            {self && (
-              <Icon
-                title={t('Saluer la table')}
-                disabled={retrying || !!reaction}
-                onClick={() => room?.send('chat', '👋')}
-              >
-                {reaction ? emotes[reaction.kind].icon : <Hand />}
-              </Icon>
-            )}
-            {!self && person && reaction && (
-              <span role="img" aria-label={t(emotes[reaction.kind].label)}>
-                {emotes[reaction.kind].icon}
-              </span>
-            )}
-            {self && (
-              <Icon title={t('Mon avatar')} disabled={retrying} onClick={() => edit(true)}>
-                <Pencil />
-              </Icon>
-            )}
-            {!self && person && mode !== 'off' && person.voice !== 'off' && (
-              <Icon
-                title={
-                  (mute ? t('Rétablir le son de') : t('Couper le son de')) +
-                  ' ' +
-                  (person.name || p.name)
-                }
-                onClick={() => voice?.toggleMute(i)}
-              >
-                {mute ? <VolumeX /> : <Volume2 />}
-              </Icon>
+      {groups.map((group) => (
+        <div className="seat-group" key={group === players ? 'players' : 'watchers'}>
+          <div className="seat-heading">
+            {group === players ? (
+              t('Joueurs')
+            ) : (
+              <>
+                <Eye /> {t('Spectateurs')} · {watchers.length}/{spectatorLimit}
+              </>
             )}
           </div>
-        )
-      })}
+          {group.map((i) => {
+            const p = view.game.players[i] ?? { color: spectatorColor, name: spectatorName(i) }
+            const person = view.presence[i],
+              self = i === view.seat,
+              speaking = talking.includes(i)
+            const mute = muted.includes(i)
+            const reaction = reactions?.[i]
+            const status = !person
+              ? t('Absent')
+              : i < 0
+                ? t('En observation')
+                : person.voice === 'off'
+                  ? t('En ligne')
+                  : mute
+                    ? t('Son coupé')
+                    : speaking
+                      ? t('Parle')
+                      : person.voice === 'listen'
+                        ? t('En écoute')
+                        : t('Micro actif')
+            return (
+              <div
+                className="seat row"
+                key={i}
+                data-spectator={i < 0}
+                data-online={!!person}
+                data-speaking={speaking && !mute}
+              >
+                <div className="portrait" style={{ borderColor: p.color }} aria-hidden>
+                  {person ? portraits[person.animal][0] : i + 1}
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <b>
+                    {person?.name || p.name} {self && t('(vous)')}
+                  </b>
+                  <small>
+                    {person?.name && p.name + ' · '}
+                    {status}
+                  </small>
+                </div>
+                {self && (
+                  <Icon
+                    title={t('Saluer la table')}
+                    disabled={retrying || !!reaction}
+                    onClick={() => room?.send('spectatorChat', '👋')}
+                  >
+                    {reaction ? emotes[reaction.kind].icon : <Hand />}
+                  </Icon>
+                )}
+                {!self && person && reaction && (
+                  <span role="img" aria-label={t(emotes[reaction.kind].label)}>
+                    {emotes[reaction.kind].icon}
+                  </span>
+                )}
+                {self && (
+                  <Icon title={t('Mon avatar')} disabled={retrying} onClick={() => edit(true)}>
+                    <Pencil />
+                  </Icon>
+                )}
+                {!self && person && mode !== 'off' && person.voice !== 'off' && (
+                  <Icon
+                    title={
+                      (mute ? t('Rétablir le son de') : t('Couper le son de')) +
+                      ' ' +
+                      (person.name || p.name)
+                    }
+                    onClick={() => voice?.toggleMute(i)}
+                  >
+                    {mute ? <VolumeX /> : <Volume2 />}
+                  </Icon>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      ))}
       {editing && me && <ProfileEditor current={me} close={() => edit(false)} />}
     </div>
   )
@@ -155,17 +183,26 @@ export function PlayerList() {
 function Chat({ view }: { view: RoomView }) {
   const { room, retrying } = useRoom()
   const [open, setOpen] = useState(false)
-  const [message, setMessage] = useState('')
+  const player = view.seat >= 0
+  const [channel, setChannel] = useState<ChatChannel>(player ? 'chat' : 'spectatorChat')
+  const [drafts, setDrafts] = useState({ chat: '', spectatorChat: '' })
+  const message = drafts[channel]
   const log = useRef<HTMLDivElement>(null)
-  const last = view.chat.at(-1)?.serial ?? 0
-  const [seen, setSeen] = useState(last)
-  const unread = view.chat.filter((l) => l.serial > seen).length
+  const lines = view[channel]
+  const last = lines.at(-1)?.serial ?? 0
+  const [seen, setSeen] = useState(() => ({
+    chat: view.chat.at(-1)?.serial ?? 0,
+    spectatorChat: view.spectatorChat.at(-1)?.serial ?? 0,
+  }))
+  const unread = (key: ChatChannel) =>
+    open && key === channel ? 0 : view[key].filter((line) => line.serial > seen[key]).length
+  const total = unread('chat') + unread('spectatorChat')
   useEffect(() => {
     if (!open) return
-    setSeen(last)
+    setSeen((previous) => ({ ...previous, [channel]: last }))
     const el = log.current!
     el.scrollTop = el.scrollHeight
-  }, [open, last])
+  }, [open, channel, last])
   return (
     <div
       className="room-chat"
@@ -181,7 +218,7 @@ function Chat({ view }: { view: RoomView }) {
       >
         <MessageCircle />
         <span>{t('Discussion')}</span>
-        {!open && unread > 0 && <b className="unread">{unread}</b>}
+        {!open && total > 0 && <b className="unread">{total}</b>}
       </Button>
       {open && (
         <div className="chat-panel">
@@ -192,19 +229,37 @@ function Chat({ view }: { view: RoomView }) {
               <X />
             </Icon>
           </h2>
-          <div className="chat" role="log" ref={log}>
-            {!view.chat.length && (
-              <p>{t('Les joueurs et spectateurs voient les messages de cette salle.')}</p>
+          <div className="chat-channels" role="group" aria-label={t('Canal de discussion')}>
+            {player && (
+              <button aria-pressed={channel === 'chat'} onClick={() => setChannel('chat')}>
+                <LockKeyhole /> {t('Joueurs')}
+                {unread('chat') > 0 && <b className="unread">{unread('chat')}</b>}
+              </button>
             )}
-            {view.chat.map((l) => {
-              const player = view.game.players[l.seat]
+            <button
+              aria-pressed={channel === 'spectatorChat'}
+              onClick={() => setChannel('spectatorChat')}
+            >
+              <Eye /> {t('Spectateurs')}
+              {unread('spectatorChat') > 0 && <b className="unread">{unread('spectatorChat')}</b>}
+            </button>
+          </div>
+          <p className="chat-audience">
+            {channel === 'chat'
+              ? t('Seuls les joueurs peuvent lire et écrire ici.')
+              : t('Visible par les joueurs et les spectateurs.')}
+          </p>
+          <div className="chat" role="log" ref={log} key={channel}>
+            {!lines.length && <p>{t('Aucun message pour le moment.')}</p>}
+            {lines.map((line) => {
+              const author = view.game.players[line.seat]
+              const role = author?.name ?? spectatorName(line.seat)
               return (
-                <p key={l.serial}>
-                  <b style={{ color: player?.color }}>
-                    {l.name || player?.name || t('Spectateur')}
-                    {l.name && ' · ' + player.name}
+                <p key={line.serial}>
+                  <b style={{ color: author?.color ?? spectatorColor }}>
+                    {line.name ? line.name + ' · ' + role : role}
                   </b>
-                  <span dir="auto">{l.text}</span>
+                  <span dir="auto">{line.text}</span>
                 </p>
               )
             })}
@@ -214,8 +269,8 @@ function Chat({ view }: { view: RoomView }) {
             onSubmit={(e) => {
               e.preventDefault()
               if (message.trim() && room?.connection.isOpen) {
-                room.send('chat', message.trim())
-                setMessage('')
+                room.send(channel, message.trim())
+                setDrafts({ ...drafts, [channel]: '' })
               }
             }}
           >
@@ -225,7 +280,7 @@ function Chat({ view }: { view: RoomView }) {
               placeholder={t('Message…')}
               maxLength={400}
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => setDrafts({ ...drafts, [channel]: e.target.value })}
             />
             <Button
               title={t('Envoyer')}
@@ -252,7 +307,7 @@ export function Social() {
   const join = t('Rejoindre le vocal en écoute')
   return (
     <div className="social row">
-      {view.seat >= 0 && <EmoteWheel />}
+      <EmoteWheel />
       <Chat view={view} />
       {voice &&
         (mode === 'off' ? (

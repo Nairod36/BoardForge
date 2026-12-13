@@ -221,7 +221,7 @@ it('keeps live hands, identities and opt-in voice scoped to the right audience',
     room.onMessage('emote', (e) => state.reactions.push(e))
     room.onMessage('grip', (g) => state.grips.push(g))
     room.onMessage('audio', (f) => state.audio.push(f))
-    room.onMessage('chat', (l) => state.chat.push(l))
+    room.onMessage('spectatorChat', (l) => state.chat.push(l))
     return { room, state }
   }
   try {
@@ -230,7 +230,7 @@ it('keeps live hands, identities and opt-in voice scoped to the right audience',
     const spectator = attach(await client().joinById(a.room.roomId, { spectate: true }))
     await expect.poll(() => spectator.state.view?.spectators).toBe(1)
     expect(b.state.people[0].voice).toBe('off')
-    spectator.room.send('emote', 'cheer')
+    spectator.room.send('emote', { seat: 0, kind: 'cheer' })
     b.room.send('emote', { seat: 0, kind: 'wave' })
     b.room.send('emote', 'unknown')
     b.room.send('emote', 'heart')
@@ -264,12 +264,12 @@ it('keeps live hands, identities and opt-in voice scoped to the right audience',
     a.room.send('hold', { id: secret.id, release: false, position: [1, 0, 1] })
     a.room.send('hold', { id: pawn.id, release: false, position: [3, 0, 0] })
     a.room.send('hold', { id: pawn.id, release: false, position: [0, 0, 2] })
-    a.room.send('chat', '  Salut  ')
+    a.room.send('spectatorChat', '  Salut  ')
     await expect.poll(() => spectator.state.chat.length).toBe(1)
     await expect.poll(() => b.state.chat.length).toBe(1)
     for (const { state } of [b, spectator]) {
       expect(state.people[0]).toEqual({ animal: 'rabbit', name: 'Lila', voice: 'speak' })
-      expect(state.people[-1]).toBeUndefined()
+      expect(state.people[-1]).toEqual({ animal: 'rabbit', name: '', voice: 'off' })
       expect(state.grips).toEqual([{ seat: 0, id: pawn.id, position: [0, 0, 2] }])
       expect(state.locks).toEqual({ [pawn.id]: 0 })
       expect(state.view?.game.revision).toBe(0)
@@ -294,6 +294,98 @@ it('keeps live hands, identities and opt-in voice scoped to the right audience',
     await expect.poll(() => b.state.people[0]).toBeUndefined()
   } finally {
     await Promise.allSettled(rooms.map((r) => r.leave()))
+    await server.gracefullyShutdown(false)
+  }
+})
+
+it('keeps player chat private and gives each observer an independent avatar and gestures', async () => {
+  const server = createServer()
+  await server.listen(26577, '127.0.0.1')
+  const client = () => new Client('ws://127.0.0.1:26577')
+  const rooms = new Set<Room>()
+  const d = blank()
+  const pawn = entity('pawn')
+  d.entities = [pawn]
+  function attach(room: Room) {
+    rooms.add(room)
+    const state = {
+      view: undefined as RoomView | undefined,
+      views: 0,
+      rejected: 0,
+      players: [] as Line[],
+      shared: [] as Line[],
+      reactions: [] as Reaction[],
+    }
+    room.onMessage('view', (v: RoomView) => {
+      state.view = v
+      state.views++
+    })
+    room.onMessage('chat', (line) => state.players.push(line))
+    room.onMessage('spectatorChat', (line) => state.shared.push(line))
+    room.onMessage('emote', (e) => state.reactions.push(e))
+    room.onMessage('rejected', () => state.rejected++)
+    room.onMessage('presence', () => {})
+    return { room, state }
+  }
+  try {
+    const host = attach(await client().create('table', { definition: d, open: true }))
+    const id = host.room.roomId
+    const other = attach(await client().joinById(id))
+    const watch = async () => attach(await client().joinById(id, { spectate: true }))
+    const first = await watch()
+    await expect.poll(() => first.state.view?.seat).toBe(-1)
+    host.room.send('chat', 'private')
+    await expect.poll(() => other.state.players.length).toBe(1)
+    first.room.send('chat', 'forged')
+    first.room.send('profile', { animal: 'cat', name: 'Lune' })
+    first.room.send('spectatorChat', 'bonjour')
+    await expect.poll(() => host.state.shared.length).toBe(1)
+    const second = await watch()
+    await expect.poll(() => second.state.view?.seat).toBe(-2)
+    expect(second.state.view?.spectatorChat).toMatchObject([
+      { name: 'Lune', text: 'bonjour', seat: -1, serial: 1 },
+    ])
+    const list = await (await fetch('http://127.0.0.1:26577/tables')).json()
+    expect(list[0]).toMatchObject({ connected: 2, spectators: 2, available: 0 })
+    second.room.send('hold', { id: pawn.id, release: false })
+    second.room.send('intent', { revision: 0, action: { type: 'end' } })
+    await expect.poll(() => second.state.rejected).toBe(1)
+    second.room.send('emote', 'cheer')
+    await expect.poll(() => first.state.reactions.length).toBe(1)
+    first.room.send('emote', 'wave')
+    other.room.send('chat', 'private again')
+    other.room.send('spectatorChat', 'bienvenue')
+    for (const { room, state } of [host, other, first, second]) {
+      await expect.poll(() => state.shared.at(-1)?.text).toBe('bienvenue')
+      await expect
+        .poll(() => state.reactions)
+        .toEqual([
+          { seat: -2, kind: 'cheer' },
+          { seat: -1, kind: 'wave' },
+        ])
+      const before = state.views
+      room.send('resync')
+      await expect.poll(() => state.views).toBeGreaterThan(before)
+      const view = state.view!
+      expect(view.game.revision).toBe(0)
+      expect(view.locks).toEqual({})
+      expect(view.spectatorChat.map((l) => l.text)).toEqual(['bonjour', 'bienvenue'])
+      expect(view.presence[-1].name).toBe('Lune')
+      const expected = view.seat < 0 ? [] : ['private', 'private again']
+      expect(state.players.map((l) => l.text)).toEqual(expected)
+      expect(view.chat.map((l) => l.text)).toEqual(expected)
+      if (view.seat < 0) expect(view.seatKey).toBeUndefined()
+    }
+    await first.room.leave()
+    rooms.delete(first.room)
+    await expect.poll(() => second.state.view?.spectators).toBe(1)
+    expect(second.state.view?.presence[-1]).toBeUndefined()
+    const replacement = await watch()
+    await expect.poll(() => replacement.state.view?.seat).toBe(-1)
+    expect(replacement.state.view?.presence[-1].name).toBe('')
+    expect(second.state.view?.seat).toBe(-2)
+  } finally {
+    await Promise.allSettled([...rooms].map((room) => room.leave()))
     await server.gracefullyShutdown(false)
   }
 })

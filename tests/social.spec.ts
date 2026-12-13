@@ -136,3 +136,73 @@ test('emote wheel supports touch and keyboard without intercepting chat', async 
     await page.close()
   }
 })
+
+test('a spectator watches from the rail, reacts and chats without seeing player messages', async ({
+  page: a,
+  browser,
+}) => {
+  const b = await browser.newPage()
+  const d = blank()
+  d.entities = [entity('pawn')]
+  await a.addInitScript(
+    (game) => localStorage.setItem('tableverse.studio.v1', JSON.stringify(game)),
+    d,
+  )
+  const errors: string[] = []
+  for (const p of [a, b]) p.on('pageerror', (e) => errors.push(e.message))
+  try {
+    await Promise.all([a.goto('/'), b.goto('/')])
+    await a.getByLabel('Multijoueur').click()
+    await a.getByText('Créer une salle').click()
+    const code = await a.locator('.invitation code').innerText()
+    await a.getByRole('button', { name: 'Table', exact: true }).click()
+    await a.getByTitle('Discussion').click()
+    const input = a.getByLabel('Message…')
+    await input.fill('Réservé aux joueurs')
+    await input.press('Enter')
+    await expect(a.getByRole('log')).toContainText('Réservé aux joueurs')
+    await input.fill('Brouillon privé')
+    await b.getByLabel('Multijoueur').click()
+    await b.getByLabel('Code de salle').fill(code)
+    await b.getByText('Observer', { exact: true }).click()
+    await expect(b.getByText('Mode spectateur')).toBeVisible()
+    await expect(b.getByLabel('Rejoindre le vocal en écoute')).toHaveCount(0)
+    const watcher = '.name-tag[data-spectator="true"]'
+    await expect(b.locator(watcher)).toBeVisible()
+    await b.getByTitle('Mon avatar').click()
+    await b.getByLabel('Pseudo de jeu').fill('Lune')
+    await b.getByRole('button', { name: 'Appliquer' }).click()
+    await expect(a.locator(watcher)).toContainText('Lune')
+    await expect(a.locator('.name-tag[data-spectator="false"]')).toHaveCount(1)
+    await b.getByRole('button', { name: 'Émotes', exact: true }).click()
+    await b.getByRole('button', { name: 'Célébrer' }).click()
+    await expect(a.locator(watcher)).toHaveAttribute('data-emote', 'cheer')
+    await b
+      .locator('main')
+      .screenshot({ path: 'test-results/spectator-table.jpg', type: 'jpeg', quality: 80 })
+    await b.getByTitle('Discussion').click()
+    await expect(b.locator('.chat-channels button')).toHaveCount(1)
+    await expect(b.getByRole('log')).not.toContainText('Réservé aux joueurs')
+    await b.getByLabel('Message…').fill('Bien joué !')
+    await b.getByLabel('Message…').press('Enter')
+    const shared = a.locator('.chat-channels button').filter({ hasText: 'Spectateurs' })
+    await expect(shared.locator('.unread')).toHaveText('1')
+    await shared.click()
+    await expect(input).toHaveValue('')
+    await expect(a.getByRole('log')).toContainText('Bien joué !')
+    await input.fill('Merci !')
+    await input.press('Enter')
+    await expect(b.getByRole('log')).toContainText('Merci !')
+    await a
+      .locator('.chat-panel')
+      .screenshot({ path: 'test-results/spectator-chat.jpg', type: 'jpeg', quality: 85 })
+    await a.locator('.chat-channels button').filter({ hasText: 'Joueurs' }).click()
+    await expect(input).toHaveValue('Brouillon privé')
+    await expect(a.getByRole('log')).not.toContainText('Bien joué !')
+    await b.getByText('Quitter la salle').click()
+    await expect(a.locator(watcher)).toHaveCount(0)
+    expect(errors).toEqual([])
+  } finally {
+    await b.close()
+  }
+})

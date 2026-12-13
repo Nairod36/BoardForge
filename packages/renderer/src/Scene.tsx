@@ -1,6 +1,6 @@
 import { kitGeometry, useModel } from './kits'
 import { Suspense } from 'react'
-import { Lounge, layout, type Seat } from './Lounge'
+import { Lounge, layout, type Seat, type Spectator } from './Lounge'
 import { CardFace } from './CardFace'
 import { MeasureOverlay } from './MeasureOverlay'
 import type { Measure } from '@tableverse/shared'
@@ -48,6 +48,7 @@ export type SceneProps = {
   command: { name: string }
   playing: boolean
   seats?: Seat[]
+  spectators?: Spectator[]
   onHold?: (id: string, release: boolean, position?: Vec) => void
   locks?: Record<string, number>
   viewer?: number
@@ -419,9 +420,11 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
   const baseZoom = useRef(1)
   const command = props.command
   const count = props.seats?.length ?? 0
+  const audience = !!props.spectators?.length
   const cards = props.entities.some((e) => e.components.Card?.role)
   const height = props.board.thickness
   const lastWide = useRef(false)
+  const lastAudience = useRef({ audience, command })
   useLayoutEffect(() => {
     const orthographic = camera instanceof T.OrthographicCamera
     const aspect = size.width / size.height
@@ -430,8 +433,8 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     const plan = layout(props.board, count)
     const fit = count
       ? Math.max(
-          (plan.width + 4.9 * plan.unit) / aspect,
-          (plan.depth + (count >= 7 ? 3.8 : count >= 3 ? 2.5 : 0) * plan.unit) * 0.65 +
+          (plan.width + (audience ? 16 : 4.9) * plan.unit) / aspect,
+          (plan.depth + (audience || count >= 7 ? 3.8 : count >= 3 ? 2.5 : 0) * plan.unit) * 0.65 +
             5.55 * plan.unit,
         )
       : top
@@ -442,6 +445,8 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
               (width * 0.94 + depth * 0.39 + 0.8) / aspect,
               (width * 0.36 + depth * 0.94) * 0.84 + 1.42,
             )
+    const previousDistance = distance.current
+    const previousZoom = baseZoom.current
     distance.current = (fit / (2 * Math.tan((32 * Math.PI) / 360))) * 1.13
     baseZoom.current = size.height / (fit * 1.13)
     controls.minZoom = baseZoom.current * 0.16
@@ -452,7 +457,17 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     camera.updateProjectionMatrix()
     const transition = lastWide.current !== !!count && latest.current.animate && !orthographic
     lastWide.current = !!count
-    if (['zoomIn', 'zoomOut'].includes(name)) {
+    const previous = lastAudience.current
+    lastAudience.current = { audience, command }
+    if (count && previous.audience !== audience && previous.command === command) {
+      // Keep the current orbit and pan. Only reframe a camera still at its default zoom.
+      if (orthographic) {
+        if (Math.abs(camera.zoom - previousZoom) < 0.001) camera.zoom = baseZoom.current
+        camera.updateProjectionMatrix()
+      } else if (Math.abs(controls.getDistance() - previousDistance) < 0.001) {
+        camera.position.sub(controls.target).setLength(distance.current).add(controls.target)
+      }
+    } else if (['zoomIn', 'zoomOut'].includes(name)) {
       if (orthographic) {
         camera.zoom = T.MathUtils.clamp(
           camera.zoom * (name === 'zoomIn' ? 1.22 : 0.82),
@@ -530,6 +545,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
   }, [
     command,
     count,
+    audience,
     cards,
     height,
     width,
@@ -872,6 +888,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         <Lounge
           board={props.board}
           seats={props.seats}
+          spectators={props.spectators}
           locks={props.locks}
           event={props.event}
           drag={drag}

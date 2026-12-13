@@ -8,6 +8,8 @@ import { Client, type Room } from 'colyseus.js'
 import { useEditor } from '@tableverse/editor'
 import {
   applyPatch,
+  chatLimit,
+  spectatorLimit,
   Profile,
   type Grip,
   type Reaction,
@@ -43,6 +45,18 @@ export function updateProfile(profile: Profile) {
   } catch {}
 }
 export const useRoom = create<Online>(() => ({}))
+
+export const spectatorColor = '#53d8c2'
+export function spectatorName(seat: number) {
+  return translate('Spectateur') + ' ' + Math.abs(seat)
+}
+export function spectatorSlots(view: RoomView) {
+  return Object.keys(view.presence)
+    .map(Number)
+    .filter((seat) => seat < 0)
+    .sort((a, b) => b - a)
+}
+
 window.addEventListener('pagehide', () => useRoom.getState().voice?.close())
 const local = useEditor.getState().send
 export const hosted = ['http:', 'https:'].includes(location.protocol)
@@ -135,7 +149,7 @@ async function connect(params: Join, attempt = ++generation) {
     useEditor.setState({
       game: view.game,
       send: (action) => {
-        if (active() && room.connection.isOpen)
+        if (view.seat >= 0 && active() && room.connection.isOpen)
           room.send('intent', { revision: view.game.revision, action })
       },
     })
@@ -183,12 +197,14 @@ async function connect(params: Join, attempt = ++generation) {
     )
   }
   room.onMessage('emote', react)
-  room.onMessage('chat', (line: Line) => {
-    const v = useRoom.getState().view
-    if (!active() || !v) return
-    useRoom.setState({ view: { ...v, chat: [...v.chat.slice(-39), line] } })
-    if (line.text === '👋' && line.seat >= 0) react({ seat: line.seat, kind: 'wave' })
-  })
+  for (const channel of ['chat', 'spectatorChat'] as const) {
+    room.onMessage(channel, (line: Line) => {
+      const v = useRoom.getState().view
+      if (!active() || !v || (v.seat < 0 && channel === 'chat')) return
+      useRoom.setState({ view: { ...v, [channel]: [...v[channel].slice(1 - chatLimit), line] } })
+      if (line.text === '👋') react({ seat: line.seat, kind: 'wave' })
+    })
+  }
   room.onMessage('presence', (presence: RoomView['presence']) => {
     const v = useRoom.getState().view
     if (active() && v) useRoom.setState({ view: { ...v, presence } })
@@ -274,9 +290,13 @@ export function RoomDialog({
     try {
       await connect(opts)
       close()
-    } catch {
+    } catch (error) {
       fail(
-        translate('Accès refusé ou salle indisponible. Vérifiez le code, le siège et le serveur.'),
+        error instanceof Error && error.message === 'Tribune complète'
+          ? translate('Tribune complète')
+          : translate(
+              'Accès refusé ou salle indisponible. Vérifiez le code, le siège et le serveur.',
+            ),
       )
       setBusy(false)
     }
@@ -354,6 +374,11 @@ export function RoomDialog({
           {translate('Observer')}
         </Button>
       </div>
+      <small>
+        {translate(
+          'Observer permet de suivre la partie, de discuter et de réagir sans prendre de siège.',
+        )}
+      </small>
       {error && <p role="alert">{error}</p>}
       {seats.length > 0 && (
         <details open>
@@ -386,10 +411,10 @@ export function RoomDialog({
           </Button>
           <Button
             title={translate('Observer cette salle')}
-            disabled={busy}
+            disabled={busy || r.spectators >= spectatorLimit}
             onClick={() => enter(r.id, true)}
           >
-            <Eye />
+            <Eye /> {translate('Observer')} · {r.spectators}/{spectatorLimit}
           </Button>
         </div>
       ))}
@@ -447,10 +472,12 @@ export function Invitation() {
           <p>{translate('En attente des autres joueurs')}</p>
         )
       )}
-      <small>
-        {view.seat < 0 ? translate('Spectateur ·') + ' ' : ''}
-        {view.spectators} spectateur(s)
-      </small>
+      {view.seat < 0 && (
+        <small className="watching">
+          <Eye />
+          {translate('Mode spectateur')}
+        </small>
+      )}
     </div>
   )
 }

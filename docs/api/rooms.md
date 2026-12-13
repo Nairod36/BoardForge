@@ -1,6 +1,10 @@
 # Salles, reprise et confidentialité
 
-L’hôte crée une salle avec Colyseus. L’option open rend la salle visible dans GET /tables. L’annuaire expose seulement le code, le nom, la capacité, les sièges libres et le nombre de joueurs connectés. Le lien d’invitation ouvre le formulaire de participation. Un spectateur utilise spectate et reçoit le siège -1, avec accès au chat et sans droit de jeu.
+L’hôte crée une salle avec Colyseus. L’option open rend la salle visible dans GET /tables. L’annuaire expose seulement le code, le nom, la capacité, les sièges libres et les nombres de joueurs et de spectateurs connectés. Le lien d’invitation ouvre le formulaire de participation.
+
+Avec `spectate: true`, le serveur attribue un emplacement libre de −1 à −8, sans clé de siège. Ces identifiants distinguent les avatars debout et leurs gestes. Chaque emplacement est libéré au départ de son occupant. Les spectateurs partagent la même vue publique de la partie. Seuls les joueurs comptent pour le démarrage, peuvent réserver un objet avec `hold` et agir avec `intent`.
+
+![Deux joueurs assis et huit spectateurs debout en vue Table](spectator-gallery.jpg)
 
 Le premier message view transmet une clé de siège aléatoire de 32 octets au seul titulaire. La clé ne figure ni dans un lien, ni dans l’annuaire. Le serveur conserve son empreinte SHA-256. Le navigateur conserve localement les vingt dernières clés, indépendamment du compte de projets. Utiliser des profils de navigateur distincts sur un appareil partagé. La perte de la clé empêche de récupérer le siège. Le client tente une reconnexion après une coupure. Une sortie volontaire laisse les autres joueurs en attente. Pour reprendre, ouvrir Multijoueur et choisir une partie. Un retour valide réutilise le même siège et la même main. Une nouvelle connexion ne peut pas prendre une place réservée.
 
@@ -15,11 +19,18 @@ Limites de développement par processus : 100 salles, 2 à 16 joueurs, 8 spectat
 
 ## Présence, messages et gestes
 
-Le champ `presence` associe chaque siège connecté à son avatar, son pseudo facultatif et son mode vocal. Le serveur déduit le siège de la connexion pour chaque message. Le profil est modifiable par `profile`. Le pseudo est limité à 20 caractères et ne remplace ni le nom du joueur dans la définition du jeu ni la clé de reprise. Le choix enregistré sur le navigateur est proposé à la prochaine connexion.
+Le champ `presence` associe chaque participant à son avatar, son pseudo facultatif et son mode vocal. Le serveur déduit le siège de la connexion pour chaque message. Le profil est modifiable par `profile`. Le pseudo est limité à 20 caractères et ne remplace ni le nom du joueur dans la définition du jeu ni la clé de reprise. Le choix enregistré sur le navigateur est proposé à la prochaine connexion.
 
-La discussion accepte 400 caractères par message et conserve les 40 derniers messages tant que la salle reste active. Les spectateurs peuvent lire et écrire. Le texte 👋 déclenche un salut pendant 1,8 seconde. Les messages déjà présents à la connexion ne rejouent pas les saluts.
+Les deux canaux de discussion acceptent 400 caractères par message. Chacun conserve ses 40 derniers messages en mémoire, avec une numérotation indépendante.
 
-La roue envoie un message `emote` contenant uniquement l’identifiant du geste (`wave`, `clap`, `laugh`, `cheer`, `heart`, `think`, `no` ou `yes`). Le serveur accepte un geste par joueur assis toutes les 1,8 seconde. Il diffuse `{ seat, kind }` à toute la salle, spectateurs compris, indépendamment du tour et du vocal. Le geste ne modifie ni la partie ni le chat. Il expire localement et ne se rejoue pas à la reconnexion. La manipulation des pièces est prioritaire. Si les animations sont coupées, le symbole reste visible.
+- **Joueurs** utilise `chat`. Le serveur ignore les envois des spectateurs et limite la diffusion aux joueurs. Dans chaque message `view` envoyé à un spectateur, y compris après une resynchronisation, `chat` est un tableau vide.
+- **Spectateurs** utilise `spectatorChat`. Tous les participants peuvent y écrire et lire son historique dans `view.spectatorChat`.
+
+![Les deux canaux vus par un joueur dans la discussion partagée](spectator-chat.jpg)
+
+Le bouton de salut envoie 👋 dans le canal partagé. Le texte 👋 déclenche un salut pendant 1,8 seconde. Les messages déjà présents à la connexion ne rejouent pas les saluts.
+
+La roue envoie un message `emote` contenant uniquement l’identifiant du geste (`wave`, `clap`, `laugh`, `cheer`, `heart`, `think`, `no` ou `yes`). Le serveur accepte un geste par participant toutes les 1,8 seconde. Il diffuse `{ seat, kind }` à toute la salle, spectateurs compris, indépendamment du tour et du vocal. Le geste ne modifie ni la partie ni le chat. Il expire localement et ne se rejoue pas à la reconnexion. La manipulation des pièces est prioritaire. Si les animations sont coupées, le symbole reste visible.
 
 ![La roue des huit émotes en vue Plateau](emotes.png)
 
