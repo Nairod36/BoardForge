@@ -599,5 +599,65 @@ export const atelier: Record<typeof import("@tableverse/game-schema").atelierKin
     "Griffon",
     "#bd6f35",
     "Créatures"
+  ],
+  "azurePaladin": [
+    "Paladin d’azur",
+    "#2857b8",
+    "Figurines"
+  ],
+  "azureGunner": [
+    "Fusilier d’azur",
+    "#2857b8",
+    "Figurines"
+  ],
+  "azureMarshal": [
+    "Maréchal d’azur",
+    "#2857b8",
+    "Figurines"
+  ],
+  "azureWalker": [
+    "Marcheur d’azur",
+    "#2857b8",
+    "Figurines"
+  ],
+  "azureDrone": [
+    "Drone d’azur",
+    "#2857b8",
+    "Figurines"
+  ],
+  "azureTitan": [
+    "Titan d’azur",
+    "#2857b8",
+    "Figurines"
+  ],
+  "ashReaver": [
+    "Faucheur de cendre",
+    "#973447",
+    "Figurines"
+  ],
+  "ashBreaker": [
+    "Briseur de cendre",
+    "#973447",
+    "Figurines"
+  ],
+  "ashRegent": [
+    "Régent de cendre",
+    "#973447",
+    "Figurines"
+  ],
+  "ashCrawler": [
+    "Scorpion de cendre",
+    "#973447",
+    "Figurines"
+  ],
+  "ashWheel": [
+    "Cyclope de cendre",
+    "#973447",
+    "Figurines"
+  ],
+  "ashJuggernaut": [
+    "Béhémoth de cendre",
+    "#973447",
+    "Figurines"
   ]
 }
