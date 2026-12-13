@@ -30,6 +30,7 @@ Dans **Multijoueur**, créez une salle et copiez son lien pour inviter les autre
 
 - **Plateau** montre les pièces en gros plan. **Table** élargit le cadre aux joueurs et à leurs gestes. Vous pouvez continuer à jouer dans les deux vues. Le bouton **Animations** permet de désactiver les mouvements.
 - Ouvrez le **Panneau de partie** et cliquez sur le crayon à côté de votre siège pour choisir votre avatar et votre pseudo. Le bouton en forme de main salue les autres joueurs, même avant le début de la partie.
+- **Émotes** ouvre la roue des huit gestes, même sans rejoindre le vocal. Cliquez ou touchez une réaction, ou appuyez sur **E** puis sur un chiffre de **1** à **8**. Les flèches et **Entrée** fonctionnent aussi. **Échap** annule. En vue **Table**, les avatars jouent les gestes. En vue **Plateau**, une pastille identifie le joueur et sa réaction. Les spectateurs voient les émotes des joueurs.
 - **Discussion** affiche les messages des joueurs et spectateurs. Un compteur indique les nouveaux messages quand la fenêtre est fermée.
 - **Vocal** permet aux joueurs de rejoindre en écoute seule. **Activer le micro** demande l’autorisation du navigateur. Pour ne plus transmettre votre voix, cliquez sur le micro. Pour mettre une personne en sourdine, utilisez le haut-parleur à côté de son nom. Le téléphone rouge quitte le vocal.
 

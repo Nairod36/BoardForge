@@ -60,6 +60,18 @@ test('two players see a live grab, choose views independently and opt into voice
     expect(await micState()).toBeUndefined()
     await a.getByLabel('Activer le micro').click()
     await expect(avatar).toHaveAttribute('data-speaking', 'true', { timeout: 10000 })
+    // React while sending audio, without posting another chat message.
+    await a.getByRole('button', { name: 'Émotes', exact: true }).click()
+    const wheel = a.getByRole('dialog', { name: 'Roue des émotes' })
+    await expect(wheel.locator('.emote-choice')).toHaveCount(8)
+    await wheel.getByRole('button', { name: 'Applaudir' }).hover()
+    await wheel.screenshot({ path: 'test-results/emote-desktop.png' })
+    await wheel.getByRole('button', { name: 'Applaudir' }).click()
+    await expect(avatar).toHaveAttribute('data-emote', 'clap')
+    await expect(avatar).toContainText('👏')
+    await expect(b.locator('.unread')).toHaveText('1')
+    expect(await micState()).toBe('live')
+    await expect(avatar.locator('.avatar-emote')).toHaveCount(0)
     await b.getByTitle('Couper le son de Iris').click()
     await expect(avatar).toHaveAttribute('data-speaking', 'false')
     await b.getByTitle('Rétablir le son de Iris').click()
@@ -77,5 +89,50 @@ test('two players see a live grab, choose views independently and opt into voice
     expect(errors).toEqual([])
   } finally {
     await b.close()
+  }
+})
+
+test('emote wheel supports touch and keyboard without intercepting chat', async ({ browser }) => {
+  const page = await browser.newPage({
+    hasTouch: true,
+    viewport: { width: 1024, height: 768 },
+    reducedMotion: 'reduce',
+  })
+  try {
+    await page.goto('/')
+    await page.getByLabel('Multijoueur').click()
+    await page.getByText('Créer une salle').click()
+    const trigger = page.getByRole('button', { name: 'Émotes', exact: true })
+    const wheel = page.getByRole('dialog', { name: 'Roue des émotes' })
+    await expect(trigger).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await trigger.tap()
+    await expect(wheel).toBeVisible()
+    await expect(wheel).toBeInViewport({ ratio: 0.99 })
+    for (const button of await wheel.getByRole('button').all()) {
+      await button.tap({ trial: true })
+    }
+    await wheel.screenshot({ path: 'test-results/emote-wheel.png' })
+    await wheel.getByRole('button', { name: 'Envoyer un cœur' }).tap()
+    await expect(page.locator('.reaction-feed')).toContainText('❤️')
+    await expect(trigger).toBeEnabled()
+    await page.keyboard.press('e')
+    await expect(wheel).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    await expect(wheel.locator('.emote-choice:focus')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(wheel).not.toBeVisible()
+    await page.keyboard.press('e')
+    await wheel.dispatchEvent('keydown', { key: '"', code: 'Digit3', bubbles: true })
+    await expect(page.locator('.reaction-feed')).toContainText('😂')
+    await expect(trigger).toBeEnabled()
+    await page.getByTitle('Discussion').click()
+    const input = page.getByLabel('Message…')
+    await input.pressSequentially('e123')
+    await expect(input).toHaveValue('e123')
+    await expect(wheel).not.toBeVisible()
+    await expect(page.locator('.unread')).toHaveCount(0)
+  } finally {
+    await page.close()
   }
 })
