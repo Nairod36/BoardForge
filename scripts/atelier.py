@@ -1169,6 +1169,276 @@ for s in both:
     box(wood,s*.121,1.081,.386,.152,.038,.043,s*.264)
 rod(amber,(0,.949,.37),(0,.871,.49),.206,'spire')
 
+# Two original sci-fi squads. Shared heraldry and visor colors distinguish
+# the factions even when the player uses the same paint for both.
+def squad(key,name,ash=False):
+    global trim, alloy, energy
+    trim,alloy,energy = ('#db814c','#393043','#ff5037') if ash else (brass,'#364764',mint)
+    item(key,name + (' de cendre' if ash else ' d’azur'),
+         '#973447' if ash else '#2857b8','Figurines')
+    base()
+
+def sigil(x,y,z,w):
+    box(trim,x,y,z,w,w,.033,pi/4)
+    box(alloy,x,y,z+.019,.72*w,.72*w,.022,pi/4)
+    box(energy,x,y,z+.033,.39*w,.39*w,.019,pi/4)
+
+def trooper(key,name,ash=False):
+    squad(key,name,ash)
+    for s in both:
+        z=s*.042
+        box(ink,.145*s,.483,z,.189,.43,.193,s*.104)
+        box(alloy,s*.16,.287,z+.045,.222,.166,.313)
+        box(trim,s*.16,.238,z+.048,.227,.052,.321)
+        p('cap',paint,s*.157,.414,z,.236,.205,.252)
+        box(trim,s*.153,.5,z+.123,.159,.108,.086)
+        box(alloy,s*.146,.617,.008,.182,.161,.242,-s*.18)
+        box(alloy,s*.316,.777,0,.168,.371,.216,s*.112)
+        # Flared shoulder plates and illuminated helmet.
+        box(trim,s*.31,.943,0,.265,.26,.383,-s*.148)
+        box(paint,s*.31,.955,.001,.274,.204,.394,-s*.148)
+        box(trim,s*.323,.983,.201,.127,.026,.027,-s*.148)
+        if ash:
+            p('spire',trim,s*.359,1.151,0,.138,.296,.144,-s*.361)
+        else:
+            box(light,s*.317,.942,.201,.085,.026,.027,-s*.148)
+        box(ink,s*.173,1.069,-.223,.139,.356,.159)
+        box(trim,s*.173,1.212,-.223,.154,.06,.17)
+    p('cap',alloy,0,.779,0,.469,.366,.419)
+    p('rock',paint,0,.894,.09,.635,.448,.407)
+    sigil(0,.914,.278,.127)
+    box(ink,0,.677,.191,.394,.079,.057)
+    box(trim,0,.677,.223,.106,.083,.031)
+    p('cap',paint,0,1.186,.011,.411,.313,.38)
+    box(ink,0,1.202,.174,.328,.123,.064)
+    for s in both:
+        box(energy,s*.074,1.211,.213,.126,.038,.032,s*.184)
+        box(trim,s*.166,1.139,.115,.054,.162,.145,s*.083)
+    p('rock',alloy,0,1.122,.188,.184,.181,.154)
+    for i in range(-1,2): box(ink,.036*i,1.119,.248,.016,.066,.014)
+
+def gauntlet(s,y,z):
+    rod(alloy,(s*.324,.813,.025),(s*.339,y,z),.167)
+    box(ink,s*.339,y,z,.158,.152,.158)
+    box(paint,s*.339,y,z+.062,.172,.139,.072)
+    box(trim,s*.339,y+.041,z+.101,.151,.031,.016)
+
+def prism(x,y,z,w,h):
+    p('rock',trim,x,y,z,w,h,w*.474)
+    p('rock',energy,x,y,z+.025,w*.66,h*.881,w*.401)
+
+trooper('azurePaladin','Paladin')
+gauntlet(-1,.718,.193)
+gauntlet(1,.737,.248)
+# Kite shield and a radiant crystal sword.
+box(alloy,-.246,.748,.306,.371,.507,.102)
+box(paint,-.246,.748,.362,.311,.445,.055)
+for s in both:
+    box(trim,-.246+s*.167,.754,.395,.032,.48,.041)
+    box(trim,-.246+s*.085,.537,.397,.043,.236,.04,s*-.82)
+box(trim,-.246,.982,.393,.371,.037,.041)
+sigil(-.246,.767,.397,.168)
+rod(ink,(.339,.543,.263),(.339,.947,.263),.065)
+box(trim,.339,.879,.271,.279,.064,.115)
+prism(.339,1.192,.275,.193,.697)
+p('rock',light,0,1.386,-.065,.103,.282,.439,0,0,-.605)
+
+trooper('azureGunner','Fusilier')
+gauntlet(-1,.622,.266)
+gauntlet(1,.746,.203)
+box(alloy,.208,.766,.321,.523,.196,.205,.249)
+box(paint,.222,.806,.387,.417,.129,.113,.249)
+for i in range(4): box(energy,.116+i*.056,.788+i*.014,.45,.023,.077,.013,.249)
+box(trim,.016,.719,.341,.07,.229,.22,.249)
+box(ink,-.09,.692,.329,.139,.146,.143,.249)
+box(alloy,-.202,.66,.326,.127,.118,.123,.249)
+box(trim,-.215,.655,.329,.054,.151,.15,.249)
+lens(trim,.134,1.197,.217,.134)
+lens(energy,.134,1.197,.238,.079)
+rod(alloy,(-.198,1.233,-.223),(-.224,1.498,-.245),.031)
+
+trooper('azureMarshal','Maréchal')
+gauntlet(-1,.567,.158)
+gauntlet(1,.724,.219)
+p('slope',alloy,0,.672,-.18,.682,.881,.258)
+box(paint,0,.551,.249,.162,.306,.039)
+box(trim,0,.551,.276,.044,.306,.019)
+for s in both:
+    for i in range(3):
+        p('rock',light,s*(.225+.056*i),1.344-i*.038,-.207,.115,.491-i*.062,.151,-s*.604)
+disc(trim,1.346,.338,.05)
+rune(0,1.426,0,.132,energy)
+rod(trim,(.339,.312,.221),(.339,1.329,.221),.053)
+box(alloy,.327,1.254,.224,.291,.19,.166)
+for s in both: box(trim,.327+s*.127,1.254,.224,.065,.246,.195)
+sigil(.327,1.254,.309,.087)
+box(energy,.327,1.355,.223,.167,.032,.111)
+
+def mech_legs(w):
+    for s in both:
+        box(alloy,s*w,.29,.05,.24,.166,.352)
+        for j in (-1,1): box(trim,s*w+j*.059,.27,.209,.084,.105,.092)
+        rod(ink,(s*w,.33,0),(s*(w+.021),.571,-.085),.177)
+        rod(steel,(s*(w+.021),.571,-.085),(s*.11,.762,.021),.166)
+        box(paint,s*w,.527,.015,.214,.207,.234,s*.191)
+        box(trim,s*w,.54,.142,.148,.044,.026,s*.191)
+
+squad('azureWalker','Marcheur')
+mech_legs(.172)
+box(ink,0,.737,0,.447,.22,.366)
+p('rock',paint,0,.993,0,.728,.647,.69)
+lens(alloy,0,1.047,.259,.325)
+lens(trim,0,1.047,.289,.257)
+lens(ink,0,1.047,.31,.199)
+lens(energy,0,1.047,.334,.149)
+for s in both:
+    box(trim,s*.34,.966,-.018,.22,.284,.471)
+    box(paint,s*.34,.986,.011,.231,.23,.485)
+    for j in both:
+        lens(ink,s*.34,.979+j*.059,.263,.097)
+        lens(energy,s*.34,.979+j*.059,.287,.051)
+    rod(alloy,(s*.151,1.187,-.14),(s*.181,1.498,-.157),.032)
+sigil(0,.807,.29,.084)
+
+squad('azureDrone','Drone')
+p('spire',energy,0,.421,0,.421,.46,.421,pi)
+disc(alloy,.655,.409,.105)
+ball(paint,0,.881,0,.603,.466,.529)
+lens(trim,0,.915,.232,.23)
+lens(ink,0,.915,.26,.177)
+lens(energy,0,.915,.284,.109)
+for s in both:
+    box(ink,s*.262,.862,0,.283,.143,.144)
+    p('halo',trim,s*.351,.895,0,.267,.74,.587)
+    p('cap',paint,s*.354,.816,0,.191,.243,.358)
+    p('spire',energy,s*.354,.62,0,.116,.242,.158,pi)
+    p('rock',light,s*.272,1.132,-.086,.167,.553,.256,-s*.537)
+    box(alloy,s*.142,.688,.216,.113,.132,.323)
+    lens(energy,s*.142,.688,.389,.08)
+rune(0,1.133,0,.134,energy)
+
+squad('azureTitan','Titan')
+mech_legs(.16)
+box(alloy,0,.947,0,.529,.61,.492)
+box(paint,0,1.15,.073,.487,.327,.438)
+box(ink,0,1.173,.301,.395,.134,.052)
+box(energy,0,1.177,.33,.31,.046,.019)
+for i in range(-2,3): box(alloy,i*.036,1.077,.294,.018,.054,.039)
+for s in both:
+    box(trim,s*.198,1.286,.285,.044,.083,.045)
+    box(trim,s*.166,.834,.249,.038,.169,.044,s*.187)
+sigil(0,.912,.261,.202)
+for s in both:
+    box(trim,s*.358,1.152,0,.236,.289,.506)
+    box(paint,s*.358,1.18,0,.25,.238,.518)
+    box(ink,s*.356,.883,.074,.185,.386,.219)
+    box(paint,s*.354,.705,.127,.254,.271,.374)
+    box(trim,s*.354,.834,.123,.269,.075,.393)
+    for i in range(3):
+        box(alloy,s*(.282+.072*i),.664,.316,.056,.167,.093)
+        box(energy,s*(.282+.072*i),.708,.364,.042,.031,.018)
+    for i in range(2): box(light,s*.36,1.145+i*.075,.264,.144,.034,.028,s*.292)
+    box(trim,s*.168,1.336,-.1,.108,.181,.169)
+
+trooper('ashReaver','Faucheur',True)
+for s in both:
+    gauntlet(s,.679,.186)
+    box(trim,s*.341,.789,.25,.201,.047,.102)
+    for i in both:
+        x=s*.342+i*.048
+        rod(trim,(x,.8,.249),(x+s*.031,1.192,.34),.083,'spire')
+        rod(energy,(x,.8,.288),(x+s*.031,1.192,.352),.074,'spire')
+    rod(trim,(s*.119,1.313,0),(s*.192,1.518,-.086),.112,'spire')
+
+trooper('ashBreaker','Briseur',True)
+gauntlet(1,.6,.114)
+gauntlet(-1,.684,.141)
+box(ink,-.252,.729,.226,.331,.266,.386)
+for i in range(3): box(trim,-.257,.855,.147+.083*i,.197,.052,.044)
+box(paint,-.252,.753,.259,.345,.182,.345)
+lens(trim,-.252,.761,.434,.277)
+lens(alloy,-.252,.761,.456,.211)
+lens(energy,-.252,.761,.477,.138)
+for i in range(3):
+    x=.231+.082*i
+    box(alloy,x,1.19,-.162,.071,.352+i*.089,.098)
+    box(energy,x,1.372+i*.044,-.162,.06,.039,.078)
+p('rock',alloy,.082,1.325,0,.181,.209,.177)
+
+trooper('ashRegent','Régent',True)
+gauntlet(1,.746,.214)
+gauntlet(-1,.64,.117)
+for s in both:
+    rod(trim,(s*.122,1.298,.008),(s*.236,1.438,.003),.084)
+    rod(trim,(s*.232,1.403,0),(s*.186,1.596,0),.104,'spire')
+    box(paint,s*.124,.544,.236,.198,.304,.051,s*.24)
+    box(trim,s*.126,.552,.264,.038,.29,.026,s*.24)
+rod(trim,(.34,.24,.215),(.34,1.446,.215),.052)
+for s in both:
+    p('rock',alloy,.339+s*.086,1.271,.211,.159,.472,.158,s*.026)
+    p('rock',energy,.339+s*.112,1.271,.233,.109,.461,.105)
+rune(.339,1.292,.284,.104,trim)
+
+squad('ashCrawler','Scorpion',True)
+p('rock',paint,0,.536,.045,.689,.526,.702)
+for s in both:
+    for i in range(3):
+        z=(i-1)*.217
+        knee=(s*.376,.504,z)
+        rod(alloy,(s*.14,.55,z*.7),knee,.124)
+        rod(paint,knee,(s*.281,.198,z*.72),.143,'spire')
+        p('rock',trim,*knee,.128)
+    lens(ink,s*.092,.578,.334,.153)
+    lens(energy,s*.092,.578,.361,.084)
+    for j in both:
+        p('rock',alloy,s*.274+j*.045,.572,.299,.131,.144,.318,0,j*-.173)
+sigil(0,.74,.19,.093)
+tail=[(0,.556,-.174),(0,.747,-.346),(0,1.048,-.303),(0,1.219,-.118),(0,1.191,.107)]
+for a,b in zip(tail,tail[1:]):
+    rod(alloy,a,b,.141)
+    p('rock',trim,*b,.191)
+rod(energy,tail[-1],(0,.916,.246),.156,'spire')
+for i in (-1,0,1): box(energy,i*.041,.482,.32,.021,.078,.017)
+
+squad('ashWheel','Cyclope',True)
+p('post',ink,0,.484,0,.567,.253,.567,pi/2)
+for i in range(-3,4):
+    a=i*pi/9
+    box(alloy,0,.484+.279*sin(a),.279*cos(a),.233,.043,.031,0,0,-a)
+for s in both:
+    p('post',trim,s*.127,.484,0,.359,.037,.359,pi/2)
+    p('post',alloy,s*.154,.484,0,.227,.039,.227,pi/2)
+    box(paint,s*.177,.694,0,.089,.441,.169)
+    box(alloy,s*.312,.925,.073,.213,.234,.521)
+    box(trim,s*.312,.926,.212,.224,.255,.067)
+    for j in both: lens(energy,s*.312+j*.048,.928,.34,.068)
+    rod(trim,(s*.211,1.135,-.084),(s*.394,1.342,-.152),.107,'spire')
+p('rock',paint,0,1.025,0,.742,.699,.637)
+lens(ink,0,1.047,.26,.351)
+lens(trim,0,1.047,.29,.282)
+lens(energy,0,1.047,.313,.192)
+lens(ink,0,1.047,.332,.057,.151)
+
+squad('ashJuggernaut','Béhémoth',True)
+mech_legs(.164)
+p('rock',alloy,0,.954,0,.779,.822,.715)
+p('cap',paint,0,1.213,0,.561,.294,.532)
+box(ink,0,1.246,.25,.389,.156,.086)
+for s in both:
+    box(energy,s*.092,1.251,.302,.141,.038,.038,s*.222)
+    p('rock',paint,s*.318,1.063,0,.371,.433,.569)
+    box(trim,s*.329,.937,0,.258,.064,.407)
+    box(alloy,s*.339,.731,.082,.228,.347,.288)
+    box(paint,s*.339,.716,.155,.25,.235,.265)
+    for j in (-1,0,1):
+        x=s*.342+j*.078
+        rod(trim,(x,.735,.269),(x,.398,.406),.09,'spire')
+    rod(trim,(s*.252,1.102,-.105),(s*.393,1.576,-.166),.203,'spire')
+    p('spire',energy,s*.213,1.422,-.072,.126,.248,.144,-s*.262)
+lens(trim,0,.926,.291,.304)
+lens(ink,0,.926,.325,.244)
+lens(energy,0,.926,.354,.172)
+
 # Keep each miniature as one mesh with paint slots. Bake transforms from Blender,
 # sharing a small library of vertex/index buffers in the browser.
 def material(color):
@@ -1209,7 +1479,7 @@ for i,(key,parts) in enumerate(figures.items()):
     for poly,index in zip(mesh.polygons,slots): poly.material_index=index
     assert len(faces)<=1500 and 0 in slots, (key,len(faces))
     obj=bpy.data.objects.new(label,mesh)
-    obj.location=((i%12-5.5)*2,(4.5-i//12)*2,0)
+    obj.location=((i%12-5.5)*2,(5.0-i//12)*2,0)
     obj['boardforge_kind']=key
     collections[category].objects.link(obj)
 for a in bpy.context.screen.areas:

@@ -385,12 +385,20 @@ test('find and place new miniatures in both categories', async ({ page: p }) => 
   const category = p.locator('.library select')
   const search = p.locator('.library input[type=search]')
   const tiles = p.locator('.asset')
-  for (const [group, count, query, kind] of [
-    ['Figurines', 21, 'samourai', 'samurai'],
-    ['Créatures', 20, 'araignee', 'spider'],
+  await category.selectOption('Figurines')
+  await expect(tiles).toHaveCount(33)
+  for (const squad of ['azur', 'cendre']) {
+    await search.fill(squad)
+    await expect(tiles).toHaveCount(6)
+  }
+  for (const [group, query, kind] of [
+    ['Figurines', 'samourai', 'samurai'],
+    ['Figurines', 'paladin', 'azurePaladin'],
+    ['Figurines', 'behemoth', 'ashJuggernaut'],
+    ['Créatures', 'araignee', 'spider'],
   ] as const) {
     await category.selectOption(group)
-    await expect(tiles).toHaveCount(count)
+    if (group === 'Créatures') await expect(tiles).toHaveCount(20)
     await search.fill(query)
     await expect(tiles).toHaveCount(1)
     await expect(tiles.locator('img')).toHaveAttribute('src', /^data:image\/png/)
@@ -399,9 +407,9 @@ test('find and place new miniatures in both categories', async ({ page: p }) => 
   }
   await p.reload()
   await expect(p.locator('canvas')).toBeVisible()
-  const pieces = (await saved(p)).entities.slice(-2)
-  expect(pieces[0].components.Mesh.kind).toBe('samurai')
-  expect(pieces[1].components.Mesh.kind).toBe('spider')
+  const pieces = (await saved(p)).entities.slice(-4)
+  expect(pieces.map((e: { components: { Mesh: { kind: string } } }) => e.components.Mesh.kind))
+    .toEqual(['samurai', 'azurePaladin', 'ashJuggernaut', 'spider'])
 })
 
 test('starter makes a playable game and lets a beginner browse and recolour Blender pieces', async ({
@@ -421,7 +429,7 @@ test('starter makes a playable game and lets a beginner browse and recolour Blen
   expect(draft.players[0].name).toBe('Nova')
   expect(draft.rules.nodes.find((n: { source: string }) => n.source === 'points').value).toBe(3)
   await p.locator('.catalog').click()
-  await expect(p.locator('.asset')).toHaveCount(139)
+  await expect(p.locator('.asset')).toHaveCount(151)
   await p.locator('.library input[type=search]').fill('chene')
   await p.locator('.asset').click()
   await p.getByRole('button', { name: '#e44b50' }).click()

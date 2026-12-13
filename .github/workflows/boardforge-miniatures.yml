@@ -23,7 +23,7 @@ jobs:
         run: |
           blender="$RUNNER_TEMP/blender-4.3.2-linux-x64/blender"
           "$blender" -b --factory-startup --python-exit-code 1 -P scripts/atelier.py
-          "$blender" -b models/BoardForge.blend --python-exit-code 1 --python-expr 'import bpy; assert len(bpy.data.objects)==120 and all(len(o.data.polygons)<=1500 for o in bpy.data.objects)'
+          "$blender" -b models/BoardForge.blend --python-exit-code 1 --python-expr 'import bpy; assert len(bpy.data.objects)==132 and all(len(o.data.polygons)<=1500 for o in bpy.data.objects)'
       - name: Save generated assets on the feature branch
         run: |
           git add models/BoardForge.blend packages/{asset-library,game-schema}/src/atelier.ts packages/renderer/src/atelier.json
