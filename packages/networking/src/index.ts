@@ -75,12 +75,14 @@ export const Preview = z.strictObject({
     .nullable(),
 })
 export type HallView = {
+  host: number | null
   decor?: Decor
   presence: Record<number, Presence>
   slots: Record<number, number>
   tables: TableStatus[]
 }
 export type TableStatus = {
+  project?: import('@tableverse/game-schema').ProjectSurface
   surface?: import('@tableverse/game-schema').TableSurface
   slots?: Record<number, number>
 
@@ -195,6 +197,7 @@ export type RoomListing = {
 }
 export type Line = { seat: number; text: string; name?: string; serial: number }
 export type RoomView = {
+  facing?: number[]
   result?: Series & { ready: number[]; players: Record<number, Profile> }
   hall?: HallView
   tables?: TableStatus[]

@@ -1,5 +1,6 @@
 import { titles, collection, type Match } from './collection'
 export * from './collection'
+export * from './tableLayout'
 export * from './avatar'
 import { atelierKinds } from './atelier'
 export { atelierKinds } from './atelier'

@@ -1,12 +1,19 @@
 import faces from './faces.webp'
 import covers from './tables.webp'
-import { chair, desks, type Decor, type Positions } from '@tableverse/game-schema'
+import {
+  gameChair,
+  fitTable,
+  seatAngles,
+  desks,
+  type Decor,
+  type Positions,
+} from '@tableverse/game-schema'
 const art = { faces, covers }
 import { useMemo, useEffect, memo } from 'react'
 import { blank, entity } from '@tableverse/asset-library'
 import { defaultLook, type Point, type Kind } from '@tableverse/game-schema'
 import type { RoomView } from '@tableverse/networking'
-import { Scene, Hall, type Play, type LiveTable } from '@tableverse/renderer'
+import { Scene, Hall, type Play, type LiveTable, type ProjectControls } from '@tableverse/renderer'
 import { translate as t } from './i18n'
 import { useVoice } from './voice'
 import { emotes } from './Emotes'
@@ -147,6 +154,7 @@ export const MeetingTable = memo(function MeetingTable({
   focus,
   decorPreview,
   play,
+  controls,
   onTable,
 }: {
   panel?: HTMLElement | null
@@ -154,6 +162,7 @@ export const MeetingTable = memo(function MeetingTable({
   decorPreview?: Decor
   focus?: boolean
   play?: Play
+  controls?: ProjectControls
   view?: RoomView
   onTable?: (index: number) => void
 }) {
@@ -225,7 +234,8 @@ export const MeetingTable = memo(function MeetingTable({
         ? d.game + ' · ' + t('Tour') + ' ' + d.round
         : t(d.players.length ? 'Choix du jeu' : 'Table libre'),
     }))
-    if (play && game.match) {
+    if (play) {
+      const facing = view.facing ?? seatAngles(game.players.length, game.match)
       const current = tables[play.index]
       const event = game.events[0]
       tables[play.index] = {
@@ -236,22 +246,43 @@ export const MeetingTable = memo(function MeetingTable({
         players: view.online.map(global),
         turn: global(game.active),
         action: event ? { seat: global(event.player), revision: event.revision } : undefined,
-        surface: {
-          match: game.match,
-          colors: game.players.map((p) => p.color),
-          active: game.active,
-          revision: game.revision,
-        },
+        facing,
+        project: game.match
+          ? undefined
+          : {
+              board: view.board,
+              path: view.path,
+              entities: game.entities,
+              revision: game.revision,
+              facing,
+              duel: game.duel,
+              event,
+            },
+        surface: game.match
+          ? {
+              match: game.match,
+              colors: game.players.map((p) => p.color),
+              active: game.active,
+              revision: game.revision,
+            }
+          : undefined,
       }
       if (!hall)
         for (const slot of Object.keys(all).map(Number))
-          coords[slot] = chair(plan[0], slot < 0 ? 16 + slot : slot)
+          coords[slot] = gameChair(
+            plan[0],
+            slot,
+            facing,
+            fitTable(game.match, game.match ? undefined : view.board),
+          )
     }
     const people = Object.keys(all).map(Number)
     const hands: Record<number, { id: string; position: [number, number, number] }> = {}
     tables.forEach((d, index) => {
       const motion = previews?.[index],
         desk = plan[index]
+      if (motion?.grip && motion.revision === d.project?.revision && play?.index !== index)
+        d.grips = { [motion.seat]: motion.grip }
       if (
         !motion?.lift ||
         !desk ||
@@ -278,6 +309,7 @@ export const MeetingTable = memo(function MeetingTable({
         positions={coords}
         focus={focus}
         play={play}
+        controls={controls}
         me={global(view.seat)}
         onWalk={walk}
         layout={decor?.layout}

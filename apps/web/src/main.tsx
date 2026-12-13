@@ -186,7 +186,7 @@ function App() {
   if (remote)
     return (
       <>
-        {remote.game.match || remote.salon?.waiting ? <Salon view={remote} /> : <Studio />}
+        {remote.game.match || remote.salon ? <Salon view={remote} /> : <Studio />}
         {results}
       </>
     )

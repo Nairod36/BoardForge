@@ -37,7 +37,17 @@ import {
   type RoomListing,
   type Line,
 } from '@tableverse/networking'
-import { Decor, chair, Emote, emoteDuration, type GameState } from '@tableverse/game-schema'
+import {
+  Decor,
+  chair,
+  gameChair,
+  seatAngles,
+  fitTable,
+  type ProjectSurface,
+  Emote,
+  emoteDuration,
+  type GameState,
+} from '@tableverse/game-schema'
 import { act, project, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
 
@@ -146,7 +156,9 @@ class Session {
     for (const c of this.clients) c.send(name, body)
   }
   receive(c: Client, type: string, body: unknown) {
-    const active = this.current(c)
+    // Playback belongs to the room, including members seated at a child table.
+    const active =
+      type === 'media' || (type === 'companion' && body === 'tv') ? this : this.current(c)
     active.handlers.get(type)?.(c, body)
   }
   private playback?: Playback
@@ -157,9 +169,8 @@ class Session {
     if (this.data?.salon?.waiting && this.walking.step()) {
       for (const c of this.owner.clients) c.send('positions', this.walking.positions)
     }
-    if (++this.frame % 10 === 0 && this.data?.salon?.waiting) this.playback?.tick()
-    if (this.frame % 100 === 0 && this.playback?.current?.playing && this.data?.salon?.waiting)
-      this.refreshMedia(false)
+    if (++this.frame % 10 === 0) this.playback?.tick()
+    if (this.frame % 100 === 0 && this.playback?.current?.playing) this.refreshMedia(false)
     if (this.frame % 20 === 0) {
       this.releaseExpired()
       for (const table of this.children.values()) table.releaseExpired()
@@ -193,6 +204,56 @@ class Session {
     return Array.from(this.station)
       .filter(([seat, t]) => t === index && seat >= 0)
       .map(([seat]) => seat)
+  }
+  private seating?: { definition: Checkpoint['definition']; angles: number[] }
+  private get facing() {
+    const { definition, game } = this.data
+    if (this.seating?.definition === definition) return this.seating.angles
+    const opening = { ...game, entities: definition.entities }
+    const angles = seatAngles(
+      game.players.length,
+      game.match,
+      game.match ? [] : definition.entities.filter((e) => visible(opening, e, -1)),
+    )
+    this.seating = { definition, angles }
+    return angles
+  }
+  // Cache only an observer projection for the current revision, never a player's view.
+  private publicBoard?: ProjectSurface
+  private displayBoard(): ProjectSurface {
+    const { game, definition } = this.data
+    if (this.publicBoard?.revision === game.revision) return this.publicBoard
+    const state = project(game, -1)
+    const event = state.events[0]
+    return (this.publicBoard = {
+      board: definition.board,
+      path: definition.settings.path,
+      revision: state.revision,
+      facing: this.facing,
+      duel: game.duel,
+      deckSizes: Object.fromEntries(
+        state.entities.flatMap((e) =>
+          e.components.Deck ? [[e.id, e.components.Deck.cards.length]] : [],
+        ),
+      ),
+      event: event && { revision: event.revision, dieId: event.dieId, pulse: event.pulse },
+      entities: state.entities.map(({ id, components: c }) => ({
+        id,
+        locked: true,
+        hidden: false,
+        name: '',
+        group: '',
+        components: {
+          Transform: c.Transform,
+          Mesh: c.Mesh,
+          Ownership: c.Ownership,
+          Card: c.Card,
+          Dice: c.Dice,
+          Unit: c.Unit,
+          Draggable: false,
+        },
+      })),
+    })
   }
   private arrangement(): TableStatus[] {
     return this.walking.tables.map((_, index) => {
@@ -228,9 +289,9 @@ class Session {
                 active: state.active,
                 colors: state.players.map((p) => p.color),
               },
-              slots: game.slots(),
             }
-          : {}),
+          : { project: game.displayBoard() }),
+        slots: game.slots(),
         watchers: [...watchers, ...players.filter((s) => !playing.includes(s))],
         host: game.host === null ? null : (global(game.host) ?? null),
         ...(actor !== undefined ? { action: { seat: actor, revision: event.revision } } : {}),
@@ -251,8 +312,9 @@ class Session {
     return slots
   }
   private hall(tables?: TableStatus[]): HallView | undefined {
-    if (!this.parent || !this.data.game.match) return
+    if (!this.parent) return
     return {
+      host: this.parent.host,
       presence: this.parent.profiles,
       decor: this.parent.data.salon?.decor,
       slots: this.slots(),
@@ -286,12 +348,12 @@ class Session {
       // even from someone recording the stream of cursor coordinates.
       if (
         kind === 'card' &&
-        (lift.z > 0.58 ||
+        (Math.abs(lift.z) > 0.58 ||
           s.match.id === 'masks' ||
           s.match.id === 'fireflies' ||
           s.match.id === 'poker')
       ) {
-        lift = { kind: 'card', x: 0, z: Math.min(0.92, lift.z) }
+        lift = { kind: 'card', x: 0, z: (seat % 2 ? -1 : 1) * Math.min(0.92, Math.abs(lift.z)) }
       }
       const legal = project(s, seat).match!.choices
       if (
@@ -315,6 +377,18 @@ class Session {
       if (peer !== c)
         peer.send('preview', { table: this.desk ?? 0, revision: s.revision, seat, lift })
   }
+  private shareGrip(seat: number, grip?: import('@tableverse/game-schema').MotionOnTable['grip']) {
+    if (this.desk === undefined) return
+    for (const peer of this.owner.clients)
+      if (!this.seats.has(peer.sessionId))
+        peer.send('preview', {
+          table: this.desk,
+          seat,
+          revision: this.data.game.revision,
+          lift: null,
+          grip,
+        })
+  }
   private child(i: number, saved: Checkpoint) {
     const table = new Session(this.owner, this.services, this, i)
     table.data = saved
@@ -326,14 +400,24 @@ class Session {
     const id = c.sessionId,
       seat = this.seats.get(id)!
     const profile = this.profiles[seat]
-    this.services.companions.close(c)
+    // Only the microphone depends on the current table's voice audience.
+    this.services.companions.close(c, 'mic')
     delete profile.vote
     profile.voice = 'off'
     table.seats.set(id, local)
     table.profiles[local] = profile
     if (this.patches.has(id)) table.patches.add(id)
     this.station.set(seat, table.desk!)
-    this.walking.move(seat, chair(this.walking.tables[table.desk!], local < 0 ? 16 + local : local))
+    const { game, definition } = table.data
+    this.walking.move(
+      seat,
+      gameChair(
+        this.walking.tables[table.desk!],
+        local,
+        table.facing,
+        fitTable(game.match, game.match ? undefined : definition.board),
+      ),
+    )
   }
   private visit(c: Client, raw: unknown) {
     const seat = this.seats.get(c.sessionId)
@@ -625,9 +709,12 @@ class Session {
   }
   private refreshMedia(queueChanged = true) {
     if (!this.playback) return
-    const waiting = this.data.salon?.waiting
-    this.broadcast('media', waiting ? this.playback.current : null)
-    if (queueChanged) this.broadcast('mediaQueue', waiting ? this.playback.upcoming : [])
+    const current = this.playback.current
+    for (const c of this.owner.clients) {
+      if (!this.seats.has(c.sessionId)) continue
+      c.send('media', current)
+      if (queueChanged) c.send('mediaQueue', this.playback.upcoming)
+    }
   }
   private mediaMember(c: Client): Member {
     const session = c.sessionId
@@ -641,11 +728,11 @@ class Session {
           ? 'Joueur ' + (seat + 1)
           : 'Spectateur ' + Math.abs(seat ?? 1)),
       active: () =>
-        this.data.salon?.waiting === true &&
-        seat !== undefined &&
-        this.seats.get(session) === seat &&
-        this.current(c) === this,
-      owner: () => this.host !== null && this.host === seat,
+        !!this.data.salon &&
+        !!profile &&
+        this.seats.has(session) &&
+        this.profiles[this.seats.get(session)!] === profile,
+      owner: () => this.host !== null && this.host === this.seats.get(session),
       screen: () => this.data.salon?.decor?.screen !== false,
       reject: (message) => c.send('rejected', message),
     }
@@ -766,9 +853,9 @@ class Session {
         const profile = this.profiles[seat]
         const valid = () => {
           if (
-            (this.parent ?? this).current(client) !== this ||
-            !this.clients.includes(client) ||
-            this.profiles[seat] !== profile
+            !this.seats.has(client.sessionId) ||
+            (kind === 'mic' &&
+              ((this.parent ?? this).current(client) !== this || this.profiles[seat] !== profile))
           )
             return false
           if (kind === 'mic') return profile.voice !== 'off'
@@ -777,7 +864,7 @@ class Session {
             ['link', 'youtube'].includes(current.kind) &&
             (this.playback?.current?.id === current.id ||
               (current.kind === 'youtube' && this.playback?.current?.kind === 'youtube')) &&
-            this.data.salon?.waiting === true &&
+            !!this.data.salon &&
             this.data.salon.decor?.screen !== false
           )
         }
@@ -859,6 +946,7 @@ class Session {
       if (release) {
         if (!lock) return
         this.locks.delete(id)
+        if (this.parent && visible(game, e, -1)) this.shareGrip(seat)
       } else {
         if (
           !master(game, seat) &&
@@ -879,6 +967,8 @@ class Session {
           ...e,
           components: { ...e.components, Transform: { ...e.components.Transform, position } },
         }
+        if (this.parent && visible(game, e, -1) && visible(game, preview, -1))
+          this.shareGrip(seat, { id, position })
         for (const other of this.clients) {
           const viewer = this.seats.get(other.sessionId)
           if (
@@ -1223,7 +1313,7 @@ class Session {
     this.sync(true)
   }
   private drop(client: Client) {
-    this.services.companions.close(client, undefined, false)
+    this.services.companions.close(client, this.parent ? 'mic' : undefined, false)
     const id = client.sessionId,
       seat = this.seats.get(id)
     if (seat === undefined) return
@@ -1356,6 +1446,7 @@ class Session {
             : {}),
           seat,
           game: filtered,
+          facing: this.facing,
           board,
           path: settings.path,
           metadata,

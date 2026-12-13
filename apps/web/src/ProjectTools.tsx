@@ -1,0 +1,222 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { LogOut, PanelRight, Ruler, UsersRound, X } from 'lucide-react'
+import { useEditor } from '@tableverse/editor'
+import { options } from '@tableverse/engine'
+import type { RoomView } from '@tableverse/networking'
+import type { Play, ProjectControls } from '@tableverse/renderer'
+import type { Measure } from '@tableverse/shared'
+import { Icon, Button } from './controls'
+import { hold, leave, useRoom } from './Rooms'
+import { ReturnToSalon } from './Salon'
+import { Social } from './Social'
+import { CameraMenu } from './CameraMenu'
+import { CardRack } from './Cards'
+import { DuelControls } from './Duel'
+import { MeasurePanel } from './MeasurePanel'
+import { PlayPanel } from './Panels'
+import { translate as t } from './i18n'
+
+export function useProjectControls(view: RoomView, play?: Play): ProjectControls | undefined {
+  const { game, seat, board } = view
+  const selection = useEditor((s) => s.selected)
+  const retrying = useRoom((s) => s.retrying)
+  const grips = useRoom((s) => s.grips)
+  // The DOM toolbar and the Fiber canvas can commit on different frames.
+  // Keep the first point available even if two taps precede the next 3D frame.
+  const [measure, setMeasure] = useState<Measure>()
+  const latestMeasure = useRef<Measure | undefined>(undefined)
+  function onMeasure(value?: Measure) {
+    latestMeasure.current = value
+    setMeasure(value)
+  }
+  const enabled = !!play && !game.match
+  useEffect(() => {
+    onMeasure(undefined)
+    if (enabled) useEditor.setState({ selected: [] })
+  }, [enabled, view.metadata.name, play?.index, seat])
+  if (!enabled) return
+  const master = !!game.gameMaster && seat === 0
+  const canMove =
+    game.winner === null &&
+    !retrying &&
+    seat >= 0 &&
+    view.connected === game.players.length &&
+    (master || !view.turns || seat === game.active)
+  const unit = game.entities.find((e) => e.id === selection[0])
+  const choices =
+    canMove &&
+    game.active === seat &&
+    (game.actions?.remaining ?? 1) > 0 &&
+    unit?.components.Unit &&
+    unit.components.Ownership === seat
+      ? options(board, game.entities, unit)
+      : undefined
+  const targets = choices?.targets.map((e) => e.id)
+  const move: ProjectControls['move'] = (id, position) =>
+    useEditor.getState().send({ type: 'move', id, position })
+  return {
+    measure,
+    readMeasure: () => latestMeasure.current,
+    onMeasure,
+    canMove,
+    viewer: seat,
+    master,
+    selection,
+    locks: view.locks,
+    grips,
+    targets,
+    destinations: choices?.points,
+    onHold: hold,
+    move,
+    onPick(id, multi) {
+      const { send, select } = useEditor.getState()
+      if (targets?.includes(id)) send({ type: 'pulse', id: selection[0], target: id })
+      else select(id, multi)
+    },
+    onDestination: (position) => move(selection[0], position),
+  }
+}
+export function ProjectTools({
+  view,
+  play,
+  members,
+  media,
+  controls: c,
+}: {
+  view: RoomView
+  play: Play
+  members: () => void
+  media: ReactNode
+  controls: ProjectControls
+}) {
+  const { game, seat } = view
+  const [open, show] = useState(() => matchMedia('(min-width: 1040px)').matches)
+  const player = game.players[seat]
+  const hand = player?.hand
+  const rack = hand?.length ? hand : undefined
+  const canPlay = c.canMove && (!view.turns || seat === game.active)
+  const decks = game.entities.filter(
+    (e) =>
+      e.components.Deck &&
+      !e.locked &&
+      (e.components.Ownership === undefined || e.components.Ownership === seat),
+  )
+  const pile = decks.length === 1 ? decks[0] : undefined
+  const toggle = () => c.onMeasure?.(c.measure ? undefined : { shape: 'line', snap: false })
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable]'))
+        return
+      if (e.key === 'Escape') c.onMeasure?.(undefined)
+      if (!e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'm') toggle()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  const turn =
+    view.connected < game.players.length
+      ? t('En attente') + ' · ' + view.connected + '/' + game.players.length
+      : canPlay
+        ? t('À vous de jouer')
+        : (view.presence[game.active]?.name || game.players[game.active].name) + ' ' + t('joue')
+  return (
+    <>
+      <div className="felt-bar">
+        <ReturnToSalon view={view} />
+        <div className="felt-title">
+          <b className="project">{view.metadata.name}</b>
+          <small>
+            {t('Table')} {play.index + 1} · {t('Tour')} {game.turn}
+          </small>
+        </div>
+        <Social inline />
+        {media}
+        <Icon title={t('Participants')} onClick={members}>
+          <UsersRound />
+        </Icon>
+        <Icon title={t('Mesurer · M')} active={!!c.measure} onClick={toggle}>
+          <Ruler />
+        </Icon>
+        <Icon title={t('Actions de jeu')} active={open} onClick={() => show(!open)}>
+          <PanelRight />
+        </Icon>
+        <Icon title={t('Quitter la salle')} onClick={leave}>
+          <LogOut />
+        </Icon>
+      </div>
+      <CameraMenu play={play} />
+      {open && (
+        <aside className="right project-panel">
+          <Icon className="panel-close" title={t('Fermer')} onClick={() => show(false)}>
+            <X />
+          </Icon>
+          <PlayPanel online viewer={seat} />
+        </aside>
+      )}
+      {!play.lens.overview && (
+        <div className="project-hud">
+          {c.measure ? (
+            <MeasurePanel
+              board={view.board}
+              entities={game.entities}
+              value={c.measure}
+              set={c.onMeasure!}
+            />
+          ) : game.duel ? (
+            <DuelControls game={game} />
+          ) : (
+            <>
+              {rack && (
+                <>
+                  <div className="felt-scores">
+                    {game.players.map((p, i) => (
+                      <div key={i} data-active={i === game.active} style={{ color: p.color }}>
+                        <b>{view.presence[i]?.name || p.name}</b>
+                        <span>
+                          {p.health} {t('PV')} · {p.gold} {t('or')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hand-actions">
+                    <small role="status">{turn}</small>
+                    {pile && (
+                      <Button
+                        variant="outline"
+                        disabled={!canPlay || !pile.components.Deck!.cards.length}
+                        onClick={() => useEditor.getState().send({ type: 'draw', id: pile.id })}
+                      >
+                        {t('Piocher ·')} {pile.components.Deck!.cards.length}
+                      </Button>
+                    )}
+                    {view.turns && (
+                      <Button
+                        variant="default"
+                        disabled={!canPlay}
+                        onClick={() => useEditor.getState().send({ type: 'end' })}
+                      >
+                        {t('Terminer le tour')}
+                      </Button>
+                    )}
+                  </div>
+                  <CardRack cards={rack} can={canPlay} gold={player.gold} />
+                </>
+              )}
+              {!rack && (
+                <div className="felt-status" role="status">
+                  <strong>{turn}</strong>
+                  {game.events[0] && <small>{game.events[0].message}</small>}
+                  {!open && (
+                    <Button variant="default" onClick={() => show(true)}>
+                      {t('Actions de jeu')}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </>
+  )
+}

@@ -2,6 +2,11 @@
 
 ## Validé
 
+- [x] Garder le même salon et la même scène 3D pour les classiques, les projets, les démonstrations et les publications
+- [x] Adapter le plateau et la caméra au jeu et à la place du joueur, avec les coordonnées des échecs lisibles des deux côtés
+- [x] Montrer les plateaux et gestes publics aux autres tables tout en filtrant les mains et zones privées
+- [x] Conserver le lecteur et la file du salon pendant les parties, les changements de table et le retour au salon
+
 - [x] Afficher le bilan des parties, les victoires de la série et les actions de sortie ou de revanche
 - [x] Vérifier l’accord de chaque joueur de Rafale et redistribuer sans changer de salle
 - [x] Réserver l’atelier web et les règles aux comptes connectés et isoler leurs brouillons

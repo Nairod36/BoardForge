@@ -408,10 +408,10 @@ export async function connect(params: Join, attempt = ++generation) {
     const key = event.table
     window.clearTimeout(fades.get(key))
     const previews = { ...useRoom.getState().previews }
-    if (event.lift) previews[key] = event
+    if (event.lift || event.grip) previews[key] = event
     else delete previews[key]
     useRoom.setState({ previews })
-    if (event.lift)
+    if (event.lift || event.grip)
       fades.set(
         key,
         window.setTimeout(() => {
@@ -614,7 +614,17 @@ export function RoomDialog({
       <Button
         variant="default"
         disabled={busy}
-        onClick={() => join({ open, versionId, duel: dueling })}
+        onClick={() =>
+          join({
+            open,
+            versionId,
+            ...(dueling
+              ? { salon: 'Duel des remparts', definition: duel() }
+              : versionId
+                ? { salon: 'Partie' }
+                : {}),
+          })
+        }
       >
         <Users />
         {translate('Créer une salle')}

@@ -23,7 +23,7 @@ export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'paint' | 'path'
 type Transform = Entity['components']['Transform']
 export type SceneProps = {
   measure?: Measure
-  onMeasure?: (v: Measure) => void
+  onMeasure?: (v?: Measure) => void
   animate?: boolean
   event?: GameEvent
   destinations?: Vec[]
@@ -184,6 +184,7 @@ shadow.magFilter = T.LinearFilter
 shadow.needsUpdate = true
 function Piece({
   e,
+  deckSize = e.components.Deck?.cards.length,
   selected,
   tool,
   preview,
@@ -200,6 +201,7 @@ function Piece({
   animate: boolean
   target: boolean
   hit?: number
+  deckSize?: number
   path: Vec[]
   e: Entity
   selected: boolean
@@ -217,15 +219,14 @@ function Piece({
   const root = useRef<T.Group>(null)
   const [x, y, z] = t.position
   const previousFace = useRef(c?.faceUp)
-  const previousCards = useRef(e.components.Deck?.cards.length)
+  const previousCards = useRef(deckSize)
   const pulseGroup = useRef<T.Group>(null)
   useLayoutEffect(() => {
     const group = pulseGroup.current!
     const flip = !!c && c.faceUp !== previousFace.current
-    const draw =
-      !!e.components.Deck && (previousCards.current ?? 0) > e.components.Deck.cards.length
+    const draw = deckSize !== undefined && (previousCards.current ?? 0) > deckSize
     previousFace.current = c?.faceUp
-    previousCards.current = e.components.Deck?.cards.length
+    previousCards.current = deckSize
     if (!animate || !(flip || draw || hit)) return
     let frame = 0
     const start = performance.now()
@@ -251,7 +252,7 @@ function Piece({
       group.position.set(0, 0, 0)
       group.rotation.set(0, 0, 0)
     }
-  }, [c?.faceUp, e.components.Deck?.cards.length, animate, hit, invalidate])
+  }, [c?.faceUp, deckSize, animate, hit, invalidate])
   const last = useRef<Vec>([x, y, z])
   useLayoutEffect(() => {
     const group = root.current!
@@ -869,7 +870,6 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           <meshBasicMaterial color="#d6b6ff" transparent depthTest={false} />
         </mesh>
       )}
-      <Table b={props.board} grid={props.grid} wide={!!props.seats} />
       {props.seats && (
         <Lounge
           board={props.board}
@@ -881,6 +881,41 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           animate={!!props.animate}
         />
       )}
+      <BoardLayer props={props} drag={drag} wide={!!props.seats} />
+    </>
+  )
+}
+
+type LayerProps = Pick<
+  SceneProps,
+  | 'board'
+  | 'grid'
+  | 'measure'
+  | 'animate'
+  | 'destinations'
+  | 'path'
+  | 'playing'
+  | 'entities'
+  | 'grips'
+  | 'online'
+  | 'selection'
+  | 'roll'
+  | 'tool'
+  | 'targets'
+> &
+  Pick<import('@tableverse/game-schema').ProjectSurface, 'event' | 'deckSizes'>
+export function BoardLayer({
+  props,
+  drag,
+  wide,
+}: {
+  props: LayerProps
+  drag?: { id: string; t: Transform }
+  wide: boolean
+}) {
+  return (
+    <>
+      <Table b={props.board} grid={props.grid} wide={wide} />
       {props.measure && <MeasureOverlay measure={props.measure} scale={props.board.cellSize} />}
       {props.animate && props.event?.pulse && (
         <Pulse hit={props.event.pulse} key={props.event.revision} />
@@ -943,6 +978,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           <Suspense key={e.id} fallback={null}>
             <Piece
               e={e}
+              deckSize={props.deckSizes?.[e.id]}
               grip={props.grips && Object.values(props.grips).find((g) => g.id === e.id)?.position}
               interpolate={props.online && props.animate}
               path={props.path}

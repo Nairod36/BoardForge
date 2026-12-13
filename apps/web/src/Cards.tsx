@@ -312,7 +312,7 @@ const ink: Record<string, string> = {
   Azur: '#2763b3',
   Ambre: '#ba520b',
 }
-export function CardRack({ cards, can }: { cards: Card[]; can: boolean }) {
+export function CardRack({ cards, can, gold }: { cards: Card[]; can: boolean; gold?: number }) {
   const send = useEditor((s) => s.send)
   return (
     <div className="card-rack" aria-label={t('Ma main')}>
@@ -321,15 +321,39 @@ export function CardRack({ cards, can }: { cards: Card[]; can: boolean }) {
           key={index}
           className="hand-card"
           title={t('Jouer') + ' · ' + card.name}
-          disabled={!can}
-          aria-label={t('Jouer') + ' · ' + card.name}
+          disabled={!can || (gold !== undefined && card.cost > gold)}
+          aria-label={[
+            t('Jouer'),
+            card.name,
+            card.effect !== 'none' &&
+              (card.effect === 'damage' ? '−' : '+') +
+                card.power +
+                ' ' +
+                t(card.effect === 'gain' ? 'or' : 'PV'),
+            card.cost > 0 && card.cost + ' ' + t('or'),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           onClick={() => send({ type: 'play', index })}
         >
-          <span className="card-face" style={{ color: ink[card.family ?? ''] ?? '#302747' }}>
-            <b>{card.name}</b>
-            <strong>{card.rank ?? '★'}</strong>
-            <i>{card.family ?? '✦'}</i>
-          </span>
+          {card.effect === 'none' ? (
+            <span className="card-face" style={{ color: ink[card.family ?? ''] ?? '#302747' }}>
+              <b>{card.name}</b>
+              <strong>{card.rank ?? '★'}</strong>
+              <i>{card.family ?? '✦'}</i>
+            </span>
+          ) : (
+            <span className="card-face effect-card" data-effect={card.effect}>
+              <b>{card.name}</b>
+              <strong>
+                {card.effect === 'damage' ? '−' : '+'}
+                {card.power} <small>{t(card.effect === 'gain' ? 'or' : 'PV')}</small>
+              </strong>
+              <i>
+                {t('Coût')} · {card.cost} {t('or')}
+              </i>
+            </span>
+          )}
         </button>
       ))}
     </div>

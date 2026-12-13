@@ -224,5 +224,11 @@ export type Lift = {
   x: number
   z: number
 }
-export type MotionOnTable = { table: number; revision: number; seat: number; lift: Lift | null }
+export type MotionOnTable = {
+  grip?: { id: string; position: [number, number, number] }
+  table: number
+  revision: number
+  seat: number
+  lift: Lift | null
+}
 export type TableSurface = { match: Match; revision: number; active: number; colors: string[] }

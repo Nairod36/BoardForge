@@ -1,4 +1,5 @@
 import { Client, type Room } from 'colyseus.js'
+import type { GameDefinition } from '../packages/game-schema/src'
 import { edition } from '../packages/asset-library/src'
 import { applyPatch, type RoomView, type Patch } from '../packages/networking/src'
 
@@ -9,7 +10,11 @@ export async function until(check: () => boolean) {
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
 }
-export async function tablePlayers(endpoint: string, rooms: Room[], title: 'gale' | 'noughts') {
+export async function tablePlayers(
+  endpoint: string,
+  rooms: Room[],
+  title: 'gale' | 'noughts' | 'chess' | GameDefinition,
+) {
   async function attach(join: Promise<Room>) {
     const room = await join
     rooms.push(room)
@@ -39,7 +44,7 @@ export async function tablePlayers(endpoint: string, rooms: Room[], title: 'gale
   const a = await attach(
     client().create('table', {
       salon: 'Test',
-      definition: edition(title, 2),
+      definition: typeof title === 'string' ? edition(title, 2) : title,
       patches: true,
       profile: { name: 'Nova', animal: 'fox' },
     }),

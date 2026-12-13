@@ -1,14 +1,8 @@
-import type { Board, Vec } from '@tableverse/game-schema'
+import { dimensions, type Board, type Vec } from '@tableverse/game-schema'
 export const uid = () =>
   crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
 export const round = (n: number) => Math.round(n * 1000) / 1000
-export function dimensions(b: Board) {
-  const hex = b.grid === 'hex'
-  return [
-    (b.cols + (hex ? 0.5 : 0)) * b.cellSize,
-    (hex ? ((b.rows - 1) * Math.sqrt(3)) / 2 + 2 / Math.sqrt(3) : b.rows) * b.cellSize,
-  ]
-}
+export { dimensions }
 export function cell(b: Board, i: number, j: number): Vec {
   const hex = b.grid === 'hex'
   return [

@@ -6,6 +6,8 @@ import { Mini, Rest, Disc, Print, Card, Contact } from './FeltObjects'
 import { ClassicBoard, boardSize, cellOf, center, cellLabel } from './ClassicBoard'
 import {
   address,
+  rail,
+  seatAngles,
   collection,
   galeInk,
   galeMarks,
@@ -31,7 +33,10 @@ export type LiveTable = {
   game?: string
   label: string
   detail: string
+  project?: import('@tableverse/game-schema').ProjectSurface
+  facing?: number[]
   surface?: TableSurface
+  grips?: import('./ProjectTable').ProjectControls['grips']
   motion?: Lift
 }
 export type Play = {
@@ -73,13 +78,21 @@ const landscapes = ['#50c9f9', '#acd956', '#ff799e', '#ff9f57']
 const gold = '#ffda84'
 const tileAt = (i: number) => ({ x: -2.75, z: center(i, 3, 1.12) })
 const stockAt = { x: -2.85, z: -0.15 }
-const spacing = (n: number) => Math.min(0.81, 6.34 / Math.max(1, n - 1))
-const handAt = (i: number, total: number) => ({
-  x: center(i, total, spacing(total)),
-  z: 1.31 + Math.abs(i - (total - 1) / 2) * spacing(total) * 0.05,
-})
+// Render and hit test the same fan, even when viewed from the far rail.
+function handAt(i: number, total: number, seat: number, count: number, paging: boolean) {
+  const lane = rail(seat, count)
+  const gap = Math.min(0.81, (lane.span - (paging ? 1.96 : 0.93)) / Math.max(1, total - 1))
+  const offset = center(i, total, gap)
+  return {
+    gap,
+    sign: lane.sign,
+    x: lane.x + lane.sign * offset,
+    z: lane.sign * (1.39 + Math.abs(offset) * 0.028),
+  }
+}
 
 function Deck({
+  paging,
   m,
   art,
   colors,
@@ -89,6 +102,7 @@ function Deck({
   selected,
   animate,
 }: {
+  paging: boolean
   m: Match
   art: Art
   colors: string[]
@@ -100,6 +114,7 @@ function Deck({
 }) {
   const me = play?.seat ?? -1,
     hand = m.hands[me] ?? [],
+    yaw = me > 0 && me % 2 ? Math.PI : 0,
     id = m.id
   const exposed = m.table.length ? m.table : id === 'tides' || id === 'fireflies' ? m.history : []
   const hue = id === 'gale' ? galeInk[m.wind] : collection[id].accent
@@ -113,7 +128,7 @@ function Deck({
   const width = Math.min(0.83, 4.98 / Math.max(exposed.length, 1) - 0.04)
   return (
     <>
-      <group position={[0, 0.005, -0.28]}>
+      <group rotation-y={yaw} position={[0, 0.005, 0]}>
         <Disc r={0.91} y={0} c={gold} ring={0.014} />
         <Disc r={0.855} y={0.002} c={hue} ring={0.014} />
         {(selected?.kind === 'card' || holding) && (
@@ -132,7 +147,8 @@ function Deck({
       {exposed.map((c, i) => (
         <group
           key={i + '-' + c}
-          position={[center(i, exposed.length, width + 0.047), 0.035, -0.365]}
+          rotation-y={yaw}
+          position={[center(i, exposed.length, width + 0.047), 0.035, secret ? 0.19 : 0]}
         >
           <Card art={art} card={c} tint={hue} id={id} w={width} />
           {id === 'tides' && m.table.length > 0 && (
@@ -149,13 +165,13 @@ function Deck({
       ))}
       {chips &&
         Array.from({ length: 6 }, (_, i) => (
-          <group key={i} position={[center(i, 6, 0.82), 0.03, -0.32]}>
+          <group key={i} rotation-y={yaw} position={[center(i, 6, 0.82), 0.03, -0.32]}>
             <Mini kind="clubSeal" wide={0.72} tint={play?.can ? colors[active] : hue} />
             <Print w={0.45} h={0.27} label={i + ''} y={0.19} />
           </group>
         ))}
       {drawPile && (
-        <group position={[stockAt.x, 0.02, stockAt.z]}>
+        <group rotation-y={yaw} position={[stockAt.x, 0.02, stockAt.z]}>
           <Mini kind="clubDeck" tint={hue} wide={0.78} />
           {(id === 'elixir' || m.classic) && (
             <Print w={0.93} h={0.27} y={0.41} z={0.37} label={'Pioche · ' + m.stock} />
@@ -163,7 +179,7 @@ function Deck({
         </group>
       )}
       {id === 'gale' && (
-        <group position={[1.89, 0.035, -0.38]}>
+        <group rotation-y={yaw} position={[1.89, 0.035, -0.22]}>
           <Print
             w={1.65}
             h={0.43}
@@ -190,25 +206,21 @@ function Deck({
         </group>
       )}
       {id === 'elixir' && (
-        <group position={[2.94, 0, 0]}>
+        <group rotation-y={yaw} position={[2.94, 0, 0]}>
           <Mini kind="potion" wide={0.73} tint={m.guard ? '#b8ff44' : hue} />
           <Print y={0.08} w={0.96} h={0.3} z={0.69} label="Distiller" />
         </group>
       )}
       {m.handSizes.map((count, i) => {
         if (i === me || !count) return null
-        const side = i % 2 ? 1 : -1
+        const lane = rail(i, colors.length)
         const taken = holding && i === active ? 1 : 0
         const visible = Math.min(7, count - taken)
         return (
           <group
             key={i}
-            position={[
-              side * 3.54,
-              0.02,
-              center(Math.floor(i / 2), Math.ceil(colors.length / 2), 1.28),
-            ]}
-            rotation-y={-side * 1.57}
+            position={[lane.x, 0.02, 1.48 * lane.sign]}
+            rotation-y={i % 2 ? Math.PI : 0}
           >
             {Array.from({ length: visible }, (_, k) => (
               <group key={k} position={[center(k, visible, 0.094), 0.026 * k, 0]}>
@@ -227,11 +239,15 @@ function Deck({
       {secret &&
         m.sealed.map((v, i) =>
           v === -1 ? null : (
-            <group key={i} position={[center(i, colors.length, 0.71), 0.02, -1.49]}>
+            <group
+              key={i}
+              rotation-y={yaw}
+              position={[center(i, colors.length, 0.71), 0.02, -0.64]}
+            >
               <Card
                 id={id}
                 art={art}
-                w={0.58}
+                w={0.34}
                 tint={colors[i]}
                 card={v >= 0 ? v : undefined}
                 bid={auction}
@@ -242,12 +258,12 @@ function Deck({
       {hand.map((card, i) => {
         const chosen = selected?.hand === i
         if (holding && chosen) return null
-        const at = handAt(i, hand.length)
+        const at = handAt(i, hand.length, me, colors.length, paging)
         return (
           <group
             key={card + '-' + i}
             position={[at.x, chosen ? 0.285 : 0.04 + i * 0.005, at.z]}
-            rotation-x={0.136}
+            rotation={[0.136, yaw, 0, 'YXZ']}
           >
             <Card
               art={art}
@@ -265,7 +281,15 @@ function Deck({
       })}
       {motion && (holding || motion.kind === 'deck') && (
         <Rest at={motion} y={0.39} animate={animate}>
-          <Card id={id} art={art} card={privatePick} tint={colors[active]} bid={auction} w={0.81} />
+          <Card
+            angle={yaw}
+            id={id}
+            art={art}
+            card={privatePick}
+            tint={colors[active]}
+            bid={auction}
+            w={0.81}
+          />
         </Rest>
       )}
     </>
@@ -459,7 +483,7 @@ function Board({
                 tint={color}
                 wide={size * (m.id === 'armada' ? 0.633 : 0.733)}
                 height={size * 0.52}
-                yaw={m.id === 'armada' ? 0.68 : -0.3}
+                yaw={(seatAngles(colors.length, m)[f.owner] * Math.PI) / 180}
               />
               {!detail && m.id !== 'courier' && (
                 <Print
@@ -692,8 +716,11 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
   const width = useThree((s) => s.size.width)
   const [page, setPage] = useState(0)
   const full = original.hands[play?.seat ?? -1] ?? []
-  const pages =
-    (width < 660 && full.length > 8) || full.length > 28 ? Math.ceil(full.length / 7) : 1
+  const me = play?.seat ?? 0
+  const lane = rail(Math.max(0, me), colors.length)
+  const pageSize = lane.span < 3 ? 3 : lane.span < 5 ? 5 : width < 660 ? 7 : 12
+  const pages = Math.max(1, Math.ceil(full.length / pageSize))
+  const pageX = (d: number) => lane.x + d * lane.sign * (lane.span / 2 - 0.32)
   const current = Math.min(pages - 1, page)
   const m =
     pages === 1
@@ -701,7 +728,7 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
       : {
           ...original,
           hands: original.hands.map((h, i) =>
-            i === play?.seat ? h.slice(current * 7, current * 7 + 7) : h,
+            i === play?.seat ? h.slice(current * pageSize, (current + 1) * pageSize) : h,
           ),
         }
   const [pick, mark] = useState<{ revision: number; drag: Drag }>()
@@ -728,9 +755,9 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
   if (paging) {
     for (const d of [-1, 1])
       targets.push({
-        x: d * 3.31,
-        z: 1.31,
-        w: 0.9,
+        x: pageX(d),
+        z: 1.39 * lane.sign,
+        w: 0.56,
         d: 1.06,
         label: d < 0 ? 'Cartes précédentes' : 'Cartes suivantes',
         tap() {
@@ -758,7 +785,7 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
               : o.cell === z * n + x),
         ),
       )
-    } else if (Math.abs(p.x) < 2.584 && p.z < 0.829 && p.z > -1.99) {
+    } else if (Math.abs(p.x) < 2.584 && Math.abs(p.z) < 0.845) {
       act(
         available.find((o) =>
           d.kind === 'deck'
@@ -819,9 +846,9 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
       if (available.some((o) => o.card !== undefined))
         targets.push({
           x: 0,
-          z: -0.48,
+          z: 0,
           w: 5.3,
-          d: 2.47,
+          d: 1.64,
           label: 'Poser la carte',
           tap: () => {
             if (chosen) drop(chosen, { x: 0, z: 0 })
@@ -829,14 +856,14 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
         })
       hand.forEach((v, i) => {
         const opt = available.find((o) => o.card === v)
+        const at = handAt(i, hand.length, me, colors.length, !!paging)
+        const w = i === hand.length - 1 ? 0.77 : at.gap
         if (opt)
           targets.push({
-            ...handAt(i, hand.length),
-            x:
-              handAt(i, hand.length).x +
-              (i === hand.length - 1 ? 0 : (spacing(hand.length) - 0.77) / 2),
+            z: at.z,
+            x: at.x + (at.sign * (w - 0.77)) / 2,
             label: opt.label,
-            w: i === hand.length - 1 ? 0.77 : spacing(hand.length),
+            w,
             d: 1.12,
             drag: { kind: 'card', hand: i },
           })
@@ -864,7 +891,7 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
         if (waste)
           targets.push({
             x: 0,
-            z: -0.365,
+            z: 0,
             w: 1.13,
             d: 1.3,
             label: waste.label,
@@ -889,23 +916,31 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
           animate={animate}
         />
       ) : (
-        <Deck {...{ m, art, colors, active, play, motion, selected, animate }} />
+        <Deck paging={!!paging} {...{ m, art, colors, active, play, motion, selected, animate }} />
       )}
       {paging && (
         <>
           {[-1, 1].map((d) => (
-            <group key={d} position={[d * 3.31, 0.09, 1.31]}>
-              <Print label={d < 0 ? '◀' : '▶'} w={0.79} h={0.56} y={0.01} color={gold} />
+            <group
+              key={d}
+              rotation-y={lane.sign < 0 ? Math.PI : 0}
+              position={[pageX(d), 0.09, 1.39 * lane.sign]}
+            >
+              <Print label={d < 0 ? '◀' : '▶'} w={0.5} h={0.49} y={0.01} color={gold} />
             </group>
           ))}
-          <Print
-            label={String(current + 1) + ' / ' + pages}
-            w={0.86}
-            h={0.32}
-            y={0.057}
-            z={-1.63}
-            color={gold}
-          />
+          <group
+            position={[pageX(1), 0.02, 1.8 * lane.sign]}
+            rotation-y={lane.sign < 0 ? Math.PI : 0}
+          >
+            <Print
+              label={String(current + 1) + ' / ' + pages}
+              w={0.54}
+              h={0.21}
+              y={0.057}
+              color={gold}
+            />
+          </group>
         </>
       )}
       {play && (play.can || paging) && play.camera !== 'room' && (

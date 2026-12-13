@@ -9,3 +9,4 @@ export type { LiveTable, Play } from './Tabletop'
 
 export { preset, clampLens, zoomAt, type Shot, type Lens, type Steer } from './tableCamera'
 export { ReactionIcon } from './ReactionIcon'
+export type { ProjectControls } from './ProjectTable'

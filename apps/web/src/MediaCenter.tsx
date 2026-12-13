@@ -85,12 +85,14 @@ export function MediaButton({ open }: { open: () => void }) {
   )
 }
 export function MediaCenter({
+  atTable,
   setPanel,
   owner,
   screen,
   controls,
   toggle,
 }: {
+  atTable: boolean
   setPanel: (el: HTMLDivElement | null) => void
   owner: boolean
   screen: boolean
@@ -98,8 +100,8 @@ export function MediaCenter({
   toggle: (v: boolean) => void
 }) {
   const state = useRoom((s) => s.media)
-  const seat = useRoom((s) => s.view?.seat ?? -1)
-  const seated = useRoom((s) => onSofa(s.positions?.[seat]))
+  const seat = useRoom((s) => s.view?.hall?.slots[s.view.seat] ?? s.view?.seat ?? -1)
+  const seated = useRoom((s) => !atTable && onSofa(s.positions?.[seat]))
   const gain = useRoom((s) => televisionGain(s.positions?.[seat]))
   const [url, typeUrl] = useState('')
   const [title, setTitle] = useState('')
@@ -121,7 +123,10 @@ export function MediaCenter({
   const direct = allowed && state?.kind === 'link'
   const youtube = allowed && state?.kind === 'youtube'
   const native = isVideo || direct
-  const factor = native && nearby ? gain : 1
+  const factor = native && nearby && !atTable ? gain : 1
+  useEffect(() => {
+    if (atTable) focus(false)
+  }, [atTable])
   const [muted, mute] = useState(true),
     [volume, level] = useState(0.45),
     [error, fail] = useState('')
@@ -278,7 +283,7 @@ export function MediaCenter({
           {link && !allowed ? 'Options de la télé' : label}
         </button>
       )}
-      {showing && link && !allowed && !controls && !seated && (
+      {!atTable && showing && link && !allowed && !controls && !seated && (
         <div className="cinema-mounted tv-link" ref={setPanel}>
           <button className="tv-invite" onClick={() => toggle(true)}>
             <Play /> {state.kind === 'youtube' ? 'YouTube' : 'Vidéo'}
@@ -401,21 +406,25 @@ export function MediaCenter({
                         />
                         <output>{Math.round(volume * factor * 100)} %</output>
                       </label>
-                      <label className="tv-near">
-                        <input
-                          type="checkbox"
-                          checked={nearby}
-                          onChange={(e) => attenuate(e.target.checked)}
-                        />
-                        Baisser le son avec la distance
-                      </label>
-                      <small>
-                        {nearby
-                          ? gain === 0
-                            ? 'Hors de portée de la télé.'
-                            : 'Le son suit votre position.'
-                          : 'Volume constant dans tout le salon.'}
-                      </small>
+                      {!atTable && (
+                        <>
+                          <label className="tv-near">
+                            <input
+                              type="checkbox"
+                              checked={nearby}
+                              onChange={(e) => attenuate(e.target.checked)}
+                            />
+                            Baisser le son avec la distance
+                          </label>
+                          <small>
+                            {nearby
+                              ? gain === 0
+                                ? 'Hors de portée de la télé.'
+                                : 'Le son suit votre position.'
+                              : 'Volume constant dans tout le salon.'}
+                          </small>
+                        </>
+                      )}
                       {direct && (
                         <Button variant="outline" onClick={() => accept(undefined)}>
                           Fermer ce lien pour moi
@@ -423,7 +432,7 @@ export function MediaCenter({
                       )}
                     </>
                   )}
-                  {!external && (!seated || !link || allowed) && (
+                  {!atTable && !external && (!seated || !link || allowed) && (
                     <div className="row">
                       <Button variant="outline" onClick={open}>
                         <Maximize2 />

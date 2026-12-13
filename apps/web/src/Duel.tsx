@@ -130,7 +130,7 @@ export function DuelPanel({ game: s }: { game: GameState }) {
       <div className="scroll">
         <Invitation />
         <div className="duel-score">
-          {[1, 0].map((i) => (
+          {(view?.seat === 1 ? [0, 1] : [1, 0]).map((i) => (
             <div
               key={i}
               style={{ borderLeftColor: s.players[i].color }}

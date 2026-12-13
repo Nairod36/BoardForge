@@ -79,6 +79,12 @@ function Inlay({ id, n }: { id: Match['id']; n: number }) {
           c.font = 'bold 21px Georgia'
           if (x === 0) c.fillText(String(8 - z), 4, z * 112 + 23)
           if (z === 7) c.fillText('abcdefgh'[x], x * 112 + 94, end - 6)
+          c.save()
+          c.translate(end, end)
+          c.rotate(Math.PI)
+          if (x === 7) c.fillText(String(8 - z), 4, (7 - z) * 112 + 23)
+          if (z === 0) c.fillText('abcdefgh'[x], (7 - x) * 112 + 94, end - 6)
+          c.restore()
         }
       }
     }

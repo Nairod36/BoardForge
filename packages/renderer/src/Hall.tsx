@@ -1,4 +1,11 @@
-import { finishes, type Interior } from '@tableverse/game-schema'
+import { ProjectTable, type ProjectControls } from './ProjectTable'
+import {
+  fitTable,
+  seatAngles,
+  type TableFit,
+  finishes,
+  type Interior,
+} from '@tableverse/game-schema'
 import { DisplayGame, GalleryArt, Pool } from './SalonArt'
 import { Cinema } from './Cinema'
 import { Tabletop, type LiveTable, type Play } from './Tabletop'
@@ -325,6 +332,8 @@ function Camera({
   desk,
   play,
   closeWidth,
+  fit,
+  facing,
   grid,
 }: {
   point?: Point
@@ -333,6 +342,8 @@ function Camera({
   desk?: Desk
   play?: Play
   closeWidth: number
+  fit: TableFit
+  facing: number
   grid: number
 }) {
   const { size, camera, invalidate } = useThree()
@@ -340,7 +351,7 @@ function Camera({
   const lens = play && !play.lens.overview && desk ? play.lens : undefined
   useTableGestures(lens ? desk : undefined, play?.steer, !!lens?.aim, grid)
   const angle = lens ? lens.pitch * radians : Math.PI / 4
-  const yaw = lens ? lens.yaw * radians : 0
+  const yaw = lens ? (lens.yaw + facing) * radians : 0
   const height = Math.max(
     size.height * 0.5,
     size.height -
@@ -350,10 +361,10 @@ function Camera({
           ? 213
           : 201),
   )
-  const fit = frameSize(lens?.mode ?? 'table', closeWidth, angle, yaw)
+  const frame = frameSize(lens?.mode ?? 'table', closeWidth, angle, yaw, fit)
   const zoom =
     lens && desk
-      ? (Math.min(size.width / fit.w, height / fit.h) * lens.zoom) / desk.scale
+      ? (Math.min(size.width / frame.w, height / frame.h) * lens.zoom) / desk.scale
       : focus
         ? Math.min(
             size.height / 12,
@@ -368,7 +379,7 @@ function Camera({
     lens && desk
       ? desk.z + desk.scale * lens.z
       : -1.85 + pan(point?.z ?? 0, 16 - size.height / (1.4 * zoom))
-  const y = lens ? 2.19 : 0
+  const y = lens && desk ? 2.08 + fit.top * desk.scale : 0
   const current = useRef({ x, y, z, zoom, angle, yaw })
   useLayoutEffect(() => {
     invalidate()
@@ -403,6 +414,7 @@ function Camera({
 
 export function Hall({
   play,
+  controls,
   screen = true,
   live = false,
   panel,
@@ -421,6 +433,7 @@ export function Hall({
   animate,
 }: {
   play?: Play
+  controls?: ProjectControls
   screen?: boolean
   live?: boolean
   panel?: HTMLElement | null
@@ -441,14 +454,15 @@ export function Hall({
   const plan = useMemo(() => desks(layout), [layout])
   const seated = onSofa(positions[me])
   const sit = () => onWalk(seated ? { x: 0, z: sofaZ + 2 } : sofaPlace(positions, me))
-  const match = play ? tables?.[play.index]?.surface?.match : undefined
-  const closeWidth = !match?.width
-    ? 7.9
-    : match.id === 'garden' ||
-        match.id === 'prism' ||
-        (match.classic && !['chess', 'draughts'].includes(match.id))
-      ? 6.65
-      : 4.85
+  const active = play ? tables?.[play.index] : undefined
+  const match = active?.surface?.match
+  const fit = fitTable(match, active?.project?.board)
+  const facing = play
+    ? ((active?.facing ??
+        active?.project?.facing ??
+        seatAngles(active?.players.length ?? 0, match))[play.seat] ?? 0)
+    : 0
+  const closeWidth = fit.width + 0.24
   return (
     <Canvas
       orthographic
@@ -461,6 +475,8 @@ export function Hall({
         play={play}
         grid={match?.width ?? 0}
         closeWidth={closeWidth}
+        fit={fit}
+        facing={facing}
         point={positions[me]}
         focus={!play && focus}
         animate={animate}
@@ -480,6 +496,7 @@ export function Hall({
       )}
       {plan.map((d, i) => {
         const t = tables?.[i]
+        const size = fitTable(t?.surface?.match, t?.project?.board)
         return (
           <group
             key={i}
@@ -492,7 +509,19 @@ export function Hall({
               }
             }}
           >
-            <Furniture theme={theme} interior={interior} playing={!!t?.surface} />
+            <group scale={[size.width / 7.73, 1, size.depth / 4.15]}>
+              <Furniture theme={theme} interior={interior} playing={!!t?.game} />
+            </group>
+            {t?.project && (
+              <ProjectTable
+                grips={t.grips}
+                surface={t.project}
+                fit={size}
+                scale={d.scale}
+                animate={animate}
+                controls={play?.index === i && !play.lens.overview ? controls : undefined}
+              />
+            )}
             {t?.surface && (
               <group position-y={1.977}>
                 <Tabletop
@@ -508,15 +537,18 @@ export function Hall({
             {t && !play && (
               <Html
                 center
-                position={t.surface ? [0, 2.01, 2.8] : [0, 2.02, 1.3]}
+                position={t.game ? [0, 2.01, size.depth / 2 + 0.73] : [0, 2.02, 1.3]}
                 zIndexRange={[1, 1]}
               >
                 <button
                   className="desk-marker"
                   data-game={!!t.game}
-                  data-surface={t.surface?.match.id}
-                  data-revision={t.surface?.revision}
-                  data-lift={t.motion?.kind}
+                  data-surface={
+                    t.surface?.match.id ??
+                    (t.project?.duel ? 'duel' : t.project ? 'project' : undefined)
+                  }
+                  data-revision={t.surface?.revision ?? t.project?.revision}
+                  data-lift={t.grips ? 'object' : t.motion?.kind}
                   data-mine={t.players.includes(me)}
                   onClick={() => onTable?.(i)}
                 >
@@ -547,7 +579,8 @@ export function Hall({
       </mesh>
       {Object.entries(participants).map(
         ([id, seat]) =>
-          positions[+id] && (
+          positions[+id] &&
+          !(play && play.camera !== 'room' && play.camera !== 'table' && +id === me) && (
             <Walker
               sofa={screen && onSofa(positions[+id])}
               facing={

@@ -139,9 +139,7 @@ function subScore(m: Match, i: number) {
 }
 
 export function usePlay(view: RoomView) {
-  const initialView =
-    view.game.match?.width || matchMedia('(max-width: 680px)').matches ? 'close' : 'table'
-  const [lens, steer] = useState(() => preset(initialView))
+  const [lens, steer] = useState(() => preset('close'))
   const last = useRef(0)
   const retrying = useRoom((s) => s.retrying)
   const game = view.game
@@ -152,8 +150,8 @@ export function usePlay(view: RoomView) {
     !retrying &&
     view.seat === game.active
   useEffect(() => {
-    steer(preset(initialView))
-  }, [game.match?.id, index, initialView])
+    steer(preset('close'))
+  }, [game.match?.id, view.salon?.waiting, view.seat, view.metadata.name, index])
   function preview(lift: Lift | null) {
     const { room, view: current, previews } = useRoom.getState()
     if (
@@ -175,26 +173,28 @@ export function usePlay(view: RoomView) {
       last.current = lift ? now : 0
     }
   }
-  const play: Play | undefined = game.match
-    ? {
-        index,
-        seat: view.seat,
-        can,
-        camera: lens.overview ? 'room' : lens.mode,
-        lens,
-        steer,
-        preview,
-        choose(move) {
-          const room = useRoom.getState().room
-          const choice = game.match!.choices.indexOf(move)
-          if (can && choice >= 0 && room?.connection.isOpen)
-            room.send('intent', {
-              revision: game.revision,
-              action: { type: 'choose', index: choice },
-            })
-        },
-      }
-    : undefined
+  const play: Play | undefined =
+    !view.salon?.waiting && (game.match || view.salon)
+      ? {
+          index,
+          seat: view.seat,
+          can,
+          camera: lens.overview ? 'room' : lens.mode,
+          lens,
+          steer,
+          preview,
+          choose(move) {
+            const room = useRoom.getState().room
+            if (!game.match) return
+            const choice = game.match.choices.indexOf(move)
+            if (can && choice >= 0 && room?.connection.isOpen)
+              room.send('intent', {
+                revision: game.revision,
+                action: { type: 'choose', index: choice },
+              })
+          },
+        }
+      : undefined
   return { play }
 }
 function info(m: Match, seat: number) {
@@ -259,6 +259,7 @@ function info(m: Match, seat: number) {
   }
 }
 export function TableTools({
+  media,
   view,
   play,
   members,
@@ -266,6 +267,7 @@ export function TableTools({
   view: RoomView
   play: Play
   members: () => void
+  media?: React.ReactNode
 }) {
   const { game, seat } = view,
     m = game.match!,
@@ -299,6 +301,7 @@ export function TableTools({
           </small>
         </div>
         <Social inline />
+        {media}
         <Icon title="Participants" onClick={members}>
           <UsersRound />
         </Icon>

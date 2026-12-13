@@ -60,10 +60,16 @@ export function zoomAt(lens: Lens, ratio: number, offset: Point = { x: 0, z: 0 }
   const k = 1 - lens.zoom / next.zoom
   return clampLens({ ...next, x: lens.x + offset.x * k, z: lens.z + offset.z * k })
 }
-export function frameSize(mode: Shot, width: number, pitch: number, yaw: number) {
+export function frameSize(
+  mode: Shot,
+  width: number,
+  pitch: number,
+  yaw: number,
+  footprint?: { width: number; depth: number },
+) {
   const table = mode === 'table',
-    w = table ? 11.65 : width,
-    h = table ? 6.25 : 4.34
+    w = table ? (footprint?.width ?? 7.73) + 3.92 : width,
+    h = (footprint?.depth ?? 4.15) + (table ? 2.1 : 0.19)
   const x = Math.abs(Math.cos(yaw)),
     z = Math.abs(Math.sin(yaw))
   const height = (z * w + x * h) * Math.sin(pitch) + (table ? 1.72 : 0.72) * Math.cos(pitch)

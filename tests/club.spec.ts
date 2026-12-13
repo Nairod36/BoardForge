@@ -104,7 +104,9 @@ test('two visitors share the screen and watch a live game from another table', a
     await expect(guestTV).toHaveJSProperty('muted', true)
     await b.getByText('Afficher l’image').click()
     await expect(guestTV).toHaveAttribute('data-picture', 'true')
+    await b.getByText('Activer le son', { exact: true }).click()
     await b.getByRole('dialog').getByLabel('Fermer').click()
+    const before = await hostTV.elementHandle()
     await a.locator('.desk-marker').first().click()
     await a.locator('.table-list article').first().getByText('Rejoindre').click()
     await a.getByText('Choisir un jeu', { exact: true }).click()
@@ -112,8 +114,15 @@ test('two visitors share the screen and watch a live game from another table', a
     await expect(b.locator('.desk-marker').first()).toHaveAttribute('data-game', 'true', {
       timeout: 40000,
     })
+    await expect(b.locator('.desk-marker').first()).toHaveAttribute('data-surface', 'duel')
+    expect(await before!.evaluate((el) => el.isConnected)).toBe(true)
+    await expect(hostTV).toHaveJSProperty('paused', false)
     await b.getByRole('button', { name: 'Tables du salon' }).click()
     await b.getByText('Observer', { exact: true }).click()
+    await expect(b.locator('.at-table')).toBeVisible({ timeout: 50000 })
+    await expect(guestTV).toHaveJSProperty('muted', false)
+    await expect(guestTV).toHaveJSProperty('paused', false)
+    await expect(guestTV).toHaveJSProperty('volume', 0.45)
     await b.getByLabel('Retour au salon').click({ timeout: 50000 })
     await expect(b.locator('video.wall-screen')).toHaveJSProperty('videoWidth', 128, {
       timeout: 35000,

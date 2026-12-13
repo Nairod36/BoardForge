@@ -1,3 +1,4 @@
+import { ProjectTools, useProjectControls } from './ProjectTools'
 import { RoomAccount } from './RoomAccount'
 import { usePlay, TableTools } from './MatchTable'
 import { edition } from '@tableverse/asset-library'
@@ -99,6 +100,7 @@ export function Salon({ view }: { view: RoomView }) {
     [members, show] = useState(false)
   const salon = view.salon ?? { name: view.metadata.name, waiting: false, host: null }
   const { play } = usePlay(view)
+  const project = useProjectControls(view, play)
   const immersive = inDiscord || !!play
   const [clean, hide] = useState(false)
   const [draft, preview] = useState<Decor>()
@@ -111,6 +113,7 @@ export function Salon({ view }: { view: RoomView }) {
   const group = desk?.players ?? view.online
   const last = desk?.last ?? (!view.tables ? salon.last : undefined)
   const owner = salon.host === view.seat
+  const mediaButton = view.salon ? <MediaButton open={() => toggle(true)} /> : null
   const leader = desk?.host ?? salon.host
   const host = leader === view.seat
   const free = !!view.tables && !desk
@@ -158,11 +161,21 @@ export function Salon({ view }: { view: RoomView }) {
       data-aim={play?.lens.aim}
       data-clean={!play && clean}
       data-people={view.connected + view.spectators}
-      data-theme={salon.decor?.theme ?? 'twilight'}
+      data-theme={view.hall?.decor?.theme ?? salon.decor?.theme ?? 'twilight'}
       data-multi={!!view.tables}
     >
       {play ? (
-        <TableTools view={view} play={play} members={() => show(true)} />
+        project ? (
+          <ProjectTools
+            view={view}
+            controls={project}
+            play={play}
+            members={() => show(true)}
+            media={mediaButton}
+          />
+        ) : (
+          <TableTools media={mediaButton} view={view} play={play} members={() => show(true)} />
+        )
       ) : (
         <header className="top">
           <Logo />
@@ -249,7 +262,7 @@ export function Salon({ view }: { view: RoomView }) {
             {follow ? <ZoomOut /> : <ZoomIn />}
           </Icon>
 
-          <MediaButton open={() => toggle(true)} />
+          {!play && mediaButton}
           {inDiscord && (
             <>
               <RoomAccount compact />
@@ -271,17 +284,19 @@ export function Salon({ view }: { view: RoomView }) {
               panel={panel}
               onScreen={play ? undefined : () => toggle(true)}
               play={play}
+              controls={project}
               decorPreview={draft}
               focus={!draft && follow}
               view={view}
               onTable={inspect}
             />
           </div>
-          {!play && (
+          {view.salon && (
             <MediaCenter
+              atTable={!!play}
               setPanel={setPanel}
-              owner={owner}
-              screen={salon.decor?.screen !== false}
+              owner={view.hall ? view.hall.host === view.hall.slots[view.seat] : owner}
+              screen={(view.hall?.decor ?? salon.decor)?.screen !== false}
               controls={controls}
               toggle={toggle}
             />

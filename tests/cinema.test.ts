@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest'
 import { Client, type Room } from 'colyseus.js'
 import { createServer } from '../apps/multiplayer/src/server'
+import { duel } from '../packages/asset-library/src'
 import { Walking } from '../apps/multiplayer/src/walking'
 import {
   parseScreenLink,
@@ -97,7 +98,15 @@ it('binds consented audio and a mobile TV player to a single Discord seat and re
       s.media = m
     })
     peer.onLeave(() => (s.left = true))
-    for (const event of ['mediaQueue', 'locks', 'tables', 'presence', 'rejected', 'maintenance'])
+    for (const event of [
+      'mediaQueue',
+      'locks',
+      'tables',
+      'presence',
+      'rejected',
+      'maintenance',
+      'hall',
+    ])
       peer.onMessage(event, () => {})
     await expect.poll(() => (key ? s.mode : s.view)).toBeTruthy()
     return { peer, s }
@@ -150,6 +159,30 @@ it('binds consented audio and a mobile TV player to a single Discord seat and re
     await expect.poll(() => onSofa(a.s.positions[0]), { timeout: 15000 }).toBe(false)
     a.peer.send('media', { kind: 'pause' })
     await expect.poll(() => screen.s.media?.playing).toBe(false)
+    expect(screen.s.left).toBe(false)
+    const track = screen.s.media!.id
+    a.peer.send('visit', { table: 0 })
+    await expect.poll(() => a.s.view?.tables?.[0].host).toBe(0)
+    const table = (kind: 'project' | 'return') =>
+      a.peer.sendBytes(
+        'table',
+        new TextEncoder().encode(
+          JSON.stringify({
+            kind,
+            revision: a.s.view!.game.revision,
+            ...(kind === 'project' ? { definition: duel() } : {}),
+          }),
+        ),
+      )
+    table('project')
+    await expect.poll(() => a.s.view?.playingAt).toBe(0)
+    a.peer.send('media', { kind: 'play' })
+    await expect.poll(() => screen.s.media?.playing).toBe(true)
+    table('return')
+    await expect.poll(() => a.s.view?.salon?.waiting).toBe(true)
+    a.peer.send('media', { kind: 'pause' })
+    await expect.poll(() => screen.s.media?.playing).toBe(false)
+    expect(screen.s.media?.id).toBe(track)
     expect(screen.s.left).toBe(false)
     a.peer.send('decorate', { name: 'Club', layout: 2, screen: false, theme: 'garden' })
     await expect.poll(() => b.s.media).toBeNull()

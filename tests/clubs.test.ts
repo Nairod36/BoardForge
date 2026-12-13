@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { Client, type Room } from 'colyseus.js'
 import { createServer } from '../apps/multiplayer/src/server'
-import { duel } from '../packages/asset-library/src'
+import { blank, entity, duel } from '../packages/asset-library/src'
 import { type QueueEntry, type NowPlaying, type RoomView } from '../packages/networking/src'
 import { Walking } from '../apps/multiplayer/src/walking'
 import { desks, distance, insideDesk } from '../packages/game-schema/src'
@@ -23,7 +23,11 @@ function attach(room: Room) {
   })
   room.onMessage('rejected', (v: string) => state.errors.push(v))
   room.onMessage('tables', (v: RoomView['tables']) => {
-    if (state.view) state.view.tables = v
+    if (state.view?.hall && v) state.view.hall.tables = v
+    else if (state.view) state.view.tables = v
+  })
+  room.onMessage('hall', (v: RoomView['hall']) => {
+    if (state.view) state.view.hall = v
   })
   room.onMessage('media', (v: NowPlaying) => (state.media = v))
   room.onMessage('mediaQueue', (v: QueueEntry[]) => (state.queue = v))
@@ -100,6 +104,9 @@ it('isolates simultaneous games, observers, host controls, media and Discord ins
       p.room.send('visit', { table: Math.floor(i / 2) })
       await expect.poll(() => e.view().tables?.[Math.floor(i / 2)].players).toContain(i)
     }
+    a.room.send('media', { kind: 'link', url: 'https://youtu.be/M7lc1UVf-VE', title: 'Salon' })
+    await expect.poll(() => e.state.media?.kind).toBe('youtube')
+    const clip = e.state.media!.id
     b.table('project')
     await expect.poll(() => b.state.errors.length).toBe(1)
     a.table('project')
@@ -116,6 +123,20 @@ it('isolates simultaneous games, observers, host controls, media and Discord ins
       [2, 3],
     ])
     expect(e.view().game.duel).toBeUndefined()
+    await expect.poll(() => a.view().hall?.tables[1].project?.duel).toBe(true)
+    expect(a.view().facing).toEqual([0, 180])
+    const publicGame = e.view().tables![0].project!
+    expect(publicGame.entities.some((e) => e.id === 'shield-1')).toBe(true)
+    expect(publicGame.entities.every((e) => e.components.Deck === undefined)).toBe(true)
+    expect(publicGame.deckSizes?.draw).toBeGreaterThan(0)
+    expect(publicGame).not.toHaveProperty('players')
+    // A host of another table does not gain control over salon playback.
+    c.room.send('media', { kind: 'stop' })
+    a.room.send('media', { kind: 'pause' })
+    await expect.poll(() => d.state.media?.playing).toBe(false)
+    expect(b.state.media?.id).toBe(clip)
+    a.room.send('media', { kind: 'play' })
+    await expect.poll(() => d.state.media?.playing).toBe(true)
     const unmodified = d.view().game.revision
     a.room.send('intent', {
       revision: a.view().game.revision,
@@ -124,6 +145,7 @@ it('isolates simultaneous games, observers, host controls, media and Discord ins
     await expect.poll(() => e.view().tables?.[0].turn).toBe(1)
     expect(d.view().game.revision).toBe(unmodified)
     expect(e.view().tables?.[0].action?.seat).toBe(0)
+    expect(e.view().tables?.[0].project?.revision).toBe(publicGame.revision + 1)
     a.room.send('chat', 'privé')
     e.room.send('visit', { table: 0, watch: true })
     await expect.poll(() => e.view().seat).toBeLessThan(0)
@@ -325,3 +347,72 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
   },
   45000,
 )
+
+it('renders projects across tables and stops the public movement before a private zone', async () => {
+  const server = createServer()
+  await server.listen(26777, '127.0.0.1')
+  const rooms: Room[] = []
+  const clients = () => new Client('ws://127.0.0.1:26777')
+  async function join(p: Promise<Room>) {
+    const room = await p
+    rooms.push(room)
+    const user = attach(room)
+    room.onMessage('*', () => {})
+    await expect.poll(() => user.state.view).toBeDefined()
+    return user
+  }
+  try {
+    const host = await join(clients().create('table', { salon: 'Plateau', decor: settings }))
+    const id = host.room.roomId
+    const other = await join(clients().joinById(id))
+    const walker = await join(clients().joinById(id))
+    const gestures: unknown[] = []
+    walker.room.onMessage('preview', (msg) => gestures.push(msg))
+    for (const c of [host, other]) {
+      c.room.send('visit', { table: 0 })
+      await expect.poll(() => walker.view().tables?.[0].players).toContain(c.view().seat)
+    }
+    const definition = blank()
+    const piece = entity('pawn'),
+      zone = entity('cube', [2, 0, 1]),
+      card = entity('card', [-3, 0, 1]),
+      deck = entity('deck', [-1, 0, 0])
+    zone.components.Zone = { width: 1, depth: 1 }
+    zone.components.Visibility = 'owner'
+    zone.components.Ownership = 0
+    deck.components.CustomProperties = { secret: 'private-note' }
+    definition.entities = [piece, zone, card, deck]
+    host.room.sendBytes(
+      'table',
+      new TextEncoder().encode(
+        JSON.stringify({ kind: 'project', revision: host.view().game.revision, definition }),
+      ),
+    )
+    const board = () => walker.view().tables?.[0].project
+    await expect.poll(() => board()?.entities.length).toBe(3)
+    const json = JSON.stringify(board())
+    expect(json).not.toContain('private-note')
+    expect(json).not.toContain(card.components.Card!.data.name)
+    expect(json).not.toContain(zone.id)
+    const hold = (position: number[]) =>
+      host.room.send('hold', { id: piece.id, release: false, position })
+    hold([1, 0, 0])
+    await expect.poll(() => gestures.length).toBe(1)
+    expect(gestures[0]).toMatchObject({
+      table: 0,
+      seat: 0,
+      grip: { id: piece.id, position: [1, 0, 0] },
+    })
+    hold([2, 0, 1])
+    host.room.send('intent', {
+      revision: board()!.revision,
+      action: { type: 'move', id: piece.id, position: [2, 0, 1] },
+    })
+    await expect.poll(() => board()?.entities.length).toBe(2)
+    expect(gestures).toHaveLength(1)
+    expect(JSON.stringify(board())).not.toContain(piece.id)
+  } finally {
+    await Promise.allSettled(rooms.map((r) => r.leave()))
+    await server.gracefullyShutdown(false)
+  }
+})
