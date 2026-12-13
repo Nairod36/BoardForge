@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, UsersRound, ArrowUpRight, Search, Box } from 'lucide-react'
 import { assets, duel } from '@tableverse/asset-library'
-import { parseProject, type GameDefinition, type Kind } from '@tableverse/game-schema'
+import { CoverArt } from './CoverArt'
+import {
+  titles,
+  collection,
+  type Title,
+  parseProject,
+  type GameDefinition,
+  type Kind,
+} from '@tableverse/game-schema'
 import { useEditor } from '@tableverse/editor'
 import { thumbnail } from '@tableverse/renderer'
 import { demos } from './Start'
@@ -14,6 +22,7 @@ export type Choice = {
   name: string
   players: number
   summary: string
+  edition?: Title
   definition?: GameDefinition
   versionId?: string
 }
@@ -33,8 +42,15 @@ function choice(id: string, d: GameDefinition): Choice {
     definition: d,
   }
 }
-export const games = [
+export const games: Choice[] = [
   choice('duel', duel()),
+  ...titles.map((id) => ({
+    id,
+    edition: id,
+    name: collection[id].name,
+    players: collection[id].max,
+    summary: collection[id].summary,
+  })),
   ...([0, 5, 3, 4, 1, 2] as const).map((i) =>
     choice(['path', 'path3', 'path4', 'kingdom', 'arcane', 'ether'][i], parseProject(demos[i])),
   ),
@@ -105,10 +121,21 @@ export function GameShelf({
       clearTimeout(timer)
     }
   }, [tab, q, page])
-  const entries = compact
-    ? games.slice(0, 4)
+  const [category, filter] = useState('Tous')
+  const entries: Choice[] = compact
+    ? [games[0], games[2], games[5], games[8]]
     : tab === 0
-      ? games
+      ? games.filter(
+          (g) =>
+            category === 'Tous' ||
+            (g.edition
+              ? collection[g.edition].category
+              : g.id === 'duel' || g.id === 'arcane'
+                ? 'Cartes'
+                : g.id === 'ether'
+                  ? 'Wargame'
+                  : 'Plateau') === category,
+        )
       : tab === 1
         ? list.map((g) => ({
             ...g,
@@ -152,6 +179,15 @@ export function GameShelf({
           )}
         </div>
       )}
+      {!compact && tab === 0 && (
+        <nav className="ed-filters" aria-label="Types de jeux">
+          {['Tous', 'Cartes', 'Plateau', 'Wargame'].map((label) => (
+            <button key={label} aria-pressed={category === label} onClick={() => filter(label)}>
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
       {tab === 2 && (
         <p>
           {t(
@@ -171,12 +207,14 @@ export function GameShelf({
               onClick={() => onPick(g)}
               title={g.summary}
             >
-              <Cover id={g.id} />
+              {g.edition ? <CoverArt id={g.edition} /> : <Cover id={g.id} />}
               <span className="tile-details">
                 <b>{t(g.name)}</b>
                 <small>
                   <UsersRound />
+                  {g.edition ? '2–' : ''}
                   {g.players} {t('joueurs')}
+                  {g.edition && ' · ' + collection[g.edition].minutes + ' min'}
                   {count > g.players && ' · ' + t('Trop de joueurs')}
                 </small>
                 {!compact && <p>{t(g.summary)}</p>}

@@ -1,3 +1,4 @@
+import { MatchTable } from './MatchTable'
 import { DiscordActivity, inDiscord } from './DiscordActivity'
 import { Logo } from './Logo'
 import { Home } from './Home'
@@ -27,6 +28,7 @@ import { useEffect, useRef, useState, useMemo, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   RoomDialog,
+  MaintenanceNotice,
   hosted,
   useRoom,
   leave,
@@ -85,6 +87,7 @@ import { Button, Icon, Modal, Name } from './controls'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
 import './community.css'
+import './immersive.css'
 
 const tools = [
   ['select', translate('Sélection · Q'), MousePointer2],
@@ -144,6 +147,7 @@ function App() {
   const game = useEditor((s) => s.game)
   const params = new URLSearchParams(location.search)
   if (inDiscord && !remote) return <DiscordActivity />
+  if (remote?.game.match) return <MatchTable key={remote.game.match.id} view={remote} />
   if (remote?.salon?.waiting) return <Salon view={remote} />
   if (
     hosted &&
@@ -1182,5 +1186,6 @@ function Studio() {
 createRoot(document.getElementById('root')!).render(
   <HashRouter>
     <App />
+    <MaintenanceNotice />
   </HashRouter>,
 )

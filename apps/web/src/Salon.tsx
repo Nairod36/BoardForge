@@ -1,3 +1,4 @@
+import { edition } from '@tableverse/asset-library'
 import { LegalMenu } from './Legal'
 import { Settings, TableMap, DeskButton } from './Club'
 import { MediaCenter, MediaButton } from './MediaCenter'
@@ -14,6 +15,9 @@ import {
   Armchair,
   Copy,
   Eye,
+  EyeOff,
+  ZoomIn,
+  ZoomOut,
   Gamepad2,
   Globe2,
   Link2,
@@ -82,10 +86,13 @@ export function ReturnToSalon({ view }: { view: RoomView }) {
 export function Salon({ view }: { view: RoomView }) {
   const room = useRoom((s) => s.room),
     retrying = useRoom((s) => s.retrying)
+  const paused = useRoom((s) => !!s.maintenance)
   const notice = useEditor((e) => e.notice)
   const [games, choose] = useState(false),
     [members, show] = useState(false)
   const salon = view.salon!
+  const [clean, hide] = useState(false)
+  const [follow, focus] = useState(() => matchMedia('(max-aspect-ratio: 1/1)').matches)
   const [controls, toggle] = useState(false)
   const [selected, inspect] = useState<number>()
   const index = view.tables?.findIndex((t) => t.players.includes(view.seat)) ?? -1
@@ -114,20 +121,29 @@ export function Salon({ view }: { view: RoomView }) {
     choose(false)
   }
   function launch(choice: Choice) {
+    if (paused) return
     if (!host) return propose(choice.id, true)
     const revision = view.game.revision
     if (
       sendTable(
         choice.versionId
           ? { kind: 'release', revision, versionId: choice.versionId }
-          : { kind: 'project', revision, definition: choice.definition },
+          : {
+              kind: 'project',
+              revision,
+              definition: choice.edition
+                ? edition(choice.edition, Math.max(2, group.length))
+                : choice.definition,
+            },
       )
     )
       choose(false)
   }
   return (
     <div
-      className="salon-page online"
+      className={'salon-page online' + (inDiscord ? ' immersive' : '')}
+      data-clean={clean}
+      data-people={view.connected + view.spectators}
       data-theme={salon.decor?.theme ?? 'twilight'}
       data-multi={!!view.tables}
     >
@@ -198,7 +214,20 @@ export function Salon({ view }: { view: RoomView }) {
           {view.tables && <DeskButton open={() => inspect(-1)} />}
           {owner && <Settings view={view} />}
           <MediaButton open={() => toggle(true)} />
-          {inDiscord && <LegalMenu />}
+          {inDiscord && (
+            <>
+              <LegalMenu />
+              <Icon
+                title={t(follow ? 'Voir tout le salon' : 'Suivre mon avatar')}
+                onClick={() => focus(!follow)}
+              >
+                {follow ? <ZoomOut /> : <ZoomIn />}
+              </Icon>
+              <Icon title={t('Masquer les commandes')} onClick={() => hide(true)}>
+                <EyeOff />
+              </Icon>
+            </>
+          )}
         </div>
         <div className="walk-tip">
           <span>{t('Cliquez au sol ou utilisez les flèches, ZQSD ou WASD.')}</span>
@@ -206,7 +235,7 @@ export function Salon({ view }: { view: RoomView }) {
           {seated && t('Plus vous êtes proches, mieux vous vous entendez.')}
         </div>
         <div className="table-view">
-          <MeetingTable view={view} onTable={inspect} />
+          <MeetingTable focus={inDiscord ? follow : undefined} view={view} onTable={inspect} />
           <MediaCenter
             owner={owner}
             screen={salon.decor?.screen !== false}
@@ -215,7 +244,7 @@ export function Salon({ view }: { view: RoomView }) {
           />
         </div>
         <div className="salon-actions">
-          <strong className="table-mood" aria-live="polite">
+          <strong data-free={free} className="table-mood" aria-live="polite">
             {free ? (
               <>{t('Choisissez une table dans le salon')}</>
             ) : (
@@ -230,7 +259,9 @@ export function Salon({ view }: { view: RoomView }) {
                     <Check /> {ready}/{group.length} {t(ready === 1 ? 'prêt' : 'prêts')}
                   </span>
                 )}
-                {offer ? (
+                {paused ? (
+                  t('Mise à jour prévue')
+                ) : offer ? (
                   <button
                     className="suggestion"
                     disabled={!seated || retrying}
@@ -274,7 +305,7 @@ export function Salon({ view }: { view: RoomView }) {
               </Button>
             )}
             {seated && !free && (
-              <Button variant="default" disabled={retrying} onClick={() => choose(true)}>
+              <Button variant="default" disabled={retrying || paused} onClick={() => choose(true)}>
                 <Gamepad2 />
                 {t(host ? 'Choisir un jeu' : 'Proposer un jeu')}
               </Button>
@@ -308,20 +339,44 @@ export function Salon({ view }: { view: RoomView }) {
           </div>
         </div>
       </div>
-      <div className="salon-side" data-members={members}>
-        <div className="participants">
-          <h2>
-            <UsersRound />
-            {t('Participants')} · {view.connected + view.spectators}
-          </h2>
-          <PlayerList />
+      {inDiscord ? (
+        <>
+          {clean ? (
+            <Icon
+              className="hud-restore"
+              title={t('Afficher les commandes')}
+              onClick={() => hide(false)}
+            >
+              <Eye />
+            </Icon>
+          ) : (
+            <Chat floating key={view.seat} view={view} />
+          )}
+          {members && (
+            <Modal
+              title={t('Participants') + ' · ' + (view.connected + view.spectators)}
+              close={() => show(false)}
+            >
+              <PlayerList />
+            </Modal>
+          )}
+        </>
+      ) : (
+        <div className="salon-side" data-members={members}>
+          <div className="participants">
+            <h2>
+              <UsersRound />
+              {t('Participants')} · {view.connected + view.spectators}
+            </h2>
+            <PlayerList />
+          </div>
+          <Chat pinned key={view.seat} view={view} />
         </div>
-        <Chat pinned key={view.seat} view={view} />
-      </div>
+      )}
       {selected !== undefined && view.tables && (
         <TableMap view={view} index={selected} close={() => inspect(undefined)} />
       )}
-      {games && seated && !free && (
+      {games && seated && !free && !paused && (
         <Modal title={t(host ? 'Choisir un jeu' : 'Proposer un jeu')} close={() => choose(false)}>
           <p>
             {t(

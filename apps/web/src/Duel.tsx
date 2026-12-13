@@ -52,7 +52,7 @@ function useDuelName(s: GameState) {
 }
 
 export function DuelControls({ game: s }: { game: GameState }) {
-  const { view, room, retrying } = useRoom()
+  const { view, room, retrying, maintenance } = useRoom()
   const send = useEditor((e) => e.send)
   const name = useDuelName(s)
   const me = view?.seat ?? s.active
@@ -90,7 +90,7 @@ export function DuelControls({ game: s }: { game: GameState }) {
         me >= 0 && (
           <Button
             variant="default"
-            disabled={!can}
+            disabled={!can || !!maintenance}
             onClick={() => send({ type: 'duel', choice: 'again' })}
           >
             <RotateCcw />

@@ -12,6 +12,8 @@ site="$box/boardforge"
 mkdir "$box/units" "$remote"
 git init -q -b main "$remote"
 git config --global "url.file://$remote.insteadOf" https://github.com/Nairod36/BoardForge.git
+mkdir -p "$remote/apps/multiplayer/src"
+touch "$remote/apps/multiplayer/src/drain.mjs"
 cp -r deploy compose.production.yaml "$remote/"
 # Redirect privileged paths and the root check only in the temporary fixture.
 # shellcheck disable=SC2016
@@ -40,6 +42,13 @@ docker() {
     *' config -q')
       if [[ -n ${COMPOSE_CLI:-} ]]; then "$COMPOSE_CLI" "${@:2}"; fi ;;
     *' build --pull web') [[ ${problem:-} != build ]] ;;
+    *' drain.mjs cancel'|*'/drain.mjs cancel') echo cancelled ;;
+    *'/drain.mjs check') if [[ ${problem:-} == changed ]];then echo idle;else echo ready;fi ;;
+    *'/drain.mjs') case ${problem:-} in
+      playing) echo deferred ;;
+      lost) return 1 ;;
+      *) echo ready ;;
+    esac ;;
     *' pg_dump '*) echo backup ;;
     *' --no-deps migrate') [[ ${problem:-} != migrate ]] ;;
     *' up '*)
@@ -112,12 +121,21 @@ if grep -q 'certbot certonly' "$box/docker"; then exit 1; fi
 echo 'PASS aucun redémarrage hors main ou sous verrou, mise à jour et sauvegarde'
 
 export bad problem
-for problem in build migrate api version; do
+bad=$(publish busy)
+: > "$box/docker"
+problem=playing run "$updater" --auto
+active "$third"
+grep -q 'report de la mise à jour' "$box/result"
+! grep -qE 'pg_dump|up .*multiplayer|--no-deps migrate' "$box/docker"
+[[ ! -f "$site/failed" ]]
+echo 'PASS report sans interruption des parties ni migration'
+for problem in build lost changed migrate api version; do
   bad=$(publish "$problem")
   : > "$box/docker"
   reject "$updater" --auto
   active "$third"
   [[ $(<"$site/failed") == "$bad" ]]
+  if [[ $problem == migrate || $problem == lost || $problem == changed ]]; then grep -q "drain.mjs cancel" "$box/docker"; fi
   case "$problem" in
     api|version) grep -q 'version précédente vérifiée' "$box/result" ;;
     *) if grep -q 'up .*multiplayer' "$box/docker"; then exit 1; fi ;;

@@ -2672,3 +2672,36 @@ main:has(.measure-ui) canvas {
   font-size: 19px;
   color: #fff3ce;
 }
+
+.maintenance-note {
+  pointer-events: none;
+  position: fixed;
+  z-index: 5000;
+  inset: 0 0 auto;
+  display: grid;
+  place-items: center;
+  height: var(--warning-height);
+  background: #332611f5;
+  border-bottom: 1px solid #f4c672;
+  color: #fff1c2;
+  padding: env(safe-area-inset-top) 10px 0;
+  line-height: 1.3;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: 0 4px 22px #120a0477;
+}
+
+/* During a long match the notice must leave the chat and exit buttons usable. */
+#root:has(> .maintenance-note) {
+  --warning-height: calc(34px + env(safe-area-inset-top));
+}
+#root:has(> .maintenance-note) > .online {
+  margin-top: var(--warning-height);
+  height: calc(100dvh - var(--warning-height));
+}
+@media (max-width: 550px) {
+  #root:has(> .maintenance-note) {
+    --warning-height: calc(48px + env(safe-area-inset-top));
+  }
+}

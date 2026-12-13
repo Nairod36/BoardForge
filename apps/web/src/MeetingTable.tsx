@@ -120,8 +120,10 @@ function useWalking(enabled: boolean) {
 
 export const MeetingTable = memo(function MeetingTable({
   view,
+  focus,
   onTable,
 }: {
+  focus?: boolean
   view?: RoomView
   onTable?: (index: number) => void
 }) {
@@ -168,6 +170,7 @@ export const MeetingTable = memo(function MeetingTable({
     const people = Object.keys(view.presence).map(Number)
     return (
       <MovingHall
+        focus={focus}
         me={view.seat}
         onWalk={walk}
         layout={view.salon?.decor?.layout}

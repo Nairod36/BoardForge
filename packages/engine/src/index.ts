@@ -1,3 +1,4 @@
+import { dealEdition, playEdition, filterEdition } from './collection'
 import { dealDuel, playDuel } from './duel'
 export { canRecharge, duelCard } from './duel'
 import { master, visible, audience } from './visibility'
@@ -76,6 +77,7 @@ export function start(raw: GameDefinition, seed = raw.settings.seed): GameState 
       for (const p of recipients) p.hand.push(c.Deck.cards.shift()!)
     }
   }
+  if (d.settings.edition) dealEdition(state, d.settings.edition)
   if (d.settings.duel) dealDuel(state)
   return state
 }
@@ -87,6 +89,11 @@ export function onBoard(board: GameDefinition['board'], [x, y, z]: [number, numb
 
 export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor = prev.active) {
   const a = GameAction.parse(raw)
+  if (prev.match || a.type === 'choose') {
+    if (!prev.match || a.type !== 'choose' || prev.match.id !== d.settings.edition)
+      throw Error('Choix indisponible')
+    return playEdition(prev, actor, a.index)
+  }
   if (d.settings.duel) return playDuel(prev, actor, a, () => start(d, prev.seed))
   if (a.type === 'duel') throw Error('Action réservée au duel')
   const gm = master(prev, actor) && (a.type === 'move' || a.type === 'reveal')
@@ -379,6 +386,7 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
 // Explicitly project secrets before serialization. Do not send the definition.
 export function project(s: GameState, viewer: number): GameState {
   const result = structuredClone(s)
+  if (result.match) filterEdition(result, viewer)
   result.seed = 0
   result.players.forEach((p, i) => {
     if (i !== viewer) p.hand = []

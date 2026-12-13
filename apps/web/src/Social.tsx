@@ -150,11 +150,43 @@ export function PlayerList() {
   )
 }
 
-export function Chat({ view, pinned = false }: { view: RoomView; pinned?: boolean }) {
+export function Chat({
+  view,
+  pinned = false,
+  floating = false,
+}: {
+  view: RoomView
+  pinned?: boolean
+  floating?: boolean
+}) {
   const room = useRoom((s) => s.room),
     retrying = useRoom((s) => s.retrying)
   const [expanded, setOpen] = useState(false)
   const open = pinned || expanded
+  const bubbles = useRoom((s) => (floating ? s.bubbles : undefined))
+  useEffect(() => {
+    if (!floating) return
+    function keyboard(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.isComposing ||
+        document.querySelector('[role=dialog]')
+      )
+        return
+      if (e.key === 'Escape') setOpen(false)
+      if (e.key !== 'Enter' || e.altKey || e.metaKey || e.ctrlKey) return
+      if (
+        e.target instanceof Element &&
+        e.target.closest('input,textarea,select,button,[contenteditable]')
+      )
+        return
+      e.preventDefault()
+      setOpen(true)
+    }
+    window.addEventListener('keydown', keyboard)
+    return () => window.removeEventListener('keydown', keyboard)
+  }, [floating])
   const player = view.seat >= 0
   const [channel, setChannel] = useState<ChatChannel>(
     player && !view.salon ? 'chat' : 'spectatorChat',
@@ -179,20 +211,43 @@ export function Chat({ view, pinned = false }: { view: RoomView; pinned?: boolea
   }, [open, channel, last])
   return (
     <div
-      className="room-chat"
+      className={'room-chat' + (floating ? ' floating-chat' : '')}
+      data-open={open}
       onKeyDown={(e) => {
         if (e.key === 'Escape') setOpen(false)
       }}
     >
-      {!pinned && (
+      {floating && !open && (
+        <div className="nearby-lines" aria-live="polite">
+          {lines
+            .filter((l) => bubbles?.[l.seat]?.id === channel + l.serial)
+            .slice(-3)
+            .map((l) => (
+              <p key={l.serial}>
+                {channel === 'chat' && <LockKeyhole />}
+                <b style={{ color: view.game.players[l.seat]?.color ?? spectatorColor }}>
+                  {l.name || view.game.players[l.seat]?.name || spectatorName(l.seat)}
+                </b>{' '}
+                <span dir="auto">{l.text}</span>
+              </p>
+            ))}
+        </div>
+      )}
+      {!pinned && (!floating || !open) && (
         <Button
           title={t('Discussion')}
+          aria-label={t('Discussion')}
           aria-expanded={open}
           variant={open ? 'active' : 'outline'}
           onClick={() => setOpen(!open)}
         >
           <MessageCircle />
-          <span>{t('Discussion')}</span>
+          <span>
+            {floating
+              ? t(channel === 'chat' ? 'Écrire aux joueurs…' : 'Écrire au salon…')
+              : t('Discussion')}
+          </span>
+          {floating && <kbd>↵</kbd>}
           {!open && total > 0 && <b className="unread">{total}</b>}
         </Button>
       )}
@@ -252,6 +307,7 @@ export function Chat({ view, pinned = false }: { view: RoomView; pinned?: boolea
               e.preventDefault()
               if (message.trim() && room?.connection.isOpen) {
                 room.send(channel, message.trim())
+                if (floating) e.currentTarget.querySelector('input')?.focus()
                 setDrafts({ ...drafts, [channel]: '' })
               }
             }}

@@ -17,9 +17,29 @@ Choisissez **Cocon** pour une table commune, **Café jeux** pour deux tables ou 
 
 **Modifier le salon** permet à l’hôte de renommer le salon, de changer son ambiance et d’activer l’écran mural. Pour changer le nombre de tables, terminez d’abord les parties. Dans **Musique et vidéo**, choisissez une ambiance musicale ou partagez un fichier compatible de 32 Mo maximum. Chaque personne active le son séparément. Le lecteur du salon s’interrompt pour vous quand vous entrez en partie.
 
+### Choisir un jeu à la table
+
+Installez-vous à la même table avant de choisir un jeu. Les places s’adaptent au groupe, avec un minimum de deux. Depuis la page **Jeux**, vous pouvez aussi réserver le nombre de places à remplir. Pendant la partie, le livre ouvre les règles et l’horloge affiche les derniers coups.
+
+| Jeux intégrés | Joueurs | Principe |
+| --- | --- | --- |
+| Marées de jade | 2 à 6 | Annoncer ses plis et gérer les changements d’atout. |
+| Masques de minuit | 2 à 6 | Miser en secret en évitant les doublons. |
+| Alambics | 2 à 6 | Choisir entre une nouvelle essence et la sécurité d’une distillation. |
+| La ronde des lucioles | 2 à 6 | Garder une carte, transmettre sa main et composer des séries. |
+| Jardins suspendus | 2 à 4 | Poser des paysages et gagner la majorité dans les grands jardins. |
+| Poste céleste | 2 à 4 | Utiliser le vent pour livrer des colis en ballon. |
+| Prisme | 2 à 4 | Aligner quatre cristaux et décaler les colonnes par la base. |
+| Gardiens de basalte | 2 à 4 | Activer deux golems par tour pour garder les sanctuaires. |
+| Armadas d’éther | 2 à 4 | Rapporter des cristaux au port en déjouant les flottes adverses. |
+
 ### Jouer dans Discord
 
-L’activité **BoardForge** réunit les participants de la même instance dans un café à deux tables. Rejoignez la même table pour jouer ensemble. L’activité utilise un profil invité et laisse le micro du jeu désactivé à l’entrée. Le bouton **Discord** du site sert à partager une invitation web. Le [fonctionnement des salons](docs/architecture/salons.md) détaille la persistance, le vocal et la configuration de l’activité.
+L’activité [BoardForge](https://discord.com/activities/1581695510073315471) réunit les participants de la même instance dans un café à deux tables. Rejoignez la même table pour jouer ensemble. L’activité utilise un profil invité et laisse le micro du jeu désactivé à l’entrée. Le bouton **Discord** du site sert à partager une invitation web. Le [fonctionnement des salons](docs/architecture/salons.md) détaille la persistance, le vocal et la configuration de l’activité.
+
+Le salon occupe toute la zone de l’activité. Appuyez sur **Entrée** pour discuter et **Échap** pour refermer le chat. Sur mobile, touchez la bulle en bas à gauche. Utilisez la loupe pour passer de la vue d’ensemble à la caméra qui suit votre avatar, et l’œil pour masquer ou réafficher les commandes.
+
+Une mise à jour du serveur suspend les nouveaux départs et laisse les parties en cours se terminer. Un compte à rebours de 30 secondes précède la maintenance.
 
 Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/README.md). Le VPS peut [suivre automatiquement la branche main](deploy/README.md#suivre-automatiquement-main) et vérifier la révision servie sur `/version.txt`. Le profil de production regroupe le studio, les comptes, la galerie et les salles multijoueurs sous le même domaine.
 

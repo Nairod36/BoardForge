@@ -1,0 +1,316 @@
+import { type GameState, type Title, type Match, type Move, face } from '@tableverse/game-schema'
+import { boardMoves, buildBoard } from './maps'
+
+export const range = (count: number) => Array.from({ length: count }, (_, i) => i)
+export function shuffle(s: GameState, values: number[]) {
+  for (let i = values.length - 1; i > 0; i--) {
+    s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0
+    const j = Math.floor((s.seed / 4294967296) * (i + 1))
+    ;[values[j], values[i]] = [values[i], values[j]]
+  }
+  return values
+}
+const deck = (s: GameState, families: number, ranks: number) =>
+  shuffle(
+    s,
+    range(families).flatMap((f) => range(ranks).map((i) => 10 * f + i + 1)),
+  )
+export function finish(s: GameState, winners?: number[]) {
+  const high = Math.max(...s.players.map((p) => p.points))
+  const top = winners ?? range(s.players.length).filter((i) => s.players[i].points === high)
+  s.match!.victors = top
+  s.winner = top[0]
+}
+function dealRound(s: GameState, m: Match) {
+  m.step = 0
+  m.lead = (m.round - 1) % s.players.length
+  s.active = m.lead
+  m.bids.fill(-1)
+  m.tricks.fill(0)
+  m.sealed.fill(-1)
+  m.table = []
+  m.sets = s.players.map(() => [])
+  if (m.id === 'tides') {
+    m.deck = deck(s, 4, 9)
+    m.wind = (m.wind + 1) % 4
+  } else if (m.id === 'fireflies')
+    m.deck = shuffle(
+      s,
+      range(36).map((i) => i % 4),
+    )
+  for (const hand of m.hands)
+    hand.splice(0, hand.length, ...m.deck.splice(0, 5).sort((a, b) => a - b))
+}
+export function dealEdition(s: GameState, id: Title) {
+  const all = s.players.map(() => 0)
+  const m: Match = {
+    id,
+    round: 1,
+    limit: 3,
+    lead: 0,
+    step: 0,
+    table: [],
+    history: [],
+    bids: all.map(() => -1),
+    tricks: all.slice(),
+    sets: all.map(() => []),
+    tokens: all.map(() => 2),
+    guard: false,
+    hands: all.map(() => []),
+    handSizes: [],
+    deck: [],
+    stock: 0,
+    sealed: all.map(() => -1),
+    choices: [],
+    width: 0,
+    tiles: [],
+    owners: [],
+    winning: [],
+    victors: [],
+    figures: [],
+    market: [],
+    wind: s.seed % 4,
+  }
+  s.match = m
+  switch (id) {
+    case 'tides':
+    case 'fireflies':
+      dealRound(s, m)
+      break
+    case 'masks':
+      m.limit = 7
+      m.hands = all.map(() => range(7).map((i) => i + 1))
+      m.deck = shuffle(
+        s,
+        [...shuffle(s, [0, 1, 2]), ...shuffle(s, [0, 1, 2]), s.seed % 3].map(
+          (f, i) => 10 * f + i + 2,
+        ),
+      )
+      m.table = [m.deck.pop()!]
+      break
+    case 'elixir':
+      m.limit = 0
+      m.deck = deck(s, 6, 4)
+      break
+    default:
+      buildBoard(s, m)
+  }
+}
+export type Option = Move & { apply: () => string }
+function draftPoints(m: Match, seat: number) {
+  const [moons, stars, flowers, lights] = range(4).map(
+    (v) => m.sets[seat].filter((c) => c === v).length,
+  )
+  const majority =
+    lights > 0 && m.sets.every((set, i) => i === seat || lights > set.filter((c) => c === 3).length)
+  return (
+    Math.floor(moons / 2) * 6 +
+    Math.floor(stars / 3) * 12 +
+    (flowers * (flowers + 1)) / 2 +
+    lights * 2 +
+    (majority ? 3 : 0)
+  )
+}
+function cardMoves(s: GameState, m: Match): Option[] {
+  const a = s.active,
+    n = s.players.length,
+    hand = m.hands[a],
+    p = s.players[a]
+  const next = () => {
+    s.active = (a + 1) % n
+  }
+  const roundEnd = () => {
+    if (m.round === m.limit) return finish(s)
+    m.round++
+    dealRound(s, m)
+  }
+  if (m.id === 'tides') {
+    if (m.bids[a] < 0)
+      return range(6).map((v) => ({
+        label: v + ' pli' + (v > 1 ? 's' : ''),
+        apply() {
+          m.bids[a] = v
+          next()
+          return 'Annonce ' + v
+        },
+      }))
+    const suit = Math.floor(m.table[0] / 10)
+    const follows = hand.some((c) => Math.floor(c / 10) === suit)
+    return hand.flatMap((card, i) =>
+      follows && Math.floor(card / 10) !== suit
+        ? []
+        : [
+            {
+              label: face(m.id, card),
+              card,
+              apply() {
+                m.table.push(hand.splice(i, 1)[0])
+                next()
+                if (m.table.length !== n) return 'Joue ' + face(m.id, card)
+                const value = (c: number) =>
+                  (c % 10) +
+                  (Math.floor(c / 10) === m.wind
+                    ? 20
+                    : Math.floor(c / 10) === Math.floor(m.table[0] / 10)
+                      ? 10
+                      : 0)
+                const best = m.table.reduce((x, y) => (value(x) > value(y) ? x : y))
+                s.active = (m.lead + m.table.indexOf(best)) % n
+                m.lead = s.active
+                m.tricks[s.active]++
+                const msg = 'Pli pour J' + (s.active + 1) + ' · ' + face(m.id, best)
+                m.history = m.table
+                m.table = []
+                if (!hand.length) {
+                  s.players.forEach((player, j) => {
+                    const missed = Math.abs(m.bids[j] - m.tricks[j])
+                    player.points += m.tricks[j] + (missed === 0 ? 5 : -missed)
+                  })
+                  roundEnd()
+                }
+                return msg
+              },
+            },
+          ],
+    )
+  }
+  if (m.id === 'masks' || m.id === 'fireflies') {
+    return hand.map((card, i) => ({
+      label: m.id === 'masks' ? 'Mise ' + card : face(m.id, card),
+      card,
+      apply() {
+        m.sealed[a] = hand.splice(i, 1)[0]
+        next()
+        if (m.sealed.includes(-1)) return 'Choix scellé'
+        m.history = m.sealed.slice()
+        m.sealed.fill(-1)
+        if (m.id === 'masks') {
+          const best = Math.max(
+            ...m.history.filter((c) => m.history.indexOf(c) === m.history.lastIndexOf(c)),
+          )
+          const who = m.history.indexOf(best)
+          let reward = 0
+          if (who !== -1) {
+            for (const c of m.table) {
+              const pairs = m.sets[who].filter(
+                (v) => Math.floor(v / 10) === Math.floor(c / 10),
+              ).length
+              reward += (c % 10) + (pairs % 2 ? 4 : 0)
+              m.sets[who].push(c)
+            }
+            s.players[who].points += reward
+            m.table = []
+          }
+          if (!m.deck.length) finish(s)
+          else {
+            m.table.push(m.deck.pop()!)
+            m.round++
+            s.active = m.lead = (m.lead + 1) % n
+          }
+          return who < 0
+            ? 'Toutes les mises s’annulent'
+            : 'Lot pour J' + (who + 1) + ' · +' + reward
+        }
+        m.history.forEach((c, seat) => m.sets[seat].push(c))
+        m.step++
+        if (!hand.length) {
+          const earned = s.players.map((p, i) => draftPoints(m, i))
+          s.players.forEach((p, i) => (p.points += earned[i]))
+          roundEnd()
+          return 'Récolte · ' + earned.map((x) => '+' + x).join(' / ')
+        }
+        if (m.round % 2) m.hands.unshift(m.hands.pop()!)
+        else m.hands.push(m.hands.shift()!)
+        return 'Cartes révélées · les mains tournent'
+      },
+    }))
+  }
+  const options: Option[] = []
+  const end = () => {
+    m.guard = false
+    m.table = []
+    next()
+    if (s.active === 0) {
+      if (s.players.some((p) => p.points >= 30)) finish(s)
+      else m.round++
+    }
+  }
+  const total = m.table.reduce((sum, c) => sum + (c % 10), 0) + (m.table.length >= 4 ? 5 : 0)
+  if (m.table.length < 6)
+    options.push({
+      label: 'Piocher',
+      detail: 'Risquer le mélange',
+      apply() {
+        if (!m.deck.length) m.deck = deck(s, 6, 4)
+        const c = m.deck.pop()!
+        if (m.table.some((v) => Math.floor(v / 10) === Math.floor(c / 10))) {
+          if (m.guard) {
+            m.guard = false
+            return face(m.id, c) + ' · antidote utilisé'
+          }
+          end()
+          return face(m.id, c) + ' · explosion !'
+        }
+        m.table.push(c)
+        return 'Pioche ' + face(m.id, c)
+      },
+    })
+  if (m.table.length) {
+    options.push({
+      label: 'Distiller',
+      detail: '+' + total + ' pts',
+      apply() {
+        p.points += total
+        end()
+        return 'Distillation · +' + total
+      },
+    })
+    if (m.table.length < 6 && m.tokens[a] && !m.guard)
+      options.push({
+        label: 'Antidote',
+        detail: m.tokens[a] + ' restants',
+        apply() {
+          m.tokens[a]--
+          m.guard = true
+          return 'Antidote prêt'
+        },
+      })
+  }
+  return options
+}
+
+function legal(s: GameState, m: Match) {
+  return m.width ? boardMoves(s, m) : cardMoves(s, m)
+}
+export function playEdition(prev: GameState, actor: number, index: number) {
+  if (
+    prev.winner !== null ||
+    !Number.isInteger(actor) ||
+    actor !== prev.active ||
+    !prev.players[actor]
+  )
+    throw Error('Hors tour')
+  const s = structuredClone(prev)
+  const option = legal(s, s.match!)[index]
+  if (!option) throw Error('Choix impossible')
+  if (option.cell !== undefined) s.match!.lastCell = option.cell
+  const message = option.apply()
+  s.turn++
+  s.events = [
+    { player: actor, revision: ++s.revision, type: 'choose' as const, message, trace: [] },
+    ...s.events.slice(0, 39),
+  ]
+  return s
+}
+export function filterEdition(result: GameState, viewer: number) {
+  const m = result.match!
+  // Only the active player receives choices. Bid values and passing hands
+  // are never exposed in the public log, including for a reconnect.
+  if (viewer === result.active && result.winner === null)
+    m.choices = legal(result, m).map(({ apply, ...choice }) => choice)
+  m.stock = m.deck.length
+  m.deck = []
+  m.handSizes = m.hands.map((h) => h.length)
+  m.hands = m.hands.map((h, i) => (i === viewer ? h : []))
+  m.sealed = m.sealed.map((v, i) => (i === viewer ? v : v < 0 ? -1 : -2))
+}

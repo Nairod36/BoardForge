@@ -1,5 +1,5 @@
 import { pack } from './packs'
-import { duelRoles } from '@tableverse/game-schema'
+import { duelRoles, collection, type Title } from '@tableverse/game-schema'
 import { atelier } from './atelier'
 import type { Entity, GameDefinition, Kind, Vec, Board, Card } from '@tableverse/game-schema'
 import { cell, uid } from '@tableverse/shared'
@@ -247,3 +247,19 @@ export function island() {
 export { modelTriangles, triangles, readTexture, imageSize } from './imports'
 export { deckFile } from './deck'
 export { packs, pack, type Pack } from './packs'
+
+export function edition(id: Title, seats: number): GameDefinition {
+  const d = blank()
+  const { name, summary, max } = collection[id]
+  if (!Number.isInteger(seats) || seats < 2 || seats > max)
+    throw Error('Nombre de joueurs invalide')
+  d.metadata = { name, description: summary }
+  d.settings.edition = id
+  d.players = Array.from({ length: seats }, (_, i) => ({
+    name: 'Joueur ' + (i + 1),
+    color: ['#64d9fa', '#ff9477', '#c6a0ff', '#93e595', '#f8cf65', '#f193cb'][i],
+    health: 20,
+    gold: 0,
+  }))
+  return d
+}

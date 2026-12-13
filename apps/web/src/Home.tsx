@@ -1,3 +1,4 @@
+import { edition } from '@tableverse/asset-library'
 import { LegalLinks } from './LegalLinks'
 import { Customize, sizes, template } from './Club'
 import type { Decor } from '@tableverse/game-schema'
@@ -227,7 +228,9 @@ export function Home({ games }: { games: boolean }) {
     fail('')
     if (location.search) history.replaceState(history.state, '', location.pathname + location.hash)
   }
+  const [seats, setSeats] = useState(2)
   function create(choice?: Choice) {
+    setSeats(2)
     fail('')
     rename(choice?.name ?? '')
     pick(choice)
@@ -405,7 +408,7 @@ export function Home({ games }: { games: boolean }) {
                   salon: name.trim(),
                   decor: !game ? { ...style, name: name.trim() } : undefined,
                   open,
-                  definition: game?.definition,
+                  definition: game?.edition ? edition(game.edition, seats) : game?.definition,
                   versionId: game?.versionId,
                 })
             }}
@@ -421,6 +424,18 @@ export function Home({ games }: { games: boolean }) {
                 placeholder={t('La table des amis')}
               />
             </label>
+            {game?.edition && (
+              <label>
+                Places à remplir pour commencer
+                <select value={seats} onChange={(e) => setSeats(+e.target.value)}>
+                  {Array.from({ length: game.players - 1 }, (_, i) => (
+                    <option key={i} value={i + 2}>
+                      {i + 2} joueurs
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {!game && <Customize value={style} set={design} />}
             <div className="audience">
               {[false, true].map((isPublic) => (
@@ -441,7 +456,13 @@ export function Home({ games }: { games: boolean }) {
             </div>
             <p>
               {game
-                ? t('Jeu') + ' · ' + game.name + ' · ' + game.players + ' ' + t('joueurs')
+                ? t('Jeu') +
+                  ' · ' +
+                  game.name +
+                  ' · ' +
+                  (game.edition ? seats : game.players) +
+                  ' ' +
+                  t('joueurs')
                 : t('Invitez vos amis et choisissez un jeu ensemble une fois à table.')}
             </p>
             {error && <p role="alert">{error}</p>}

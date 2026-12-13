@@ -1,3 +1,5 @@
+import { titles, collection, type Match } from './collection'
+export * from './collection'
 export * from './avatar'
 import { atelierKinds } from './atelier'
 export { atelierKinds } from './atelier'
@@ -315,6 +317,7 @@ export const GameDefinition = z
     settings: z.object({
       turns: z.boolean(),
       duel: z.literal(true).optional(),
+      edition: z.enum(titles).optional(),
       actions: z.int().min(1).max(10).optional(),
       gameMaster: z.boolean().optional(),
       phases: z.array(name).min(1).max(20).optional(),
@@ -327,6 +330,16 @@ export const GameDefinition = z
   })
   .strict()
   .superRefine((d, ctx) => {
+    if (
+      d.settings.edition &&
+      (d.settings.duel ||
+        !d.settings.turns ||
+        d.settings.gameMaster ||
+        d.players.length > collection[d.settings.edition].max ||
+        d.entities.length ||
+        d.rules.nodes.length)
+    )
+      ctx.addIssue({ code: 'custom', message: 'Configuration de jeu invalide' })
     if (
       d.settings.duel &&
       (!d.settings.turns ||
@@ -347,6 +360,7 @@ export const GameAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('pulse'), id, target: id }).strict(),
   z.object({ type: z.literal('claim'), id }).strict(),
   z.object({ type: z.literal('end') }).strict(),
+  z.strictObject({ type: z.literal('choose'), index: z.int().min(0).max(255) }),
   z.strictObject({ type: z.literal('duel'), choice: z.enum(['strike', 'guard', 'again']) }),
   z.object({ type: z.literal('phase') }).strict(),
   z
@@ -386,6 +400,7 @@ export type GameEvent = {
   trace: string[]
 }
 export type GameState = {
+  match?: Match
   duel?: true
   entities: Entity[]
   players: (GameDefinition['players'][number] & {

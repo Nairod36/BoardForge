@@ -32,6 +32,7 @@ import {
 import { Button, Modal, Toggle } from './controls'
 import { Users, Copy, Eye, RefreshCw, Link2 } from 'lucide-react'
 type Online = {
+  maintenance?: import('@tableverse/networking').UpdateNotice
   media?: NowPlaying
   positions?: Positions
   bubbles?: Record<number, { text: string; id: string; private: boolean }>
@@ -128,6 +129,7 @@ export function leave() {
   voice?.close()
   useRoom.setState({
     room: undefined,
+    maintenance: null,
     positions: undefined,
     media: undefined,
     voice: undefined,
@@ -156,7 +158,10 @@ export async function connect(params: Join, attempt = ++generation) {
   const { profile } = await readIdentity()
   // The root Discord mapping already serves both matchmaking and sockets at /rooms.
   // Colyseus would otherwise add /.proxy/colyseus, which expects a separate mapping.
-  const client = new Client(endpoint, params.instance ? { urlBuilder: (url) => url.href } : undefined)
+  const client = new Client(
+    endpoint,
+    params.instance ? { urlBuilder: (url) => url.href } : undefined,
+  )
   const opts = {
     patches: true,
     profile,
@@ -204,6 +209,7 @@ export async function connect(params: Join, attempt = ++generation) {
   }
   useRoom.setState({
     room,
+    maintenance: null,
     media: undefined,
     voice: undefined,
     grips: undefined,
@@ -224,6 +230,9 @@ export async function connect(params: Join, attempt = ++generation) {
       },
     })
   }
+  room.onMessage('maintenance', (maintenance: Online['maintenance']) => {
+    if (active()) useRoom.setState({ maintenance })
+  })
   room.onMessage('rejected', (s: string) => {
     if (active()) useEditor.getState().notify(s)
   })
@@ -639,6 +648,22 @@ export function Invitation() {
           {translate('Mode spectateur')}
         </small>
       )}
+    </div>
+  )
+}
+
+export function MaintenanceNotice() {
+  const state = useRoom((s) => s.maintenance)
+  if (!state) return null
+  return (
+    <div className="maintenance-note" role="status" aria-live="polite">
+      {state.stage === 'playing'
+        ? translate(
+            'Mise à jour prévue · Terminez votre partie. Les nouvelles parties sont en pause.',
+          )
+        : state.stage === 'countdown'
+          ? translate('Mise à jour · Brève déconnexion dans') + ' ' + state.seconds + ' s'
+          : translate('Mise à jour en cours · Reconnexion imminente…')}
     </div>
   )
 }

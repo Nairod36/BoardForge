@@ -269,18 +269,44 @@ function Walker({
   )
 }
 
-function Camera() {
+function Camera({ point, focus, animate }: { point?: Point; focus?: boolean; animate: boolean }) {
   const { size, camera, invalidate } = useThree()
+  const overview = Math.min(size.width / 27.7, size.height / 17.9)
+  const zoom = focus
+    ? Math.min(
+        size.height / 10,
+        Math.max(overview * 1.43, Math.min(size.width / 10, size.height / 11), size.height / 18),
+      )
+    : overview
+  // Keep the viewing direction fixed. Pan only the cropped axes.
+  const follow = (at: number, limit: number) =>
+    focus && limit > 0 ? Math.min(limit, Math.max(-limit, at)) : 0
+  const x = follow(point?.x ?? 0, 13 - size.width / (2 * zoom))
+  const z = 25 + follow(point?.z ?? 0, 11 - size.height / (1.4 * zoom))
   useLayoutEffect(() => {
-    camera.zoom = Math.min(size.width / 27.7, size.height / 17.9)
+    camera.position.set(0, 26, 25)
     camera.lookAt(0, 0, -1.25)
+    camera.zoom = overview
     camera.updateProjectionMatrix()
     invalidate()
-  }, [size, camera, invalidate])
+  }, [camera, overview, invalidate])
+  useLayoutEffect(() => invalidate(), [invalidate, x, z, zoom])
+  useFrame((_, delta) => {
+    const dx = x - camera.position.x,
+      dz = z - camera.position.z,
+      dZoom = zoom - camera.zoom
+    const easing = animate && Math.hypot(dx, dz, dZoom) > 0.01 ? 1 - Math.exp(-delta * 9) : 1
+    camera.position.x += easing * dx
+    camera.position.z += easing * dz
+    camera.zoom += easing * dZoom
+    camera.updateProjectionMatrix()
+    if (easing < 1) invalidate()
+  })
   return null
 }
 
 export function Hall({
+  focus,
   participants,
   layout = 1,
   theme = 'twilight',
@@ -291,6 +317,7 @@ export function Hall({
   onWalk,
   animate,
 }: {
+  focus?: boolean
   layout?: LayoutSize
   theme?: Theme
   tables?: { players: number[]; turn?: number; game?: string; label: string; detail: string }[]
@@ -304,7 +331,7 @@ export function Hall({
   const plan = useMemo(() => desks(layout), [layout])
   return (
     <Canvas orthographic frameloop="demand" camera={{ position: [0, 26, 25] }} dpr={[1, 1.5]}>
-      <Camera />
+      <Camera point={positions[me]} focus={focus} animate={animate} />
       <Room theme={theme} />
       {plan.map((d, i) => {
         const t = tables?.[i]

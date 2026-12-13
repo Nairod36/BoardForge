@@ -134,6 +134,9 @@ finish() {
   set +e
   if [[ -n $stage ]]; then rm -rf -- "$stage"; fi
   if [[ -n $dump ]]; then rm -f -- "$dump.partial"; fi
+  if [[ ${draining:-no} == yes ]]; then
+    "${dc[@]}" exec -T multiplayer node apps/multiplayer/src/drain.mjs cancel || echo "Impossible d’annuler la pause." >&2
+  fi
   if (( status != 0 )); then
     echo "BoardForge — déploiement de $revision en échec." >&2
     if [[ $mode == auto ]]; then
@@ -156,6 +159,21 @@ start_stack() {
   "${dc[@]}" build --pull api
   "${dc[@]}" build --pull web
   if [[ $mode != auto ]]; then "${dc[@]}" --profile maintenance pull certbot; fi
+  # Query the running process, never infer idleness from the public room list.
+  if [[ -n $previous && -f "$previous/apps/multiplayer/src/drain.mjs" ]]; then
+    echo "BoardForge — fin des parties en cours puis préavis de 30 secondes."
+    draining=yes
+    local status
+    status=$("${dc[@]}" exec -T multiplayer node apps/multiplayer/src/drain.mjs)
+    case "$status" in
+      ready) ;;
+      deferred)
+        draining=no
+        echo "BoardForge — report de la mise à jour, parties encore actives."
+        exit 0 ;;
+      *) fail "État des parties inconnu, déploiement interrompu." ;;
+    esac
+  fi
   "${dc[@]}" up --wait -d db
   local dir="$root/backups"
   if [[ $mode == auto ]]; then
@@ -169,8 +187,13 @@ start_stack() {
   if [[ $mode == auto ]]; then prune_dumps; fi
   "${dc[@]}" run --rm -T --no-deps migrate
   "${dc[@]}" exec -T db psql -X -q -U postgres -d boardforge < deploy/access.sql
+  if [[ ${draining:-no} == yes ]]; then
+    # If the multiplayer process restarted during migrations, never cut over blindly.
+    [[ $("${dc[@]}" exec -T multiplayer node apps/multiplayer/src/drain.mjs check) == ready ]] || fail "Le serveur multijoueur a changé."
+  fi
   switched=yes
   "${dc[@]}" up -d --wait --no-build api multiplayer
+  draining=no
   "${dc[@]}" up -d --no-deps --force-recreate --no-build web
   if [[ $mode != auto ]]; then
     curl -fsS --retry 12 --retry-delay 2 --retry-connrefused --connect-timeout 5 --max-time 10 \

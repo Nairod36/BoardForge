@@ -1,3 +1,6 @@
+import { Maintenance } from './maintenance'
+const updating =
+  'Mise à jour en cours. Vous pourrez démarrer une nouvelle partie après le redémarrage.'
 import { Playback, Screening } from './media'
 import { Walking } from './walking'
 import { prepareTable } from './salon'
@@ -47,6 +50,7 @@ type Options = {
   versionId?: string
 }
 type Services = {
+  gate: Maintenance
   media: Screening
   vault: Vault
   rooms: Map<string, RoomListing>
@@ -68,8 +72,14 @@ class TableRoom extends Room {
         decor: { layout: 2, theme: 'neon', screen: true },
       }
     }
+    if (
+      options.services.gate.state &&
+      (options.resume || !options.salon || options.definition || options.versionId)
+    )
+      throw new ServerError(503, updating)
     this.root = new Session(this, options.services)
     await this.root.create(options)
+    this.root.register()
     this.onMessage('*', (c, type, body) => this.root.receive(c, String(type), body))
     this.clock.setInterval(() => this.root.tick(), 50)
   }
@@ -87,6 +97,22 @@ class TableRoom extends Room {
 }
 
 class Session {
+  private floor = {
+    active: (): number =>
+      this.data.salon?.waiting
+        ? Array.from(this.children.values()).reduce((n, child) => n + child.floor.active(), 0)
+        : Number(
+            this.data.game.winner === null &&
+              this.online.length > 0 &&
+              this.data.keys.length === this.data.game.players.length,
+          ),
+    notify: (state: import('@tableverse/networking').UpdateNotice) => {
+      for (const c of this.owner.clients) c.send('maintenance', state)
+    },
+  }
+  register() {
+    this.services.gate.floors.add(this.floor)
+  }
   private get roomId() {
     return this.owner.roomId
   }
@@ -227,6 +253,7 @@ class Session {
       this.sync(true)
       return
     }
+    if (this.services.gate.state?.stage === 'switching') return c.send('rejected', updating)
     let local = -1
     if (watch || seat < 0) {
       while (game.profiles[local]) local--
@@ -235,6 +262,7 @@ class Session {
       const key = this.data.keys[seat]
       local = game.data.keys.indexOf(key)
       if (local < 0) {
+        if (this.services.gate.state) return c.send('rejected', updating)
         local = game.data.keys.length
         if (local >= game.data.game.players.length)
           return c.send('rejected', 'Table complète ou sièges réservés. Vous pouvez observer.')
@@ -319,6 +347,7 @@ class Session {
       this.data.game.revision !== req.revision
     )
       return
+    if (this.services.gate.state) return c.send('rejected', updating)
     const players = this.group(index)
     const setup = prepareTable(raw, false, req.revision + 1)
     if (players.length > setup.game.players.length)
@@ -671,6 +700,12 @@ class Session {
         return
       }
       const { action } = parsed.data
+      if (
+        this.services.gate.state &&
+        (this.services.gate.state.stage === 'switching' ||
+          (action.type === 'duel' && action.choice === 'again'))
+      )
+        return client.send('rejected', updating)
       const lock = 'id' in action ? this.locks.get(action.id) : undefined
       const targetLock = action.type === 'pulse' ? this.locks.get(action.target) : undefined
       if ([lock, targetLock].some((l) => l && l.seat !== seat && l.until > Date.now())) {
@@ -759,6 +794,7 @@ class Session {
     this.loading.add(slot)
     try {
       const req = TableRequest.parse(JSON.parse(new TextDecoder().decode(bytes)))
+      if (this.services.gate.state && req.kind !== 'return') return reject(updating)
       if (this.multiple) {
         await this.startGame(client, req)
         return
@@ -790,6 +826,7 @@ class Session {
         this.data.game.revision !== req.revision
       )
         return reject('La table a changé.')
+      if (!waiting && this.services.gate.state) return reject(updating)
       const setup = prepareTable(raw, waiting, req.revision + 1)
       const players = this.online
       if (players.length > setup.game.players.length)
@@ -842,6 +879,14 @@ class Session {
     return true
   }
   onJoin(client: Client, opts: Options) {
+    const notice = this.services.gate.state
+    if (
+      notice &&
+      (notice.stage === 'switching' ||
+        (!this.data.salon?.waiting && !opts.spectate && lookup(this.data.keys, opts.token) < 0))
+    )
+      throw new ServerError(503, updating)
+    if (notice) client.send('maintenance', notice)
     let seat = -1,
       token: string | undefined
     const { game, keys } = this.data
@@ -911,6 +956,7 @@ class Session {
     this.station.delete(seat)
   }
   onDispose() {
+    this.services?.gate.floors.delete(this.floor)
     this.playback?.clear()
     this.services?.vault.active.delete(this.roomId)
     this.services?.rooms.delete(this.roomId)
@@ -1019,8 +1065,13 @@ class Session {
     }
   }
 }
-export function createServer(dir?: string, loadVersion?: Services['loadVersion']) {
+export function createServer(
+  dir?: string,
+  loadVersion?: Services['loadVersion'],
+  gate = new Maintenance(),
+) {
   const services: Services = {
+    gate,
     media: new Screening(),
     vault: new Vault(dir),
     rooms: new Map(),

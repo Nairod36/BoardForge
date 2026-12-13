@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   GameAction,
+  titles,
   type GameDefinition,
   type GameState,
   type Emote,
@@ -29,7 +30,7 @@ export const LobbyVote = z.strictObject({
   revision: z.int().nonnegative(),
   ready: z.boolean(),
   choice: z
-    .enum(['duel', 'path', 'path3', 'path4', 'kingdom', 'arcane', 'ether', 'again'])
+    .enum([...titles, 'duel', 'path', 'path3', 'path4', 'kingdom', 'arcane', 'ether', 'again'])
     .nullable(),
 })
 export type Presence = Profile & { voice: Voice; peer?: string; vote?: z.infer<typeof LobbyVote> }
@@ -134,7 +135,10 @@ export type Patch = {
   removed: string[]
   order?: string[]
   players: Array<[number, GameState['players'][number]]>
-  state: Pick<GameState, 'played' | 'actions' | 'active' | 'turn' | 'phase' | 'used' | 'winner'>
+  state: Pick<
+    GameState,
+    'match' | 'played' | 'actions' | 'active' | 'turn' | 'phase' | 'used' | 'winner'
+  >
   variables?: GameState['variables']
   event?: GameState['events'][number]
   oldest: number
@@ -161,6 +165,7 @@ export function difference(previous: GameState, s: GameState): Patch {
       phase,
       used,
       winner,
+      ...(s.match ? { match: s.match } : {}),
       ...(differs(s.played, previous.played) ? { played: s.played } : {}),
       ...(s.actions ? { actions: s.actions } : {}),
     },
@@ -188,3 +193,9 @@ export function applyPatch(previous: GameState, p: Patch): GameState | undefined
     entities: p.order ? p.order.map((id) => pieces.get(id)!) : Array.from(pieces.values()),
   }
 }
+
+export type UpdateNotice =
+  | null
+  | { stage: 'playing'; count: number }
+  | { stage: 'countdown'; seconds: number }
+  | { stage: 'switching' }
