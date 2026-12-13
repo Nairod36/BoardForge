@@ -536,7 +536,7 @@ export const atelier: Record<typeof import("@tableverse/game-schema").atelierKin
     "Figurines"
   ],
   "automaton": [
-    "Automate",
+    "Robot à vapeur",
     "#2195b8",
     "Figurines"
   ],
@@ -546,7 +546,7 @@ export const atelier: Record<typeof import("@tableverse/game-schema").atelierKin
     "Créatures"
   ],
   "slime": [
-    "Gélatine royale",
+    "Slime royal",
     "#27c7a9",
     "Créatures"
   ],
