@@ -1,11 +1,12 @@
+import { openStudio, storedDraft } from './studio'
 import { test, expect, type Page } from '@playwright/test'
 async function saved(p: Page) {
-  return p.evaluate(() => JSON.parse(localStorage.getItem('tableverse.studio.v1')!))
+  return JSON.parse((await storedDraft(p))!)
 }
 test('edit, drag, undo, orbit, play and exchange JSON', async ({ page: p }) => {
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto('/#/studio')
+  await openStudio(p)
   const btn = (name: string) => p.getByRole('button', { name, exact: true })
   await expect(p.locator('canvas')).toBeVisible()
   await p.waitForTimeout(1000)
@@ -82,7 +83,7 @@ test('two browsers join and share authoritative dice and turns', async ({ page: 
     window.addEventListener('breakSocket', () => sockets.at(-1)?.close(4001))
   })
   try {
-    await Promise.all([a.goto('/#/studio'), b.goto('/#/studio')])
+    await Promise.all([openStudio(a), openStudio(b)])
     await a.getByLabel('Multijoueur').click()
     await a.getByText('Créer une salle').click()
     const code = await a.locator('.invitation code').innerText({ timeout: 10000 })
@@ -120,7 +121,7 @@ test('two browsers join and share authoritative dice and turns', async ({ page: 
   }
 })
 test('a visual rule scores on a die roll', async ({ page: p }) => {
-  await p.goto('/#/studio')
+  await openStudio(p)
   await p.getByText('Mode expert').click()
   await p.getByTitle('Éditeur de règles').click()
   await p.getByRole('button', { name: 'Événement', exact: true }).click()
@@ -136,12 +137,9 @@ test('a visual rule scores on a die roll', async ({ page: p }) => {
 
 test('register, save and reopen a copy in PostgreSQL', async ({ page: p }) => {
   test.skip(process.env.TEST_DATABASE !== '1', 'Requires an isolated PostgreSQL database')
-  await p.goto('/#/studio')
+  await openStudio(p)
   await p.locator('.project').click()
   await p.getByText('Mes projets en ligne').click()
-  await p.getByLabel('Adresse e-mail').fill(crypto.randomUUID() + '@example.org')
-  await p.getByLabel('Mot de passe').fill(crypto.randomUUID())
-  await p.getByRole('button', { name: 'Créer un compte' }).click()
   await p.getByText('Enregistrer une copie').click({ timeout: 7000 })
   await expect(p.locator('.load-project')).toHaveCount(1)
   if (process.env.TEST_S3 === '1' || process.env.MODEL_STORAGE === 'database') {
@@ -179,7 +177,7 @@ test('register, save and reopen a copy in PostgreSQL', async ({ page: p }) => {
 
 test('tablet layout and drag an asset onto the scene', async ({ page: p }) => {
   await p.setViewportSize({ width: 1024, height: 768 })
-  await p.goto('/#/studio')
+  await openStudio(p)
   await p.waitForTimeout(1300)
   await p.screenshot({ path: 'test-results/tablet.png' })
   await p
@@ -229,7 +227,7 @@ test('orthographic box selection and a custom playable path', async ({ page: p }
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.message))
   const btn = (name: string) => p.getByRole('button', { name, exact: true })
-  await p.goto('/#/studio')
+  await openStudio(p)
   await btn('Mode expert').click()
   await btn('Nouveau plateau').click()
   await btn('Créer le plateau').click()
@@ -267,7 +265,7 @@ import { sampleModel } from './sample'
 test('a local GLB and PNG survive reload with no external asset requests', async ({ page: p }) => {
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto('/#/studio')
+  await openStudio(p)
   await p
     .getByLabel('Fichier 3D')
     .setInputFiles({ name: 'Fanion.glb', mimeType: 'model/gltf-binary', buffer: sampleModel().glb })
@@ -290,7 +288,7 @@ test('a local GLB and PNG survive reload with no external asset requests', async
 })
 
 test('local physics pauses and replays without changing the project', async ({ page: p }) => {
-  await p.goto('/#/studio')
+  await openStudio(p)
   await p.getByText('Mode expert').click()
   await p.getByRole('button', { name: 'Nouveau plateau', exact: true }).click()
   await p.getByText('Créer le plateau', { exact: true }).last().click()
@@ -311,7 +309,7 @@ test('local physics pauses and replays without changing the project', async ({ p
 })
 
 test('a command batch is reversible, CSV joins the deck and turns replay', async ({ page: p }) => {
-  await p.goto('/#/studio')
+  await openStudio(p)
   await p.locator('.project').click()
   await p.getByText('Commandes du projet', { exact: true }).click()
   await p.getByText('Vérifier les commandes').click()
@@ -336,7 +334,7 @@ test('a command batch is reversible, CSV joins the deck and turns replay', async
 })
 
 test('English studio keeps user content and can switch back', async ({ page: p }) => {
-  await p.goto('/#/studio')
+  await openStudio(p)
   await p.locator('.project').click()
   await p.getByRole('button', { name: 'English' }).click()
   await expect(p.getByRole('button', { name: 'Test', exact: true })).toBeVisible({ timeout: 10000 })
@@ -353,7 +351,7 @@ test('English studio keeps user content and can switch back', async ({ page: p }
 test('touch tablet adds and moves a piece with one finger', async ({ browser }) => {
   const p = await browser.newPage({ viewport: { width: 1024, height: 768 }, hasTouch: true })
   try {
-    await p.goto('/#/studio')
+    await openStudio(p)
     await p.getByText('Créer un jeu', { exact: true }).tap()
     await p.locator('.template.blank .pick').tap()
     await p.getByLabel('Type de grille').last().selectOption('square')
@@ -381,7 +379,7 @@ test('touch tablet adds and moves a piece with one finger', async ({ browser }) 
 })
 
 test('find and place new miniatures in both categories', async ({ page: p }) => {
-  await p.goto('/#/studio')
+  await openStudio(p)
   const category = p.locator('.library select')
   const search = p.locator('.library input[type=search]')
   const tiles = p.locator('.asset')
@@ -418,7 +416,7 @@ test('starter makes a playable game and lets a beginner browse and recolour Blen
 }) => {
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto('/#/studio')
+  await openStudio(p)
   await p.getByText('Créer un jeu', { exact: true }).click()
   await p.locator('.template.battle .pick').click()
   await p.getByLabel('Nom du jeu').fill('Astre')
@@ -458,7 +456,7 @@ test('a demo leaves the draft untouched and syncs movement, pulses and turns wit
 }) => {
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.stack ?? e.message))
-  await p.goto('/#/studio')
+  await openStudio(p)
   await p.getByRole('button', { name: 'Renard', exact: true }).click()
   const draft = await saved(p)
   await p.getByText('Démos', { exact: true }).click()

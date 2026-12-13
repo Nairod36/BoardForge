@@ -1,4 +1,4 @@
-import { Heart, Shield, Swords, RotateCcw, Trophy, Users, Play, Link2 } from 'lucide-react'
+import { Heart, Shield, Swords, Trophy, Users, Play, Link2 } from 'lucide-react'
 import type { GameState } from '@tableverse/game-schema'
 import { duel } from '@tableverse/asset-library'
 import { useEditor } from '@tableverse/editor'
@@ -52,7 +52,7 @@ function useDuelName(s: GameState) {
 }
 
 export function DuelControls({ game: s }: { game: GameState }) {
-  const { view, room, retrying, maintenance } = useRoom()
+  const { view, room, retrying } = useRoom()
   const send = useEditor((e) => e.send)
   const name = useDuelName(s)
   const me = view?.seat ?? s.active
@@ -86,18 +86,7 @@ export function DuelControls({ game: s }: { game: GameState }) {
           <Link2 />
           {t('Copier le lien d’invitation')}
         </Button>
-      ) : s.winner !== null ? (
-        me >= 0 && (
-          <Button
-            variant="default"
-            disabled={!can || !!maintenance}
-            onClick={() => send({ type: 'duel', choice: 'again' })}
-          >
-            <RotateCcw />
-            {t('Revanche')}
-          </Button>
-        )
-      ) : (
+      ) : s.winner !== null ? null : (
         me >= 0 && (
           <div className="row">
             <Button

@@ -3,6 +3,9 @@ import { Companion } from './Companion'
 import { DiscordActivity, inDiscord } from './DiscordActivity'
 import { Logo } from './Logo'
 import { Home } from './Home'
+import { Results } from './Results'
+import { Workshop } from './Workshop'
+import { MemberDialog } from './Wardrobe'
 import { Salon, ReturnToSalon } from './Salon'
 import { DuelControls } from './Duel'
 import { CardRack, rackFor } from './Cards'
@@ -142,24 +145,68 @@ function NewProject({ close }: { close: () => void }) {
     </Modal>
   )
 }
+function PublicGame({ duel }: { duel: boolean }) {
+  const [version, setVersion] = useState<{ id: string; listed: boolean }>()
+  const [account, login] = useState(false)
+  const close = () => {
+    // A successful join already owns a socket. Keep it while the first view arrives.
+    if (useRoom.getState().room) history.replaceState(history.state, '', location.pathname)
+    else location.assign('/')
+  }
+  if (duel || version)
+    return (
+      <RoomDialog
+        presetDuel={duel}
+        versionId={version?.id}
+        listed={version?.listed}
+        close={close}
+      />
+    )
+  if (account) return <MemberDialog close={() => login(false)} dress={() => login(false)} />
+  return (
+    <Gallery
+      publicLink
+      close={close}
+      account={() => login(true)}
+      launch={(id, listed) => setVersion({ id, listed })}
+    />
+  )
+}
 function App() {
   const path = useLocation().pathname
   const remote = useRoom((s) => s.view)
   const game = useEditor((s) => s.game)
   const params = new URLSearchParams(location.search)
   if (inDiscord && !remote) return <DiscordActivity />
-  if (remote?.game.match || remote?.salon?.waiting) return <Salon view={remote} />
-  if (
-    hosted &&
-    !remote &&
-    !game &&
-    path !== '/studio' &&
-    path !== '/rules' &&
-    !params.has('game') &&
-    params.get('duel') !== '1'
-  )
-    return <Home games={path === '/games'} />
-  return <Studio />
+  const current = remote?.game ?? game
+  const results =
+    current && current.winner !== null ? (
+      <Results key={current.revision} game={current} view={remote} />
+    ) : null
+  if (remote)
+    return (
+      <>
+        {remote.game.match || remote.salon?.waiting ? <Salon view={remote} /> : <Studio />}
+        {results}
+      </>
+    )
+  if (!hosted)
+    return (
+      <>
+        <Studio />
+        {results}
+      </>
+    )
+  if (path === '/studio' || path === '/rules')
+    return (
+      <Workshop>
+        <Studio />
+        {results}
+      </Workshop>
+    )
+  if (params.has('game') || params.get('duel') === '1')
+    return <PublicGame duel={params.get('duel') === '1'} />
+  return <Home games={path === '/games' || path === '/games/community'} />
 }
 
 function Studio() {
@@ -216,15 +263,7 @@ function Studio() {
   }
   useEffect(() => setMeasure(undefined), [!!game, rulesOpen])
   const [version, setVersion] = useState<{ id: string; listed: boolean }>()
-  const [popup, pop] = useState(
-      hosted && new URLSearchParams(location.search).has('room')
-        ? 'room'
-        : hosted && new URLSearchParams(location.search).has('game')
-          ? 'gallery'
-          : hosted && new URLSearchParams(location.search).get('duel') === '1'
-            ? 'duel'
-            : '',
-    ),
+  const [popup, pop] = useState(''),
     [menu, setMenu] = useState<{ x: number; y: number; id: string }>()
   const [brush, setBrush] = useState({ color: '#91b677', height: 0.15 })
   const [command, issue] = useState({ name: 'home' }),
@@ -293,6 +332,7 @@ function Studio() {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
+        document.querySelector('dialog[open]') ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLSelectElement ||
         e.target instanceof HTMLTextAreaElement

@@ -1,4 +1,4 @@
-import type { Salon } from '@tableverse/networking'
+import type { Salon, Series } from '@tableverse/networking'
 import { createHash, randomBytes } from 'node:crypto'
 import {
   mkdirSync,
@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import type { GameDefinition, GameState } from '@tableverse/game-schema'
 
 export type Checkpoint = {
+  series?: Series
   tables?: Record<number, Checkpoint>
   salon?: Salon
   format: 1

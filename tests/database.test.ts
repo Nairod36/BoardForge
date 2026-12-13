@@ -107,6 +107,19 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
       const get = async (path: string, cookie = '') =>
         app.inject({ url: '/api/' + path, headers: { cookie } })
       const { database } = await import('../packages/database/src')
+      expect((await get('workshop')).statusCode).toBe(401)
+      const account = (await get('workshop', a)).json().account
+      expect(account).toBeTruthy()
+      expect(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/api/projects',
+            headers: { cookie: b, origin, 'x-workshop-account': account },
+            payload: d,
+          })
+        ).statusCode,
+      ).toBe(401)
       const codePath = 'avatar/discord-code'
       const scoped = (payload: object) =>
         post('activity-profile', payload, '', 'https://1581695510073315471.discordsays.com')
@@ -193,6 +206,25 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
       expect(gallery.body).not.toContain('email')
       expect((await get(published + '/source', b)).statusCode).toBe(404)
       expect((await get(published + '/source', a)).json()).toEqual(d)
+      const gem = published + '/gem'
+      expect((await post(gem, { active: true }, '')).statusCode).toBe(401)
+      expect((await post(gem, { active: true }, a)).statusCode).toBe(403)
+      expect((await post(unlisted + '/gem', { active: true }, b)).statusCode).toBe(404)
+      expect((await post(gem, { active: true, userId: account }, b)).statusCode).toBe(400)
+      const lessPopular = await publish('public')
+      for (let n = 0; n < 2; n++)
+        expect((await post(gem, { active: true }, b)).json()).toEqual({ gemmed: true, gemCount: 1 })
+      const ranking = await get('releases?sort=popular&q=' + tag, b)
+      expect(ranking.json()[0]).toMatchObject({
+        id: published.split('/')[1],
+        gemCount: 1,
+        gemmed: true,
+      })
+      expect(ranking.body).not.toContain(account)
+      expect(ranking.body).not.toContain('avatar')
+      expect((await get(published)).json()).toMatchObject({ gemCount: 1, gemmed: false })
+      expect((await post(gem, { active: false }, b)).json()).toEqual({ gemmed: false, gemCount: 0 })
+      expect((await post(lessPopular + '/withdraw', {}, a)).statusCode).toBe(200)
       const id = published.split('/')[1]
       await expect(
         database.release.update({ where: { id }, data: { name: 'Mutated' } }),

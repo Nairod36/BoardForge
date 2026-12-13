@@ -18,11 +18,11 @@ ALTER ROLE room_reader PASSWORD :'room_password';
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO boardforge, room_reader;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "User", "Session", "Account", "Verification",
-  "Project", "Release", "Report", "Review", "SavedModel" TO boardforge;
+  "Project", "Release", "Report", "Review", "Gem", "SavedModel" TO boardforge;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO boardforge;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "PersonalSalon" TO boardforge;
 GRANT SELECT (id, decor, "passHash", expires), UPDATE (decor, "passHash") ON "PersonalSalon" TO room_reader;
-GRANT SELECT (id, definition, hidden, visibility) ON "Release" TO room_reader;
+GRANT SELECT (id, definition, hidden, visibility, "catalogEdition") ON "Release" TO room_reader;
 ALTER TABLE "Release" ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS api_access ON "Release";
 CREATE POLICY api_access ON "Release" TO boardforge USING (true) WITH CHECK (true);

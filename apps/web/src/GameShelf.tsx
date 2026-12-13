@@ -11,7 +11,13 @@ import {
   type GameDefinition,
   type Kind,
 } from '@tableverse/game-schema'
-import { useEditor } from '@tableverse/editor'
+import { useRoom } from './Rooms'
+import { useLocation, useNavigate } from 'react-router'
+import { savedDraft } from '@tableverse/editor'
+import { useWorkshopSession } from './Workshop'
+import { useIdentity } from './identity'
+import { MemberDialog } from './Wardrobe'
+import { Gem } from 'lucide-react'
 import { thumbnail } from '@tableverse/renderer'
 import { demos } from './Start'
 import { Button } from './controls'
@@ -26,6 +32,7 @@ export type Choice = {
   edition?: Title
   definition?: GameDefinition
   versionId?: string
+  release?: Release
 }
 type Release = {
   id: string
@@ -33,6 +40,10 @@ type Release = {
   players: number
   summary: string
   owner: { alias?: string }
+  gemCount: number
+  gemmed: boolean
+  mine: boolean
+  catalogEdition: Title | null
 }
 function choice(id: string, d: GameDefinition): Choice {
   return {
@@ -93,21 +104,63 @@ export function GameShelf({
   voting?: boolean
   count?: number
 }) {
-  const doc = useEditor((e) => e.doc)
-  const [tab, setTab] = useState(0),
-    [q, query] = useState(''),
+  const authenticated = useIdentity((s) => s.authenticated)
+  const [login, signIn] = useState(false)
+  const [sort, sortBy] = useState('popular')
+  const [tick, reload] = useState(0)
+  const [pending, save] = useState('')
+  const [error, fail] = useState('')
+  const path = useLocation().pathname
+  const navigate = useNavigate()
+  const room = useRoom((s) => s.room)
+  const standalone = !room && !compact && (path === '/games' || path === '/games/community')
+  const [localTab, setTab] = useState(0)
+  const tab = standalone && path === '/games/community' ? 1 : localTab
+  const [q, query] = useState(''),
     [page, go] = useState(0)
+  const { access } = useWorkshopSession(tab === 2)
+  function finishLogin() {
+    signIn(false)
+    reload((x) => x + 1)
+  }
+  async function vote(g: Release) {
+    if (!authenticated) {
+      signIn(true)
+      return
+    }
+    if (pending) return
+    save(g.id)
+    fail('')
+    try {
+      const gem = await request<Pick<Release, 'gemCount' | 'gemmed'>>('releases/' + g.id + '/gem', {
+        active: !g.gemmed,
+      })
+      update((prev) => prev.map((x) => (x.id === g.id ? { ...x, ...gem } : x)))
+      reload((x) => x + 1)
+    } catch {
+      fail(t('Vote impossible. Vérifiez votre connexion.'))
+    } finally {
+      save('')
+    }
+  }
   const [list, update] = useState<Release[]>([]),
     [state, set] = useState('')
   useEffect(() => {
     if (tab !== 1) return
     let live = true
-    set('Chargement…')
+    if (!tick) set('Chargement…')
     const timer = setTimeout(
       async () => {
         try {
           const rows = await request<Release[]>(
-            'releases?' + new URLSearchParams({ tab: 'public', q, page: String(page) }),
+            'releases?' +
+              new URLSearchParams({
+                tab: 'public',
+                q,
+                page: String(page),
+                sort,
+                ...(voting ? { catalog: '1' } : {}),
+              }),
           )
           if (live) {
             update(rows)
@@ -123,48 +176,61 @@ export function GameShelf({
       live = false
       clearTimeout(timer)
     }
-  }, [tab, q, page])
+  }, [tab, q, page, sort, tick, voting, authenticated])
   const [category, filter] = useState('Tous')
   const entries: Choice[] = compact
-    ? games.filter((g) => ['gale', 'aurora', 'chess', 'basalt'].includes(g.id))
+    ? games.filter((g) => ['gale', 'aurora', 'chess', 'four'].includes(g.id))
     : tab === 0
-      ? games.filter(
-          (g) =>
-            category === 'Tous' ||
-            (category === 'Classiques' && isClassic(g.id) && !['aurora', 'gale'].includes(g.id)) ||
-            (g.edition
-              ? collection[g.edition].category
-              : g.id === 'duel' || g.id === 'arcane'
-                ? 'Cartes'
-                : g.id === 'ether'
-                  ? 'Wargame'
-                  : 'Plateau') === category,
-        )
+      ? games
+          .filter((g) => !g.edition || isClassic(g.edition))
+          .filter(
+            (g) =>
+              category === 'Tous' ||
+              (category === 'Classiques' &&
+                isClassic(g.id) &&
+                !['aurora', 'gale'].includes(g.id)) ||
+              (g.edition
+                ? collection[g.edition].category
+                : g.id === 'duel' || g.id === 'arcane'
+                  ? 'Cartes'
+                  : g.id === 'ether'
+                    ? 'Wargame'
+                    : 'Plateau') === category,
+          )
       : tab === 1
         ? list.map((g) => ({
             ...g,
-            id: 'release-' + g.id,
+            id: g.catalogEdition ?? 'release-' + g.id,
             versionId: g.id,
-            summary: g.owner.alias ? g.owner.alias + ' · ' + g.summary : g.summary,
+            edition: g.catalogEdition ?? undefined,
+            release: g,
           }))
-        : [choice('custom', doc)]
+        : access.state === 'member'
+          ? [choice('custom', savedDraft(access.account))]
+          : []
   return (
     <>
-      {!compact && !voting && (
+      {!compact && (
         <div className="game-tools">
           <div className="subnav">
-            {['Jeux intégrés', 'Communauté', 'Mon projet'].map((label, i) => (
-              <button
-                key={label}
-                aria-pressed={i === tab}
-                onClick={() => {
-                  setTab(i)
-                  go(0)
-                }}
-              >
-                {t(label)}
-              </button>
-            ))}
+            {['Jeux intégrés', 'Communauté', 'Mon projet']
+              .slice(0, voting ? 2 : 3)
+              .map((label, i) => (
+                <button
+                  key={label}
+                  aria-pressed={i === tab}
+                  onClick={() => {
+                    if (i === tab) return
+                    if (standalone) navigate(i === 1 ? '/games/community' : '/games')
+                    setTab(standalone && i === 1 ? 0 : i)
+                    set('Chargement…')
+                    fail('')
+                    go(0)
+                  }}
+                >
+                  {t(label)}
+                </button>
+              ))}
           </div>
           {tab === 1 && (
             <div className="finder">
@@ -175,6 +241,7 @@ export function GameShelf({
                 maxLength={100}
                 value={q}
                 onChange={(e) => {
+                  if (e.target.value !== q) set('Chargement…')
                   query(e.target.value)
                   go(0)
                 }}
@@ -183,6 +250,27 @@ export function GameShelf({
           )}
         </div>
       )}
+      {tab === 1 && (
+        <nav className="ed-filters" aria-label={t('Classement des jeux')}>
+          {['popular', 'new'].map((key) => (
+            <button
+              key={key}
+              aria-pressed={key === sort}
+              onClick={() => {
+                if (key !== sort) {
+                  sortBy(key)
+                  go(0)
+                  set('Chargement…')
+                }
+              }}
+            >
+              {t(key === 'popular' ? 'Les plus aimés' : 'Nouveautés')}
+            </button>
+          ))}
+        </nav>
+      )}
+      {tab === 1 && error && <p role="alert">{error}</p>}
+      {login && <MemberDialog close={finishLogin} dress={finishLogin} />}
       {!compact && tab === 0 && (
         <nav className="ed-filters" aria-label="Types de jeux">
           {['Tous', 'Classiques', 'Cartes', 'Plateau', 'Wargame'].map((label) => (
@@ -195,7 +283,11 @@ export function GameShelf({
       {tab === 2 && (
         <p>
           {t(
-            'Le projet ouvert dans l’atelier sera partagé avec la table. Votre brouillon reste intact.',
+            access.state === 'member'
+              ? 'Le projet ouvert dans l’atelier sera partagé avec la table. Votre brouillon reste intact.'
+              : access.state === 'checking'
+                ? 'Chargement…'
+                : 'Connectez-vous à l’atelier pour accéder à votre projet.',
           )}
         </p>
       )}
@@ -203,29 +295,65 @@ export function GameShelf({
         <p role="status">{t(state)}</p>
       ) : (
         <div className="game-shelf">
-          {entries.map((g) => (
-            <button
-              className="game-tile"
-              key={g.id}
-              disabled={count > g.players}
-              onClick={() => onPick(g)}
-              title={g.summary}
-            >
-              {g.edition ? <CoverArt id={g.edition} /> : <Cover id={g.id} />}
-              <span className="tile-details">
-                <b>{t(g.name)}</b>
-                <small>
-                  <UsersRound />
-                  {g.edition && g.players > 2 ? '2–' : ''}
-                  {g.players} {t('joueurs')}
-                  {g.edition && ' · ' + collection[g.edition].minutes + ' min'}
-                  {count > g.players && ' · ' + t('Trop de joueurs')}
-                </small>
-                {!compact && <p>{t(g.summary)}</p>}
-                <ArrowUpRight />
-              </span>
-            </button>
-          ))}
+          {entries.map((g, index) => {
+            const release = g.release
+            const tile = (
+              <button
+                className="game-tile"
+                key={g.id}
+                disabled={count > g.players}
+                onClick={() => onPick(g)}
+                title={g.summary}
+              >
+                {g.edition ? <CoverArt id={g.edition} /> : <Cover id={g.id} />}
+                <span className="tile-details">
+                  <b>{t(g.name)}</b>
+                  <small>
+                    <UsersRound />
+                    {g.edition && g.players > 2 ? '2–' : ''}
+                    {g.players} {t('joueurs')}
+                    {g.edition && ' · ' + collection[g.edition].minutes + ' min'}
+                    {count > g.players && ' · ' + t('Trop de joueurs')}
+                  </small>
+                  {!compact && <p>{t(g.summary)}</p>}
+                  <ArrowUpRight />
+                </span>
+              </button>
+            )
+            if (!release) return tile
+            const gemTitle = t(
+              release.mine
+                ? 'Votre création'
+                : release.gemmed
+                  ? 'Retirer ma gemme'
+                  : 'Donner une gemme',
+            )
+            return (
+              <article key={g.id} className="game-release">
+                {tile}
+                {sort === 'popular' && release.gemCount > 0 && !q && (
+                  <b className="game-rank">#{page * 12 + index + 1}</b>
+                )}
+                <div className="release-author">
+                  <span>
+                    {t('Par')} <strong>{release.owner.alias || t('Créateur anonyme')}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="gem-vote"
+                    aria-label={gemTitle + ' · ' + g.name}
+                    title={gemTitle}
+                    aria-pressed={release.gemmed}
+                    disabled={!!pending || release.mine}
+                    onClick={() => vote(release)}
+                  >
+                    <Gem />
+                    {release.gemCount}
+                  </button>
+                </div>
+              </article>
+            )
+          })}
         </div>
       )}
       {tab === 1 && (

@@ -1,3 +1,4 @@
+import { openStudio } from './studio'
 import { test, expect } from '@playwright/test'
 import { blank, entity } from '../packages/asset-library/src'
 
@@ -11,8 +12,7 @@ test('two players see a live grab, choose views independently and opt into voice
   const errors: string[] = []
   for (const p of [a, b]) p.on('pageerror', (e) => errors.push(e.message))
   // Supply a real audio stream without hardware or OS permission dialogs.
-  await a.addInitScript((game) => {
-    localStorage.setItem('tableverse.studio.v1', JSON.stringify(game))
+  await a.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => {
       const context = new AudioContext()
       const source = context.createOscillator()
@@ -23,9 +23,9 @@ test('two players see a live grab, choose views independently and opt into voice
       Object.assign(window, { testMic: sink.stream.getAudioTracks()[0] })
       return sink.stream
     }
-  }, d)
+  })
   try {
-    await Promise.all([a.goto('/#/studio'), b.goto('/#/studio')])
+    await Promise.all([openStudio(a, d), openStudio(b)])
     await a.getByLabel('Multijoueur').click()
     await a.getByText('Créer une salle').click()
     const code = await a.locator('.invitation code').innerText()
@@ -99,7 +99,7 @@ test('emote wheel supports touch and keyboard without intercepting chat', async 
     reducedMotion: 'reduce',
   })
   try {
-    await page.goto('/#/studio')
+    await openStudio(page)
     await page.getByLabel('Multijoueur').click()
     await page.getByText('Créer une salle').click()
     const trigger = page.getByRole('button', { name: 'Émotes', exact: true })
@@ -144,14 +144,10 @@ test('a spectator watches from the rail, reacts and chats without seeing player 
   const b = await browser.newPage()
   const d = blank()
   d.entities = [entity('pawn')]
-  await a.addInitScript(
-    (game) => localStorage.setItem('tableverse.studio.v1', JSON.stringify(game)),
-    d,
-  )
   const errors: string[] = []
   for (const p of [a, b]) p.on('pageerror', (e) => errors.push(e.message))
   try {
-    await Promise.all([a.goto('/#/studio'), b.goto('/#/studio')])
+    await Promise.all([openStudio(a, d), openStudio(b)])
     await a.getByLabel('Multijoueur').click()
     await a.getByText('Créer une salle').click()
     const code = await a.locator('.invitation code').innerText()

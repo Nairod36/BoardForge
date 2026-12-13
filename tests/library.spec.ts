@@ -1,17 +1,16 @@
+import { openStudio, storedDraft } from './studio'
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { triangles } from '../packages/asset-library/src/imports'
 async function last(p: Page) {
-  return p.evaluate(() =>
-    JSON.parse(localStorage.getItem('tableverse.studio.v1') ?? '{"entities":[]}').entities.at(-1),
-  )
+  return JSON.parse((await storedDraft(p)) ?? '{"entities":[]}').entities.at(-1)
 }
 test('browse, favorite, insert, persist and export a library mesh', async ({ page: p }) => {
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.message))
   const requests: string[] = []
   p.on('request', (r) => requests.push(r.url()))
-  await p.goto('/#/studio')
+  await openStudio(p)
   const open = p.getByRole('button', { name: 'Bibliothèques 3D', exact: true })
   await open.click()
   const dialog = p.getByRole('dialog')
@@ -75,7 +74,7 @@ test('browse, favorite, insert, persist and export a library mesh', async ({ pag
 test('place the new Blender pieces by category in creation and expert modes', async ({
   page: p,
 }) => {
-  await p.goto('/#/studio')
+  await openStudio(p)
   const select = p.locator('.dock select')
   await p.locator('.catalog').click()
   await select.selectOption('Océan')

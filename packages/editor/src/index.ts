@@ -14,7 +14,29 @@ import { island, entity } from '@tableverse/asset-library'
 import { act, start } from '@tableverse/engine'
 import { uid, place, cell } from '@tableverse/shared'
 
-const storageKey = 'tableverse.studio.v1'
+const portableKey = 'tableverse.studio.v1'
+const online = typeof location !== 'undefined' && ['https:', 'http:'].includes(location.protocol)
+let storageKey: string | undefined = online ? undefined : portableKey
+let account: string | undefined
+export const draftOwner = () => account
+export const savedDraft = (id: string) => initial(portableKey + '.' + id)
+export function openDraft(id: string | undefined) {
+  storageKey = undefined
+  account = id
+  const doc = id ? savedDraft(id) : island()
+  useEditor.setState({
+    doc,
+    past: [],
+    future: [],
+    clipboard: [],
+    preview: undefined,
+    timeline: undefined,
+    selected: doc.entities.length ? [doc.entities[0].id] : [],
+    status: 'Local',
+    notice: '',
+  })
+  if (id) storageKey = portableKey + '.' + id
+}
 type Entry = { doc: GameDefinition; label: string }
 type Model = { name: string } & ({ kit: string } | { triangles: number[] })
 type State = {
@@ -42,16 +64,17 @@ type State = {
   send: (a: GameAction) => void
   notify: (s: string) => void
 }
-function initial() {
+function initial(key?: string) {
+  if (!key) return island()
   try {
-    const raw = localStorage.getItem(storageKey)
+    const raw = localStorage.getItem(key)
     if (raw) return fromJSON(raw)
   } catch {
     return island()
   }
   return island()
 }
-const doc = initial()
+const doc = initial(storageKey)
 let timeout: ReturnType<typeof setTimeout>
 export const useEditor = create<State>((set, get) => ({
   doc,
@@ -177,6 +200,7 @@ export const useEditor = create<State>((set, get) => ({
     })
   },
   save() {
+    if (!storageKey) return
     try {
       localStorage.setItem(storageKey, JSON.stringify(get().doc))
       set({ status: 'Enregistré' })

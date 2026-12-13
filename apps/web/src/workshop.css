@@ -1,0 +1,10 @@
+.workshop-lock {
+  height: 100dvh;
+  background: radial-gradient(ellipse at 50% 20%, #312555, transparent 65%), #11111c;
+  padding: 24px;
+}
+.workshop-lock > p {
+  margin-top: 30vh;
+  text-align: center;
+  color: #dcd3f5;
+}

@@ -66,8 +66,18 @@ export async function createApi() {
       return reply.send(response.body ? await response.text() : undefined)
     },
   })
-  const owner = async (req: FastifyRequest) =>
-    (await auth.api.getSession({ headers: fromNodeHeaders(req.headers) }))?.user.id
+  const owner = async (req: FastifyRequest) => {
+    const id = (await auth.api.getSession({ headers: fromNodeHeaders(req.headers) }))?.user.id
+    // A tab left open during an account switch must never write as the new user.
+    const expected = req.headers['x-workshop-account']
+    return expected !== undefined && expected !== id ? undefined : id
+  }
+  app.get('/api/workshop', async (req, rep) => {
+    rep.header('Cache-Control', 'private, no-store')
+    const account = await owner(req)
+    if (!account) return rep.code(401).send()
+    return { account }
+  })
   app.post(
     '/api/compile',
     { bodyLimit: 64000, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },

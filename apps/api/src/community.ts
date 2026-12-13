@@ -28,10 +28,13 @@ const review = z
 const filter = z.object({
   q: z.string().trim().max(100).default(''),
   tab: z.enum(['public', 'mine', 'favorites', 'reports']).default('public'),
+  catalog: z.literal('1').optional(),
+  sort: z.enum(['popular', 'new']).default('new'),
   page: z.coerce.number().int().min(0).max(500).default(0),
 })
 const card = {
   id: true,
+  catalogEdition: true,
   name: true,
   visibility: true,
   summary: true,
@@ -40,8 +43,14 @@ const card = {
   players: true,
   color: true,
   createdAt: true,
-  owner: { select: { alias: true } },
+  owner: { select: { alias: true, avatar: true } },
+  _count: { select: { gems: true } },
 } as const
+function creator(user: { alias: string | null; avatar: unknown }, catalogEdition: string | null) {
+  const alias =
+    user.alias || Profile.safeParse(user.avatar).data?.name || (catalogEdition ? 'Dodo' : null)
+  return { alias }
+}
 const moderator = (id?: string) =>
   !!id && (process.env.MODERATOR_USER_IDS || '').split(',').includes(id)
 type ById = { Params: { id: string } }
@@ -144,7 +153,7 @@ export function community(
           },
           select: card,
         })
-        return rep.code(201).send(data)
+        return rep.code(201).send({ ...data, owner: creator(data.owner, data.catalogEdition) })
       })
       api.get('/releases', async (req, rep) => {
         const query = filter.safeParse(req.query)
@@ -153,9 +162,10 @@ export function community(
           id = await owner(req)
         if (tab !== 'public' && !id) return rep.code(401).send()
         if (tab === 'reports' && !moderator(id)) return rep.code(403).send()
-        return db.release.findMany({
+        const releases = await db.release.findMany({
           where: {
             hidden: false,
+            ...(query.data.catalog ? { catalogEdition: { not: null } } : {}),
             ...(tab === 'mine'
               ? { ownerId: id }
               : tab === 'reports'
@@ -167,14 +177,42 @@ export function community(
               { name: { contains: q, mode: 'insensitive' } },
               { summary: { contains: q, mode: 'insensitive' } },
               { tags: { has: q } },
+              ...(q
+                ? [
+                    {
+                      owner: {
+                        avatar: {
+                          path: ['name'],
+                          string_contains: q,
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                    },
+                  ]
+                : []),
               { owner: { alias: { contains: q, mode: 'insensitive' } } },
             ],
           },
-          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          orderBy: [
+            ...(query.data.sort === 'popular' ? [{ gems: { _count: 'desc' as const } }] : []),
+            { createdAt: 'desc' },
+            { id: 'asc' },
+          ],
           take: 12,
           skip: page * 12,
-          select: card,
+          select: {
+            ...card,
+            ownerId: true,
+            ...(id ? { gems: { where: { userId: id }, select: { releaseId: true } } } : {}),
+          },
         })
+        return releases.map(({ owner, ownerId, gems, _count, ...data }) => ({
+          ...data,
+          owner: creator(owner, data.catalogEdition),
+          mine: ownerId === id,
+          gemmed: !!gems?.length,
+          gemCount: _count.gems,
+        }))
       })
       async function access(req: FastifyRequest<ById>) {
         const userId = await owner(req),
@@ -187,19 +225,39 @@ export function community(
             ownerId: true,
             manual: true,
             credits: true,
-            owner: { select: { alias: true, bio: true } },
+            owner: { select: { alias: true, bio: true, avatar: true } },
           },
         })
         if (!item || (item.visibility === 'private' && item.ownerId !== userId)) return
-        const { ownerId, ...info } = item
+        const { ownerId, owner: author, _count, ...details } = item
+        const info = {
+          ...details,
+          owner: { ...creator(author, item.catalogEdition), bio: author.bio },
+          gemCount: _count.gems,
+        }
         return { userId, info, mine: userId === ownerId }
       }
+      api.post<ById>('/releases/:id/gem', { bodyLimit: 128 }, async (req, rep) => {
+        const vote = z.strictObject({ active: z.boolean() }).safeParse(req.body)
+        if (!vote.success) return rep.code(400).send()
+        const result = await access(req)
+        if (!result || result.info.visibility !== 'public') return rep.code(404).send()
+        if (!result.userId) return rep.code(401).send()
+        if (result.mine) return rep.code(403).send()
+        const where = { releaseId: result.info.id, userId: result.userId }
+        if (vote.data.active) await db.gem.createMany({ data: [where], skipDuplicates: true })
+        else await db.gem.deleteMany({ where })
+        return {
+          gemmed: vote.data.active,
+          gemCount: await db.gem.count({ where: { releaseId: where.releaseId } }),
+        }
+      })
       api.get<ById>('/releases/:id', async (req, rep) => {
         const result = await access(req)
         if (!result) return rep.code(404).send()
         const { info, mine, userId } = result,
           releaseId = info.id
-        const [reviews, stats, own, reports] = await Promise.all([
+        const [reviews, stats, own, reports, gem] = await Promise.all([
           db.review.findMany({
             where: { releaseId, comment: { not: '' } },
             orderBy: { updatedAt: 'desc' },
@@ -220,9 +278,11 @@ export function community(
           moderator(userId)
             ? db.report.findMany({ where: { releaseId }, select: { reason: true }, take: 30 })
             : [],
+          userId ? db.gem.findUnique({ where: { releaseId_userId: { releaseId, userId } } }) : null,
         ])
         return {
           ...info,
+          gemmed: !!gem,
           mine,
           reviews,
           own,

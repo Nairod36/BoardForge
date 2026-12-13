@@ -1,6 +1,6 @@
 # BoardForge
 
-BoardForge réunit des joueurs autour de tables virtuelles en 3D. L’accueil en ligne ouvre les salons. L’atelier permet de créer et de tester des jeux, y compris hors ligne.
+BoardForge réunit des joueurs autour de tables virtuelles en 3D. L’accueil en ligne ouvre les salons. L’atelier en ligne nécessite un compte. L’édition autonome permet de créer et de tester des jeux sans serveur.
 
 ## Jouer ensemble
 
@@ -10,6 +10,12 @@ BoardForge réunit des joueurs autour de tables virtuelles en 3D. L’accueil en
 4. Écrivez dans **Salon** pour parler à tout le monde ou dans **Joueurs** pour réserver votre message aux joueurs. En salon et en vue de table, une bulle temporaire suit votre avatar. Un cadenas indique le canal réservé aux joueurs.
 5. Cliquez sur **Prêt** ou **Proposer un jeu**. La proposition la plus soutenue apparaît sous la table. L’hôte peut la lancer ou choisir un jeu intégré, une publication de la communauté ou son projet en cours. Les personnes en tribune restent spectatrices. Les joueurs gardent leur vue rapprochée ou leur vue de table et se parlent au volume normal pendant la partie.
 6. Avec **Retour au salon**, l’hôte termine la partie pour tout le monde. Le groupe garde le code du salon et la discussion commune et peut choisir un autre jeu. **Rejouer** relance le dernier jeu avec une nouvelle distribution.
+
+### Fin de partie
+
+Le bilan affiche le vainqueur ou les ex æquo et les résultats publics. Sur Rafale, chacun voit combien de cartes il restait à chaque joueur. **Recommencer** propose une revanche à la même table. Quand tous les joueurs ont accepté, le serveur lance une nouvelle partie et conserve le nombre de victoires de chacun. Vous pouvez retirer votre accord jusque-là. Une égalité ne donne de victoire à personne. Le Duel des remparts garde sa revanche immédiate, avec le perdant en premier.
+
+La croix ou Échap permet de revoir le plateau. **Résultats** rouvre le bilan. **Quitter** vous déconnecte de la salle. L’hôte peut aussi ramener toute la table au salon.
 
 ### Votre salon personnel
 
@@ -47,7 +53,9 @@ Le menu **Vues de la caméra** règle uniquement votre vue. Vous pouvez suivre l
 
 Utilisez la molette pour zoomer, glissez avec le bouton droit pour tourner et maintenez Maj pendant ce geste pour déplacer la caméra. Sur écran tactile, utilisez deux doigts pour déplacer, tourner ou zoomer. Un seul doigt suffit pour jouer.
 
-| Jeux intégrés | Joueurs | Principe |
+Dans **Jeux → Communauté**, le nom du créateur accompagne chaque publication. Choisissez **Les plus aimés** pour trier par gemmes ou **Nouveautés** pour voir les sorties récentes. Cliquez sur le diamant pour offrir ou reprendre votre gemme. Les participants connectés disposent chacun d’une gemme par publication publique d’un autre créateur. Les notes et les favoris restent indépendants.
+
+| Jeux de la communauté | Joueurs | Principe |
 | --- | --- | --- |
 | Marées de jade | 2 à 6 | Annoncer ses plis et gérer les changements d’atout. |
 | Masques de minuit | 2 à 6 | Miser en secret en évitant les doublons. |
@@ -98,6 +106,10 @@ Une mise à jour du serveur suspend les nouveaux départs et laisse les parties 
 Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/README.md). Le VPS peut [suivre automatiquement la branche main](deploy/README.md#suivre-automatiquement-main) et vérifier la révision servie sur `/version.txt`. Le profil de production regroupe le studio, les comptes, la galerie et les salles multijoueurs sous le même domaine.
 
 ## Créer son premier jeu
+
+Sur le site, cliquez sur **Atelier** puis connectez-vous ou créez un compte. Les liens directs vers la scène et les règles demandent la même connexion. Les salons et les invitations restent accessibles aux invités.
+
+Le brouillon automatique est propre au compte et au navigateur. Dans **Mes projets en ligne**, utilisez **Enregistrer une copie** pour retrouver un projet sur un autre appareil. Les anciens brouillons locaux sans propriétaire restent sur leur navigateur d’origine sous la clé `tableverse.studio.v1`. Pour les récupérer, exportez la valeur JSON du stockage local et ouvrez le fichier depuis l’atelier du compte voulu. Ils ne sont jamais attribués automatiquement au premier compte connecté.
 
 1. Ouvrez **Atelier** et choisissez **Créer un jeu** puis Parcours, Escarmouche, Conquête, Duel de cartes, Table de cartes ou Plateau libre. Les cinq premiers incluent les règles et les pièces.
 2. Nommez le projet et les joueurs, choisissez les paramètres proposés puis cliquez sur **Créer mon jeu**.
@@ -181,13 +193,13 @@ pnpm db:generate
 pnpm dev
 ```
 
-Ouvrir http://127.0.0.1:5173. La commande dev lance Vite et Colyseus. La commande pnpm web démarre seulement Vite. Pour jouer à deux en local, ouvrez deux fenêtres, cliquez sur Multijoueur dans la première puis sur « Créer une salle ». Saisissez le code dans la seconde. La salle démarre une fois le nombre de joueurs atteint. Un départ met la salle en attente. Le même navigateur peut reprendre le siège depuis Multijoueur pendant sept jours. Le serveur conserve la partie dans son répertoire .tableverse.
+Ouvrir http://127.0.0.1:5173. La commande dev lance Vite et Colyseus. Pour ouvrir l’atelier en ligne, démarrez aussi l’API et PostgreSQL comme indiqué ci-dessous. La commande pnpm web démarre seulement Vite. Pour jouer à deux en local, ouvrez deux fenêtres, cliquez sur Multijoueur dans la première puis sur « Créer une salle ». Saisissez le code dans la seconde. La salle démarre une fois le nombre de joueurs atteint. Un départ met la salle en attente. Le même navigateur peut reprendre le siège depuis Multijoueur pendant sept jours. Le serveur conserve la partie dans son répertoire .tableverse.
 
 Par défaut, Colyseus écoute sur 127.0.0.1:2567. Pour un essai sur un réseau privé de confiance, lancez le serveur avec HOST défini sur son adresse LAN et Vite avec --host sur la même adresse. Le client cible le nom d’hôte courant et le port 2567. VITE_ROOM_URL permet de préciser une autre URL à la compilation. Ces services de développement ne doivent pas être exposés tels quels à Internet.
 
 ## Comptes et sauvegardes PostgreSQL
 
-Dans un deuxième terminal, configurez le service facultatif. Les exemples de commandes utilisent un shell POSIX. Le fichier .env doit rester privé. Ne remplacez pas un fichier existant.
+Dans un deuxième terminal, configurez le service de comptes. Les exemples de commandes utilisent un shell POSIX. Le fichier .env doit rester privé. Ne remplacez pas un fichier existant.
 
 ```sh
 cp -n .env.example .env
@@ -202,7 +214,7 @@ pnpm db:deploy
 pnpm api
 ```
 
-Dans le menu du projet, « Mes projets en ligne » permet l’inscription, la connexion et l’enregistrement de copies privées. La commande pnpm api charge le fichier .env racine. Avec un PostgreSQL existant, adaptez DATABASE_URL et omettez Compose. Pour les publications, Colyseus doit utiliser la même base. Relancez pnpm dev après avoir configuré .env. Le profil Compose assets fournit MinIO pour les [modèles privés](docs/api/models.md).
+Dans le menu du projet, « Mes projets en ligne » permet la déconnexion et l’enregistrement de copies privées. La commande pnpm api charge le fichier .env racine. Avec un PostgreSQL existant, adaptez DATABASE_URL et omettez Compose. Pour les publications, Colyseus doit utiliser la même base. Relancez pnpm dev après avoir configuré .env. Le profil Compose assets fournit MinIO pour les [modèles privés](docs/api/models.md).
 
 ## Vérifier et reconstruire
 

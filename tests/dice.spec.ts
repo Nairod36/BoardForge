@@ -1,3 +1,4 @@
+import { openStudio } from './studio'
 import { test, expect } from '@playwright/test'
 import { blank, entity } from '../packages/asset-library/src'
 
@@ -6,11 +7,7 @@ test('set custom sides in both editors, roll a D100 and respect reduced motion',
 }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.addInitScript(
-    (game) => localStorage.setItem('tableverse.studio.v1', JSON.stringify(game)),
-    blank(),
-  )
-  await page.goto('/#/studio')
+  await openStudio(page, blank())
   await page.getByRole('button', { name: 'Dé', exact: true }).click()
   const pick = (n: number) => page.getByRole('button', { name: 'D' + n, exact: true })
   await pick(20).click()
@@ -61,11 +58,7 @@ test('custom die shows the same result to a spectator without animations', async
   game.entities = [die]
   const player = await browser.newPage()
   try {
-    await page.addInitScript(
-      (d) => localStorage.setItem('tableverse.studio.v1', JSON.stringify(d)),
-      game,
-    )
-    await Promise.all([page.goto('/#/studio'), watcher.goto('/#/studio'), player.goto('/#/studio')])
+    await Promise.all([openStudio(page, game), openStudio(watcher), openStudio(player)])
     await page.getByLabel('Multijoueur').click()
     await page.getByText('Créer une salle').click()
     const id = await page.locator('.invitation code').innerText()

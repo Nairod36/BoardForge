@@ -12,6 +12,7 @@ import { Server, Room, ServerError, type Client } from '@colyseus/core'
 import { WebSocketTransport } from '@colyseus/ws-transport'
 import {
   Intent,
+  Rematch,
   TableVisit,
   Preview,
   type HallView,
@@ -53,6 +54,7 @@ type Options = {
   resume?: string
   patches?: boolean
   profile?: unknown
+  seats?: number
   versionId?: string
 }
 type Services = {
@@ -61,7 +63,7 @@ type Services = {
   media: Screening
   vault: Vault
   rooms: Map<string, RoomListing>
-  loadVersion?: (id: string, listed: boolean) => Promise<unknown>
+  loadVersion?: (id: string, listed: boolean, seats?: number) => Promise<unknown>
 }
 // One WebSocket per person. A session is either the hall or one private game at a desk.
 // Only the current session receives game messages or sends filtered state to the socket.
@@ -104,6 +106,9 @@ class TableRoom extends Room {
 }
 
 class Session {
+  // Consent belongs to a live seat, never to a saved checkpoint.
+  private ready = new Set<number>()
+  private finalists: Record<number, Profile> = {}
   private floor = {
     active: (): number =>
       this.data.salon?.waiting
@@ -427,7 +432,11 @@ class Session {
     const versionId =
       req.kind === 'release' ? req.versionId : req.kind === 'again' ? last?.versionId : undefined
     const raw = versionId
-      ? await this.services.loadVersion?.(versionId, this.data.open)
+      ? await this.services.loadVersion?.(
+          versionId,
+          this.data.open,
+          Math.max(2, this.group(index).length),
+        )
       : req.kind === 'project'
         ? req.definition
         : req.kind === 'again'
@@ -578,7 +587,7 @@ class Session {
     } else {
       const versionId = options.versionId
       const raw = versionId
-        ? await loadVersion?.(versionId, options.open === true)
+        ? await loadVersion?.(versionId, options.open === true, options.seats)
         : options.definition
       try {
         const name = options.salon === undefined ? undefined : SalonName.parse(options.salon)
@@ -694,6 +703,7 @@ class Session {
       this.profiles[seat].vote = vote.data
       this.broadcast('presence', this.profiles)
     })
+    this.onMessage('rematch', (client, body) => this.rematch(client, body))
     this.onMessage('table', (client, bytes) => this.changeTable(client, bytes))
     this.onMessage('switchSeat', (client) => this.switchSeat(client))
     this.onMessage('resync', (client) => {
@@ -915,7 +925,20 @@ class Session {
         client.send('rejected', (e as Error).message)
         return
       }
+      const finished = game.winner !== null
+      const boundary = finished || this.data.game.winner !== null
       const next = { ...this.data, game }
+      if (finished && this.data.game.winner === null) {
+        const previous = this.data.series
+        // A shared first place is a tie, not an individual win.
+        const tied = (game.match?.victors.length ?? 0) > 1
+        next.series = {
+          round: (previous?.round ?? 0) + 1,
+          wins: game.players.map(
+            (_, i) => (previous?.wins[i] ?? 0) + Number(!tied && i === game.winner),
+          ),
+        }
+      }
       try {
         this.save(next)
       } catch {
@@ -925,9 +948,57 @@ class Session {
       this.data = next
       if (action.type === 'end' || game.winner !== null) this.locks.clear()
       else this.free(seat)
-      this.sync(false)
+      if (boundary) {
+        this.ready.clear()
+        this.finalists = {}
+        if (finished)
+          for (const i of this.online) {
+            const { name, animal, look } = this.profiles[i]
+            this.finalists[i] = { name, animal, look }
+          }
+      }
+      this.sync(boundary)
       this.sendLocks()
     })
+  }
+  private rematch(c: Client, body: unknown) {
+    const seat = this.seats.get(c.sessionId)
+    if (seat === undefined || !this.rate(c)) return
+    const { game, definition, salon } = this.data
+    const request = Rematch.safeParse(body)
+    if (
+      !request.success ||
+      seat < 0 ||
+      salon?.waiting ||
+      game.duel ||
+      game.winner === null ||
+      request.data.revision !== game.revision
+    )
+      return c.send('rejected', 'Demande de revanche invalide.')
+    if (!request.data.ready) {
+      if (this.ready.delete(seat)) this.sync(true)
+      return
+    }
+    if (this.services.gate.state) return c.send('rejected', updating)
+    if (!this.full) return c.send('rejected', 'La table est incomplète.')
+    if (this.ready.has(seat)) return
+    if (this.ready.size + 1 < game.players.length) {
+      this.ready.add(seat)
+      this.sync(true)
+      return
+    }
+    try {
+      const next = { ...this.data, ...prepareTable(definition, false, game.revision + 1) }
+      this.save(next)
+      this.data = next
+    } catch {
+      return c.send('rejected', 'Impossible de relancer la partie.')
+    }
+    this.ready.clear()
+    this.finalists = {}
+    this.locks.clear()
+    this.sync(true)
+    this.sendLocks()
   }
   private vacant() {
     const online = new Set(this.online)
@@ -1011,7 +1082,11 @@ class Session {
             ? this.last?.versionId
             : undefined
       const raw = versionId
-        ? await this.services.loadVersion?.(versionId, this.data.open)
+        ? await this.services.loadVersion?.(
+            versionId,
+            this.data.open,
+            Math.max(2, this.online.length),
+          )
         : req.kind === 'project'
           ? req.definition
           : req.kind === 'again'
@@ -1033,6 +1108,7 @@ class Session {
         ...this.data,
         ...setup,
         versionId,
+        series: undefined,
         salon: { ...salon, waiting },
         keys: players.map((i) => this.data.keys[i]),
       }
@@ -1041,6 +1117,8 @@ class Session {
         ? { definition: this.data.definition, versionId: this.data.versionId }
         : undefined
       this.data = next
+      this.ready.clear()
+      this.finalists = {}
       const profiles: Record<number, Presence> = {}
       for (const [id, old] of this.seats) {
         const seat = old < 0 ? old : players.indexOf(old)
@@ -1153,6 +1231,7 @@ class Session {
     this.playback?.cancelUpload(id)
     this.free(seat)
     this.walking.leave(seat)
+    this.ready.delete(seat)
     this.seats.delete(id)
     this.views.delete(id)
     this.counts.delete(id)
@@ -1240,6 +1319,20 @@ class Session {
         client.send('patch', difference(previous, filtered))
       } else {
         const view: RoomView = {
+          ...(game.winner !== null
+            ? {
+                result: {
+                  ...(this.data.series ?? {
+                    round: 1,
+                    wins: game.players.map((_, i) =>
+                      Number(i === game.winner && (game.match?.victors.length ?? 0) < 2),
+                    ),
+                  }),
+                  ready: [...this.ready],
+                  players: this.finalists,
+                },
+              }
+            : {}),
           ...(this.multiple ? { tables: this.arrangement() } : {}),
           ...(this.parent ? { playingAt: this.desk } : {}),
           ...(hall ? { hall, positions: this.parent!.walking.positions } : {}),

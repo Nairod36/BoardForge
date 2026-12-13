@@ -52,3 +52,9 @@ Chaque utilisateur possède au plus une ligne `PersonalSalon`. La suppression du
 4. Après le départ de tous les participants, le propriétaire doit rouvrir le salon. Le décor subsiste en base. Les sièges, médias, discussions et parties de ce salon ne sont pas enregistrés dans le coffre des salons classiques. Le salon actif reste attaché à un seul processus Colyseus.
 
 Pour le déploiement, la migration `0005_personal_salon` précède les droits de `deploy/access.sql`. Le service multijoueur ne lit pas l’identifiant du compte et peut uniquement mettre à jour le décor et l’empreinte du secret.
+
+## Bilan et revanche
+
+Une victoire envoie une vue complète filtrée pour chaque siège. Le champ facultatif `result` fournit `round` (numéro de partie), `wins` (victoires individuelles par siège), `players` (portraits publics de fin de partie) et `ready` (sièges qui acceptent la revanche). Le tableau `game.match.victors` permet de distinguer une égalité. Les totaux par siège suivent le point de reprise. Les portraits et les accords restent en mémoire seulement.
+
+Envoyer `rematch` avec `{ revision, ready: true }` ou retirer son accord avec `ready: false`. La salle valide le siège, la révision, la fin de partie et la présence de tous les joueurs. Une déconnexion retire le vote. Les spectateurs observent les résultats sans voter. L’unanimité déclenche une nouvelle distribution sur la même définition avec une nouvelle graine. Le serveur sauvegarde avant diffusion et incrémente la révision. Une maintenance empêche le redémarrage. Le retour collectif au salon clôt la série. Le Duel conserve son intention `duel/again` et son alternance spécifique.

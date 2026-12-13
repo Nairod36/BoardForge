@@ -1763,3 +1763,85 @@
   mask-image: linear-gradient(150deg, black, transparent);
   pointer-events: none;
 }
+
+.game-release {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 18px;
+  border: 1px solid #373647;
+  overflow: hidden;
+  background: #1b1b28;
+}
+.game-release:focus-within,
+.game-release:hover {
+  border-color: #8967dd;
+}
+.game-release .game-tile,
+.community .game-release .game-tile:hover,
+.game-release .game-tile:enabled:hover {
+  width: 100%;
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  transform: none;
+}
+.game-release .release-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 15px;
+  padding: 10px 0;
+  border-top: 1px solid #343343;
+  color: #aeaabd;
+  font-size: 13px;
+  text-align: left;
+}
+.game-release .release-author span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game-release .release-author strong {
+  color: #e4dffa;
+}
+.game-release .gem-vote,
+.game-rank {
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 720;
+  background: #2d2746;
+  color: #d6baff;
+  border: 1px solid #9d7eff4a;
+  padding: 7px 12px;
+}
+.game-rank {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: #100f20e8;
+  color: #ffe294;
+  pointer-events: none;
+  border-color: #ffd67870;
+}
+.game-release .gem-vote {
+  margin-left: auto;
+  min-height: 36px;
+  transition: background 0.18s;
+}
+.game-release .gem-vote[aria-pressed='true'] {
+  background: #693ad5;
+  color: white;
+}
+.game-release .gem-vote:enabled:hover {
+  background: #4e3293;
+}
+.gem-vote[aria-pressed='true'] svg {
+  fill: #b490ff;
+}
+.game-release .gem-vote:disabled {
+  cursor: default;
+}

@@ -338,8 +338,17 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
   )
 }
 
-export function MemberDialog({ close, dress }: { close: () => void; dress: () => void }) {
-  const { authenticated, profile, personalId } = useIdentity()
+export function MemberDialog({
+  close,
+  dress,
+  workshop,
+}: {
+  close: () => void
+  dress: () => void
+  workshop?: () => void
+}) {
+  const { authenticated: member, profile, personalId } = useIdentity()
+  const authenticated = !workshop && member
   const [create, setCreate] = useState(false),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState('')
@@ -365,7 +374,8 @@ export function MemberDialog({ close, dress }: { close: () => void; dress: () =>
       if (create && profile) await saveAppearance({ ...profile, look: profile.look ?? defaultLook })
       if (!create) updateProfile(next.profile ?? { name: '', animal: 'fox', look: defaultLook })
       else if (profile) updateProfile({ ...profile, look: profile.look ?? defaultLook })
-      if (create) dress()
+      if (workshop) workshop()
+      else if (create) dress()
       else close()
     } catch {
       fail(
@@ -391,6 +401,11 @@ export function MemberDialog({ close, dress }: { close: () => void; dress: () =>
           void submit()
         }}
       >
+        {workshop && (
+          <p>
+            {t('Connectez-vous ou créez un compte pour ouvrir l’atelier et retrouver vos projets.')}
+          </p>
+        )}
         {authenticated ? (
           <>
             <p>{profile?.name || t('Joueur')}</p>

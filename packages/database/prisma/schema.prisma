@@ -24,6 +24,7 @@ model User {
   avatar Json?
   personalSalon PersonalSalon?
   releases Release[]
+  gems Gem[]
   reviews Review[]
   reports Report[]
 }
@@ -90,11 +91,21 @@ model Release {
   visibility String
   definition Json
   hidden Boolean @default(false)
+  catalogEdition String? @unique
+  gems Gem[]
   createdAt DateTime @default(now())
   reviews Review[]
   reports Report[]
   @@index([ownerId,createdAt])
   @@index([visibility,hidden,createdAt])
+}
+model Gem {
+  releaseId String
+  release Release @relation(fields:[releaseId],references:[id],onDelete:Cascade)
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@id([releaseId,userId])
+  @@index([userId])
 }
 model Review {
   releaseId String

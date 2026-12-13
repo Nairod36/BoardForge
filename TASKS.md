@@ -2,6 +2,12 @@
 
 ## Validé
 
+- [x] Afficher le bilan des parties, les victoires de la série et les actions de sortie ou de revanche
+- [x] Vérifier l’accord de chaque joueur de Rafale et redistribuer sans changer de salle
+- [x] Réserver l’atelier web et les règles aux comptes connectés et isoler leurs brouillons
+- [x] Déplacer les neuf titres illustrés vers Communauté et associer chaque publication à son créateur
+- [x] Classer les jeux par gemmes, avec un vote réversible par compte et publication
+
 - [x] Enrichir les avatars 3D et les portraits avec huit animaux et cinq tenues complètes
 - [x] Afficher neuf émotes illustrées avec libellés, raccourcis et gestes synchronisés
 - [x] Conserver les salons classiques et ajouter un salon personnel privé par défaut avec code stable

@@ -3,6 +3,7 @@ import { useState, useEffect, type FormEvent } from 'react'
 import { useEditor } from '@tableverse/editor'
 import { parseProject } from '@tableverse/game-schema'
 import {
+  Gem,
   BookOpen,
   Play,
   Heart,
@@ -26,6 +27,8 @@ type Entry = {
   color: string
   duration: number
   players: number
+  gemCount: number
+  gemmed: boolean
   visibility: 'public' | 'unlisted' | 'private'
   owner: Profile
   createdAt: string
@@ -42,6 +45,7 @@ type Detail = Entry & {
   reports: { reason: string }[]
 }
 type Props = {
+  publicLink?: boolean
   close: () => void
   account: () => void
   launch: (id: string, publicGame: boolean) => void
@@ -60,7 +64,7 @@ function signature(d: Entry) {
     </small>
   )
 }
-export function Gallery({ close, account, launch }: Props) {
+export function Gallery({ close, account, launch, publicLink }: Props) {
   const { doc, load, notify } = useEditor()
   const [me, profile] = useState<Profile>(),
     [tab, choose] = useState('public'),
@@ -184,10 +188,12 @@ export function Gallery({ close, account, launch }: Props) {
           </Button>
         ))}
         {me?.authenticated ? (
-          <Button variant="default" onClick={() => go('publish')}>
-            <UploadCloud />
-            {translate('Publier')}
-          </Button>
+          publicLink ? null : (
+            <Button variant="default" onClick={() => go('publish')}>
+              <UploadCloud />
+              {translate('Publier')}
+            </Button>
+          )
         ) : (
           <Button variant="outline" onClick={account}>
             {translate('Mon compte')}
@@ -247,7 +253,7 @@ export function Gallery({ close, account, launch }: Props) {
                   </Button>
                 </>
               )}
-              {game.mine && (
+              {game.mine && !publicLink && (
                 <Button
                   variant="outline"
                   onClick={() =>
@@ -273,6 +279,34 @@ export function Gallery({ close, account, launch }: Props) {
               <p>
                 {translate('Crédits ·')} {game.credits}
               </p>
+            )}
+            {game.visibility === 'public' && (
+              <Button
+                variant="outline"
+                aria-pressed={game.gemmed}
+                disabled={busy || game.mine}
+                onClick={() =>
+                  me?.authenticated
+                    ? run(async () => {
+                        const next = await request<Pick<Detail, 'gemCount' | 'gemmed'>>(
+                          'releases/' + game.id + '/gem',
+                          { active: !game.gemmed },
+                        )
+                        detail({ ...game, ...next })
+                      })
+                    : account()
+                }
+              >
+                <Gem />
+                {game.gemCount} ·{' '}
+                {translate(
+                  game.mine
+                    ? 'Gemmes reçues'
+                    : game.gemmed
+                      ? 'Retirer ma gemme'
+                      : 'Donner une gemme',
+                )}
+              </Button>
             )}
             <h4>
               <Star />
@@ -466,7 +500,13 @@ export function Gallery({ close, account, launch }: Props) {
                       <Box />
                       <span>
                         <Users />
-                        {d.players} · {d.duration} min
+                        {d.players} · {d.duration} min{' '}
+                        {d.visibility === 'public' && (
+                          <>
+                            <Gem />
+                            {d.gemCount}
+                          </>
+                        )}
                       </span>
                     </div>
                     <b>{d.name}</b>

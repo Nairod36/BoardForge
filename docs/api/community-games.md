@@ -1,0 +1,9 @@
+# Atelier et communauté
+
+`GET /api/workshop` vérifie la session Better Auth et rend l’identifiant du compte courant avec une réponse privée sans cache. Une absence de session donne 401. Les appels de l’atelier portent aussi `X-Workshop-Account`. Une discordance avec le cookie invalide l’accès aux données privées. Cet en-tête seul ne donne aucun droit.
+
+`GET /api/releases?tab=public&sort=popular` trie les versions publiques visibles par nombre décroissant de gemmes, puis par date et identifiant. `sort=new` trie les sorties récentes. Les paramètres `q` et `page` filtrent les résultats par pages de douze. `catalog=1` limite les propositions des invités aux éditions prises en charge par le vote du salon. La liste et la fiche exposent l’auteur public, `gemCount`, `gemmed` et `mine`. Les identifiants des votants restent privés.
+
+`POST /api/releases/:id/gem` reçoit `{"active":true}` ou `{"active":false}` depuis l’origine du site. La session détermine le votant. Une clé primaire composée empêche deux gemmes du même utilisateur sur la même publication. Le retrait est idempotent. Les jeux cachés, privés ou non répertoriés sont exclus, comme les votes du créateur.
+
+La migration 0006 associe les neuf éditions illustrées au seul compte préexistant correspondant à Dodo (alias, nom public d’avatar ou nom de compte). En cas d’absence ou d’ambiguïté, aucune édition n’est attribuée. Une inscription future ne peut pas réclamer ces titres. Pour une autre installation, l’administrateur peut reprendre la partie insertion de la migration en remplaçant le sélecteur de candidats par l’identifiant vérifié du créateur avant de publier les éditions absentes. Le nombre de sièges est choisi au lancement dans la limite du modèle enregistré. Le lecteur des salles ne peut consulter ni les comptes ni les votes.

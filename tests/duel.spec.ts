@@ -1,10 +1,11 @@
+import { openStudio, storedDraft } from './studio'
 import { test, expect } from '@playwright/test'
 
 test('duel is playable locally from demos and leaves the current draft intact', async ({
   page,
 }) => {
-  await page.goto('/#/studio')
-  const draft = () => page.evaluate(() => localStorage.getItem('tableverse.studio.v1'))
+  await openStudio(page)
+  const draft = () => storedDraft(page)
   const before = await draft()
   await page.getByText('Démos', { exact: true }).click()
   await page.getByText('Jouer en local').click()

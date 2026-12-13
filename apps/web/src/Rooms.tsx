@@ -173,6 +173,7 @@ export type Join = {
   spectate?: boolean
   open?: boolean
   versionId?: string
+  seats?: number
 }
 export async function connect(params: Join, attempt = ++generation) {
   const { profile, authenticated, personalId } = await readIdentity()
@@ -230,7 +231,7 @@ export async function connect(params: Join, attempt = ++generation) {
       salon: params.salon,
       decor: params.decor,
       ...(params.versionId
-        ? { versionId: params.versionId }
+        ? { versionId: params.versionId, seats: params.seats }
         : {
             definition: params.salon
               ? params.definition
@@ -593,7 +594,7 @@ export function RoomDialog({
             value={dueling ? 'duel' : 'project'}
             onChange={(e) => setDueling(e.target.value === 'duel')}
           >
-            <option value="project">{translate('Projet actuel')}</option>
+            {!presetDuel && <option value="project">{translate('Projet actuel')}</option>}
             <option value="duel">{translate('Duel des remparts')}</option>
           </select>
         </label>

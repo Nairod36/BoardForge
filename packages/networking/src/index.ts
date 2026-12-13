@@ -11,6 +11,8 @@ import {
   type Vec,
 } from '@tableverse/game-schema'
 export const Intent = z.object({ revision: z.int().nonnegative(), action: GameAction }).strict()
+export const Rematch = z.strictObject({ revision: z.int().nonnegative(), ready: z.boolean() })
+export type Series = { round: number; wins: number[] }
 export const spectatorLimit = 8
 export const chatLimit = 40
 export type ChatChannel = 'chat' | 'spectatorChat'
@@ -193,6 +195,7 @@ export type RoomListing = {
 }
 export type Line = { seat: number; text: string; name?: string; serial: number }
 export type RoomView = {
+  result?: Series & { ready: number[]; players: Record<number, Profile> }
   hall?: HallView
   tables?: TableStatus[]
   playingAt?: number

@@ -2,7 +2,7 @@ import { LegalLinks } from './LegalLinks'
 import { translate } from './i18n'
 import { useState } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { useEditor } from '@tableverse/editor'
+import { useEditor, draftOwner } from '@tableverse/editor'
 import { uid, place } from '@tableverse/shared'
 import { parseProject, Entity } from '@tableverse/game-schema'
 import { Button, Modal } from './controls'
@@ -10,16 +10,26 @@ import { CloudUpload, FolderOpen } from 'lucide-react'
 
 type Project = { id: string; name: string; createdAt: string }
 export async function request<T>(route: string, payload?: unknown): Promise<T> {
+  const id = draftOwner()
+  const headers: Record<string, string> = id ? { 'X-Workshop-Account': id } : {}
   const response = await fetch(
     '/api/' + route,
     payload === undefined
-      ? {}
+      ? { headers }
       : {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { ...headers, 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         },
   )
+  if (response.ok && route.startsWith('auth/sign-')) {
+    try {
+      localStorage.setItem('boardforge.session-change', crypto.randomUUID())
+    } catch {}
+  }
+  if (id && (response.status === 401 || (response.ok && route.startsWith('auth/sign-'))))
+    window.dispatchEvent(new Event('workshop-session'))
+  if (id && id !== draftOwner()) throw Error(translate('La session a changé.'))
   if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
     throw Error(
       response.status === 401
@@ -117,8 +127,8 @@ function Account({ close }: { close: () => void }) {
         </>
       ) : (
         <>
-          <label>
-            {user.email}
+          <div className="row">
+            <span className="truncate">{user.email}</span>
             <Button
               disabled={busy}
               onClick={() =>
@@ -130,7 +140,7 @@ function Account({ close }: { close: () => void }) {
             >
               {translate('Déconnexion')}
             </Button>
-          </label>
+          </div>
           <Button
             variant="default"
             disabled={busy}

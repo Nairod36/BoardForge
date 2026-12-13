@@ -1,7 +1,8 @@
+import { openStudio, storedDraft } from './studio'
 import { expect, test, type Page } from '@playwright/test'
 
 async function draft(p: Page) {
-  return p.evaluate(() => JSON.parse(localStorage.getItem('tableverse.studio.v1')!))
+  return JSON.parse((await storedDraft(p))!)
 }
 
 test('built-in cards, custom count, editable rules and play from simple mode', async ({
@@ -10,7 +11,7 @@ test('built-in cards, custom count, editable rules and play from simple mode', a
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.message))
   const btn = (name: string) => p.getByRole('button', { name, exact: true })
-  await p.goto('/#/studio')
+  await openStudio(p)
   await btn('Paquet').click()
   await btn('Remplacer par 52').click()
   await expect(btn('Paquet · 52')).toBeVisible()
@@ -41,7 +42,7 @@ test('built-in cards, custom count, editable rules and play from simple mode', a
   await p.locator('.hand-card .btn-text').first().click()
   await expect(p.locator('.table-cards .card-face')).toHaveCount(1)
   await expect(p.getByText(/a gagné !/)).toBeVisible()
-  await btn('Quitter le test').click()
+  await p.getByRole('dialog').getByRole('button', { name: 'Quitter', exact: true }).click()
   expect((await draft(p)).entities).toEqual(saved.entities)
   expect(errors).toEqual([])
 })
@@ -51,7 +52,7 @@ test('ruler measures by dragging or two clicks in the editor and in play without
 }) => {
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto('/#/studio')
+  await openStudio(p)
   const canvas = p.locator('canvas')
   await expect(canvas).toBeVisible()
   await p.waitForTimeout(900)
@@ -94,7 +95,7 @@ test('starts a fifty card table with private hands and displays the played face'
   const btn = (name: string) => p.getByRole('button', { name, exact: true })
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto('/#/studio')
+  await openStudio(p)
   await btn('Créer un jeu').click()
   await p.locator('.template.table .pick').click()
   await btn('Créer mon jeu').click()
@@ -125,7 +126,7 @@ test('two browsers keep separate hands and share only the card placed on the tab
 }) => {
   const b = await browser.newPage()
   try {
-    await Promise.all([a.goto('/#/studio'), b.goto('/#/studio')])
+    await Promise.all([openStudio(a), openStudio(b)])
     await a.getByRole('button', { name: 'Créer un jeu', exact: true }).click()
     await a.locator('.template.table .pick').click()
     await a.getByRole('button', { name: 'Créer mon jeu' }).click()

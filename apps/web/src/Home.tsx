@@ -438,6 +438,7 @@ export function Home({ games }: { games: boolean }) {
                   open,
                   definition: game?.edition ? edition(game.edition, seats) : game?.definition,
                   versionId: game?.versionId,
+                  seats: game?.edition ? seats : undefined,
                 })
             }}
           >
