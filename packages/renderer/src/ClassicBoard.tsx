@@ -8,14 +8,14 @@ import {
   type Match,
   type Move,
 } from '@tableverse/game-schema'
-import { Disc, Mini, Rest } from './FeltObjects'
+import { Disc, Mini, Rest, Contact } from './FeltObjects'
 export const center = (i: number, count: number, gap: number) => (i - (count - 1) / 2) * gap
 export const boardSize = 3.76
 export const cellOf = (i: number, n: number) => ({
   x: center(i % n, n, boardSize / n),
   z: center(Math.floor(i / n), n, boardSize / n),
 })
-const models: Kind[] = ['pawn', 'pawn', 'horse', 'bishop', 'rook', 'queen', 'king']
+const models: Kind[] = ['footman', 'footman', 'horse', 'bishop', 'rook', 'queen', 'king']
 export function cellLabel(m: Match, i: number) {
   if (m.id === 'chess')
     return (chessNames[Math.abs(m.tiles[i])] + ' ' + 'abcdefgh'[i % 8] + (8 - (i >> 3))).trim()
@@ -70,12 +70,12 @@ function Inlay({ id, n }: { id: Match['id']; n: number }) {
             : id === 'noughts'
               ? '#514074'
               : dark
-                ? '#925a43'
-                : '#ffe4b1'
+                ? '#81533f'
+                : '#dcb581'
         const inset = id === 'noughts' ? 2 : id === 'reversi' ? 1 : 0
         c.fillRect(x * 112 + inset, z * 112 + inset, 112 - inset * 2, 112 - inset * 2)
         if (id === 'chess') {
-          c.fillStyle = dark ? '#ffedcc' : '#744834'
+          c.fillStyle = dark ? '#ffedcc' : '#503023'
           c.font = 'bold 21px Georgia'
           if (x === 0) c.fillText(String(8 - z), 4, z * 112 + 23)
           if (z === 7) c.fillText('abcdefgh'[x], x * 112 + 94, end - 6)
@@ -96,47 +96,6 @@ function Inlay({ id, n }: { id: Match['id']; n: number }) {
   )
 }
 
-// An engraved silhouette stays readable when the overhead camera hides the profile.
-const emblems = [
-  '',
-  '',
-  'M18 83Q16 66 47 51L39 39L20 51L12 40L32 17L29 7L45 14Q83 14 77 80Z M36 27a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
-  'M28 78L39 61Q11 44 45 12L51 6L58 15L42 41L49 45L64 23Q87 46 61 61L72 78Z',
-  'M17 78L26 66L26 39L17 30V12H31V23H42V12H58V23H69V12H83V30L74 39V66L83 78Z',
-  'M23 66L9 17L35 41L50 7L65 41L91 17L77 66Z M20 78V70H80V78Z',
-  'M44 5H56V16H69V27H56V37Q91 13 84 50L72 73H28L16 50Q9 13 44 37V27H31V16H44Z',
-]
-function Emblem({ value, size }: { value: number; size: number }) {
-  const map = useMemo(() => {
-    const c = document.createElement('canvas')
-    c.width = c.height = 128
-    const ctx = c.getContext('2d')!
-    ctx.scale(1.28, 1.28)
-    const path = new Path2D(emblems[Math.abs(value)] + ' M16 82H84V94H16Z')
-    ctx.lineJoin = 'round'
-    ctx.lineWidth = 7
-    ctx.strokeStyle = value > 0 ? '#fff8da' : '#191326'
-    ctx.fillStyle = value > 0 ? '#301f39' : '#fff4cb'
-    ctx.stroke(path)
-    ctx.fill(path, 'evenodd')
-    const t = new T.CanvasTexture(c)
-    t.colorSpace = T.SRGBColorSpace
-    return t
-  }, [value])
-  useEffect(() => () => map.dispose(), [map])
-  return (
-    <mesh position={[0, 0.12, 0.054]} rotation-x={-Math.PI / 2} renderOrder={8}>
-      <planeGeometry args={[size * 0.73, size * 0.73]} />
-      <meshBasicMaterial
-        map={map}
-        transparent
-        depthWrite={false}
-        depthTest={false}
-        toneMapped={false}
-      />
-    </mesh>
-  )
-}
 function Piece({
   id,
   value,
@@ -158,26 +117,26 @@ function Piece({
         ? colors[seat]
         : seat === Number(!chess)
           ? '#fff4dc'
-          : '#211d39'
+          : chess
+            ? '#383452'
+            : '#211d39'
   if (chess)
     return (
       <group>
-        {Math.abs(value) > 1 && <Emblem value={value} size={size} />}
-        <Disc r={size * 0.404} y={0.004} c={seat ? '#0f122a' : '#bb8b41'} />
         <Mini
           kind={models[Math.abs(value)]}
           tint={color}
-          wide={size * (Math.abs(value) === 1 ? 0.64 : 0.78)}
-          height={size * 0.7}
-          yaw={seat ? Math.PI : 0}
+          wide={size * (Math.abs(value) === 1 ? 0.69 : 0.87)}
+          height={size * 0.74}
+          yaw={(seat ? Math.PI : 0) + (Math.abs(value) === 2 ? -0.24 : 0)}
         />
       </group>
     )
   if (id === 'go')
     return (
       <mesh scale={[size * 0.464, size * 0.181, size * 0.464]} position-y={size * 0.125}>
-        <sphereGeometry args={[1, 20, 12]} />
-        <meshStandardMaterial color={color} roughness={0.34} />
+        <sphereGeometry args={[1, 32, 16]} />
+        <meshStandardMaterial color={color} roughness={0.245} />
       </mesh>
     )
   if (id === 'noughts')
@@ -197,7 +156,7 @@ function Piece({
   return (
     <>
       <mesh position-y={0.047}>
-        <cylinderGeometry args={[size * 0.395, size * 0.425, 0.093, 32]} />
+        <cylinderGeometry args={[size * 0.395, size * 0.425, 0.093, 48]} />
         <meshStandardMaterial color={color} roughness={0.42} />
       </mesh>
       <Disc
@@ -248,16 +207,27 @@ export function ClassicBoard({ m, colors, active, selected, legal, motion, anima
                 />
               )}
               {opt && m.id !== 'go' && (
-                <Disc
-                  r={size * (occupied ? 0.465 : 0.147)}
-                  y={0.01}
-                  ring={occupied ? 0.035 : 0}
-                  c={opt.kind === 'push' ? '#ff3a53' : '#49f0d3'}
-                />
+                <group>
+                  <Disc
+                    r={size * (occupied ? 0.492 : 0.184)}
+                    y={0.006}
+                    ring={occupied ? 0.053 : 0}
+                    c="#203046"
+                  />
+                  <Disc
+                    r={size * (occupied ? 0.465 : 0.147)}
+                    y={0.01}
+                    ring={occupied ? 0.035 : 0}
+                    c={opt.kind === 'push' ? '#ff5247' : '#49f0d3'}
+                  />
+                </group>
               )}
             </group>
             {occupied && (
               <Rest at={held ? motion : p} animate={animate} y={held ? 0.45 : 0.099}>
+                {!held && m.id !== 'noughts' && (
+                  <Contact size={size * (m.id === 'chess' && Math.abs(v) === 1 ? 0.8 : 1)} />
+                )}
                 <Piece value={v} size={size} colors={colors} id={m.id} />
               </Rest>
             )}

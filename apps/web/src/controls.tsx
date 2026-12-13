@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { translate } from './i18n'
 import { useState, type ReactNode, type ComponentProps } from 'react'
 import { ChevronDown, ChevronRight, X } from 'lucide-react'
@@ -89,14 +90,16 @@ export function Modal({
   children: ReactNode
   close: () => void
 }) {
-  return (
+  // A filtered or transformed toolbar becomes a containing block for fixed children.
+  // Keep all dialogs in the viewport, outside toolbar sizing and clipping rules.
+  return createPortal(
     <div
       className="shade"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) close()
       }}
     >
-      <div role="dialog" aria-label={title} className="dialog">
+      <div role="dialog" aria-modal="true" aria-label={title} className="dialog">
         <h2>
           {title}
           <Icon title={translate('Fermer')} onClick={close}>
@@ -105,7 +108,8 @@ export function Modal({
         </h2>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 export function Toggle({

@@ -4,7 +4,7 @@ import { chair, desks, type Positions } from '@tableverse/game-schema'
 const art = { faces, covers }
 import { useMemo, useEffect, memo } from 'react'
 import { blank, entity } from '@tableverse/asset-library'
-import { defaultLook, hallSize, type Point, type Kind } from '@tableverse/game-schema'
+import { defaultLook, type Point, type Kind } from '@tableverse/game-schema'
 import type { RoomView } from '@tableverse/networking'
 import { Scene, Hall, type Play, type LiveTable } from '@tableverse/renderer'
 import { translate as t } from './i18n'
@@ -60,25 +60,31 @@ function useWalking(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return
     const keys = new Set<string>()
-    const clear = () => keys.clear()
+    let moving = false
+    function send(value: Point | null) {
+      const { view, retrying, room } = useRoom.getState()
+      if (!view?.salon?.waiting || retrying || !room?.connection.isOpen) return false
+      room.send('drive', value)
+      return true
+    }
+    function clear() {
+      keys.clear()
+      if (moving) send(null)
+      moving = false
+    }
+    const blocked = () =>
+      document.hidden ||
+      document.querySelector('[role="dialog"]') ||
+      document.activeElement?.matches('input,textarea,select,[contenteditable]')
     function step() {
-      const { view, positions } = useRoom.getState()
-      const current = view && positions?.[view.seat]
-      if (!current || !keys.size) return
-      if (
-        document.querySelector('[role="dialog"]') ||
-        document.activeElement?.matches('input,textarea,select,[contenteditable]')
-      )
-        return clear()
+      if (blocked()) return clear()
       const pressed = (...names: string[]) => Number(names.some((k) => keys.has(k)))
       const x = pressed('arrowright', 'd') - pressed('arrowleft', 'a', 'q')
       const z = pressed('arrowdown', 's') - pressed('arrowup', 'w', 'z')
-      if (x || z) {
-        const size = 1.31 / Math.hypot(x, z)
-        walk({
-          x: Math.min(hallSize.x, Math.max(-hallSize.x, current.x + x * size)),
-          z: Math.min(hallSize.z, Math.max(-hallSize.z, current.z + z * size)),
-        })
+      if (x || z) moving = send({ x, z })
+      else {
+        if (moving) send(null)
+        moving = false
       }
     }
     function down(e: KeyboardEvent) {
@@ -104,12 +110,28 @@ function useWalking(enabled: boolean) {
         step()
       }
     }
-    const up = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase())
+    const up = (e: KeyboardEvent) => {
+      if (keys.delete(e.key.toLowerCase())) step()
+    }
+    const guard = () => {
+      if (blocked()) clear()
+    }
+    window.addEventListener('focusin', guard)
+    document.addEventListener('visibilitychange', guard)
+    window.addEventListener('pointerdown', clear, true)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', clear)
-    const timer = setInterval(step, 80)
+    const timer = setInterval(() => {
+      // A full direction can resume after a suspended frame or a missing
+      // update. A heartbeat without direction would leave the avatar stuck.
+      if (moving) step()
+    }, 240)
     return () => {
+      clear()
+      window.removeEventListener('pointerdown', clear, true)
+      document.removeEventListener('visibilitychange', guard)
+      window.removeEventListener('focusin', guard)
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', clear)

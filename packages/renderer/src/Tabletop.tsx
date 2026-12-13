@@ -1,11 +1,15 @@
 import { useRef, useCallback, useState, useEffect, type PointerEvent } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
-import { Mini, Rest, Disc, Print, Card } from './FeltObjects'
+import { feltBasis, unproject, type Lens, type Steer, type Shot } from './tableCamera'
+import { Mini, Rest, Disc, Print, Card, Contact } from './FeltObjects'
 import { ClassicBoard, boardSize, cellOf, center, cellLabel } from './ClassicBoard'
 import {
   address,
   collection,
+  galeInk,
+  galeMarks,
+  galeColors,
   face,
   flora,
   homeCell,
@@ -34,7 +38,9 @@ export type Play = {
   index: number
   seat: number
   can: boolean
-  camera: 'room' | 'table' | 'close'
+  camera: 'room' | Shot
+  lens: Lens
+  steer: Steer
   choose: (move: Move) => void
   preview: (lift: Lift | null) => void
 }
@@ -96,7 +102,7 @@ function Deck({
     hand = m.hands[me] ?? [],
     id = m.id
   const exposed = m.table.length ? m.table : id === 'tides' || id === 'fireflies' ? m.history : []
-  const hue = collection[id].accent
+  const hue = id === 'gale' ? galeInk[m.wind] : collection[id].accent
   const auction = id === 'masks'
   const secret = auction || id === 'fireflies'
   const holding = motion?.kind === 'card'
@@ -154,6 +160,33 @@ function Deck({
           {(id === 'elixir' || m.classic) && (
             <Print w={0.93} h={0.27} y={0.41} z={0.37} label={'Pioche · ' + m.stock} />
           )}
+        </group>
+      )}
+      {id === 'gale' && (
+        <group position={[1.89, 0.035, -0.38]}>
+          <Print
+            w={1.65}
+            h={0.43}
+            color={hue}
+            y={0.036}
+            label={m.classic?.pending ? 'Boussole' : galeMarks[m.wind] + ' ' + galeColors[m.wind]}
+          />
+          <Print
+            w={1.48}
+            h={0.38}
+            color={m.classic?.debt ? '#ffb599' : gold}
+            y={0.036}
+            z={0.48}
+            label={
+              m.classic?.debt
+                ? 'Rafale +' + m.classic.debt
+                : m.classic?.called
+                  ? 'Rafale !'
+                  : m.classic?.direction === 1
+                    ? '↻'
+                    : '↺'
+            }
+          />
         </group>
       )}
       {id === 'elixir' && (
@@ -269,6 +302,7 @@ function Ground({
   }
   if (m.id === 'basalt') {
     if (tile === 3 && occupied) return <Disc r={size * 0.5} y={0.014} c="#ffd44d" ring={0.065} />
+    if (occupied && tile === 2) return <Disc r={size * 0.48} ring={0.032} c="#6cee97" y={0.014} />
     if (tile === 1 || tile === 2 || tile === 3)
       return (
         <Mini
@@ -283,7 +317,7 @@ function Ground({
   const cargo = m.market.indexOf(i)
   const air = m.id === 'armada'
   const port = [0, 1, 2, 3].find((k) => homeCell(k, m.width) === i && (!air || k < colors.length))
-  if (cargo >= 0)
+  if (cargo >= 0 && !occupied)
     return (
       <Mini
         kind={air ? 'clubJewel' : 'clubParcel'}
@@ -297,17 +331,20 @@ function Ground({
       <>
         <Disc r={size * 0.472} y={0.012} c={c} ring={0.046} />
         {!occupied && <Mini kind="clubHarbour" tint={c} wide={size * 0.64} height={size * 0.44} />}
-        <Print
-          w={0.397}
-          h={0.15}
-          z={i < 7 ? -0.21 : 0.21}
-          label={air ? 'J' + (port + 1) : routes[port]}
-          y={0.118}
-          color={c}
-        />
+        {!occupied && (
+          <Print
+            w={0.397}
+            h={0.15}
+            z={i < 7 ? -0.21 : 0.21}
+            label={air ? 'J' + (port + 1) : routes[port]}
+            y={0.118}
+            color={c}
+          />
+        )}
       </>
     )
   }
+  if (occupied) return null
   if (tile === 1) return <Mini kind="clubSquall" tint="#9664ce" wide={size * 0.79} />
   return tile === 2 ? <Print label="★" w={0.245} h={0.19} y={0.02} color={gold} /> : null
 }
@@ -319,6 +356,7 @@ function Board({
   legal,
   motion,
   animate,
+  detail,
 }: {
   m: Match
   colors: string[]
@@ -327,6 +365,7 @@ function Board({
   legal: Move[]
   motion?: Lift
   animate: boolean
+  detail: boolean
 }) {
   const size = boardSize / m.width
   if (m.classic)
@@ -345,7 +384,7 @@ function Board({
       {m.tiles.map((_, i) => {
         const cell = cellOf(i, m.width)
         const opt = legal.find((o) => o.cell === i)
-        const f = m.figures.find((u) => u.cell === i)
+        const f = m.figures.find((u) => u.cell === i && u.hp > 0)
         const chosen = f && selected?.source === i
         const tint =
           opt?.kind === 'push' || opt?.kind === 'remove'
@@ -358,12 +397,12 @@ function Board({
           ? gold
           : chosen
             ? colors[active]
-            : owner >= 0
+            : owner >= 0 && !f
               ? colors[owner]
               : opt
                 ? opt.kind === 'push'
                   ? '#a54641'
-                  : '#3d8788'
+                  : '#295b67'
                 : base
         return (
           <group key={i} position={[cell.x, 0.068, cell.z]}>
@@ -374,25 +413,27 @@ function Board({
               {opt && (
                 <group position={[0, 0.02, m.id === 'garden' ? 0.127 : 0]}>
                   <Disc r={size * (f ? 0.479 : 0.15)} ring={f ? 0.038 : 0} y={0.027} c={tint} />
-                  {(opt.kind === 'push' ||
-                    opt.kind === 'heal' ||
-                    opt.kind === 'remove' ||
-                    m.id === 'garden' ||
-                    opt.label.includes('Souffle')) && (
-                    <Print
-                      w={0.338}
-                      h={0.161}
-                      y={f ? 0.51 : 0.099}
-                      color={tint}
-                      label={
-                        opt.kind === 'remove'
-                          ? '−'
-                          : opt.label.includes('Souffle')
-                            ? '−1'
-                            : (opt.detail ?? '')
-                      }
-                    />
-                  )}
+                  {!detail &&
+                    !f &&
+                    (opt.kind === 'push' ||
+                      opt.kind === 'heal' ||
+                      opt.kind === 'remove' ||
+                      m.id === 'garden' ||
+                      opt.label.includes('Souffle')) && (
+                      <Print
+                        w={0.338}
+                        h={0.161}
+                        y={0.099}
+                        color={tint}
+                        label={
+                          opt.kind === 'remove'
+                            ? '−'
+                            : opt.label.includes('Souffle')
+                              ? '−1'
+                              : (opt.detail ?? '')
+                        }
+                      />
+                    )}
                 </group>
               )}
             </group>
@@ -411,6 +452,7 @@ function Board({
               at={held ? motion : cellOf(f.cell, m.width)}
               y={held ? 0.53 : 0.155}
             >
+              {!held && <Contact size={size} />}
               <Disc r={size * 0.435} y={0.006} c={color} ring={0.046} />
               <Mini
                 kind={models[m.id][f.role]}
@@ -419,13 +461,13 @@ function Board({
                 height={size * 0.52}
                 yaw={m.id === 'armada' ? 0.68 : -0.3}
               />
-              {m.id !== 'courier' && (
+              {!detail && m.id !== 'courier' && (
                 <Print
-                  w={0.257}
-                  h={0.136}
-                  y={0.167}
-                  z={0.18}
-                  color={f.spent && f.owner === active ? '#999999' : color}
+                  w={size * 0.56}
+                  h={size * 0.27}
+                  y={0.022}
+                  z={size * 0.375}
+                  color={f.spent && f.owner === active ? '#c3bfd1' : '#fff2db'}
                   label={f.hp + '♥'}
                 />
               )}
@@ -508,7 +550,9 @@ function Touch({
       if (!el) return
       const u = camera.zoom * scale
       el.style.width = 7.76 * u + 'px'
-      el.style.height = 4.16 * u * Math.abs(Math.sin(camera.rotation.x)) + 'px'
+      el.style.height = 4.16 * u + 'px'
+      const { a, b, c, d } = feltBasis(camera.rotation.y, -camera.rotation.x)
+      el.style.transform = 'matrix(' + [a, b, c, d, 0, 0].join(',') + ')'
     },
     [camera, scale],
   )
@@ -537,10 +581,12 @@ function Touch({
   }, [revision])
   function point(e: PointerEvent) {
     const r = field.current!.getBoundingClientRect()
-    return {
-      x: ((e.clientX - r.left) / r.width - 0.5) * 7.76,
-      z: ((e.clientY - r.top) / r.height - 0.5) * 4.16,
-    }
+    return unproject(
+      e.clientX - r.left - r.width / 2,
+      e.clientY - r.top - r.height / 2,
+      camera.zoom * scale,
+      feltBasis(camera.rotation.y, -camera.rotation.x),
+    )
   }
   return (
     <Html center position={[0, 0.112, 0]} zIndexRange={[2, 2]} style={{ pointerEvents: 'none' }}>
@@ -567,7 +613,12 @@ function Touch({
           stop()
           reset()
         }}
-        onLostPointerCapture={stop}
+        onLostPointerCapture={() => {
+          if (held.current) {
+            stop()
+            reset()
+          }
+        }}
         onPointerUp={(e) => {
           const h = held.current
           if (!h || h.pointer !== e.pointerId) return
@@ -711,7 +762,7 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
       act(
         available.find((o) =>
           d.kind === 'deck'
-            ? o.label === 'Piocher' || o.label === 'Retourner'
+            ? o.label === 'Piocher' || o.label === 'Retourner' || o.label.startsWith('Encaisser +')
             : o.card === hand[d.hand!],
         ),
       )
@@ -721,13 +772,14 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
     if (m.width) {
       const side = boardSize / m.width
       m.tiles.forEach((_, i) => {
-        const f = m.figures.find((u) => u.cell === i)
+        const f = m.figures.find((u) => u.cell === i && u.hp > 0)
         const move = legal.find((o) => o.cell === i)
         const source = available.some((o) => o.from === i)
         if (!source && !move) return
         const label = [
           m.classic ? cellLabel(m, i) : address(i, m.width),
           f && units[m.id as keyof typeof units][f.role],
+          f && m.id !== 'courier' && f.hp + ' PV',
           move?.label,
           move?.detail,
         ]
@@ -801,7 +853,10 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
           }),
         )
       if (m.id === 'elixir' || m.classic) {
-        const draw = available.find((o) => o.label === 'Piocher' || o.label === 'Retourner')
+        const draw = available.find(
+          (o) =>
+            o.label === 'Piocher' || o.label === 'Retourner' || o.label.startsWith('Encaisser +'),
+        )
         const bank = available.find((o) => o.label === 'Distiller')
         if (draw)
           targets.push({ ...stockAt, w: 1.12, d: 1.4, label: draw.label, drag: { kind: 'deck' } })
@@ -824,6 +879,7 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
     <>
       {m.width ? (
         <Board
+          detail={!!play && (play.camera === 'mini' || play.lens.pitch < 38)}
           m={m}
           colors={colors}
           active={active}

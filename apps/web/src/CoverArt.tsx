@@ -5,6 +5,7 @@ import {
   isClassic,
   type Classic,
   skyInk,
+  galeInk,
 } from '@tableverse/game-schema'
 import './collection.css'
 const fans: Partial<Record<Classic, string[]>> = {
@@ -14,6 +15,7 @@ const fans: Partial<Record<Classic, string[]>> = {
   blackjack: ['A♥', 'V♠'],
   poker: ['10♥', 'V♥', 'D♥', 'R♥', 'A♥'],
   rummy: ['4♣', '5♣', '6♣', '7♣'],
+  gale: ['↻', '+2', '◆'],
   aurora: ['3', '9', '5', '11'],
 }
 function ClassicArt({ id }: { id: Classic }) {
@@ -37,7 +39,14 @@ function ClassicArt({ id }: { id: Classic }) {
         {cards ? (
           cards.map((card, i) => {
             const k = i - (cards.length - 1) / 2
-            const color = id === 'aurora' ? skyInk[i] : /[♥♦]/.test(card) ? '#ae253a' : '#282344'
+            const color =
+              id === 'gale'
+                ? '#131833'
+                : id === 'aurora'
+                  ? skyInk[i]
+                  : /[♥♦]/.test(card)
+                    ? '#ae253a'
+                    : '#282344'
             return (
               <g
                 key={card}
@@ -49,7 +58,7 @@ function ClassicArt({ id }: { id: Classic }) {
                   width="90"
                   height="130"
                   rx="10"
-                  fill={id === 'aurora' ? '#24213d' : '#fff3d6'}
+                  fill={id === 'gale' ? galeInk[i] : id === 'aurora' ? '#24213d' : '#fff3d6'}
                   stroke="#392133"
                   strokeWidth="3"
                 />
@@ -65,7 +74,7 @@ function ClassicArt({ id }: { id: Classic }) {
                   fontWeight="bold"
                   fill={color}
                 >
-                  {id === 'aurora' ? card : card.slice(-1)}
+                  {id === 'aurora' || id === 'gale' ? card : card.slice(-1)}
                 </text>
               </g>
             )

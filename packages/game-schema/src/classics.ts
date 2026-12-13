@@ -13,6 +13,7 @@ export const classicIds = [
   'poker',
   'rummy',
   'aurora',
+  'gale',
 ] as const
 export type Classic = (typeof classicIds)[number]
 export const isClassic = (id: string): id is Classic =>
@@ -21,7 +22,30 @@ export const suits = ['♠', '♥', '♣', '♦']
 export const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'V', 'D', 'R', 'A']
 export const skies = ['Aube', 'Midi', 'Crépuscule', 'Nuit']
 export const skyInk = ['#ff8e6e', '#ffda69', '#bb94ff', '#50dccc']
+export const galeColors = ['Corail', 'Azur', 'Menthe', 'Or']
+export const galeInk = ['#ff6859', '#65bdff', '#4de3ae', '#ffcc50']
+export const galeMarks = ['◆', '●', '▲', '✦']
+export const galeSymbols = [
+  '1',
+  '2',
+  '3',
+  '4',
+  '5',
+  '+2',
+  'Demi-tour',
+  'Barrage',
+  'Abri',
+  'Éclair',
+  'Boussole',
+]
+// Two copies of each number and +2 per wind, four unique powers per wind,
+// plus four neutral compasses.
+export const galeSuit = (card: number) => Math.floor(card / 16)
+export const galeRank = (card: number) =>
+  card >= 64 ? 10 : card % 16 < 12 ? Math.floor((card % 16) / 2) : (card % 16) - 6
 export function standardFace(id: string, card: number) {
+  if (id === 'gale')
+    return (card < 64 ? galeColors[galeSuit(card)] + ' ' : '') + galeSymbols[galeRank(card)]
   if (id === 'aurora')
     return card >= 52 ? 'Comète' : skies[Math.floor(card / 13)] + ' ' + ((card % 13) + 1)
   return card >= 52 ? 'Joker' : ranks[card % 13] + suits[Math.floor(card / 13)]
@@ -42,6 +66,8 @@ export type ClassicState = {
   waste?: number[]
   stockTurn?: number
   result?: string
+  debt?: number
+  called?: boolean
 }
 function board(
   name: string,
@@ -165,6 +191,17 @@ export const classics: Record<Classic, Edition> = {
     'Formez des séries et des suites en choisissant entre la défausse et la pioche.',
     'Distribution de sept cartes sur 52, sans jokers. Piochez à couvert ou prenez la défausse. Glissez ensuite une carte au centre pour en garder sept.',
     'Réunissez une combinaison de trois et une de quatre, ou une suite de sept. Une série rassemble des valeurs identiques. Une suite rassemble des valeurs consécutives de même enseigne, as haut ou bas. Après 60 tours, le plus de cartes combinées gagne.',
+  ),
+  gale: cards(
+    'Rafale',
+    6,
+    '6–15',
+    '#52dfc0',
+    'Enchaînez les +2, parez la tempête avec un Abri et annoncez votre dernière carte.',
+    'Six cartes par joueur. Glissez sur le tapis une carte de même couleur, de même nombre ou de même action. La Boussole se joue sur toute couleur et permet de choisir la suivante.',
+    'Un +2 déclenche une rafale. Le joueur suivant peut ajouter un autre +2, quelle que soit sa couleur, annuler le cumul avec un Abri et rejouer, ou piocher la totalité et perdre son tour.',
+    'Demi-tour inverse le sens. Barrage fait sauter le prochain joueur. Éclair permet de rejouer. Un Abri joué hors rafale suit les règles de couleur ou de symbole et termine le tour.',
+    'Si rien ne passe, piochez une fois. Jouez si possible, sinon passez. Avec deux cartes en main, appuyez sur « Rafale ! » avant de poser l’avant-dernière. Un oubli coûte deux cartes. La première main vide remporte la partie.',
   ),
   aurora: cards(
     'Chroma · Les aurores',

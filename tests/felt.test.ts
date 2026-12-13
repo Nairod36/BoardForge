@@ -133,6 +133,16 @@ it('shares live pieces with passers-by and the other desk, never the cards, bids
     expect(late.tables()[1].surface!.match.sealed[0]).toBe(-2)
     walker.room.send('walk', { x: 0, z: 6 })
     await expect.poll(() => two.positions()[0]).toEqual({ x: 0, z: 6 })
+    walker.room.send('drive', { x: 1, z: 0 })
+    await expect.poll(() => two.positions()[0].velocity?.x).toBeCloseTo(8)
+    const startX = two.positions()[0].x
+    walker.room.send('drive', { x: 1, z: 0 })
+    await expect.poll(() => two.positions()[0].x).toBeGreaterThan(startX + 1.1)
+    walker.room.send('drive', null)
+    await expect.poll(() => two.positions()[0].velocity).toBeUndefined()
+    const stop = two.positions()[0]
+    await new Promise((resolve) => setTimeout(resolve, 160))
+    expect(two.positions()[0]).toEqual(stop)
   } finally {
     await Promise.allSettled(rooms.map((r) => r.leave()))
     await server.gracefullyShutdown(false)

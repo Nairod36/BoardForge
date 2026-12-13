@@ -27,7 +27,11 @@ export function Mini({
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
     <mesh geometry={geometry} scale={[wide, height, depth]} rotation-y={yaw} position-y={y}>
-      <meshStandardMaterial vertexColors roughness={0.59} side={T.DoubleSide} />
+      <meshStandardMaterial
+        vertexColors
+        roughness={kind === 'clubTile' || kind === 'clubBoard' ? 0.78 : 0.37}
+        side={T.DoubleSide}
+      />
     </mesh>
   )
 }
@@ -59,6 +63,23 @@ export function Rest({
     <group ref={group} position={start.current}>
       {children}
     </group>
+  )
+}
+// Soft contact shadow on the playing surface, independent of the team's
+// colour. It follows a miniature without a second shadow-map pass per table.
+export function Contact({ size }: { size: number }) {
+  return (
+    <mesh position={[size * 0.035, 0.001, size * 0.035]} rotation-x={-Math.PI / 2}>
+      <planeGeometry args={[size * 1.07, size * 1.07]} />
+      <shaderMaterial
+        transparent
+        depthWrite={false}
+        vertexShader={`varying vec2 pos;
+       void main(){pos=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
+        fragmentShader={`varying vec2 pos;
+       void main(){gl_FragColor=vec4(.063,.037,.10,.61*(1.-smoothstep(.37,1.,length(pos))));}`}
+      />
+    </mesh>
   )
 }
 export function Disc({

@@ -1,4 +1,6 @@
 import { Tabletop, type LiveTable, type Play } from './Tabletop'
+import { frameSize, radians, shortAngle } from './tableCamera'
+import { useTableGestures } from './useTableGestures'
 import { Inlay } from './Inlay'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { RoundedBox, Html } from '@react-three/drei'
@@ -11,6 +13,8 @@ import {
   type LayoutSize,
   type Decor,
   type Desk,
+  type Location,
+  advanceWalker,
   type Point,
   type Positions,
   type Vec,
@@ -37,8 +41,9 @@ const Room = memo(function Room({ theme }: { theme: Theme }) {
   const { wood, gold, wall, light } = palette[theme]
   return (
     <>
-      <hemisphereLight args={['#fff5ea', '#bc8eee', 2.05]} />
-      <directionalLight position={[3, 13, 5]} intensity={1.95} />
+      <hemisphereLight args={['#fff7ee', '#bb9bea', 1.57]} />
+      <directionalLight position={[-8, 12, 6]} color="#fff4dc" intensity={2.22} />
+      <directionalLight position={[5, 4, -8]} color="#bbdeff" intensity={1.28} />
       <Block at={[0, -0.46, 0]} size={[26.6, 0.71, 19]} color="#422838" />
       <mesh position-y={0} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[26, 19]} />
@@ -192,12 +197,14 @@ function Walker({
   seat,
   facing,
   point,
+  tables,
   me,
   animate,
 }: {
   seat: Seat | Spectator
   facing?: Point
-  point: Point
+  point: Location
+  tables: Desk[]
   me: boolean
   animate: boolean
 }) {
@@ -208,22 +215,34 @@ function Walker({
   const start = useRef<Vec>([point.x, 0, point.z])
   const stride = useRef(0),
     phase = useRef(0)
+  const arrival = useRef(0)
+  const weight = useRef(0)
   useFrame(({ invalidate }, delta) => {
     const g = root.current!
-    const x = point.x - g.position.x,
-      z = point.z - g.position.z
-    const distance = Math.hypot(x, z)
-    if (point.x !== goal.current.x || point.z !== goal.current.z) {
+    const now = performance.now()
+    if (point !== goal.current) {
+      if (point.x !== goal.current.x || point.z !== goal.current.z) stationary.current = 0
+      arrival.current = now
       goal.current = point
-      stationary.current = 0
     }
+    const age = Math.min(0.13, (now - arrival.current) / 1000)
+    const velocity = point.velocity
+    const moving = !!velocity && age < 0.13
+    const target =
+      velocity && animate
+        ? advanceWalker(point, { x: velocity.x * age, z: velocity.z * age }, tables)
+        : point
+    const x = target.x - g.position.x,
+      z = target.z - g.position.z
+    const distance = Math.hypot(x, z)
+    if (moving && animate) invalidate()
     if (facing && (!animate || distance < 0.06)) {
       stationary.current += delta
       if (!animate || stationary.current > 0.11) {
         if (!seated) sit(true)
       } else invalidate()
     } else if (seated) sit(false)
-    if (distance < 0.012 || !animate) {
+    if ((!moving && distance < 0.012) || !animate) {
       // Turn slightly toward the table and the other players when coming to rest.
       const angle = facing
         ? Math.atan2(facing.x - point.x, facing.z - point.z)
@@ -234,15 +253,20 @@ function Walker({
         g.rotation.y += turn * (1 - Math.exp(-delta * 8))
         invalidate()
       } else g.rotation.y = angle
-      g.position.set(point.x, 0, point.z)
-      stride.current = 0
+      g.position.set(target.x, 0, target.z)
+      weight.current = animate ? weight.current * Math.exp(-delta * 24) : 0
+      if (weight.current > 0.015) invalidate()
+      else weight.current = 0
+      stride.current = Math.sin(phase.current) * weight.current
       return
     }
     const ratio = 1 - Math.exp(-Math.min(delta, 0.05) * 18)
-    const turn = Math.atan2(x, z) - g.rotation.y
+    const turn =
+      (moving && velocity ? Math.atan2(velocity.x, velocity.z) : Math.atan2(x, z)) - g.rotation.y
     g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * ratio
     phase.current += distance * ratio * 3.6
-    stride.current = Math.sin(phase.current) * Math.min(1, distance * 5)
+    weight.current += ((moving ? 1 : Math.min(1, distance * 5)) - weight.current) * ratio
+    stride.current = Math.sin(phase.current) * weight.current
     g.position.set(g.position.x + x * ratio, 0, g.position.z + z * ratio)
     invalidate()
   })
@@ -286,57 +310,76 @@ function Camera({
   focus,
   animate,
   desk,
-  mode,
+  play,
   closeWidth,
+  grid,
 }: {
   point?: Point
   focus?: boolean
   animate: boolean
   desk?: Desk
-  mode?: Play['camera']
+  play?: Play
   closeWidth: number
+  grid: number
 }) {
   const { size, camera, invalidate } = useThree()
   const wide = Math.min(size.width / 41.55, size.height / 26.85)
-  const playing = desk && mode !== 'room'
-  const close = mode === 'close'
-  const height = Math.max(size.height * 0.5, size.height - (size.width < 700 ? 213 : 175))
-  const visibleWidth = close ? closeWidth : 11.65
-  const zoom = playing
-    ? Math.min(
-        size.width / visibleWidth,
-        height / (close ? (size.height < 590 ? 4.55 : 4.88) : 6.3),
-      ) / desk.scale
-    : focus
-      ? Math.min(
-          size.height / 12,
-          Math.max(wide * 1.43, Math.min(size.width / 11, size.height / 14), size.height / 26),
-        )
-      : wide
+  const lens = play && !play.lens.overview && desk ? play.lens : undefined
+  useTableGestures(lens ? desk : undefined, play?.steer, !!lens?.aim, grid)
+  const angle = lens ? lens.pitch * radians : Math.PI / 4
+  const yaw = lens ? lens.yaw * radians : 0
+  const height = Math.max(
+    size.height * 0.5,
+    size.height -
+      (size.height <= 480 || (size.height <= 590 && size.width > 680)
+        ? 122
+        : size.width <= 680
+          ? 213
+          : 201),
+  )
+  const fit = frameSize(lens?.mode ?? 'table', closeWidth, angle, yaw)
+  const zoom =
+    lens && desk
+      ? (Math.min(size.width / fit.w, height / fit.h) * lens.zoom) / desk.scale
+      : focus
+        ? Math.min(
+            size.height / 12,
+            Math.max(wide * 1.43, Math.min(size.width / 11, size.height / 14), size.height / 26),
+          )
+        : wide
   const pan = (v: number, limit: number) =>
     focus && limit > 0 ? Math.max(-limit, Math.min(limit, v)) : 0
-  const x = playing ? desk.x : pan(point?.x ?? 0, 19.5 - size.width / (2 * zoom))
-  const z = playing ? desk.z : -1.85 + pan(point?.z ?? 0, 16 - size.height / (1.4 * zoom))
-  const y = playing ? 2.28 : 0
-  const angle = playing ? (close ? 1.39 : 1.012) : Math.PI / 4
-  const current = useRef({ x, y, z, zoom, angle })
+  const x =
+    lens && desk ? desk.x + desk.scale * lens.x : pan(point?.x ?? 0, 19.5 - size.width / (2 * zoom))
+  const z =
+    lens && desk
+      ? desk.z + desk.scale * lens.z
+      : -1.85 + pan(point?.z ?? 0, 16 - size.height / (1.4 * zoom))
+  const y = lens ? 2.19 : 0
+  const current = useRef({ x, y, z, zoom, angle, yaw })
   useLayoutEffect(() => {
     invalidate()
-  }, [x, y, z, zoom, angle, invalidate])
+  }, [x, y, z, zoom, angle, yaw, invalidate])
   useFrame((_, dt) => {
-    const v = current.current
-    const target = { x, y, z, zoom, angle }
+    const v = current.current,
+      target = { x, y, z, zoom, angle, yaw }
     let moving = false
-    for (const k of ['x', 'y', 'z', 'zoom', 'angle'] as const) {
-      const delta = target[k] - v[k]
-      if (!animate || Math.abs(delta) < 0.001) v[k] = target[k]
+    for (const k of ['x', 'y', 'z', 'zoom', 'angle', 'yaw'] as const) {
+      const d = target[k] - v[k]
+      const delta = k === 'yaw' ? shortAngle(d) : d
+      if (!animate || Math.abs(delta) < 0.0002) v[k] = target[k]
       else {
-        v[k] += delta * (1 - Math.exp(-Math.min(dt, 0.05) * 9))
+        v[k] += delta * (1 - Math.exp(-Math.min(dt, 0.05) * 13))
         moving = true
       }
     }
-    camera.position.set(v.x, v.y + Math.sin(v.angle) * 50, v.z + Math.cos(v.angle) * 50)
-    camera.rotation.set(-v.angle, 0, 0)
+    const distance = 50 * Math.cos(v.angle)
+    camera.position.set(
+      v.x + Math.sin(v.yaw) * distance,
+      v.y + Math.sin(v.angle) * 50,
+      v.z + Math.cos(v.yaw) * distance,
+    )
+    camera.rotation.set(-v.angle, v.yaw, 0, 'YXZ')
     camera.zoom = v.zoom
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -382,10 +425,16 @@ export function Hall({
       ? 6.65
       : 4.85
   return (
-    <Canvas orthographic frameloop="demand" camera={{ position: [0, 26, 25] }} dpr={[1, 1.5]}>
+    <Canvas
+      orthographic
+      frameloop="demand"
+      camera={{ position: [0, 26, 25] }}
+      dpr={play && !play.lens.overview ? [1, 2] : [1, 1.5]}
+    >
       <Camera
         desk={play ? plan[play.index] : undefined}
-        mode={play?.camera}
+        play={play}
+        grid={match?.width ?? 0}
         closeWidth={closeWidth}
         point={positions[me]}
         focus={!play && focus}
@@ -469,6 +518,7 @@ export function Hall({
               key={id}
               seat={seat}
               point={positions[+id]}
+              tables={plan}
               me={me === +id}
               animate={animate}
             />

@@ -22,7 +22,7 @@ Les éléments du catalogue actuel sont gratuits. Le client peut proposer une ap
 
 ## Déplacements et audio
 
-Le client envoie une destination bornée. Le serveur détermine le chemin autour du plateau et avance d’au plus 0,48 unité toutes les 100 ms. Les positions sont diffusées pendant les déplacements. L’interface interpole les mouvements et applique les préférences de réduction des animations.
+Un clic envoie une destination bornée avec `walk`. Le serveur calcule un chemin autour des tables. Au clavier, `drive` transmet la direction à chaque changement de touche, puis `null` à l’arrêt. Le serveur normalise les diagonales, limite la vitesse à 0,4 unité toutes les 50 ms et fait glisser le personnage le long des obstacles. Tant que la touche reste enfoncée, le client renvoie sa direction toutes les 240 ms. Sans ce signal, le déplacement s’arrête au bout d’une seconde puis reprend dès la prochaine direction reçue. L’affichage utilise la vitesse reçue pour anticiper au maximum 130 ms, en respectant les mêmes collisions et les préférences de réduction des animations.
 
 Le micro est coupé à l’entrée. Le canal vocal est réservé aux joueurs ayant choisi de l’activer. Les spectateurs ont accès au texte commun et peuvent prendre une place dans le salon si elle est libre. Chaque auditeur ajuste le gain Web Audio de chaque voix en fonction des positions, avec un lissage de 75 ms. Le volume relatif est maximal jusqu’à trois unités, puis décroît jusqu’au bord du salon. Cette atténuation locale ne protège pas la confidentialité. Les joueurs qui veulent empêcher toute transmission doivent couper leur micro. Les joueurs peuvent aussi quitter le vocal ou couper individuellement un interlocuteur.
 

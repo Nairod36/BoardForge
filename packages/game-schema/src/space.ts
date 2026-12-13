@@ -7,7 +7,26 @@ export const Walk = z.strictObject({
   z: z.number().min(-hallSize.z).max(hallSize.z),
 })
 export type Point = z.infer<typeof Walk>
-export type Positions = Record<number, Point>
+export type Location = Point & { velocity?: Point }
+export type Positions = Record<number, Location>
+export const direction = z
+  .strictObject({ x: z.int().min(-1).max(1), z: z.int().min(-1).max(1) })
+  .refine((p) => p.x !== 0 || p.z !== 0)
+export const tickSeconds = 0.05
+export const walkSpeed = 8
+// Clip each axis independently to slide along a table or wall.
+export function advanceWalker(point: Point, delta: Point, tables: Desk[]): Point {
+  const next = { x: point.x, z: point.z }
+  for (const k of ['x', 'z'] as const) {
+    next[k] = Math.min(hallSize[k], Math.max(-hallSize[k], next[k] + delta[k]))
+    for (const desk of tables)
+      if (insideDesk(next, desk)) {
+        const edge = k === 'x' ? desk.xEdge : desk.zEdge
+        next[k] = desk[k] + (point[k] < desk[k] ? -edge : edge)
+      }
+  }
+  return next
+}
 export function distance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.z - b.z)
 }

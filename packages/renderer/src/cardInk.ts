@@ -1,7 +1,19 @@
-import { ranks, suits, skyInk, skies } from '@tableverse/game-schema'
+import {
+  galeRank,
+  galeColors,
+  galeInk,
+  galeMarks,
+  galeSuit,
+  galeSymbols,
+  ranks,
+  suits,
+  skyInk,
+  skies,
+} from '@tableverse/game-schema'
 
 // 256 × 352 print on the upper surface of the atelier card.
 export function cardInk(c: CanvasRenderingContext2D, id: string, card: number) {
+  if (id === 'gale') return printGale(c, card)
   const joker = card >= 52,
     sky = id === 'aurora',
     suit = (card / 13) | 0
@@ -55,5 +67,80 @@ export function cardInk(c: CanvasRenderingContext2D, id: string, card: number) {
       c.fillText(rank, 128, 174, 49)
     }
   }
+  c.restore()
+}
+
+// The corners use both colour and a shape, even in a tightly fanned hand.
+function printGale(c: CanvasRenderingContext2D, card: number) {
+  const rank = galeRank(card),
+    suit = galeSuit(card)
+  const wild = rank === 10,
+    accent = wild ? '#fff2cb' : galeInk[suit],
+    night = '#131e33'
+  const symbol = ['1', '2', '3', '4', '5', '+2', '↶', '⊘', '', '', '✧'][rank]
+  const glyph = (x: number, y: number, scale: number) => {
+    c.save()
+    c.translate(x, y)
+    c.scale(scale, scale)
+    if (rank === 8 || rank === 9) {
+      const path =
+        rank === 8
+          ? 'M0 -45 L41 -30 Q43 23 0 46 Q-43 23 -41 -30Z M0 -29 L-25 -19 Q-23 9 0 27Z'
+          : 'M-5 -48 L35 -48 L9 -10 L38 -10 L-26 50 L-7 7 L-36 7Z'
+      c.fill(new Path2D(path), 'evenodd')
+    } else {
+      c.font = '900 112px system-ui'
+      c.fillText(symbol, 0, 2, 125)
+    }
+    c.restore()
+  }
+  c.save()
+  c.beginPath()
+  c.roundRect(1, 1, 254, 350, 19)
+  c.fillStyle = '#fff2d6'
+  c.fill()
+  c.beginPath()
+  c.roundRect(8, 8, 240, 336, 14)
+  c.fillStyle = night
+  c.fill()
+  c.clip()
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 4; j++) {
+      c.beginPath()
+      c.moveTo(38 + j * 31, 0)
+      c.bezierCurveTo(222 + j * 23, 54, 66 + j * 47, 141, 267, 176 - j * 28)
+      c.strokeStyle = wild ? galeInk[j] : accent
+      c.lineWidth = j === 3 ? 15 : 4
+      c.stroke()
+    }
+    c.fillStyle = accent
+    glyph(47, 50, 0.53)
+    c.font = '900 38px system-ui'
+    c.fillText(wild ? '✦' : galeMarks[suit], 47, 99, 52)
+    c.translate(256, 352)
+    c.rotate(Math.PI)
+  }
+  c.translate(128, 176)
+  c.beginPath()
+  for (let j = 0; j < 12; j++) {
+    const a = (Math.PI * j) / 6,
+      r = j % 2 ? 76 : 91
+    c.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+  }
+  c.closePath()
+  c.lineWidth = 11
+  c.strokeStyle = night
+  c.stroke()
+  c.fillStyle = accent
+  c.fill()
+  c.fillStyle = night
+  glyph(0, 0, 1)
+  c.font = '800 22px system-ui'
+  c.fillStyle = night
+  c.beginPath()
+  c.roundRect(-102, 88, 168, 42, 12)
+  c.fill()
+  c.fillStyle = '#fff2d6'
+  c.fillText((rank < 5 ? galeColors[suit] : galeSymbols[rank]).toUpperCase(), -18, 110, 152)
   c.restore()
 }

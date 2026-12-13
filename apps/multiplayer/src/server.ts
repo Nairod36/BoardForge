@@ -142,7 +142,7 @@ class Session {
   private playback?: Playback
   private frame = 0
   tick() {
-    if (this.data?.salon?.waiting && this.walking.step(0.4)) {
+    if (this.data?.salon?.waiting && this.walking.step()) {
       for (const c of this.owner.clients) c.send('positions', this.walking.positions)
     }
     if (++this.frame % 100 === 0 && this.playback?.current?.playing && this.data?.salon?.waiting)
@@ -289,7 +289,9 @@ class Session {
               : kind === 'jewel'
                 ? o.kind === 'drop'
                 : kind === 'deck'
-                  ? o.label === 'Piocher' || o.label === 'Retourner'
+                  ? o.label === 'Piocher' ||
+                    o.label === 'Retourner' ||
+                    o.label.startsWith('Encaisser +')
                   : o.card !== undefined,
         )
       )
@@ -603,15 +605,21 @@ class Session {
         )
           this.finish(i, c)
       })
-      this.onMessage('walk', (client, raw) => {
-        const seat = this.seats.get(client.sessionId)
-        if (seat !== undefined && this.data.salon?.waiting && this.rate(client))
-          if (this.walking.move(seat, raw) && this.station.delete(seat)) {
-            delete this.profiles[seat].vote
-            this.broadcast('presence', this.profiles)
-            this.announce()
-          }
-      })
+      const motion = (type: 'walk' | 'drive') =>
+        this.onMessage(type, (client, raw) => {
+          const seat = this.seats.get(client.sessionId)
+          if (seat !== undefined && this.data.salon?.waiting && this.rate(client))
+            if (
+              (type === 'drive' ? this.walking.drive(seat, raw) : this.walking.move(seat, raw)) &&
+              this.station.delete(seat)
+            ) {
+              delete this.profiles[seat].vote
+              this.broadcast('presence', this.profiles)
+              this.announce()
+            }
+        })
+      motion('walk')
+      motion('drive')
     }
     this.onMessage('vote', (client, raw) => {
       const seat = this.seats.get(client.sessionId)
@@ -850,7 +858,7 @@ class Session {
     this.station.delete(old)
     const spot = this.walking.positions[old]
     this.walking.leave(old)
-    this.walking.positions[seat] = spot
+    this.walking.positions[seat] = { x: spot.x, z: spot.z }
     this.seats.set(client.sessionId, seat)
     this.profiles[seat] = { ...this.profiles[old], voice: 'off' }
     delete this.profiles[seat].vote

@@ -177,3 +177,91 @@ it('scores aces, poker tiebreaks and runs, and keeps replacements private until 
   p.move({ label: 'Valider' })
   expect(project(p.state(), -1).match!.sets.flat()).toHaveLength(10)
 })
+
+function startGale(hands: number[][]) {
+  const game = play('gale', hands.length)
+  const m = game.m()
+  m.table = [0]
+  m.wind = 0
+  m.hands = hands
+  m.deck = Array.from({ length: 67 }, (_, i) => i + 1).filter((c) => !hands.flat().includes(c))
+  return game
+}
+it('stacks cross-colour gusts and lets a shelter cancel the whole debt and replay', () => {
+  const g = startGale([
+    [10, 1, 2],
+    [26, 19, 20],
+    [46, 32, 33, 64],
+  ])
+  g.move({ card: 10 })
+  expect(g.m().classic?.debt).toBe(2)
+  expect(g.choices().map((o) => o.label)).toEqual(['Azur +2', 'Encaisser +2'])
+  g.move({ card: 26 })
+  expect(g.m().classic?.debt).toBe(4)
+  expect(g.choices().map((o) => o.label)).toEqual(['Menthe Abri', 'Encaisser +4'])
+  g.move({ card: 46 })
+  expect(g.m().classic?.debt).toBe(0)
+  expect(g.state().active).toBe(2)
+  expect(g.m().wind).toBe(2)
+  g.move({ card: 32 })
+  expect(g.state().active).toBe(0)
+})
+it('draws the full stack on surrender, skips, and keeps the drawn cards private', () => {
+  const g = startGale([
+    [10, 1, 2],
+    [26, 19, 20],
+    [46, 32, 33],
+  ])
+  g.move({ card: 10 })
+  g.move({ card: 26 })
+  g.move({ label: 'Encaisser +4' })
+  expect(g.m().hands[2]).toHaveLength(7)
+  expect(project(g.state(), 0).match!.hands[2]).toEqual([])
+  expect(g.state().active).toBe(0)
+  expect(g.m().classic?.debt).toBe(0)
+})
+it('requires an announcement before the penultimate card and follows compass and lightning effects', () => {
+  const g = startGale([
+    [64, 1],
+    [31, 18, 19],
+  ])
+  g.move({ card: 64 })
+  expect(g.m().hands[0]).toHaveLength(3)
+  expect(g.choices().map((o) => o.label)).toEqual(['Corail', 'Azur', 'Menthe', 'Or'])
+  g.move({ label: 'Azur' })
+  expect(g.m().wind).toBe(1)
+  g.move({ card: 31 })
+  expect(g.state().active).toBe(1)
+  g.move({ label: 'Rafale !' })
+  g.move({ card: 19 })
+  expect(g.m().hands[1]).toEqual([18])
+  expect(g.m().classic?.called).toBe(false)
+  const win = startGale([
+    [15, 2],
+    [1, 25],
+  ])
+  win.move({ label: 'Rafale !' })
+  win.move({ card: 15 })
+  win.move({ card: 2 })
+  expect(win.state().winner).toBe(0)
+})
+it('enforces one draw before pass and handles reverse and skip in reverse order', () => {
+  const g = startGale([
+    [12, 1, 4],
+    [22, 27, 31],
+    [13, 3, 6],
+  ])
+  g.move({ card: 12 })
+  expect(g.state().active).toBe(2)
+  g.move({ card: 13 })
+  expect(g.state().active).toBe(0)
+  const blocked = startGale([
+    [22, 23, 24],
+    [1, 2, 3],
+  ])
+  blocked.m().deck = [37]
+  blocked.move({ label: 'Piocher' })
+  expect(blocked.choices().map((o) => o.label)).toEqual(['Passer'])
+  blocked.move({ label: 'Passer' })
+  expect(blocked.state().active).toBe(1)
+})

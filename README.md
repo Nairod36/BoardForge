@@ -19,9 +19,13 @@ Choisissez **Cocon** pour une table commune, **Café jeux** pour deux tables ou 
 
 ### Choisir un jeu à la table
 
-Installez-vous à la même table avant de choisir un jeu. Les places s’adaptent au groupe, avec un minimum de deux. Depuis la page **Jeux**, vous pouvez aussi réserver le nombre de places à remplir. Pour les jeux ci-dessous, les cartes et les figurines apparaissent directement sur votre table. Glissez une carte vers le centre ou une pièce sur une case éclairée. Au tactile, vous pouvez aussi toucher l’objet puis sa destination. La loupe rapproche la caméra et le bouton de vue d’ensemble permet de regarder les autres tables. Les personnes qui passent voient les coups et les dos des cartes en mouvement. Les mains et les mises non révélées restent privées.
+Installez-vous à la même table avant de choisir un jeu. Les places s’adaptent au groupe, avec un minimum de deux. Depuis la page **Jeux**, vous pouvez aussi réserver le nombre de places à remplir. Pour les jeux ci-dessous, les cartes et les figurines apparaissent directement sur votre table. Glissez une carte vers le centre ou une pièce sur une case éclairée. Au tactile, vous pouvez aussi toucher l’objet puis sa destination. Les personnes qui passent voient les coups et les dos des cartes en mouvement. Les mains et les mises non révélées restent privées.
 
 Pendant la partie, le livre ouvre les règles et l’horloge affiche les derniers coups.
+
+Le menu **Vues de la caméra** règle uniquement votre vue. Vous pouvez suivre les joueurs (1), cadrer le plateau (2), regarder du dessus (3), passer en isométrique (4), examiner les figurines (5) ou voir tout le salon (6). Choisissez **Cibler une pièce** puis touchez la case à examiner. **Recentrer** (0) rétablit le cadrage de la vue sélectionnée.
+
+Utilisez la molette pour zoomer, glissez avec le bouton droit pour tourner et maintenez Maj pendant ce geste pour déplacer la caméra. Sur écran tactile, utilisez deux doigts pour déplacer, tourner ou zoomer. Un seul doigt suffit pour jouer.
 
 | Jeux intégrés | Joueurs | Principe |
 | --- | --- | --- |
@@ -54,7 +58,10 @@ Dans **Choisir un jeu**, utilisez le filtre **Classiques**. Pour les cartes, la 
 | Reversi | 2 | Retournement dans huit directions. |
 | Morpion | 2 | Grille 3 × 3. |
 
-Le filtre **Cartes** propose aussi **Chroma · Les aurores**, une création pour 2 à 6 joueurs. Reliez deux cartes par leur ciel ou leur nombre. Deux valeurs différentes dont la somme vaut 14 déclenchent une éclipse et permettent de rejouer dans le sens inverse.
+Deux créations pour 2 à 6 joueurs sont disponibles dans **Cartes**.
+
+- **Rafale** distribue six cartes à chacun. Suivez la couleur ou le symbole. Un +2 peut être cumulé avec un autre +2. Un Abri annule la rafale et permet de rejouer. Sinon, piochez le cumul et passez. La Boussole change la couleur, le Demi-tour inverse le sens, le Barrage saute un tour et l’Éclair vous redonne la main. Annoncez « Rafale ! » avant de poser votre avant-dernière carte pour éviter deux cartes de pénalité.
+- **Chroma · Les aurores** distribue sept cartes à chacun. Suivez le ciel ou le nombre. Un même nombre fait piocher une carte au joueur suivant, qui conserve son tour. Deux valeurs différentes dont la somme vaut 14 déclenchent une éclipse et permettent de rejouer dans le sens inverse.
 
 ### Jouer dans Discord
 

@@ -1,4 +1,13 @@
-import { face, skies, suits, type Match, type GameState } from '@tableverse/game-schema'
+import {
+  galeSuit,
+  galeRank,
+  face,
+  skies,
+  suits,
+  type Match,
+  type GameState,
+} from '@tableverse/game-schema'
+import { galeMoves } from './gale'
 import { finish, range, shuffle, type Option } from './editionHelpers'
 const rank = (v: number) => (v >= 52 ? 13 : v % 13)
 const suit = (v: number) => Math.floor(v / 13)
@@ -10,7 +19,10 @@ export function setupCards(s: GameState, m: Match) {
   const id = m.id,
     n = s.players.length
   m.limit = id === 'blackjack' ? 5 : id === 'poker' ? 3 : id === 'rummy' ? 60 : 0
-  m.deck = shuffle(s, range(['blackjack', 'poker', 'rummy'].includes(id) ? 52 : 54))
+  m.deck = shuffle(
+    s,
+    range(id === 'gale' ? 68 : ['blackjack', 'poker', 'rummy'].includes(id) ? 52 : 54),
+  )
   m.step = 0
   m.lead = 0
   m.guard = false
@@ -31,7 +43,7 @@ export function setupCards(s: GameState, m: Match) {
     for (const hand of m.hands) hand.sort((a, b) => value(a) - value(b))
     return
   }
-  const count = id === 'blackjack' ? 2 : id === 'poker' ? 5 : 7
+  const count = id === 'gale' ? 6 : id === 'blackjack' ? 2 : id === 'poker' ? 5 : 7
   m.hands = m.hands.map(() => sorted(m.deck.splice(0, count)))
   if (id === 'poker') return
   if (id === 'blackjack') {
@@ -39,9 +51,9 @@ export function setupCards(s: GameState, m: Match) {
     // The hole card is reserved at the opposite end of the server-only deck.
     return
   }
-  const start = m.deck.findIndex((v) => v < 52)
+  const start = m.deck.findIndex((v) => (id === 'gale' ? galeRank(v) < 5 : v < 52))
   m.table = m.deck.splice(start, 1)
-  m.wind = suit(m.table[0])
+  m.wind = id === 'gale' ? galeSuit(m.table[0]) : suit(m.table[0])
 }
 function take(s: GameState, m: Match, player: number) {
   if (!m.deck.length) m.deck = shuffle(s, m.classic!.waste!.splice(0))
@@ -463,6 +475,8 @@ export function classicCardMoves(s: GameState, m: Match): Option[] {
       },
     ]
   switch (m.id) {
+    case 'gale':
+      return galeMoves(s, m, (i) => take(s, m, i))
     case 'battle':
       return battle(s, m)
     case 'president':

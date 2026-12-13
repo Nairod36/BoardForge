@@ -1,5 +1,9 @@
 import {
   Walk,
+  advanceWalker,
+  direction,
+  tickSeconds,
+  walkSpeed,
   distance,
   desks,
   insideDesk,
@@ -69,7 +73,42 @@ export function route(start: Point, end: Point, tables = desks()) {
 export class Walking {
   positions: Positions = {}
   private paths = new Map<number, Point[]>()
+  private directions = new Map<number, { vector: Point; until: number; started: boolean }>()
+  private dirty = false
   readonly tables: Desk[]
+  drive(seat: number, raw: unknown, now = Date.now()) {
+    if (!this.positions[seat]) return false
+    const held = this.directions.get(seat)
+    if (raw === null) {
+      // Preserve a quick tap even if keydown and keyup fall in the same tick.
+      if (held) held.until = 0
+      return false
+    }
+    const parsed = direction.safeParse(raw)
+    if (!parsed.success) return false
+    const { x, z } = parsed.data,
+      length = Math.hypot(x, z)
+    const vector = { x: x / length, z: z / length }
+    if (held && held.until && held.vector.x === vector.x && held.vector.z === vector.z) {
+      held.until = now + 1000
+      return false
+    }
+    this.paths.delete(seat)
+    this.directions.set(seat, {
+      vector,
+      until: now + 1000,
+      started: false,
+    })
+    return true
+  }
+  private cancel(seat: number) {
+    this.directions.delete(seat)
+    const p = this.positions[seat]
+    if (p?.velocity) {
+      this.positions[seat] = { x: p.x, z: p.z }
+      this.dirty = true
+    }
+  }
   constructor(size: LayoutSize = 1) {
     this.tables = desks(size)
   }
@@ -86,6 +125,7 @@ export class Walking {
     }
   }
   leave(seat: number) {
+    this.cancel(seat)
     delete this.positions[seat]
     this.paths.delete(seat)
   }
@@ -94,11 +134,37 @@ export class Walking {
       end = Walk.safeParse(raw)
     if (!start || !end.success) return false
     const path = route(start, end.data, this.tables)
-    if (path.length) this.paths.set(seat, path)
+    if (path.length) {
+      this.cancel(seat)
+      this.paths.set(seat, path)
+    }
     return !!path.length
   }
-  step(speed = 0.48) {
-    if (!this.paths.size) return false
+  step(speed = tickSeconds * walkSpeed, now = Date.now()) {
+    for (const [seat, held] of this.directions) {
+      const from = this.positions[seat]
+      if (held.until <= now && (held.started || held.until !== 0)) {
+        this.cancel(seat)
+        continue
+      }
+      held.started = true
+      const next = advanceWalker(
+        from,
+        { x: speed * held.vector.x, z: speed * held.vector.z },
+        this.tables,
+      )
+      const dx = next.x - from.x,
+        dz = next.z - from.z
+      if (dx || dz || from.velocity) {
+        this.positions[seat] =
+          dx || dz ? { ...next, velocity: { x: dx / tickSeconds, z: dz / tickSeconds } } : next
+        this.dirty = true
+      }
+      if (held.until === 0) this.cancel(seat)
+    }
+    const changed = this.dirty
+    this.dirty = false
+    if (!this.paths.size) return changed
     for (const [seat, path] of this.paths) {
       const from = this.positions[seat],
         to = path[0],

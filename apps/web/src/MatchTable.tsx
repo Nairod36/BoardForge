@@ -1,22 +1,15 @@
 import { useState, useRef, useEffect } from 'react'
-import {
-  BookOpen,
-  History,
-  LogOut,
-  Link2,
-  UsersRound,
-  ZoomIn,
-  ZoomOut,
-  Scan,
-  Armchair,
-} from 'lucide-react'
-import type { Play } from '@tableverse/renderer'
+import { BookOpen, History, LogOut, Link2, UsersRound } from 'lucide-react'
+import { type Play, preset } from '@tableverse/renderer'
+import { CameraMenu } from './CameraMenu'
 import {
   type Match,
   type Lift,
   collection,
   symbols,
   skies,
+  galeColors,
+  galeMarks,
   suits,
   routes,
   winds,
@@ -37,7 +30,7 @@ function prompt(m: Match) {
   if (
     m.classic &&
     m.choices.some((o) => o.label === 'Piocher') &&
-    ['eight', 'aurora'].includes(m.id)
+    ['eight', 'aurora', 'gale'].includes(m.id)
   )
     return 'Aucune carte compatible. Touchez la pioche.'
 
@@ -58,6 +51,14 @@ function prompt(m: Match) {
       return 'Touchez une colonne ou glissez-y votre jeton.'
     case 'noughts':
       return 'Touchez une case pour y poser votre symbole.'
+    case 'gale': {
+      if (m.choices.some((o) => o.label === 'Rafale !'))
+        return 'Annoncez « Rafale ! » avant votre avant-dernière carte.'
+      if (m.classic?.debt) return 'Répondez avec un +2 ou un Abri, ou encaissez la rafale.'
+      if (m.classic?.called) return 'Dernière carte annoncée. Jouez une carte.'
+      if (m.choices[0]?.label === 'Passer') return 'Aucune carte compatible. Passez la main.'
+      return 'Même couleur, même signe ou Boussole.'
+    }
     case 'eight':
       return 'Suivez la valeur ou la couleur. Un huit ou un joker est libre.'
     case 'aurora':
@@ -113,6 +114,7 @@ function subScore(m: Match, i: number) {
     if (m.id === 'battle') return 'J' + (i + 1)
     if (m.id === 'poker' && m.sets[i].length) return m.sets[i].map((v) => face(m.id, v)).join(' ')
     if (m.id === 'blackjack' && m.classic.result) return m.tricks[i] + ' / 21'
+    if (m.id === 'gale' && m.classic.called && i === m.lead) return 'Rafale !'
     return m.handSizes[i] + (m.handSizes[i] === 1 ? ' carte' : ' cartes')
   }
   const f = m.figures.find((q) => q.owner === i)
@@ -137,7 +139,9 @@ function subScore(m: Match, i: number) {
 }
 
 export function usePlay(view: RoomView) {
-  const [mode, camera] = useState<Play['camera']>('table')
+  const initialView =
+    view.game.match?.width || matchMedia('(max-width: 680px)').matches ? 'close' : 'table'
+  const [lens, steer] = useState(() => preset(initialView))
   const last = useRef(0)
   const retrying = useRoom((s) => s.retrying)
   const game = view.game
@@ -148,8 +152,8 @@ export function usePlay(view: RoomView) {
     !retrying &&
     view.seat === game.active
   useEffect(() => {
-    camera('table')
-  }, [game.match?.id, index])
+    steer(preset(initialView))
+  }, [game.match?.id, index, initialView])
   function preview(lift: Lift | null) {
     const { room, view: current, previews } = useRoom.getState()
     if (
@@ -176,7 +180,9 @@ export function usePlay(view: RoomView) {
         index,
         seat: view.seat,
         can,
-        camera: mode,
+        camera: lens.overview ? 'room' : lens.mode,
+        lens,
+        steer,
         preview,
         choose(move) {
           const room = useRoom.getState().room
@@ -189,7 +195,7 @@ export function usePlay(view: RoomView) {
         },
       }
     : undefined
-  return { play, camera }
+  return { play }
 }
 function info(m: Match, seat: number) {
   if (m.classic) {
@@ -203,6 +209,16 @@ function info(m: Match, seat: number) {
     }
     if (m.id === 'poker') return m.step + ' / 3 échanges'
     if (m.id === 'battle') return m.guard ? 'Bataille !' : m.stock + ' en pioche'
+    if (m.id === 'gale') {
+      if (m.classic.pending) return 'Boussole'
+      return (
+        (m.classic.direction === 1 ? '↻ ' : '↺ ') +
+        galeMarks[m.wind] +
+        ' ' +
+        galeColors[m.wind] +
+        (m.classic.debt ? ' · +' + m.classic.debt : '')
+      )
+    }
     if (m.id === 'president') return ['', 'Simple', 'Paire', 'Brelan', 'Carré'][m.step]
     if (m.id === 'eight' || m.id === 'aurora')
       return m.classic.pending
@@ -245,12 +261,10 @@ function info(m: Match, seat: number) {
 export function TableTools({
   view,
   play,
-  camera,
   members,
 }: {
   view: RoomView
   play: Play
-  camera: (mode: Play['camera']) => void
   members: () => void
 }) {
   const { game, seat } = view,
@@ -271,8 +285,7 @@ export function TableTools({
         : play.can
           ? 'À vous de jouer'
           : name(game.active) + ' joue'
-  const close = play.camera === 'close',
-    overview = play.camera === 'room'
+  const overview = play.camera === 'room'
   const event = game.events[0]
   return (
     <>
@@ -299,22 +312,7 @@ export function TableTools({
           <LogOut />
         </Icon>
       </div>
-      <div className="felt-view">
-        <Icon
-          title={close ? 'Voir les joueurs' : 'Voir de près'}
-          active={close}
-          onClick={() => camera(close ? 'table' : 'close')}
-        >
-          {close ? <ZoomOut /> : <ZoomIn />}
-        </Icon>
-        <Icon
-          title={overview ? 'Revenir à la table' : 'Voir tout le salon'}
-          active={overview}
-          onClick={() => camera(overview ? 'table' : 'room')}
-        >
-          {overview ? <Armchair /> : <Scan />}
-        </Icon>
-      </div>
+      <CameraMenu play={play} />
       {!overview && (
         <div className="felt-scores">
           {game.players.map((p, i) => (
@@ -342,7 +340,7 @@ export function TableTools({
       )}
       <div className="felt-status">
         {overview ? (
-          <Button variant="default" onClick={() => camera('table')}>
+          <Button variant="default" onClick={() => play.steer((l) => ({ ...l, overview: false }))}>
             Revenir à la table
           </Button>
         ) : (
@@ -376,7 +374,12 @@ export function TableTools({
                         o.label !== 'Retourner',
                     )
                     .map((o) => (
-                      <Button variant="default" key={o.label} onClick={() => play.choose(o)}>
+                      <Button
+                        variant="default"
+                        key={o.label}
+                        data-gale={m.id === 'gale' ? o.label : undefined}
+                        onClick={() => play.choose(o)}
+                      >
                         {o.label}
                         {o.detail && ' · ' + o.detail}
                       </Button>

@@ -68,16 +68,20 @@ export function ReturnToSalon({ view }: { view: RoomView }) {
               'Cette partie prendra fin pour tout le monde. Vous resterez ensemble pour choisir le prochain jeu.',
             )}
           </p>
-          <Button
-            variant="default"
-            onClick={() => {
-              sendTable({ kind: 'return', revision: view.game.revision })
-              confirm(false)
-            }}
-          >
-            {t('Terminer la partie')}
-          </Button>
-          <Button onClick={() => confirm(false)}>{t('Annuler')}</Button>
+          <div className="return-actions">
+            <Button autoFocus variant="outline" onClick={() => confirm(false)}>
+              {t('Annuler')}
+            </Button>
+            <Button
+              variant="default"
+              onClick={() => {
+                sendTable({ kind: 'return', revision: view.game.revision })
+                confirm(false)
+              }}
+            >
+              {t('Terminer la partie')}
+            </Button>
+          </div>
         </Modal>
       )}
     </>
@@ -92,7 +96,7 @@ export function Salon({ view }: { view: RoomView }) {
   const [games, choose] = useState(false),
     [members, show] = useState(false)
   const salon = view.salon ?? { name: view.metadata.name, waiting: false, host: null }
-  const { play, camera } = usePlay(view)
+  const { play } = usePlay(view)
   const immersive = inDiscord || !!play
   const [clean, hide] = useState(false)
   const [follow, focus] = useState(() => matchMedia('(max-aspect-ratio: 1/1)').matches)
@@ -147,13 +151,14 @@ export function Salon({ view }: { view: RoomView }) {
       className={'salon-page online' + (immersive ? ' immersive' : '') + (play ? ' at-table' : '')}
       data-game={view.game.match?.id}
       data-camera={play?.camera}
+      data-aim={play?.lens.aim}
       data-clean={!play && clean}
       data-people={view.connected + view.spectators}
       data-theme={salon.decor?.theme ?? 'twilight'}
       data-multi={!!view.tables}
     >
       {play ? (
-        <TableTools view={view} play={play} camera={camera} members={() => show(true)} />
+        <TableTools view={view} play={play} members={() => show(true)} />
       ) : (
         <header className="top">
           <Logo />

@@ -908,6 +908,8 @@ footer .sep {
 .dialog {
   width: min(430px, 94vw);
   max-height: 93vh;
+  max-height: 93dvh;
+  overscroll-behavior: contain;
   overflow: auto;
   background: var(--panel);
   border: 1px solid #414252;
@@ -915,6 +917,20 @@ footer .sep {
   gap: 15px;
   border-radius: 14px;
   box-shadow: 0 14px 60px #0005;
+}
+.return-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.return-actions > .btn {
+  min-height: 40px;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  padding: 8px 14px;
 }
 .dialog h2 {
   font-size: 17px;

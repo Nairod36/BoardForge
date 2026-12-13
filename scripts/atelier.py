@@ -588,41 +588,94 @@ for s in both: box(ink,s*.089,.537,.381,.025,1.086,.029)
 for i in range(7): box(steel,0,.098+i*.138,.388,.208,.037,.035)
 
 chess='Échecs'
-for i,(key,title,h) in enumerate([('king','Roi',.68),('queen','Dame',.594),('bishop','Fou',.526),
-                                  ('horse','Cavalier',.33),('rook','Tour',.454),('footman','Soldat',.303)]):
+# Turned wood. Keep the end caps separate so the polished sides can be
+# shaded smoothly without rounding the base or the lip in the renderer.
+def turned(name,profile,steps=18):
+    pts,idx=[],[]
+    for level,(y,r) in enumerate(profile):
+        for i in range(steps):
+            a=2*pi*i/steps
+            pts.append([round(r*cos(a),5),y,round(r*sin(a),5)])
+            if level:
+                b=(level-1)*steps
+                u,v=b+i,b+(i+1)%steps
+                idx.extend([u,u+steps,v,v,u+steps,v+steps])
+    for off in (0,len(pts)-steps):
+        start=len(pts)
+        pts.extend(pts[off:off+steps])
+        for i in range(1,steps-1):
+            idx.extend([start,start+i+1,start+i] if off else [start,start+i,start+i+1])
+    geometry['turned'+name]=[pts,idx]
+
+turned('Foot',[(0,.342),(.023,.39),(.055,.408),(.09,.402),(.124,.373),
+               (.146,.329),(.159,.308),(.195,.316),(.223,.306),(.246,.277)])
+turned('Waist',[(0,.268),(.053,.246),(.16,.195),(.37,.15),(.64,.125),
+               (.81,.13),(.89,.161),(.95,.215),(1,.207)])
+turned('Pear',[(0,.116),(.06,.181),(.19,.218),(.37,.225),(.58,.184),
+               (.8,.101),(1,.029)])
+turned('Coronet',[(0,.18),(.11,.163),(.39,.178),(.72,.216),(.9,.271),(1,.265)])
+turned('Tower',[(0,.264),(.23,.226),(.72,.212),(.79,.217),
+                (.86,.302),(.94,.299),(1,.278)])
+turned('Band',[(0,.476),(.22,.5),(.78,.5),(1,.476)])
+def band(c,y,w,h): p('turnedBand',c,0,y,0,w,h,w)
+def turned_body(form,y,h): p('turned'+form,paint,0,y,0,1,h,1)
+for i,(key,title,h) in enumerate([('king','Roi',.585),('queen','Dame',.546),('bishop','Fou',.497),
+                                  ('horse','Cavalier',.33),('rook','Tour',.594),('footman','Soldat',.32)]):
     item(key,title,bone if i%2==0 else '#534d7d',chess)
-    disc(ink,.04,.766,.08)
-    p('cap',paint,0,.137,0,.763,.146,.763)
-    disc(brass,.218,.612,.052)
-    p('slope',paint,0,.241+h/2,0,.51,h,.51)
-    y=.241+h
-    disc(brass,y,.418,.064)
-    disc(paint,y+.062,.519,.074)
-    if i==0:
-        ball(paint,0,y+.198,0,.422,.323,.431)
-        box(brass,0,y+.443,0,.089,.322,.083)
-        box(brass,0,y+.461,0,.247,.083,.089)
-    elif i==1:
-        for x,z,a in ring(6,.184):
-            p('spire',paint,x,y+.222,z,.167,.366,.174,0,a,.31)
-            ball(brass,x*1.24,y+.393,z*1.24,.075)
-        ball(paint,0,y+.218,0,.343)
-        ball(brass,0,y+.42,0,.141)
-    elif i==2:
-        ball(paint,0,y+.329,0,.426,.552,.426)
-        ball(brass,0,y+.631,0,.103)
-        box(brass,0,y+.41,.187,.043,.25,.04,.486)
-    elif i==3:
-        p('slope',paint,0,y+.355,-.074,.468,.556,.528,0,0,-.178)
-        ball(paint,0,y+.559,.094,.317,.326,.604,0,0,.353)
-        box(brass,0,y+.416,-.259,.1,.458,.169,0,0,-.271)
+    turned_body('Foot',0,1)
+    disc(ink,.018,.773,.035)
+    band(brass,.15,.652,.043)
+    y=.24+h
+    if i==4:
+        turned_body('Tower',.24,h)
+        disc(ink,y,.443,.019)
+        disc(brass,y+.012,.307,.022)
+        for x,z,a in ring(6,.24): box(paint,x,y+.063,z,.169,.151,.127,0,a)
+        continue
+    if i==3:
+        # A continuous horse silhouette with separate cut mane, bridle and ears.
+        profile=[(-.29,.24),(-.304,.53),(-.241,.831),(-.104,1.076),
+                 (.052,1.113),(.17,1.024),(.37,.762),(.334,.678),
+                 (.222,.645),(.079,.745),(.045,.592),(.177,.353),(.198,.24)]
+        pts=[[x,y,z] for z in [-.118,.118] for x,y in profile]
+        n=len(profile)
+        idx=[]
+        for j in range(n):
+            k=(j+1)%n
+            idx.extend([j,k,j+n,j+n,k,k+n])
+        from mathutils.geometry import tessellate_polygon
+        for u,v,w in tessellate_polygon([[Vector(x) for x in pts[:n]]]):
+            idx.extend([u,v,w,w+n,v+n,u+n])
+        geometry['steed']=[pts,idx]
+        p('steed',paint,0,0,0,1)
+        for j in range(6):
+            a=j*.236
+            box(brass,-.322*cos(a),.504+.563*sin(a),0,.117,.148,.181,-a*.6)
         for s in both:
-            p('spire',paint,s*.084,y+.753,-.074,.126,.224,.12)
-            ball(ink,s*.138,y+.594,.131,.059)
-    elif i==4:
-        disc(paint,y+.205,.521,.226)
-        for x,z,a in ring(6,.205): box(paint,x,y+.361,z,.137,.131,.124,0,a)
-    else: ball(paint,0,y+.312,0,.473)
+            p('spire',paint,.006,1.143,s*.079,.139,.257,.114,.25)
+            ball(ink,.125,.951,s*.112,.071)
+            box(brass,.245,.807,s*.12,.042,.242,.032,-.6)
+        continue
+    turned_body('Waist',.24,h)
+    disc(brass,y+.01,.455,.051)
+    disc(paint,y+.067,.498,.07)
+    if i==0:
+        turned_body('Coronet',y+.089,.322)
+        disc(brass,y+.425,.546,.05)
+        ball(paint,0,y+.449,0,.395,.231,.395)
+        box(brass,0,y+.649,0,.101,.349,.103)
+        for a in (0,pi/2):box(brass,0,y+.696,0,.369,.093,.096,0,a)
+    elif i==1:
+        turned_body('Coronet',y+.085,.242)
+        for x,z,a in ring(8,.216):
+            p('spire',paint,x,y+.367,z,.166,.304,.166,0,a,.41)
+            p('rock',brass,x*1.27,y+.509,z*1.27,.079)
+        p('rock',brass,0,y+.377,0,.244,.336,.244)
+    elif i==2:
+        turned_body('Pear',y+.091,.505)
+        p('rock',brass,0,y+.611,0,.13)
+        for s in both:box(brass,0,y+.347,s*.175,.045,.248,.059,-.59)
+    else: ball(paint,0,y+.29,0,.468)
 
 relic='Trésors'
 item('compass','Boussole','#36497b',relic)
@@ -1689,7 +1742,7 @@ for i,(key,parts) in enumerate(figures.items()):
         collections[category]=bpy.data.collections.new(category)
         scene.collection.children.link(collections[category])
     mesh=bpy.data.meshes.new(key)
-    verts,faces,slots=[],[],[]
+    verts,faces,slots,smooth=[],[],[],[]
     palette=[color]
     data=export[key]=[]
     for form,c,x,y,z,w,h,d,tilt,yaw,pitch in parts:
@@ -1704,10 +1757,13 @@ for i,(key,parts) in enumerate(figures.items()):
         for j in range(0,len(indices),3):
             faces.append([offset+k for k in indices[j:j+3]])
             slots.append(0 if c=='*' else palette.index(c))
+            smooth.append(form.startswith('turned') or form=='orb')
     mesh.from_pydata(verts,[],faces)
     mesh.update()
     for col in palette: mesh.materials.append(material(col))
-    for poly,index in zip(mesh.polygons,slots): poly.material_index=index
+    for poly,index,finish in zip(mesh.polygons,slots,smooth):
+        poly.material_index=index
+        poly.use_smooth=finish
     assert len(faces)<=1500 and 0 in slots, (key,len(faces))
     obj=bpy.data.objects.new(label,mesh)
     obj.location=((i%12-5.5)*2,(5.0-i//12)*2,0)

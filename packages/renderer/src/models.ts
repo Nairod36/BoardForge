@@ -105,9 +105,14 @@ export function model(kind: Kind, c: string, face = 5, sides = 6, front = false)
         0,
         1,
       )
-      const flat = g.applyMatrix4(matrix).toNonIndexed()
+      // Smooth only the lathed surfaces and spheres. Keep cut edges on the
+      // crenellations, the knight's profile and the gem facets.
+      const smooth = String(key).startsWith('turned') || key === 'orb'
+      g.applyMatrix4(matrix)
+      if (smooth) g.computeVertexNormals()
+      const flat = g.toNonIndexed()
       g.dispose()
-      flat.computeVertexNormals()
+      if (!smooth) flat.computeVertexNormals()
       put(flat, paint === '*' ? c : String(paint), 0, 0, 0)
     }
   }

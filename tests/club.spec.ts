@@ -79,7 +79,11 @@ test('two visitors share the screen and watch a live game from another table', a
       timeout: 35000,
     })
     await a.getByLabel('Retour au salon').click()
-    await a.getByText('Terminer la partie').click()
+    const confirmation = a.getByRole('dialog', { name: 'Retour au salon' })
+    await expect(confirmation).toBeInViewport({ ratio: 1 })
+    const finish = confirmation.getByRole('button', { name: 'Terminer la partie' })
+    expect(await finish.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    await finish.click()
     await expect(a.locator('.desk-marker').first()).toHaveAttribute('data-game', 'false', {
       timeout: 50000,
     })

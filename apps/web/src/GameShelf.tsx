@@ -45,13 +45,15 @@ function choice(id: string, d: GameDefinition): Choice {
 }
 export const games: Choice[] = [
   choice('duel', duel()),
-  ...titles.map((id) => ({
-    id,
-    edition: id,
-    name: collection[id].name,
-    players: collection[id].max,
-    summary: collection[id].summary,
-  })),
+  ...(['gale', 'aurora', ...titles.filter((id) => id !== 'gale' && id !== 'aurora')] as const).map(
+    (id) => ({
+      id,
+      edition: id,
+      name: collection[id].name,
+      players: collection[id].max,
+      summary: collection[id].summary,
+    }),
+  ),
   ...([0, 5, 3, 4, 1, 2] as const).map((i) =>
     choice(['path', 'path3', 'path4', 'kingdom', 'arcane', 'ether'][i], parseProject(demos[i])),
   ),
@@ -124,12 +126,12 @@ export function GameShelf({
   }, [tab, q, page])
   const [category, filter] = useState('Tous')
   const entries: Choice[] = compact
-    ? [games[0], games[2], games[5], games[8]]
+    ? games.filter((g) => ['gale', 'aurora', 'chess', 'basalt'].includes(g.id))
     : tab === 0
       ? games.filter(
           (g) =>
             category === 'Tous' ||
-            (category === 'Classiques' && isClassic(g.id) && g.id !== 'aurora') ||
+            (category === 'Classiques' && isClassic(g.id) && !['aurora', 'gale'].includes(g.id)) ||
             (g.edition
               ? collection[g.edition].category
               : g.id === 'duel' || g.id === 'arcane'
