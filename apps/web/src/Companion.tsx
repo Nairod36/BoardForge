@@ -88,7 +88,15 @@ export function Companion({ ticket }: { ticket: string }) {
             <h1>
               <MonitorPlay /> La séance du salon
             </h1>
-            {state && <ConsentPlayer key={state.source} state={state} />}
+            {state && (
+              <ConsentPlayer
+                key={state.kind === 'youtube' ? 'youtube' : state.id}
+                state={state}
+                report={(id, duration) =>
+                  socket.current?.send('duration', { kind: 'duration', id, duration })
+                }
+              />
+            )}
             <Button variant="outline" onClick={() => void socket.current?.leave()}>
               Terminer pour moi
             </Button>

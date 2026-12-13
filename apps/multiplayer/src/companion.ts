@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import { Room, ServerError, type Client } from '@colyseus/core'
-import type { NowPlaying } from '@tableverse/networking'
+import { MediaDuration, type NowPlaying } from '@tableverse/networking'
 
 type Mode = 'mic' | 'tv'
 type Permissions = {
   valid: () => boolean
   media: () => NowPlaying | null
+  duration: (report: unknown) => void
   microphone: (active: boolean) => boolean
   samples: (bytes: unknown) => void
 }
@@ -72,6 +73,13 @@ export class CompanionRoom extends Room {
     this.link = grant
     this.maxClients = 1
     await this.setPrivate(true)
+    if (grant.kind === 'tv') {
+      this.onMessage('duration', (socket, raw) => {
+        if (socket !== grant.socket || !grant.valid()) return
+        const result = MediaDuration.safeParse(raw)
+        if (result.success && result.data.id === grant.media()?.id) grant.duration(result.data)
+      })
+    }
     if (grant.kind === 'mic') {
       this.onMessage('voice', (socket, mode) => {
         if (socket !== grant.socket || !grant.valid()) return

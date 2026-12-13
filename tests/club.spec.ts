@@ -34,7 +34,17 @@ test('two visitors share the screen and watch a live game from another table', a
     await b.getByText('Activer le son', { exact: true }).click()
     await a.getByText('Pause', { exact: true }).click()
     await expect(b.locator('.media-panel')).toContainText('En pause')
-    await expect(b.locator('.upload-media')).toHaveCount(0)
+    await expect(b.locator('.upload-media input')).toHaveAttribute(
+      'accept',
+      'audio/mpeg,audio/ogg,audio/mp4',
+    )
+    await b.getByLabel('Lien vidéo').fill('https://youtu.be/M7lc1UVf-VE')
+    await b.getByLabel('Titre de la proposition').fill('Clip invité')
+    await b.getByRole('button', { name: 'Ajouter', exact: true }).click()
+    await expect(a.locator('.salon-queue')).toContainText('Clip invité')
+    await expect(b.locator('.salon-queue button')).toHaveCount(0)
+    await a.getByLabel('Retirer Clip invité de la file').click()
+    await expect(b.locator('.salon-queue li')).toHaveCount(0)
     // Generate our own short test clip entirely in Chromium.
     const clip = await a.evaluate(async () => {
       const canvas = document.createElement('canvas')
@@ -58,7 +68,9 @@ test('two visitors share the screen and watch a live game from another table', a
     await a
       .locator('.upload-media input')
       .setInputFiles({ name: 'test.webm', mimeType: 'video/webm', buffer: Buffer.from(clip) })
-    await expect(b.locator('.media-panel')).toContainText('Projection')
+    await expect(b.locator('.salon-queue')).toContainText('test')
+    await a.locator('.salon-queue').getByText('Suivant').click()
+    await expect(b.locator('.now-media')).toContainText('test')
     for (const p of [a, b]) {
       await p.getByRole('dialog').getByLabel('Fermer').click()
       await expect(p.locator('video.wall-screen')).toHaveJSProperty('videoWidth', 128, {

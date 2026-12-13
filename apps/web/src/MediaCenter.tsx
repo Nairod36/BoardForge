@@ -10,11 +10,15 @@ import {
   VolumeX,
   Maximize2,
   SkipForward,
+  ListMusic,
+  Trash2,
+  Plus,
+  Film,
 } from 'lucide-react'
 import { onSofa, sofaPlace, televisionGain } from '@tableverse/game-schema'
 import { inDiscord } from './DiscordActivity'
 import { ConsentPlayer } from './Projection'
-import { parseScreenLink, type NowPlaying } from '@tableverse/networking'
+import { parseScreenLink, queueLimit, type NowPlaying } from '@tableverse/networking'
 import { Button, Modal } from './controls'
 import { requestCompanion, mediaUrl, uploadMedia, useRoom } from './Rooms'
 import { translate as t } from './i18n'
@@ -96,6 +100,14 @@ export function MediaCenter({
   const seated = useRoom((s) => onSofa(s.positions?.[seat]))
   const gain = useRoom((s) => televisionGain(s.positions?.[seat]))
   const [url, typeUrl] = useState('')
+  const [title, setTitle] = useState('')
+  const queue = useRoom((s) => s.mediaQueue) ?? []
+  const queued = !!state || !!queue.length
+  const accepts = (mime: string) =>
+    formats.includes(mime) && ((screen && owner) || !mime.startsWith('video'))
+  const consentKey = state?.kind === 'youtube' ? 'youtube' : state?.id
+  const report = (id: string, duration: number) => media('duration', { id, duration })
+
   const [watch, focus] = useState(false)
   const link = state?.kind === 'link' || state?.kind === 'youtube'
   const isVideo = state?.kind === 'video'
@@ -198,7 +210,17 @@ export function MediaCenter({
   useEffect(() => {
     focus(false)
     setVideo(undefined)
-  }, [state?.source, setVideo])
+  }, [consentKey, setVideo])
+  useEffect(() => {
+    const el = video.current
+    if (!owner || !el || !state) return
+    const send = () => {
+      if (Number.isFinite(el.duration) && el.duration > 0) report(state.id, el.duration)
+    }
+    send()
+    el.addEventListener('durationchange', send)
+    return () => el.removeEventListener('durationchange', send)
+  }, [owner, state?.id])
   useEffect(() => () => setVideo(undefined), [setVideo])
   useEffect(() => {
     if (video.current) video.current.volume = volume * (isVideo ? gain : 1)
@@ -235,7 +257,7 @@ export function MediaCenter({
       {big && link && state && (
         <Modal title="Projection du salon" close={() => focus(false)}>
           <div className="cinema-player">
-            <ConsentPlayer state={state} key={state.source} />
+            <ConsentPlayer state={state} key={consentKey} report={owner ? report : undefined} />
           </div>
         </Modal>
       )}
@@ -250,7 +272,7 @@ export function MediaCenter({
           )}
           <video
             ref={video}
-            key={state.source}
+            key={state.id}
             muted={muted || (isVideo && gain === 0)}
             playsInline
             loop
@@ -273,7 +295,10 @@ export function MediaCenter({
             <div className="media-panel">
               <section>
                 <Music2 />
-                <b>{state ? t(state.label) : t('Aucune diffusion')}</b>
+                <div className="now-media">
+                  <b>{state ? t(state.label) : t('Aucune diffusion')}</b>
+                  {state && <small>Proposé par {state.by}</small>}
+                </div>
                 {state && <small>{t(state.playing ? 'En lecture' : 'En pause')}</small>}
               </section>
               {showing && (
@@ -336,95 +361,163 @@ export function MediaCenter({
                   </Button>
                 </div>
               )}
-              {owner ? (
-                <>
-                  {screen && (
-                    <form
-                      className="projection-link"
-                      onSubmit={(e) => {
-                        e.preventDefault()
-                        const input = url.trim()
-                        if (!parseScreenLink(input))
-                          return fail(
-                            'Utilisez un lien YouTube ou un lien HTTPS direct vers un fichier MP4 ou WebM.',
-                          )
-                        media('link', { url: input })
-                        typeUrl('')
-                        fail('')
-                      }}
+              <div className="salon-queue">
+                <div className="queue-heading">
+                  <ListMusic aria-hidden="true" />
+                  <strong aria-live="polite">
+                    File d’attente · {queue.length}/{queueLimit}
+                  </strong>
+                  {owner && queue.length > 0 && (
+                    <Button
+                      variant="outline"
+                      onClick={() => media('next', { current: state?.id ?? null })}
                     >
-                      <label htmlFor="film-url">Projeter une vidéo</label>
-                      <div className="row">
-                        <input
-                          id="film-url"
-                          aria-label="Lien vidéo"
-                          placeholder="YouTube ou lien HTTPS MP4 / WebM"
-                          type="url"
-                          required
-                          maxLength={1600}
-                          value={url}
-                          onChange={(e) => typeUrl(e.target.value)}
-                        />
-                        <button className="btn btn-primary btn-text" type="submit">
-                          Projeter
-                        </button>
-                      </div>
-                      <small>
-                        Le lien est partagé avec le salon. Choisissez une vidéo publique qui
-                        autorise la lecture intégrée.
-                        {inDiscord && ' Sur Discord, les liens se regardent dans le navigateur.'}
-                      </small>
-                    </form>
+                      <SkipForward />
+                      {state ? 'Suivant' : 'Lancer'}
+                    </Button>
                   )}
-                  <b>{t('Ambiances musicales')}</b>
-                  <div className="row">
-                    {['cafe', 'dusk'].map((track, i) => (
-                      <Button
-                        variant="outline"
-                        key={track}
-                        aria-pressed={state?.source === track}
-                        onClick={() => {
-                          if (muted) listen()
-                          media('track', { track })
-                          fail('')
-                        }}
-                      >
-                        <Play />
-                        {t(i ? 'Clair de lune' : 'Café velours')}
-                      </Button>
+                </div>
+                {queue.length > 0 ? (
+                  <ol aria-label="Propositions du salon">
+                    {queue.map((item, i) => (
+                      <li key={item.id}>
+                        <span>{i + 1}</span>
+                        {item.kind === 'audio' || item.kind === 'music' ? <Music2 /> : <Film />}
+                        <div>
+                          <b>{t(item.label)}</b>
+                          <small>
+                            {item.kind === 'youtube' ? 'YouTube · ' : ''}
+                            {item.by}
+                          </small>
+                        </div>
+                        {owner && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Retirer de la file"
+                            aria-label={'Retirer ' + item.label + ' de la file'}
+                            onClick={() => media('remove', { id: item.id })}
+                          >
+                            <Trash2 />
+                          </Button>
+                        )}
+                      </li>
                     ))}
-                  </div>
-                  <label className="upload-media">
-                    <Upload />
-                    {t('Partager un fichier')}
-                    <small>{screen ? 'MP4 · WebM · ' : ''}MP3 · OGG · M4A · 32 Mo max</small>
-                    <input
-                      type="file"
-                      accept={formats.filter((f) => screen || !f.startsWith('video')).join(',')}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0]
-                        e.target.value = ''
-                        if (!file) return
-                        if (
-                          file.size > 33554432 ||
-                          !file.size ||
-                          !formats.includes(file.type) ||
-                          (!screen && file.type.startsWith('video'))
-                        )
-                          return fail(t('Vérifiez le format et la taille du fichier.'))
-                        fail('')
-                        uploadMedia(file)
-                      }}
-                    />
-                  </label>
+                  </ol>
+                ) : (
                   <small>
-                    {t(
-                      'Le fichier est partagé avec le salon et supprimé à l’arrêt de la diffusion.',
-                    )}
+                    {state
+                      ? 'Ajoutez le prochain titre.'
+                      : 'Le premier titre démarre dès son ajout.'}
                   </small>
-                </>
-              ) : (
-                <p>{t('L’hôte choisit la diffusion. Le volume est personnel.')}</p>
+                )}
+                {queue.length > 0 && (
+                  <small>
+                    {!state
+                      ? 'La file est en attente du lancement par l’hôte.'
+                      : link
+                        ? 'Pour enchaîner automatiquement, l’hôte doit ouvrir le lecteur.'
+                        : 'Lecture dans l’ordre des ajouts.'}{' '}
+                    Seul l’hôte peut retirer un titre.
+                  </small>
+                )}
+              </div>
+              {screen && (
+                <form
+                  className="projection-link"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const input = url.trim()
+                    const parsed = parseScreenLink(input)
+                    if (!parsed || (!owner && parsed.kind !== 'youtube'))
+                      return fail(
+                        owner
+                          ? 'Utilisez un lien YouTube ou un lien HTTPS direct vers un fichier MP4 ou WebM.'
+                          : 'Utilisez un lien YouTube ou YouTube Music.',
+                      )
+                    media('link', { url: input, title: title.trim() })
+                    setTitle('')
+                    typeUrl('')
+                    fail('')
+                  }}
+                >
+                  <label htmlFor="film-url">Proposer une vidéo ou de la musique</label>
+                  <div className="row">
+                    <input
+                      id="film-url"
+                      aria-label="Lien vidéo"
+                      placeholder={
+                        owner ? 'YouTube ou lien HTTPS MP4 / WebM' : 'YouTube ou YouTube Music'
+                      }
+                      type="url"
+                      required
+                      maxLength={1600}
+                      value={url}
+                      onChange={(e) => typeUrl(e.target.value)}
+                    />
+                    <button className="btn btn-primary btn-text" type="submit">
+                      {queued ? 'Ajouter' : 'Projeter'}
+                    </button>
+                  </div>
+                  {parseScreenLink(url)?.kind === 'youtube' && (
+                    <input
+                      type="text"
+                      aria-label="Titre de la proposition"
+                      placeholder="Titre de la vidéo ou du morceau (facultatif)"
+                      maxLength={80}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                    />
+                  )}
+                  <small>
+                    Le lien est partagé avec le salon. Choisissez une vidéo publique qui autorise la
+                    lecture intégrée.
+                    {inDiscord && ' Sur Discord, les liens se regardent dans le navigateur.'}
+                  </small>
+                </form>
+              )}
+              <b>{t('Ambiances musicales')}</b>
+              <div className="row">
+                {['cafe', 'dusk'].map((track, i) => (
+                  <Button
+                    variant="outline"
+                    key={track}
+                    aria-pressed={state?.source === track}
+                    onClick={() => {
+                      if (muted && !queued) listen()
+                      media('track', { track })
+                      fail('')
+                    }}
+                  >
+                    {queued ? <Plus /> : <Play />}
+                    {t(i ? 'Clair de lune' : 'Café velours')}
+                  </Button>
+                ))}
+              </div>
+              <label className="upload-media">
+                <Upload />
+                {owner && screen ? t('Partager un fichier') : 'Proposer un fichier audio'}
+                <small>{screen && owner ? 'MP4 · WebM · ' : ''}MP3 · OGG · M4A · 32 Mo max</small>
+                <input
+                  type="file"
+                  accept={formats.filter(accepts).join(',')}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    if (!file) return
+                    if (file.size > 33554432 || !file.size || !accepts(file.type))
+                      return fail(t('Vérifiez le format et la taille du fichier.'))
+                    fail('')
+                    uploadMedia(file)
+                  }}
+                />
+              </label>
+              <small>
+                Le fichier et son nom sont partagés avec le salon. Le fichier est supprimé à la fin
+                de sa diffusion ou lors de son retrait.
+              </small>
+              {queue.length >= queueLimit && (
+                <p role="alert">La file est pleine. Attendez qu’une place se libère.</p>
               )}
               {error && <p role="alert">{error}</p>}
             </div>

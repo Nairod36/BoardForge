@@ -487,3 +487,81 @@
   height: auto;
   min-height: 42px;
 }
+.dialog:has(.salon-queue) {
+  width: min(490px, 95vw);
+}
+.media-panel,
+.projection-link,
+.now-media,
+.salon-queue li div {
+  min-width: 0;
+}
+.now-media,
+.salon-queue li div {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.media-panel .now-media small {
+  margin-left: 0;
+}
+.media-panel section > small {
+  white-space: nowrap;
+}
+.salon-queue {
+  display: grid;
+  gap: 9px;
+  background: #151421;
+  padding: 12px;
+  border: 1px solid #44405d;
+  border-radius: 12px;
+}
+.queue-heading,
+.salon-queue li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.queue-heading > svg,
+.salon-queue li > svg {
+  width: 17px;
+  color: #ba9cff;
+  flex: none;
+}
+.queue-heading strong {
+  flex: 1;
+  font-size: 13px;
+}
+.queue-heading .btn {
+  padding-inline: 9px;
+  font-size: 12px;
+}
+.salon-queue ol {
+  display: grid;
+  max-height: min(28vh, 203px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+.salon-queue li {
+  padding-block: 7px;
+  border-top: 1px solid #39354d;
+  font-size: 13px;
+}
+.salon-queue li > span {
+  width: 16px;
+  text-align: center;
+  color: #aaa4bf;
+  font-variant-numeric: tabular-nums;
+}
+.salon-queue li .btn {
+  color: #ffc0b3;
+}
+.salon-queue li .btn:hover {
+  background: #772d454f;
+}
+.projection-link input {
+  width: 100%;
+  min-width: 0;
+}
