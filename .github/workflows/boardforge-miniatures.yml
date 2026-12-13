@@ -1,0 +1,31 @@
+name: Build BoardForge miniatures
+on:
+  push:
+    branches: [codex/figurines-creatures]
+    paths: [scripts/atelier.py, .github/workflows/boardforge-miniatures.yml]
+permissions:
+  contents: write
+jobs:
+  blender:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify Blender 4.3.2
+        working-directory: ${{ runner.temp }}
+        run: |
+          base=https://download.blender.org/release/Blender4.3
+          file=blender-4.3.2-linux-x64.tar.xz
+          curl -fsSLO --retry 3 "$base/$file"
+          curl -fsSL --retry 3 "$base/blender-4.3.2.sha256" | grep "$file$" | sha256sum -c -
+          tar -xf "$file"
+      - name: Generate and reopen the collection
+        run: |
+          blender="$RUNNER_TEMP/blender-4.3.2-linux-x64/blender"
+          "$blender" -b --factory-startup --python-exit-code 1 -P scripts/atelier.py
+          "$blender" -b models/BoardForge.blend --python-exit-code 1 --python-expr 'import bpy; assert len(bpy.data.objects)==120 and all(len(o.data.polygons)<=1500 for o in bpy.data.objects)'
+      - name: Save generated assets on the feature branch
+        run: |
+          git add models/BoardForge.blend packages/{asset-library,game-schema}/src/atelier.ts packages/renderer/src/atelier.json
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Regenerate the 120 editable miniatures with Blender 4.3.2"
+          git push origin HEAD:refs/heads/codex/figurines-creatures
