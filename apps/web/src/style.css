@@ -2286,8 +2286,29 @@ main:has(.measure-ui) canvas {
   background: #123135f5;
   border-radius: 7px;
 }
-.name-tag[data-spectator='true'] span {
-  max-width: min(9vw, 106px);
+/* Offset the gallery badges outwards so they never stack over the next face. */
+.name-tag[data-side] {
+  --badge-offset: calc(50% + clamp(14px, 2.8vw, 54px));
+  font-size: 11px;
+  gap: 5px;
+  padding: 4px 7px;
+}
+.name-tag[data-side='left'] {
+  translate: calc(-1 * var(--badge-offset)) 0;
+}
+.name-tag[data-side='right'] {
+  translate: var(--badge-offset) 0;
+}
+.name-tag[data-side] span {
+  max-width: min(6vw, 90px);
+}
+@media (max-width: 980px) {
+  .name-tag[data-side] span {
+    display: none;
+  }
+  .name-tag[data-side][data-emote] svg {
+    display: none;
+  }
 }
 .name-tag[data-speaking='true'] {
   border-color: #70ffd0;

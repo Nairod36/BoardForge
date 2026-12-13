@@ -349,8 +349,10 @@ function App() {
     const player = view.game.players[i]
     return {
       name:
-        (person?.name || player?.name || spectatorName(i)) +
-        (i === view.seat ? ' ' + translate('(vous)') : ''),
+        i < 0 && i === view.seat && !person?.name
+          ? translate('Vous')
+          : (person?.name || player?.name || spectatorName(i)) +
+            (i === view.seat ? ' ' + translate('(vous)') : ''),
       animal: person?.animal,
       color: player?.color ?? spectatorColor,
       speaking: i >= 0 && talking.includes(i),

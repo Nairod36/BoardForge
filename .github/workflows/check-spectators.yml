@@ -49,12 +49,16 @@ jobs:
               rooms[4].send('emote','heart')
               await page.waitForTimeout(450)
               await page.locator('main').screenshot({path:'test-results/spectator-gallery.jpg',type:'jpeg',quality:85})
+              await page.setViewportSize({width:390,height:844})
+              await page.getByTitle('Panneau de partie').click()
+              await page.waitForTimeout(800)
+              await page.locator('main').screenshot({path:'test-results/spectator-mobile.jpg',type:'jpeg',quality:80})
             } finally {
               await Promise.allSettled(rooms.map(r=>r.leave()))
             }
           })
           SPEC
-      - run: pnpm exec playwright test tests/social.spec.ts tests/editor.spec.ts --grep 'two browsers join|two players see|emote wheel|a spectator watches' --reporter=line --timeout=65000
+      - run: pnpm exec playwright test tests/social.spec.ts tests/editor.spec.ts --grep 'two browsers join|two players see|emote wheel|a spectator watches' --reporter=line --timeout=110000
       - name: Inspect spectator test snapshots
         if: always()
         run: |

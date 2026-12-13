@@ -55,7 +55,7 @@ type Layout = ReturnType<typeof layout>
 // Keep the near edge free and slots stable when someone leaves the gallery.
 export function spectatorPlace(plan: Layout, slot: number) {
   const side = slot % 2 === 0 ? -1 : 1
-  const row = [-0.75, 0.25, -0.25, 0.75][Math.floor(slot / 2)]
+  const row = [-1, 1 / 3, -1 / 3, 1][Math.floor(slot / 2)]
   const scale = Math.min(0.88 * plan.unit, plan.depth / 9.8)
   return {
     x: side * (plan.width / 2 + 3.25 * plan.unit),
@@ -63,7 +63,7 @@ export function spectatorPlace(plan: Layout, slot: number) {
     z: (row * plan.depth) / 2,
     scale,
     lateral: false,
-    angle: -side * (1.04 + 0.36 * row),
+    angle: -side * (0.88 + 0.19 * row),
   }
 }
 
@@ -410,11 +410,18 @@ function Avatar({
         center
         zIndexRange={[1, 1]}
         style={{ pointerEvents: 'none' }}
-        position={place.lateral ? [0, 1.65, -1.8] : [0, animal === 'rabbit' ? 3.38 : 2.92, 0]}
+        position={
+          standing
+            ? [0, 1.45, 0]
+            : place.lateral
+              ? [0, 1.65, -1.8]
+              : [0, animal === 'rabbit' ? 3.38 : 2.92, 0]
+        }
       >
         <div
           className="name-tag"
           data-spectator={standing}
+          data-side={standing ? (place.x < 0 ? 'left' : 'right') : undefined}
           data-emote={seat.emote?.kind}
           data-lateral={place.lateral}
           data-speaking={seat.speaking}

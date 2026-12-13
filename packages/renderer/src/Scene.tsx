@@ -433,7 +433,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     const plan = layout(props.board, count)
     const fit = count
       ? Math.max(
-          (plan.width + (audience ? 10 : 4.9) * plan.unit) / aspect,
+          (plan.width + (audience ? 16 : 4.9) * plan.unit) / aspect,
           (plan.depth + (audience || count >= 7 ? 3.8 : count >= 3 ? 2.5 : 0) * plan.unit) * 0.65 +
             5.55 * plan.unit,
         )
