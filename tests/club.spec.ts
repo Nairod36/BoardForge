@@ -48,12 +48,21 @@ test('two visitors share the screen and watch a live game from another table', a
     await expect(b.locator('.salon-queue button')).toHaveCount(0)
     await a.getByLabel('Retirer Clip invité de la file').click()
     await expect(b.locator('.salon-queue li')).toHaveCount(0)
-    // Generate our own short test clip entirely in Chromium.
+    // Include a real soundtrack so a silent video cannot pass the playback check.
     const clip = await a.evaluate(async () => {
       const canvas = document.createElement('canvas')
       canvas.width = 128
       canvas.height = 72
       const stream = canvas.captureStream(10)
+      const context = new AudioContext()
+      const tone = context.createOscillator()
+      const gain = context.createGain()
+      gain.gain.value = 0.04
+      const sound = context.createMediaStreamDestination()
+      tone.connect(gain).connect(sound)
+      stream.addTrack(sound.stream.getAudioTracks()[0])
+      await context.resume()
+      tone.start()
       const r = new MediaRecorder(stream, { mimeType: 'video/webm' })
       const blob = new Promise<Blob>((resolve) => (r.ondataavailable = (e) => resolve(e.data)))
       const ctx = canvas.getContext('2d')!
@@ -65,7 +74,9 @@ test('two visitors share the screen and watch a live game from another table', a
       }
       r.stop()
       const data = await blob
+      tone.stop()
       stream.getTracks().forEach((t) => t.stop())
+      await context.close()
       return Array.from(new Uint8Array(await data.arrayBuffer()))
     })
     await a
@@ -107,6 +118,14 @@ test('two visitors share the screen and watch a live game from another table', a
     await b.getByText('Activer le son', { exact: true }).click()
     await b.getByRole('dialog').getByLabel('Fermer').click()
     const before = await hostTV.elementHandle()
+    // Chromium exposes a cumulative count of the audio bytes actually decoded.
+    const decoded = () =>
+      guestTV.evaluate(
+        (el) =>
+          (el as HTMLVideoElement & { webkitAudioDecodedByteCount: number })
+            .webkitAudioDecodedByteCount,
+      )
+    await expect.poll(decoded).toBeGreaterThan(0)
     await a.locator('.desk-marker').first().click()
     await a.locator('.table-list article').first().getByText('Rejoindre').click()
     await a.getByText('Choisir un jeu', { exact: true }).click()
@@ -123,6 +142,8 @@ test('two visitors share the screen and watch a live game from another table', a
     await expect(guestTV).toHaveJSProperty('muted', false)
     await expect(guestTV).toHaveJSProperty('paused', false)
     await expect(guestTV).toHaveJSProperty('volume', 0.45)
+    const atTable = await decoded()
+    await expect.poll(decoded, { timeout: 20000 }).toBeGreaterThan(atTable)
     await b.getByLabel('Retour au salon').click({ timeout: 50000 })
     await expect(b.locator('video.wall-screen')).toHaveJSProperty('videoWidth', 128, {
       timeout: 35000,
