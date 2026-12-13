@@ -19,7 +19,9 @@ Choisissez **Cocon** pour une table commune, **Café jeux** pour deux tables ou 
 
 ### Regarder une vidéo ensemble
 
-L’hôte ouvre **Musique et vidéo**. Il peut choisir une ambiance, partager un fichier compatible de 32 Mo maximum ou coller un lien YouTube ou HTTPS direct vers une vidéo MP4 ou WebM. Les boutons **Pause**, **Reprendre**, **+10 s** et **Arrêter** pilotent la séance. Choisissez des vidéos qui autorisent la lecture intégrée et des liens publics sans information confidentielle.
+Depuis le salon, ouvrez la note de musique **Musique et vidéo**. Tout le monde, y compris les spectateurs, peut proposer un lien YouTube ou YouTube Music, choisir une ambiance ou déposer un fichier audio MP3, OGG ou M4A de 32 Mo maximum. Le titre et le nom de la personne apparaissent dans la file commune. Utilisez un lien public qui autorise la lecture intégrée. L’hôte peut aussi partager une vidéo MP4 ou WebM par fichier ou lien HTTPS.
+
+Le premier titre démarre si la file est vide. Les suivants s’ajoutent dans l’ordre, dans la limite de 24 titres en attente par salon. Seul l’hôte peut retirer un titre, mettre en pause, reprendre, avancer ou passer au suivant. **Arrêter** conserve les propositions restantes. **Lancer** reprend avec la première. L’enchaînement est automatique quand la durée est connue. Pour YouTube, l’hôte doit ouvrir le lecteur ou utiliser **Suivant**.
 
 Cliquez sur **Canapé** ou approchez-vous du canapé à pied. Choisissez **Regarder la projection**. Chacun active son propre son. Pour les fichiers vidéo partagés, les personnes près de l’écran entendent aussi le son, qui baisse progressivement puis se coupe à distance. Les vidéos externes demandent une confirmation et s’arrêtent pour vous quand vous quittez le canapé. Dans Discord, les liens s’ouvrent dans un onglet BoardForge synchronisé. La diffusion d’un fichier reste dans la pièce.
 

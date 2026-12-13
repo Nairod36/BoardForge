@@ -26,6 +26,7 @@ import {
   type Patch,
   type RoomView,
   type NowPlaying,
+  type QueueEntry,
   type RoomListing,
   type Line,
 } from '@tableverse/networking'
@@ -36,6 +37,7 @@ type Online = {
 
   maintenance?: import('@tableverse/networking').UpdateNotice
   media?: NowPlaying
+  mediaQueue?: QueueEntry[]
   positions?: Positions
   bubbles?: Record<number, { text: string; id: string; private: boolean }>
   reactions?: Record<number, { kind: Emote; started: number }>
@@ -84,7 +86,13 @@ export function uploadMedia(file: File) {
   const room = useRoom.getState().room
   if (!room?.connection.isOpen) return
   pending.set(room, file)
-  room.send('media', { kind: 'upload', mime: file.type })
+  room.send('media', {
+    kind: 'upload',
+    mime: file.type,
+    title: Array.from(file.name.replace(/\.[^.]+$/, '').replace(/\p{C}/gu, ''))
+      .slice(0, 40)
+      .join(''),
+  })
 }
 const key = 'tableverse.seats.' + endpoint
 type Saved = { id: string; token: string; name: string }
@@ -141,6 +149,7 @@ export function leave() {
     maintenance: null,
     positions: undefined,
     media: undefined,
+    mediaQueue: undefined,
     voice: undefined,
     grips: undefined,
     bubbles: undefined,
@@ -220,6 +229,7 @@ export async function connect(params: Join, attempt = ++generation) {
     room,
     maintenance: null,
     media: undefined,
+    mediaQueue: undefined,
     voice: undefined,
     grips: undefined,
     bubbles: undefined,
@@ -348,6 +358,9 @@ export async function connect(params: Join, attempt = ++generation) {
     const v = useRoom.getState().view
     if (active() && v) useRoom.setState({ view: { ...v, presence } })
   })
+  room.onMessage('mediaQueue', (mediaQueue: QueueEntry[]) => {
+    if (active()) useRoom.setState({ mediaQueue })
+  })
   room.onMessage('media', (m: NowPlaying | null) => {
     if (active()) useRoom.setState({ media: m ? { ...m, updated: performance.now() } : undefined })
   })
@@ -459,6 +472,7 @@ export async function connect(params: Join, attempt = ++generation) {
     useRoom.setState({
       retrying: true,
       media: undefined,
+      mediaQueue: undefined,
       voice: undefined,
       grips: undefined,
       bubbles: undefined,

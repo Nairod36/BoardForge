@@ -2,7 +2,7 @@ import { Companions, CompanionRoom } from './companion'
 import { Maintenance } from './maintenance'
 const updating =
   'Mise à jour en cours. Vous pourrez démarrer une nouvelle partie après le redémarrage.'
-import { Playback, Screening } from './media'
+import { Playback, Screening, type Member } from './media'
 import { Walking } from './walking'
 import { prepareTable } from './salon'
 import { randomBytes } from 'node:crypto'
@@ -149,8 +149,9 @@ class Session {
     if (this.data?.salon?.waiting && this.walking.step()) {
       for (const c of this.owner.clients) c.send('positions', this.walking.positions)
     }
-    if (++this.frame % 100 === 0 && this.playback?.current?.playing && this.data?.salon?.waiting)
-      this.refreshMedia()
+    if (++this.frame % 10 === 0 && this.data?.salon?.waiting) this.playback?.tick()
+    if (this.frame % 100 === 0 && this.playback?.current?.playing && this.data?.salon?.waiting)
+      this.refreshMedia(false)
     if (this.frame % 20 === 0) {
       this.releaseExpired()
       for (const table of this.children.values()) table.releaseExpired()
@@ -484,14 +485,7 @@ class Session {
       return c.send('rejected', 'Sauvegarde impossible')
     }
     this.data = next
-    if (
-      !decor.screen &&
-      this.playback?.current &&
-      ['youtube', 'link', 'video'].includes(this.playback.current.kind)
-    ) {
-      this.playback.clear()
-      this.refreshMedia()
-    }
+    if (!decor.screen) this.playback?.hideScreen()
     if (resize) {
       this.station.clear()
       this.prior.clear()
@@ -576,9 +570,32 @@ class Session {
     for (const [i, state] of Object.entries(this.data.tables ?? {})) this.child(Number(i), state)
     this.install()
   }
-  private refreshMedia() {
-    if (this.playback)
-      this.broadcast('media', this.data.salon?.waiting ? this.playback.current : null)
+  private refreshMedia(queueChanged = true) {
+    if (!this.playback) return
+    const waiting = this.data.salon?.waiting
+    this.broadcast('media', waiting ? this.playback.current : null)
+    if (queueChanged) this.broadcast('mediaQueue', waiting ? this.playback.upcoming : [])
+  }
+  private mediaMember(c: Client): Member {
+    const session = c.sessionId
+    const seat = this.seats.get(session)
+    const profile = seat !== undefined ? this.profiles[seat] : undefined
+    return {
+      session,
+      by:
+        profile?.name ||
+        (seat !== undefined && seat >= 0
+          ? 'Joueur ' + (seat + 1)
+          : 'Spectateur ' + Math.abs(seat ?? 1)),
+      active: () =>
+        this.data.salon?.waiting === true &&
+        seat !== undefined &&
+        this.seats.get(session) === seat &&
+        this.current(c) === this,
+      owner: () => this.host !== null && this.host === seat,
+      screen: () => this.data.salon?.decor?.screen !== false,
+      reject: (message) => c.send('rejected', message),
+    }
   }
   private install() {
     this.onMessage('preview', (c, body) => this.preview(c, body))
@@ -589,17 +606,7 @@ class Session {
       this.playback = new Playback(this.services.media, () => this.refreshMedia())
       this.onMessage('media', (c, raw) => {
         if (!this.rate(c)) return
-        const video =
-          typeof raw === 'object' &&
-          raw &&
-          (('kind' in raw && raw.kind === 'link') ||
-            ('mime' in raw && typeof raw.mime === 'string' && raw.mime.startsWith('video/')))
-        const allowed = () =>
-          !(video && this.data.salon?.decor?.screen === false) &&
-          this.data.salon?.waiting === true &&
-          this.host === this.seats.get(c.sessionId) &&
-          this.current(c) === this
-        const ticket = this.playback!.control(raw, allowed)
+        const ticket = this.playback!.control(raw, this.mediaMember(c))
         if (ticket) c.send('upload', ticket)
       })
       this.onMessage('visit', (c, raw) => this.visit(c, raw))
@@ -714,7 +721,8 @@ class Session {
           return (
             !!current &&
             ['link', 'youtube'].includes(current.kind) &&
-            this.playback?.current?.source === current.source &&
+            (this.playback?.current?.id === current.id ||
+              (current.kind === 'youtube' && this.playback?.current?.kind === 'youtube')) &&
             onSofa(this.walking.positions[seat])
           )
         }
@@ -722,6 +730,9 @@ class Session {
         this.services.companions.issue(client, kind, {
           valid,
           media: () => this.playback?.current ?? null,
+          duration: (report) => {
+            if (kind === 'tv' && valid()) this.playback?.control(report, this.mediaMember(client))
+          },
           microphone: (active) => {
             if (!valid()) return false
             profile.voice = active ? 'speak' : 'listen'
@@ -1085,6 +1096,7 @@ class Session {
     const id = client.sessionId,
       seat = this.seats.get(id)
     if (seat === undefined) return
+    this.playback?.cancelUpload(id)
     this.free(seat)
     this.walking.leave(seat)
     this.seats.delete(id)

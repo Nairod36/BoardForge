@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { Client, type Room } from 'colyseus.js'
 import { createServer } from '../apps/multiplayer/src/server'
 import { duel } from '../packages/asset-library/src'
-import { type NowPlaying, type RoomView } from '../packages/networking/src'
+import { type QueueEntry, type NowPlaying, type RoomView } from '../packages/networking/src'
 import { Walking } from '../apps/multiplayer/src/walking'
 import { desks, distance, insideDesk } from '../packages/game-schema/src'
 const settings = { theme: 'garden', layout: 3, screen: true }
@@ -14,6 +14,7 @@ function attach(room: Room) {
     errors: [] as string[],
     ticket: '',
     media: null as NowPlaying | null,
+    queue: [] as QueueEntry[],
     token: '',
   }
   room.onMessage('view', (v: RoomView) => {
@@ -25,6 +26,7 @@ function attach(room: Room) {
     if (state.view) state.view.tables = v
   })
   room.onMessage('media', (v: NowPlaying) => (state.media = v))
+  room.onMessage('mediaQueue', (v: QueueEntry[]) => (state.queue = v))
   room.onMessage('upload', (v: string) => (state.ticket = v))
   for (const event of ['positions', 'locks', 'presence', 'chat', 'spectatorChat', 'emote'])
     room.onMessage(event, () => {})
@@ -67,7 +69,11 @@ it('isolates simultaneous games, observers, host controls, media and Discord ins
     a.room.send('decorate', { ...settings, name: 'Thé de nuit' })
     await expect.poll(() => c.view().salon?.name).toEqual('Thé de nuit')
     b.room.send('media', { kind: 'track', track: 'cafe' })
+    await expect.poll(() => e.state.media?.source).toBe('cafe')
     a.room.send('media', { kind: 'track', track: 'dusk' })
+    await expect.poll(() => e.state.queue.length).toBe(1)
+    expect(e.state.media?.source).toBe('cafe')
+    a.room.send('media', { kind: 'next', current: e.state.media!.id })
     await expect.poll(() => e.state.media?.source).toBe('dusk')
     a.room.send('media', { kind: 'seek', time: 25 })
     a.room.send('media', { kind: 'pause' })
@@ -79,6 +85,9 @@ it('isolates simultaneous games, observers, host controls, media and Discord ins
     const sample = Buffer.from('00000018667479706d70343200000000', 'hex')
     expect((await fetch(url, { method: 'POST', body: sample })).status).toBe(204)
     expect((await fetch(url, { method: 'POST', body: sample })).status).toBe(403)
+    await expect.poll(() => b.state.queue[0]?.kind).toBe('video')
+    expect(b.state.media?.playing).toBe(false)
+    a.room.send('media', { kind: 'next', current: b.state.media!.id })
     await expect.poll(() => b.state.media?.kind).toBe('video')
     const stream = addr + '/media/' + b.state.media?.source
     const range = await fetch(stream, { headers: { range: 'bytes=4-7' } })
@@ -173,3 +182,88 @@ it('keeps every step in the aisles with three desks', () => {
     expect(hall.positions[0]).toEqual(point)
   }
 })
+
+it('shares a FIFO across players and spectators with removal and playback reserved to the current host', async () => {
+  const server = createServer()
+  await server.listen(26894, '127.0.0.1')
+  const peers: Room[] = []
+  async function join(id?: string, spectate = false) {
+    const client = new Client('ws://127.0.0.1:26894')
+    const room = id
+      ? await client.joinById(id, { spectate })
+      : await client.create('table', { salon: 'Jukebox', decor: settings, open: true })
+    peers.push(room)
+    const user = attach(room)
+    await expect.poll(() => user.state.view).toBeDefined()
+    return { ...user, send: (raw: unknown) => room.send('media', raw) }
+  }
+  try {
+    const host = await join(),
+      id = host.room.roomId
+    const b = await join(id),
+      viewer = await join(id, true)
+    viewer.send({
+      kind: 'link',
+      url: 'https://music.youtube.com/watch?v=M7lc1UVf-VE',
+      title: 'Concert',
+    })
+    await expect.poll(() => host.state.media?.label).toBe('Concert')
+    expect(host.state.media?.by).toBe('Spectateur 1')
+    const current = host.state.media!.id
+    b.send({ kind: 'track', track: 'cafe' })
+    b.send({ kind: 'track', track: 'cafe' })
+    await expect.poll(() => host.state.queue).toHaveLength(2)
+    const [one, two] = host.state.queue
+    expect(one.id).not.toBe(two.id)
+    expect(Object.keys(one).sort()).toEqual(['by', 'id', 'kind', 'label'])
+    for (const guest of [b, viewer]) {
+      guest.send({ kind: 'remove', id: one.id })
+      guest.send({ kind: 'next', current })
+      guest.send({ kind: 'stop' })
+      guest.send({ kind: 'duration', id: current, duration: 0.01 })
+      guest.send({ kind: 'pause' })
+      guest.send({ kind: 'link', url: 'https://media.example.org/a.mp4' })
+      guest.send({ kind: 'upload', mime: 'video/mp4' })
+    }
+    viewer.send({ kind: 'track', track: 'dusk' })
+    await expect.poll(() => host.state.queue).toHaveLength(3)
+    const newcomer = await join(id)
+    await expect.poll(() => newcomer.state.queue).toEqual(host.state.queue)
+    expect(newcomer.state.media).toMatchObject({ id: current, playing: true })
+    expect(b.state.ticket).toBe('')
+    host.send({ kind: 'remove', id: one.id })
+    await expect.poll(() => viewer.state.queue).toHaveLength(2)
+    expect(viewer.state.queue[0]).toEqual(two)
+    host.send({ kind: 'next', current })
+    host.send({ kind: 'next', current })
+    await expect.poll(() => b.state.media?.id).toBe(two.id)
+    host.send({ kind: 'stop' })
+    await expect.poll(() => b.state.media).toBeNull()
+    expect(b.state.queue).toHaveLength(1)
+    await host.room.leave()
+    await expect.poll(() => b.view().salon?.host).toBe(b.view().seat)
+    b.send({ kind: 'remove', id: b.state.queue[0].id })
+    await expect.poll(() => viewer.state.queue).toHaveLength(0)
+    viewer.send({ kind: 'upload', mime: 'audio/mpeg', title: 'Première' })
+    b.send({ kind: 'upload', mime: 'audio/mpeg', title: 'Deuxième' })
+    await expect.poll(() => viewer.state.ticket && b.state.ticket).toBeTruthy()
+    const submit = (key: string) =>
+      fetch('http://127.0.0.1:26894/media/' + key, { method: 'POST', body: Buffer.from('ID3mock') })
+    expect((await submit(viewer.state.ticket)).status).toBe(204)
+    expect((await submit(b.state.ticket)).status).toBe(204)
+    await expect.poll(() => newcomer.state.queue[0]?.label).toBe('Deuxième')
+    expect(newcomer.state.media?.label).toBe('Première')
+    const first = newcomer.state.media!
+    b.send({ kind: 'pause' })
+    b.send({ kind: 'duration', id: first.id, duration: 2 })
+    b.send({ kind: 'seek', time: 3 })
+    await expect.poll(() => viewer.state.media?.playing).toBe(false)
+    b.send({ kind: 'play' })
+    await expect.poll(() => viewer.state.media?.label).toBe('Deuxième')
+    expect((await fetch('http://127.0.0.1:26894/media/' + first.source)).status).toBe(404)
+    expect(viewer.state.queue).toHaveLength(0)
+  } finally {
+    await Promise.allSettled(peers.filter((p) => p.connection.isOpen).map((p) => p.leave()))
+    await server.gracefullyShutdown(false)
+  }
+}, 65000)

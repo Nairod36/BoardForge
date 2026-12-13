@@ -14,6 +14,8 @@ function unavailable() {
 function sync() {
   if (!ready || !last) return
   const duration = player.getDuration()
+  if (Number.isFinite(duration) && duration > 0)
+    parent.postMessage({ id, duration }, location.origin)
   const target = last.time + (last.playing ? (performance.now() - last.received) / 1000 : 0)
   if (duration > 0 && target >= duration) {
     player.pauseVideo()

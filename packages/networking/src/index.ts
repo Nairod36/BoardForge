@@ -137,7 +137,16 @@ export function parseScreenLink(text: string) {
     return
   }
 }
+export const queueLimit = 24
+export type QueueEntry = {
+  id: string
+  by: string
+  label: string
+  kind: NowPlaying['kind']
+}
 export type NowPlaying = {
+  id: string
+  by: string
   kind: 'music' | 'video' | 'audio' | 'link' | 'youtube'
   source: string
   label: string
@@ -145,13 +154,29 @@ export type NowPlaying = {
   time: number
   updated: number
 }
+const mediaTitle = z
+  .string()
+  .trim()
+  .max(80)
+  .regex(/^[^\p{C}]*$/u)
+  .optional()
+const entryId = z.string().regex(/^[0-9a-f]{16}$/)
+export const MediaDuration = z.strictObject({
+  kind: z.literal('duration'),
+  id: entryId,
+  duration: z.number().positive().max(86400),
+})
 export const MediaAction = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('link'), url: z.string().min(1).max(1600) }),
+  z.strictObject({ kind: z.literal('link'), url: z.string().min(1).max(1600), title: mediaTitle }),
   z.strictObject({ kind: z.literal('track'), track: z.enum(['cafe', 'dusk']) }),
   z.strictObject({
     kind: z.literal('upload'),
+    title: mediaTitle,
     mime: z.enum(['audio/mpeg', 'audio/ogg', 'audio/mp4', 'video/mp4', 'video/webm']),
   }),
+  MediaDuration,
+  z.strictObject({ kind: z.literal('remove'), id: entryId }),
+  z.strictObject({ kind: z.literal('next'), current: entryId.nullable() }),
   z.strictObject({ kind: z.literal('seek'), time: z.number().min(0).max(86400) }),
   z.strictObject({ kind: z.literal('play') }),
   z.strictObject({ kind: z.literal('pause') }),

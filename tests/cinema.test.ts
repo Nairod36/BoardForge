@@ -97,7 +97,7 @@ it('binds consented audio and an at-sofa player to a single Discord seat and rev
       s.media = m
     })
     peer.onLeave(() => (s.left = true))
-    for (const event of ['locks', 'tables', 'presence', 'rejected', 'maintenance'])
+    for (const event of ['mediaQueue', 'locks', 'tables', 'presence', 'rejected', 'maintenance'])
       peer.onMessage(event, () => {})
     await expect.poll(() => (key ? s.mode : s.view)).toBeTruthy()
     return { peer, s }
@@ -138,6 +138,15 @@ it('binds consented audio and an at-sofa player to a single Discord seat and rev
     a.peer.send('media', { kind: 'pause' })
     await expect.poll(() => screen.s.media?.playing).toBe(false)
     expect(screen.s.media!.time).toBeGreaterThanOrEqual(25)
+    const firstId = screen.s.media!.id
+    // The host's TV player reports duration. Advancing to the next YouTube
+    // suggestion does not require a second browser or grant.
+    b.peer.send('media', { kind: 'link', url: 'https://music.youtube.com/watch?v=M7lc1UVf-VE' })
+    screen.peer.send('duration', { kind: 'duration', id: firstId, duration: 24 })
+    a.peer.send('media', { kind: 'play' })
+    await expect.poll(() => screen.s.media?.source).toBe('M7lc1UVf-VE')
+    expect(screen.s.media?.id).not.toBe(firstId)
+    expect(screen.s.left).toBe(false)
     a.peer.send('walk', { x: 0, z: 7 })
     await expect.poll(() => screen.s.left).toBe(true)
     a.peer.send('decorate', { name: 'Club', layout: 2, screen: false, theme: 'garden' })
