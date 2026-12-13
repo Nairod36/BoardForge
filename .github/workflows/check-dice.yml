@@ -1,4 +1,4 @@
-name: Preview dice
+name: Check dice
 on:
   push:
     branches: [codex/polyhedral-dice]
@@ -19,57 +19,42 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
       - run: pnpm typecheck
+      - run: pnpm test
       - run: pnpm --filter @tableverse/web build
       - run: pnpm exec playwright install chromium
-      - name: Record the in-game D20
+      - name: Check the common shapes together
         run: |
-          cat > tests/preview.spec.ts <<'SPEC'
-          import {test,expect} from '@playwright/test'
-          import {blank,entity} from '../packages/asset-library/src'
-          test('capture the rendered throw',async({page})=>{
-            const game=blank()
-            game.board.grid='none'
-            game.board.color='#34685e'
-            const die=entity('die')
-            die.components.Dice={sides:20,value:20}
-            die.components.Mesh.color='#6b45b8'
-            die.components.Transform.scale=[2.4,2.4,2.4]
-            game.entities=[die]
-            await page.addInitScript(d=>localStorage.setItem('tableverse.studio.v1', JSON.stringify(d)),game)
-            const start=new Date('2026-01-01T12:00:00Z')
-            await page.clock.install({time:start})
-            await page.goto('/')
+          cat >> tests/dice.spec.ts <<'SPEC'
+
+          test('dice selection on the board', async ({page})=>{
+            const d=blank()
+            d.board.color='#286258'
+            d.board.grid='none'
+            d.entities=[2,3,4,5,6,8,10,12,20,37,60,100].map((n,i)=>{
+              const e=entity('die',[(i%4-1.5)*2.25,0,(Math.floor(i/4)-1)*2.35])
+              e.components.Dice={sides:n,value:n===6?5:n}
+              e.components.Transform.scale=[1.72,1.72,1.72]
+              e.components.Mesh.color=['#f0db9a','#674ab8','#a4335a','#f0e9d6','#f0e9d6','#c1464f','#324e9a','#8e3163','#613ba3','#9c3435','#eac272','#285477'][i]
+              return e
+            })
+            await page.addInitScript(game=>localStorage.setItem('tableverse.studio.v1',JSON.stringify(game)),d)
+            await page.goto('/#/studio')
             await page.getByRole('button',{name:'Tester',exact:true}).click()
-            const launch=page.getByRole('button',{name:/Lancer D20/})
-            await launch.click()
-            await expect(page.locator('.die-result')).toBeVisible({timeout:20000})
-            const bounds=await page.locator('main canvas').boundingBox()
-            const clip={x:Math.floor(bounds.x+bounds.width/2-205),y:Math.floor(bounds.y+bounds.height/2-278),width:410,height:372}
-            await page.clock.pauseAt(new Date(start.getTime()+60000))
-            await page.clock.runFor(150)
-            for(let i=0;i<24;i++) {
-              if(i===1) await launch.evaluate(el=>el.click())
-              await page.clock.runFor(54)
-              await page.screenshot({path:'test-results/throw'+i+'.png',clip})
-            }
-            await expect(page.locator('.die-result')).toBeVisible()
+            await page.waitForTimeout(2000)
+            await page.locator('main').screenshot({path:'test-results/dice-board.jpg',type:'jpeg',quality:92})
           })
           SPEC
-          pnpm exec playwright test tests/preview.spec.ts --reporter=line --timeout=150000
-          python3 -m pip install --quiet pillow
-          python3 - <<'PY'
-          from PIL import Image
-          frames=[Image.open('test-results/throw'+str(i)+'.png').convert('RGB') for i in range(24)]
-          strip=Image.new('RGB',(410*3,372*2))
-          for j,i in enumerate([0,4,7,11,17,23]): strip.paste(frames[i],(410*(j%3),372*(j//3)))
-          strip.save('test-results/dice-preview.jpg',quality=86)
-          palette=strip.quantize(colors=160)
-          frames=[im.quantize(palette=palette,dither=Image.Dither.NONE) for im in frames]
-          frames[0].save('test-results/throw.gif',save_all=True,append_images=frames[1:],loop=0,duration=[550]+[55]*22+[1500],optimize=True,disposal=1)
-          PY
-          echo "START:test-results/dice-preview.jpg"
-          base64 test-results/dice-preview.jpg
-          echo "END:test-results/dice-preview.jpg"
-          echo "START-GIF"
-          base64 test-results/throw.gif
-          echo "END-GIF"
+      - run: pnpm exec playwright test tests/dice.spec.ts tests/editor.spec.ts --grep 'dice selection|custom die shows|set custom sides|two browsers join|a visual rule scores' --timeout=110000 --reporter=line
+      - name: Inspect dice
+        if: always()
+        run: |
+          for error in test-results/*/error-context.md; do
+            if test -f "$error"; then head -180 "$error"; fi
+          done
+          for file in test-results/dice-*.jpg; do
+            if test -f "$file"; then
+              echo "START:$file"
+              base64 "$file"
+              echo "END:$file"
+            fi
+          done

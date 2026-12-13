@@ -1,3 +1,7 @@
+import { Portrait } from './Portrait'
+import { proximity } from '@tableverse/game-schema'
+import { games as catalog } from './GameShelf'
+import { PortraitEditor as ProfileEditor } from './Wardrobe'
 import { useEffect, useRef, useState } from 'react'
 import {
   Hand,
@@ -14,77 +18,21 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
-import {
-  animals,
-  Profile,
-  spectatorLimit,
-  type ChatChannel,
-  type RoomView,
-} from '@tableverse/networking'
-import { Button, Icon, Modal } from './controls'
+import { spectatorLimit, type ChatChannel, type RoomView } from '@tableverse/networking'
+import { Button, Icon } from './controls'
 import { translate as t } from './i18n'
-import { updateProfile, useRoom, spectatorColor, spectatorName, spectatorSlots } from './Rooms'
+import { useRoom, spectatorColor, spectatorName, spectatorSlots } from './Rooms'
 import { useVoice } from './voice'
 import { emotes, EmoteWheel } from './Emotes'
 
-const portraits = {
-  fox: ['🦊', 'Renard'],
-  panda: ['🐼', 'Panda'],
-  rabbit: ['🐰', 'Lapin'],
-  cat: ['🐱', 'Chat'],
-  bear: ['🐻', 'Ours'],
-  koala: ['🐨', 'Koala'],
-}
-function ProfileEditor({ current, close }: { current: Profile; close: () => void }) {
-  const [name, setName] = useState(current.name)
-  const [animal, setAnimal] = useState(current.animal)
-  const result = Profile.safeParse({ name, animal })
-  return (
-    <Modal title={t('Mon avatar')} close={close}>
-      <div className="animals">
-        {animals.map((a) => (
-          <button key={a} aria-pressed={a === animal} onClick={() => setAnimal(a)}>
-            <span aria-hidden>{portraits[a][0]}</span>
-            {t(portraits[a][1])}
-          </button>
-        ))}
-      </div>
-      <label>
-        {t('Pseudo de jeu')}
-        <input
-          maxLength={20}
-          value={name}
-          placeholder={t('Nom du siège')}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <p>
-        {t(
-          'Votre avatar et votre pseudo sont visibles dans la salle et mémorisés sur cet appareil.',
-        )}
-      </p>
-      <Button
-        variant="default"
-        disabled={!result.success}
-        onClick={() => {
-          if (result.success) updateProfile(result.data)
-          close()
-        }}
-      >
-        {t('Appliquer')}
-      </Button>
-    </Modal>
-  )
-}
-
 export function PlayerList() {
-  const { view, voice, retrying, room, reactions } = useRoom()
+  const { view, voice, retrying, room, reactions, positions } = useRoom()
   const { mode, muted, talking } = useVoice()
   const [editing, edit] = useState(false)
   if (!view) return null
   const me = view.presence[view.seat]
   const watchers = spectatorSlots(view)
-  const players = view.game.players.map((_, i) => i)
+  const players = view.salon?.waiting ? view.online : view.game.players.map((_, i) => i)
   const groups = view.seat < 0 ? [watchers, players] : [players, watchers]
   return (
     <div className="seats">
@@ -126,18 +74,37 @@ export function PlayerList() {
                 data-spectator={i < 0}
                 data-online={!!person}
                 data-speaking={speaking && !mute}
+                data-ready={!!person?.vote?.ready}
               >
                 <div className="portrait" style={{ borderColor: p.color }} aria-hidden>
-                  {person ? portraits[person.animal][0] : i + 1}
+                  {person ? <Portrait person={person} /> : i + 1}
                 </div>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <b>
                     {person?.name || p.name} {self && t('(vous)')}
                   </b>
                   <small>
+                    {view.salon?.host === i && t('Hôte') + ' · '}
                     {person?.name && p.name + ' · '}
                     {status}
+                    {view.salon?.waiting && !self && view.seat >= 0 && i >= 0 && (
+                      <span className="distance" title={t('Volume de proximité')}>
+                        {' '}
+                        · {Math.round(proximity(positions, view.seat, i) * 100)}%
+                      </span>
+                    )}
                   </small>
+                  {person?.vote && (person.vote.ready || person.vote.choice) && (
+                    <small className="vote">
+                      {person.vote.ready && '✓ ' + t('Prêt') + ' '}
+                      {person.vote.choice &&
+                        t(
+                          person.vote.choice === 'again'
+                            ? 'Rejouer'
+                            : (catalog.find((g) => g.id === person.vote?.choice)?.name ?? ''),
+                        )}
+                    </small>
+                  )}
                 </div>
                 {self && (
                   <Icon
@@ -180,11 +147,15 @@ export function PlayerList() {
   )
 }
 
-function Chat({ view }: { view: RoomView }) {
-  const { room, retrying } = useRoom()
-  const [open, setOpen] = useState(false)
+export function Chat({ view, pinned = false }: { view: RoomView; pinned?: boolean }) {
+  const room = useRoom((s) => s.room),
+    retrying = useRoom((s) => s.retrying)
+  const [expanded, setOpen] = useState(false)
+  const open = pinned || expanded
   const player = view.seat >= 0
-  const [channel, setChannel] = useState<ChatChannel>(player ? 'chat' : 'spectatorChat')
+  const [channel, setChannel] = useState<ChatChannel>(
+    player && !view.salon ? 'chat' : 'spectatorChat',
+  )
   const [drafts, setDrafts] = useState({ chat: '', spectatorChat: '' })
   const message = drafts[channel]
   const log = useRef<HTMLDivElement>(null)
@@ -210,24 +181,28 @@ function Chat({ view }: { view: RoomView }) {
         if (e.key === 'Escape') setOpen(false)
       }}
     >
-      <Button
-        title={t('Discussion')}
-        aria-expanded={open}
-        variant={open ? 'active' : 'outline'}
-        onClick={() => setOpen(!open)}
-      >
-        <MessageCircle />
-        <span>{t('Discussion')}</span>
-        {!open && total > 0 && <b className="unread">{total}</b>}
-      </Button>
+      {!pinned && (
+        <Button
+          title={t('Discussion')}
+          aria-expanded={open}
+          variant={open ? 'active' : 'outline'}
+          onClick={() => setOpen(!open)}
+        >
+          <MessageCircle />
+          <span>{t('Discussion')}</span>
+          {!open && total > 0 && <b className="unread">{total}</b>}
+        </Button>
+      )}
       {open && (
         <div className="chat-panel">
           <h2>
             <MessageCircle />
             {t('Messages de la salle')}
-            <Icon title={t('Fermer')} onClick={() => setOpen(false)}>
-              <X />
-            </Icon>
+            {!pinned && (
+              <Icon title={t('Fermer')} onClick={() => setOpen(false)}>
+                <X />
+              </Icon>
+            )}
           </h2>
           <div className="chat-channels" role="group" aria-label={t('Canal de discussion')}>
             {player && (
@@ -240,7 +215,7 @@ function Chat({ view }: { view: RoomView }) {
               aria-pressed={channel === 'spectatorChat'}
               onClick={() => setChannel('spectatorChat')}
             >
-              <Eye /> {t('Spectateurs')}
+              <Eye /> {view.salon ? t('Salon') : t('Spectateurs')}
               {unread('spectatorChat') > 0 && <b className="unread">{unread('spectatorChat')}</b>}
             </button>
           </div>
@@ -257,7 +232,11 @@ function Chat({ view }: { view: RoomView }) {
               return (
                 <p key={line.serial}>
                   <b style={{ color: author?.color ?? spectatorColor }}>
-                    {line.name ? line.name + ' · ' + role : role}
+                    {view.salon && line.name
+                      ? line.name
+                      : line.name
+                        ? line.name + ' · ' + role
+                        : role}
                   </b>
                   <span dir="auto">{line.text}</span>
                 </p>
@@ -275,7 +254,7 @@ function Chat({ view }: { view: RoomView }) {
             }}
           >
             <input
-              autoFocus
+              autoFocus={!pinned}
               aria-label={t('Message…')}
               placeholder={t('Message…')}
               maxLength={400}
@@ -298,8 +277,9 @@ function Chat({ view }: { view: RoomView }) {
   )
 }
 
-export function Social() {
-  const { voice, view } = useRoom()
+export function Social({ inline = false }: { inline?: boolean }) {
+  const voice = useRoom((s) => s.voice),
+    view = useRoom((s) => s.view)
   const { mode, pending, error } = useVoice()
   if (!view) return null
   const live = mode === 'speak'
@@ -308,7 +288,7 @@ export function Social() {
   return (
     <div className="social row">
       <EmoteWheel />
-      <Chat view={view} />
+      {!inline && <Chat key={view.seat} view={view} />}
       {voice &&
         (mode === 'off' ? (
           <Button
@@ -319,7 +299,7 @@ export function Social() {
             onClick={() => voice.listen()}
           >
             <Headphones />
-            <span>{t('Vocal')}</span>
+            <span>{inline ? t('Vocal de proximité') : t('Vocal')}</span>
             {count || ''}
           </Button>
         ) : (

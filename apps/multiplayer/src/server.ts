@@ -1,9 +1,15 @@
-import { randomBytes, randomInt } from 'node:crypto'
+import { Walking } from './walking'
+import { prepareTable } from './salon'
+import { randomBytes } from 'node:crypto'
 import { createServer as createHttpServer } from 'node:http'
 import { Server, Room, ServerError, type Client } from '@colyseus/core'
 import { WebSocketTransport } from '@colyseus/ws-transport'
 import {
   Intent,
+  SalonName,
+  TableRequest,
+  tableBytes,
+  tableLimit,
   Chat,
   chatLimit,
   spectatorLimit,
@@ -14,16 +20,18 @@ import {
   Voice,
   frameSamples,
   type Presence,
+  LobbyVote,
   difference,
   type RoomView,
   type RoomListing,
   type Line,
 } from '@tableverse/networking'
-import { Emote, emoteDuration, parseProject, type GameState } from '@tableverse/game-schema'
-import { act, project, start, visible, master, onBoard } from '@tableverse/engine'
+import { Emote, emoteDuration, type GameState } from '@tableverse/game-schema'
+import { act, project, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
 
 type Options = {
+  salon?: string
   definition?: unknown
   open?: boolean
   spectate?: boolean
@@ -39,6 +47,10 @@ type Services = {
   loadVersion?: (id: string, listed: boolean) => Promise<unknown>
 }
 class TableRoom extends Room {
+  private host: number | null = null
+  private walking = new Walking()
+  private last?: Pick<Checkpoint, 'definition' | 'versionId'>
+  private loading = false
   private data!: Checkpoint
   private services!: Services
   private seats = new Map<string, number>()
@@ -74,15 +86,14 @@ class TableRoom extends Room {
       const raw = versionId
         ? await loadVersion?.(versionId, options.open === true)
         : options.definition
-      if (!raw || Buffer.byteLength(JSON.stringify(raw)) > 256000)
-        throw new ServerError(400, 'Projet absent ou trop volumineux')
       try {
-        const definition = parseProject(raw)
+        const name = options.salon === undefined ? undefined : SalonName.parse(options.salon)
+        const waiting = !!name && !versionId && options.definition === undefined
         this.roomId = randomBytes(9).toString('hex')
         this.data = {
           format: 1,
-          definition,
-          game: start(definition, randomInt(1, 2147483647)),
+          ...(name ? { salon: { name, waiting } } : {}),
+          ...prepareTable(raw, waiting),
           keys: [],
           open: options.open === true,
           versionId,
@@ -92,9 +103,36 @@ class TableRoom extends Room {
       }
     }
     vault.active.add(this.roomId)
-    this.maxClients = this.data.game.players.length + spectatorLimit
+    this.maxClients =
+      (this.data.salon ? tableLimit : this.data.game.players.length) + spectatorLimit
     await this.setPrivate(true) // only the curated directory below is public
     this.clock.setInterval(() => this.releaseExpired(), 1000)
+    if (this.data.salon) {
+      this.clock.setInterval(() => {
+        if (this.data.salon?.waiting && this.walking.step())
+          this.broadcast('positions', this.walking.positions)
+      }, 100)
+      this.onMessage('walk', (client, raw) => {
+        const seat = this.seats.get(client.sessionId)
+        if (seat !== undefined && this.data.salon?.waiting && this.rate(client))
+          this.walking.move(seat, raw)
+      })
+    }
+    this.onMessage('vote', (client, raw) => {
+      const seat = this.seats.get(client.sessionId)
+      if (seat === undefined || seat < 0 || !this.data.salon?.waiting || !this.rate(client)) return
+      const vote = LobbyVote.safeParse(raw)
+      if (
+        !vote.success ||
+        vote.data.revision !== this.data.game.revision ||
+        (!this.last && vote.data.choice === 'again')
+      )
+        return
+      this.profiles[seat].vote = vote.data
+      this.broadcast('presence', this.profiles)
+    })
+    this.onMessage('table', (client, bytes) => this.changeTable(client, bytes))
+    this.onMessage('switchSeat', (client) => this.switchSeat(client))
     this.onMessage('resync', (client) => {
       if (this.rate(client)) this.sync(true, client)
     })
@@ -117,7 +155,14 @@ class TableRoom extends Room {
         if (!text.success) return
         const history = this.chats[channel]
         const serial = (history.at(-1)?.serial ?? 0) + 1
-        const line = { seat, serial, name: this.profiles[seat].name, text: text.data }
+        const line = {
+          seat,
+          serial,
+          name:
+            this.profiles[seat].name ||
+            (this.data.salon ? this.data.game.players[seat]?.name || 'Spectateur ' + -seat : ''),
+          text: text.data,
+        }
         history.push(line)
         if (history.length > chatLimit) history.shift()
         for (const recipient of this.clients) {
@@ -177,7 +222,14 @@ class TableRoom extends Room {
     this.onMessage('hold', (client, raw) => {
       const seat = this.seats.get(client.sessionId),
         req = Hold.safeParse(raw)
-      if (seat === undefined || seat < 0 || !req.success || !this.rate(client)) return
+      if (
+        this.data.salon?.waiting ||
+        seat === undefined ||
+        seat < 0 ||
+        !req.success ||
+        !this.rate(client)
+      )
+        return
       if (!req.data.release && (!this.full || this.data.game.winner !== null)) return
       const { game, definition } = this.data
       const { id, release, position } = req.data
@@ -225,6 +277,7 @@ class TableRoom extends Room {
       const parsed = Intent.safeParse(raw)
       if (
         seat < 0 ||
+        this.data.salon?.waiting ||
         !this.full ||
         !parsed.success ||
         parsed.data.revision !== this.data.game.revision
@@ -260,6 +313,121 @@ class TableRoom extends Room {
       this.sendLocks()
     })
   }
+  private vacant() {
+    const online = new Set(this.online)
+    return this.data.game.players.findIndex((_, i) => !online.has(i))
+  }
+
+  private switchSeat(client: Client) {
+    const old = this.seats.get(client.sessionId)
+    if (old === undefined || !this.data.salon?.waiting || !this.rate(client)) return
+    const keys = [...this.data.keys]
+    let seat = -1,
+      token: string | undefined
+    if (old < 0) {
+      seat = this.vacant()
+      if (seat < 0) return client.send('rejected', 'Table complète')
+      token = randomBytes(32).toString('hex')
+      keys[seat] = digest(token)
+    } else {
+      if (this.online.length < 2) return client.send('rejected', 'Gardez un joueur à table')
+      while (this.profiles[seat]) seat--
+      if (seat < -spectatorLimit) return client.send('rejected', 'Tribune complète')
+      keys[old] = ''
+    }
+    const next = { ...this.data, keys }
+    try {
+      this.services.vault.write(this.roomId, next)
+    } catch {
+      return client.send('rejected', 'Sauvegarde impossible')
+    }
+    this.data = next
+    const spot = this.walking.positions[old]
+    this.walking.leave(old)
+    this.walking.positions[seat] = spot
+    this.seats.set(client.sessionId, seat)
+    this.profiles[seat] = { ...this.profiles[old], voice: 'off' }
+    delete this.profiles[seat].vote
+    delete this.profiles[old]
+    this.chats.chat = []
+    this.sync(true, undefined, client, token)
+  }
+
+  private async changeTable(client: Client, bytes: unknown) {
+    const salon = this.data.salon
+    if (
+      !salon ||
+      !this.rate(client) ||
+      !(bytes instanceof Uint8Array) ||
+      bytes.byteLength > tableBytes + 1024
+    )
+      return
+    const reject = (why: string) => client.send('rejected', why)
+    if (this.host !== this.seats.get(client.sessionId) || this.host === null)
+      return reject('Seul l’hôte peut changer de jeu.')
+    if (this.loading) return reject('Un jeu est déjà en cours de chargement.')
+    this.loading = true
+    try {
+      const req = TableRequest.parse(JSON.parse(new TextDecoder().decode(bytes)))
+      const waiting = req.kind === 'return'
+      if (waiting === salon.waiting || req.revision !== this.data.game.revision)
+        return reject('La table a changé.')
+      const versionId =
+        req.kind === 'release'
+          ? req.versionId
+          : req.kind === 'again'
+            ? this.last?.versionId
+            : undefined
+      const raw = versionId
+        ? await this.services.loadVersion?.(versionId, this.data.open)
+        : req.kind === 'project'
+          ? req.definition
+          : req.kind === 'again'
+            ? this.last?.definition
+            : undefined
+      if (
+        this.host === null ||
+        this.host !== this.seats.get(client.sessionId) ||
+        this.data.game.revision !== req.revision
+      )
+        return reject('La table a changé.')
+      const setup = prepareTable(raw, waiting, req.revision + 1)
+      const players = this.online
+      if (players.length > setup.game.players.length)
+        return reject('Trop de joueurs à table pour ce jeu.')
+      // Compact only at a game boundary, never give an absent player's hand to a newcomer.
+      const next: Checkpoint = {
+        ...this.data,
+        ...setup,
+        versionId,
+        salon: { ...salon, waiting },
+        keys: players.map((i) => this.data.keys[i]),
+      }
+      this.services.vault.write(this.roomId, next)
+      this.last = waiting
+        ? { definition: this.data.definition, versionId: this.data.versionId }
+        : undefined
+      this.data = next
+      const profiles: Record<number, Presence> = {}
+      for (const [id, old] of this.seats) {
+        const seat = old < 0 ? old : players.indexOf(old)
+        this.seats.set(id, seat)
+        profiles[seat] = this.profiles[old]
+        delete profiles[seat].vote
+      }
+      this.host = players.indexOf(this.host)
+      this.profiles = profiles
+      this.walking = new Walking()
+      if (waiting) for (const seat of this.seats.values()) this.walking.enter(seat)
+      this.locks.clear()
+      this.sync(true)
+    } catch {
+      reject('Impossible de charger ce jeu. Vérifiez sa taille et sa disponibilité.')
+    } finally {
+      this.loading = false
+    }
+  }
+
   private rate(client: Client, counts = this.counts, limit = 20) {
     const now = Date.now()
     let count = counts.get(client.sessionId)
@@ -281,14 +449,19 @@ class TableRoom extends Room {
       // Negative slots are temporary, unique and independent of reserved player seats.
       while (this.profiles[seat]) seat--
       if (seat < -spectatorLimit) throw new ServerError(403, 'Tribune complète')
-    } else if (opts.token !== undefined) {
+    } else if (
+      opts.token !== undefined &&
+      (!this.data.salon?.waiting || lookup(keys, opts.token) >= 0)
+    ) {
       seat = lookup(keys, opts.token)
       if (seat < 0 || this.online.includes(seat)) throw new ServerError(403, 'Siège indisponible')
     } else {
-      seat = keys.length
-      if (seat >= game.players.length) throw new ServerError(403, 'Aucune place libre')
+      seat = this.data.salon?.waiting ? this.vacant() : keys.length
+      if (seat < 0 || seat >= game.players.length) throw new ServerError(403, 'Aucune place libre')
       token = randomBytes(32).toString('hex')
-      const next = { ...this.data, keys: [...keys, digest(token)] }
+      const next = { ...this.data, keys: [...keys] }
+      if (next.keys[seat]) this.chats.chat = []
+      next.keys[seat] = digest(token)
       this.services.vault.write(this.roomId, next)
       this.data = next
     }
@@ -296,8 +469,10 @@ class TableRoom extends Room {
     const index = seat < 0 ? game.players.length - seat - 1 : seat
     this.profiles[seat] = {
       ...(profile.success ? profile.data : { animal: animals[index % animals.length], name: '' }),
+      ...(this.data.salon ? { peer: randomBytes(8).toString('hex') } : {}),
       voice: 'off',
     }
+    if (this.data.salon?.waiting) this.walking.enter(seat)
     this.seats.set(client.sessionId, seat)
     if (opts.patches === true) this.patches.add(client.sessionId)
     this.sync(true, undefined, client, token)
@@ -307,6 +482,7 @@ class TableRoom extends Room {
       seat = this.seats.get(id)
     if (seat === undefined) return
     this.free(seat)
+    this.walking.leave(seat)
     this.seats.delete(id)
     this.views.delete(id)
     this.counts.delete(id)
@@ -352,13 +528,16 @@ class TableRoom extends Room {
     const online = this.online,
       connected = online.length,
       capacity = game.players.length
+    const salon = this.data.salon
+    if (salon && (this.host === null || !online.includes(this.host))) this.host = online[0] ?? null
     if (open && connected)
       this.services.rooms.set(this.roomId, {
         id: this.roomId,
         name: metadata.name,
         connected,
         capacity,
-        available: capacity - keys.length,
+        available: capacity - (salon?.waiting ? connected : keys.length),
+        ...(salon ? { salon } : {}),
         spectators: this.seats.size - connected,
       })
     else this.services.rooms.delete(this.roomId)
@@ -374,6 +553,23 @@ class TableRoom extends Room {
         client.send('patch', difference(previous, filtered))
       } else {
         const view: RoomView = {
+          ...(salon?.waiting ? { positions: this.walking.positions } : {}),
+          ...(salon
+            ? {
+                salon: {
+                  ...salon,
+                  host: this.host,
+                  ...(this.last
+                    ? {
+                        last: {
+                          name: this.last.definition.metadata.name,
+                          players: this.last.definition.players.length,
+                        },
+                      }
+                    : {}),
+                },
+              }
+            : {}),
           seat,
           game: filtered,
           board,
@@ -412,7 +608,7 @@ export function createServer(dir?: string, loadVersion?: Services['loadVersion']
     res.end(JSON.stringify(Array.from(services.rooms.values())))
   })
   const server = new Server({
-    transport: new WebSocketTransport({ server: http, maxPayload: 8192 }),
+    transport: new WebSocketTransport({ server: http, maxPayload: tableBytes + 1024 }),
     greet: false,
     gracefullyShutdown: false,
   })

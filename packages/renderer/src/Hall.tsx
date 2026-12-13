@@ -1,0 +1,253 @@
+import { Inlay } from './Inlay'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { RoundedBox } from '@react-three/drei'
+import { memo, useLayoutEffect, useRef } from 'react'
+import type { Group } from 'three'
+import { hallSize, type Point, type Positions, type Vec } from '@tableverse/game-schema'
+import { Avatar, type Seat, type Spectator } from './Lounge'
+import { Ball } from './Costume'
+
+function Block({ at, size, color }: { at: Vec; size: Vec; color: string }) {
+  return (
+    <mesh position={at}>
+      <boxGeometry args={size} />
+      <meshStandardMaterial color={color} />
+    </mesh>
+  )
+}
+
+const Room = memo(function Room() {
+  const wood = '#663840',
+    gold = '#f5ae62'
+  return (
+    <>
+      <hemisphereLight args={['#fff5ea', '#bc8eee', 2.05]} />
+      <directionalLight position={[3, 13, 5]} intensity={1.95} />
+      <Block at={[0, -0.46, 0]} size={[26.6, 0.71, 19]} color="#422838" />
+      <mesh position-y={0} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[26, 19]} />
+        <Inlay art="floor" />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <group key={s} position={[s * 12.33, 0, 8.72]}>
+          <mesh position-y={0.43}>
+            <cylinderGeometry args={[0.62, 0.39, 0.82, 12]} />
+            <meshStandardMaterial color="#97565e" />
+          </mesh>
+          <mesh position-y={0.83}>
+            <cylinderGeometry args={[0.68, 0.68, 0.16, 12]} />
+            <meshStandardMaterial color={gold} />
+          </mesh>
+          {Array.from({ length: 9 }, (_, i) => (
+            <group key={i} rotation-y={i * 2.4}>
+              <Ball
+                at={[0.49, 1.58 + i * 0.07, 0]}
+                size={[0.25, 1.1, 0.19]}
+                tilt={-0.97 + i * 0.114}
+                color={['#2b7869', '#4eac95', '#36777b'][i % 3]}
+              />
+            </group>
+          ))}
+        </group>
+      ))}
+      <Block at={[0, 1.52, -9.5]} size={[26.6, 3.7, 0.48]} color="#443962" />
+      <Block at={[0, 3.45, -9.5]} size={[26.8, 0.23, 0.6]} color={wood} />
+      <Block at={[0, 0.35, -9.15]} size={[26, 0.7, 0.24]} color={wood} />
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <Block at={[13.15 * s, 0.4, 0]} size={[0.39, 1.2, 19]} color={wood} />
+          <Block at={[13.15 * s, 1.02, 0]} size={[0.42, 0.1, 19]} color={gold} />
+          <group position={[7.6 * s, 0, -9.08]}>
+            <Block at={[0, 1.87, 0]} size={[5.8, 2.8, 0.62]} color="#372535" />
+            {[0, 1].map((row) => (
+              <group key={row} position-y={0.6 + row * 1.28}>
+                <Block at={[0, 0, 0]} size={[6, 0.17, 0.83]} color={wood} />
+                {Array.from({ length: 12 }, (_, i) => (
+                  <Block
+                    key={i}
+                    at={[(i - 5.5) * 0.44, 0.53, 0.26]}
+                    size={[0.38, 0.73 + ((i * 7 + row) % 5) * 0.075, 0.3]}
+                    color={['#6888ab', '#dd8f6a', '#8168aa', '#518879', '#e5b773'][(row + i) % 5]}
+                  />
+                ))}
+              </group>
+            ))}
+          </group>
+          {[-3.6, -11.9].map((x) => (
+            <group key={x} position={[s * x, 2.14, -8.93]}>
+              <Block at={[0, 0, 0]} size={[0.84, 1.77, 0.45]} color={wood} />
+              <mesh position-z={0.22}>
+                <octahedronGeometry args={[0.63]} />
+                <meshBasicMaterial color="#ffeab3" />
+              </mesh>
+              <mesh position-z={0.68} rotation-x={-0.64}>
+                <planeGeometry args={[3.7, 3.7]} />
+                <Inlay art="lamp" />
+              </mesh>
+              <pointLight position={[0, 0, 1]} color="#ffb264" intensity={8} distance={5} />
+            </group>
+          ))}
+        </group>
+      ))}
+      <Block at={[0, 2, -9.18]} size={[4.85, 2.65, 0.28]} color={gold} />
+      <Block at={[0, 2, -9]} size={[4.56, 2.41, 0.17]} color="#59479e" />
+      <mesh position={[0, 2, -8.9]}>
+        <planeGeometry args={[4.58, 2.4]} />
+        <Inlay art="sky" />
+      </mesh>
+      {[-1, 1].flatMap((x) =>
+        [-1, 1].map((z) => (
+          <Block
+            key={x + ',' + z}
+            at={[x * 3.15, 0.7, z * 1.72]}
+            size={[0.63, 1.4, 0.63]}
+            color="#4b2531"
+          />
+        )),
+      )}
+      <RoundedBox args={[8.45, 0.68, 4.86]} radius={0.3} smoothness={3} position-y={1.55}>
+        <meshStandardMaterial color="#7b4236" />
+      </RoundedBox>
+      <RoundedBox args={[7.96, 0.15, 4.37]} radius={0.07} smoothness={1} position-y={1.87}>
+        <meshStandardMaterial color={gold} />
+      </RoundedBox>
+      <mesh position-y={1.96} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[7.73, 4.15]} />
+        <Inlay art="table" />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <group key={s} position={[2.35 * s, 2, -0.3 * s]}>
+          <mesh rotation-y={0.3 * s}>
+            <boxGeometry args={[1, 0.28, 1.45]} />
+            <meshStandardMaterial color="#f9e1ba" />
+          </mesh>
+          <mesh position-y={0.16} rotation-y={0.3 * s}>
+            <boxGeometry args={[0.87, 0.04, 1.32]} />
+            <meshStandardMaterial color={s < 0 ? '#9151b5' : '#db6357'} />
+          </mesh>
+        </group>
+      ))}
+      {['#ffaf58', '#8e78ef', '#ff7586'].map((color, i) => (
+        <group key={i} position={[i - 1, 2.4, i === 1 ? -0.6 : 0.45]}>
+          <mesh>
+            <cylinderGeometry args={[0.17, 0.41, 0.81, 24]} />
+            <meshStandardMaterial color={color} />
+          </mesh>
+          <Ball at={[0, 0.51, 0]} size={[0.35, 0.35, 0.35]} color={color} />
+        </group>
+      ))}
+    </>
+  )
+})
+
+const Figure = memo(Avatar)
+const origin = { x: 0, z: 0, angle: 0, scale: 1, lateral: false }
+function Walker({
+  seat,
+  point,
+  me,
+  animate,
+}: {
+  seat: Seat | Spectator
+  point: Point
+  me: boolean
+  animate: boolean
+}) {
+  const root = useRef<Group>(null)
+  const start = useRef<Vec>([point.x, 0, point.z])
+  const stride = useRef(0),
+    phase = useRef(0)
+  useFrame(({ invalidate }, delta) => {
+    const g = root.current!
+    const x = point.x - g.position.x,
+      z = point.z - g.position.z
+    const distance = Math.hypot(x, z)
+    if (distance < 0.012 || !animate) {
+      // Turn slightly toward the table and the other players when coming to rest.
+      const facing = -Math.sign(point.x) * 0.27
+      const diff = facing - g.rotation.y
+      const turn = Math.atan2(Math.sin(diff), Math.cos(diff))
+      if (animate && Math.abs(turn) > 0.01) {
+        g.rotation.y += turn * (1 - Math.exp(-delta * 8))
+        invalidate()
+      } else g.rotation.y = facing
+      g.position.set(point.x, 0, point.z)
+      stride.current = 0
+      return
+    }
+    const ratio = 1 - Math.exp(-Math.min(delta, 0.05) * 18)
+    const turn = Math.atan2(x, z) - g.rotation.y
+    g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * ratio
+    phase.current += distance * ratio * 3.6
+    stride.current = Math.sin(phase.current) * Math.min(1, distance * 5)
+    g.position.set(g.position.x + x * ratio, 0, g.position.z + z * ratio)
+    invalidate()
+  })
+  return (
+    <group ref={root} position={start.current}>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.128}>
+        <circleGeometry args={[0.79, 40]} />
+        <meshBasicMaterial color="#291725" transparent opacity={0.38} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.135}>
+        <ringGeometry args={[0.79, me ? 0.94 : 0.86, 40]} />
+        <meshBasicMaterial color={seat.speaking ? '#73ffb5' : me ? '#ffdf83' : seat.color} />
+      </mesh>
+      <group position-y={2.03} scale={0.79}>
+        <Figure seat={seat} place={origin} animate={animate} stride={stride} />
+      </group>
+    </group>
+  )
+}
+
+function Camera() {
+  const { size, camera, invalidate } = useThree()
+  useLayoutEffect(() => {
+    camera.zoom = Math.min(size.width / 27.7, size.height / 17.9)
+    camera.lookAt(0, 0, -1.25)
+    camera.updateProjectionMatrix()
+    invalidate()
+  }, [size, camera, invalidate])
+  return null
+}
+
+export function Hall({
+  participants,
+  positions,
+  me,
+  onWalk,
+  animate,
+}: {
+  participants: Record<number, Seat | Spectator>
+  positions: Positions
+  me: number
+  onWalk: (p: Point) => void
+  animate: boolean
+}) {
+  return (
+    <Canvas orthographic frameloop="demand" camera={{ position: [0, 26, 25] }} dpr={[1, 1.5]}>
+      <Camera />
+      <Room />
+      <mesh
+        rotation-x={-Math.PI / 2}
+        position-y={0.01}
+        onPointerDown={({ point, button }) => {
+          if (button === 0)
+            onWalk({
+              x: Math.max(-hallSize.x, Math.min(hallSize.x, point.x)),
+              z: Math.max(-hallSize.z, Math.min(hallSize.z, point.z)),
+            })
+        }}
+      >
+        <planeGeometry args={[26, 19]} />
+        <meshBasicMaterial visible={false} />
+      </mesh>
+      {Object.entries(participants).map(
+        ([id, seat]) =>
+          positions[+id] && (
+            <Walker key={id} seat={seat} point={positions[+id]} me={me === +id} animate={animate} />
+          ),
+      )}
+    </Canvas>
+  )
+}

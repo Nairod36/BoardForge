@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { database as db } from '@tableverse/database'
-import { GameDefinition } from '@tableverse/game-schema'
+import { GameDefinition, Profile, defaultLook } from '@tableverse/game-schema'
 import { z } from 'zod'
 
 const profile = z
@@ -54,6 +54,35 @@ export function community(
       api.addHook('onRequest', async (req, rep) => {
         rep.header('Cache-Control', 'private, no-store')
         if (req.method === 'POST' && req.headers.origin !== origin) return rep.code(403).send()
+      })
+      api.get('/avatar', async (req) => {
+        const id = await owner(req)
+        if (!id) return { authenticated: false }
+        const user = await db.user.findUniqueOrThrow({
+          where: { id },
+          select: { alias: true, avatar: true },
+        })
+        const profile = Profile.safeParse(user.avatar)
+        return {
+          authenticated: true,
+          profile: profile.success
+            ? profile.data
+            : {
+                name: Array.from(user.alias ?? '')
+                  .slice(0, 20)
+                  .join(''),
+                animal: 'fox',
+                look: defaultLook,
+              },
+        }
+      })
+      api.post('/avatar', { bodyLimit: 2048 }, async (req, rep) => {
+        const id = await owner(req)
+        if (!id) return rep.code(401).send()
+        const profile = Profile.safeParse(req.body)
+        if (!profile.success || !profile.data.look) return rep.code(400).send()
+        await db.user.update({ where: { id }, data: { avatar: profile.data } })
+        return { authenticated: true, profile: profile.data }
       })
       api.get('/profile', async (req) => {
         const id = await owner(req)

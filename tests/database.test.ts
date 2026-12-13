@@ -1,3 +1,4 @@
+import { defaultLook } from '../packages/game-schema/src'
 import { it, expect } from 'vitest'
 import { island } from '../packages/asset-library/src'
 it.skipIf(process.env.TEST_DATABASE !== '1')(
@@ -24,6 +25,25 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
       const d = island(),
         a = await signup(),
         b = await signup()
+      const outfit = {
+        name: 'Sacha',
+        animal: 'cat',
+        look: { ...defaultLook, hat: 'crown', top: '#248afa' },
+      }
+      const saveAvatar = (cookie: string, payload: object) =>
+        app.inject({ method: 'POST', url: '/api/avatar', headers: { origin, cookie }, payload })
+      const loadAvatar = async (cookie: string) =>
+        (await app.inject({ url: '/api/avatar', headers: { cookie } })).json()
+      expect((await saveAvatar('', outfit)).statusCode).toBe(401)
+      expect((await saveAvatar(a, { ...outfit, ownerId: 'someone' })).statusCode).toBe(400)
+      expect(
+        (await saveAvatar(a, { ...outfit, look: { ...outfit.look, hat: 'not-in-catalog' } }))
+          .statusCode,
+      ).toBe(400)
+      expect((await saveAvatar(a, outfit)).statusCode).toBe(200)
+      expect(await loadAvatar(a)).toEqual({ authenticated: true, profile: outfit })
+      expect((await loadAvatar(b)).profile).not.toEqual(outfit)
+      expect(await loadAvatar('')).toEqual({ authenticated: false })
       expect((await app.inject('/api/projects')).statusCode).toBe(401)
       const r = await app.inject({
         url: '/api/projects',

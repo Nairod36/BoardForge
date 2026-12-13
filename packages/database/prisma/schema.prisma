@@ -21,6 +21,7 @@ model User {
   models SavedModel[]
   alias String?
   bio String?
+  avatar Json?
   releases Release[]
   reviews Review[]
   reports Report[]

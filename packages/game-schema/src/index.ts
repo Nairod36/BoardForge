@@ -1,3 +1,4 @@
+export * from './avatar'
 import { atelierKinds } from './atelier'
 export { atelierKinds } from './atelier'
 import { z } from 'zod'
@@ -508,3 +509,4 @@ export const Command = z.discriminatedUnion('op', [
 ])
 export const Plan = z.array(Command).min(1).max(64)
 export type Plan = z.infer<typeof Plan>
+export * from './space'

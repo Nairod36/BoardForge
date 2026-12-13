@@ -10,7 +10,7 @@ test('set custom sides in both editors, roll a D100 and respect reduced motion',
     (game) => localStorage.setItem('tableverse.studio.v1', JSON.stringify(game)),
     blank(),
   )
-  await page.goto('/')
+  await page.goto('/#/studio')
   await page.getByRole('button', { name: 'Dé', exact: true }).click()
   const pick = (n: number) => page.getByRole('button', { name: 'D' + n, exact: true })
   await pick(20).click()
@@ -65,7 +65,7 @@ test('custom die shows the same result to a spectator without animations', async
       (d) => localStorage.setItem('tableverse.studio.v1', JSON.stringify(d)),
       game,
     )
-    await Promise.all([page.goto('/'), watcher.goto('/'), player.goto('/')])
+    await Promise.all([page.goto('/#/studio'), watcher.goto('/#/studio'), player.goto('/#/studio')])
     await page.getByLabel('Multijoueur').click()
     await page.getByText('Créer une salle').click()
     const id = await page.locator('.invitation code').innerText()

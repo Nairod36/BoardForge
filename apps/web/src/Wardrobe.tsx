@@ -1,0 +1,373 @@
+import { Portrait } from './Portrait'
+import { useState, type CSSProperties } from 'react'
+import { Check, ChevronLeft, ChevronRight, Shuffle, RotateCcw, LogOut, Shirt } from 'lucide-react'
+import {
+  Profile,
+  cosmetics,
+  animals,
+  defaultLook,
+  naturalFur,
+  type Look,
+} from '@tableverse/game-schema'
+import { AvatarPreview } from '@tableverse/renderer'
+import { useEditor } from '@tableverse/editor'
+import { Modal, Button, Icon } from './controls'
+import { updateProfile } from './Rooms'
+import { request } from './Projects'
+import { readIdentity, useIdentity, saveAppearance } from './identity'
+import { translate as t } from './i18n'
+
+const portraits = {
+  fox: 'Renard',
+  panda: 'Panda',
+  rabbit: 'Lapin',
+  cat: 'Chat',
+  bear: 'Ours',
+  koala: 'Koala',
+}
+const labels = {
+  eyes: 'Yeux',
+  marking: 'Joues',
+  hat: 'Couvre-chef',
+  eyewear: 'Lunettes',
+  outfit: 'Haut',
+  neck: 'Accessoire',
+  shoes: 'Chaussures',
+  fur: 'Pelage',
+  iris: 'Iris',
+  top: 'Tissu',
+  accent: 'Détails',
+  hatColor: 'Couleur du chapeau',
+  pants: 'Pantalon',
+  sole: 'Couleur des chaussures',
+}
+const choices = {
+  round: 'Ronds',
+  happy: 'Joyeux',
+  sleepy: 'Endormis',
+  star: 'Étoiles',
+  blush: 'Rosées',
+  freckles: 'Taches de rousseur',
+  stripes: 'Rayures',
+  plain: 'Uni',
+  none: 'Aucun',
+  beanie: 'Bonnet',
+  cap: 'Casquette',
+  crown: 'Couronne',
+  wizard: 'Chapeau de mage',
+  flower: 'Fleur',
+  shades: 'Solaires',
+  visor: 'Visière',
+  sweater: 'Pull',
+  hoodie: 'Sweat à capuche',
+  varsity: 'Blouson',
+  royal: 'Cape royale',
+  sailor: 'Marinière',
+  scarf: 'Écharpe',
+  bow: 'Nœud papillon',
+  medal: 'Médaille',
+  sneakers: 'Baskets',
+  boots: 'Bottes',
+}
+const groups = ['Visage', 'Tenue', 'Accessoires', 'Couleurs']
+const slots: (keyof typeof cosmetics)[][] = [
+  ['eyes', 'marking'],
+  ['outfit', 'shoes'],
+  ['hat', 'eyewear', 'neck'],
+  [],
+]
+const dyes = ['fur', 'iris', 'top', 'accent', 'hatColor', 'pants', 'sole'] as const
+const colors = [
+  '#302944',
+  '#faf3dd',
+  '#e08056',
+  '#ffa5bd',
+  '#ffbe4b',
+  '#51cba6',
+  '#63b6ff',
+  '#845cf4',
+]
+const random = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]
+
+export function PortraitEditor({ current, close }: { current: Profile; close: () => void }) {
+  const { authenticated } = useIdentity()
+  const [name, rename] = useState(current.name),
+    [animal, choose] = useState(current.animal)
+  const [look, wear] = useState<Look>(current.look ?? defaultLook)
+  const [tab, change] = useState(0),
+    [angle, turn] = useState(0.16)
+  const [busy, setBusy] = useState(false),
+    [error, fail] = useState('')
+  const result = Profile.safeParse({ name, animal, look })
+  function shuffle() {
+    choose(random(animals))
+    wear({
+      ...defaultLook,
+      ...Object.fromEntries(
+        Object.entries(cosmetics).map(([key, values]) => [key, random<string>(values)]),
+      ),
+      top: random(colors),
+      accent: random(colors),
+      hatColor: random(colors),
+      sole: random(colors),
+    })
+  }
+  async function save() {
+    if (!result.success || busy) return
+    setBusy(true)
+    try {
+      await saveAppearance(result.data)
+      updateProfile(result.data)
+      useEditor
+        .getState()
+        .notify(
+          t(
+            authenticated
+              ? 'Avatar enregistré sur votre compte.'
+              : 'Avatar enregistré sur cet appareil.',
+          ),
+        )
+      close()
+    } catch {
+      fail(t('Enregistrement impossible. Vérifiez votre connexion et votre session.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      title={t('Mon avatar')}
+      close={() => {
+        if (!busy) close()
+      }}
+    >
+      <div className="wardrobe">
+        <div className="mirror">
+          <AvatarPreview profile={{ animal, name, look }} angle={angle} />
+          <div className="mirror-controls">
+            <Icon title={t('Tourner à gauche')} onClick={() => turn(angle - 0.45)}>
+              <ChevronLeft />
+            </Icon>
+            <Button onClick={shuffle}>
+              <Shuffle />
+              {t('Au hasard')}
+            </Button>
+            <Icon title={t('Tourner à droite')} onClick={() => turn(angle + 0.45)}>
+              <ChevronRight />
+            </Icon>
+          </div>
+        </div>
+        <div className="customize">
+          <label>
+            {t('Pseudo de jeu')}
+            <input
+              maxLength={20}
+              value={name}
+              placeholder={t('Nom du siège')}
+              onChange={(e) => rename(e.target.value)}
+            />
+          </label>
+          <div className="subnav">
+            {groups.map((g, i) => (
+              <button key={g} aria-pressed={i === tab} onClick={() => change(i)}>
+                {t(g)}
+              </button>
+            ))}
+          </div>
+          {tab === 0 && (
+            <div className="animals">
+              {animals.map((a) => (
+                <button
+                  key={a}
+                  aria-pressed={a === animal}
+                  onClick={() => {
+                    choose(a)
+                    wear({ ...look, fur: undefined })
+                  }}
+                >
+                  <Portrait person={{ animal: a }} />
+                  {t(portraits[a])}
+                </button>
+              ))}
+            </div>
+          )}
+          {slots[tab].map((slot) => (
+            <fieldset key={slot}>
+              <legend>{t(labels[slot])}</legend>
+              {cosmetics[slot].map((option) => (
+                <button
+                  key={option}
+                  aria-pressed={look[slot] === option}
+                  onClick={() => wear({ ...look, [slot]: option })}
+                >
+                  {t(slot === 'eyewear' && option === 'round' ? 'Rondes' : choices[option])}
+                </button>
+              ))}
+            </fieldset>
+          ))}
+          {tab === 3 &&
+            dyes.map((key) => {
+              const selected = look[key] ?? naturalFur[animal]
+              return (
+                <div key={key} className="dye-row">
+                  <span>{t(labels[key])}</span>
+                  {colors.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      style={{ '--dye': c } as CSSProperties}
+                      aria-label={t(labels[key]) + ' ' + c}
+                      aria-pressed={selected === c}
+                      onClick={() => wear({ ...look, [key]: c })}
+                    >
+                      {selected === c && <Check />}
+                    </button>
+                  ))}
+                  <input
+                    type="color"
+                    value={selected}
+                    aria-label={t(labels[key])}
+                    onChange={(e) => wear({ ...look, [key]: e.target.value })}
+                  />
+                </div>
+              )
+            })}
+          {error && <p role="alert">{error}</p>}
+          <p>
+            {t(
+              authenticated
+                ? 'Votre avatar vous suit dans tous les salons avec ce compte.'
+                : 'Mode invité. Cet avatar reste sur cet appareil.',
+            )}
+          </p>
+        </div>
+      </div>
+      <div className="outfit-actions">
+        <Button
+          onClick={() => {
+            choose('fox')
+            wear(defaultLook)
+            turn(0.16)
+          }}
+        >
+          <RotateCcw />
+          {t('Réinitialiser')}
+        </Button>
+        <Button variant="default" disabled={busy || !result.success} onClick={save}>
+          <Check />
+          {t('Appliquer')}
+        </Button>
+      </div>
+    </Modal>
+  )
+}
+
+export function MemberDialog({ close, dress }: { close: () => void; dress: () => void }) {
+  const { authenticated, profile } = useIdentity()
+  const [create, setCreate] = useState(false),
+    [email, setEmail] = useState(''),
+    [password, setPassword] = useState('')
+  const [busy, start] = useState(false),
+    [error, fail] = useState('')
+  async function submit() {
+    if (busy) return
+    start(true)
+    fail('')
+    try {
+      if (authenticated) await request('auth/sign-out', {})
+      else
+        await request(create ? 'auth/sign-up/email' : 'auth/sign-in/email', {
+          email,
+          password,
+          ...(create ? { name: profile?.name || 'Joueur' } : {}),
+        })
+      const next = await readIdentity()
+      if (next.unavailable || next.authenticated === authenticated) throw Error()
+      if (create && profile) await saveAppearance({ ...profile, look: profile.look ?? defaultLook })
+      if (create) dress()
+      else close()
+    } catch {
+      fail(
+        t(
+          create
+            ? 'Création impossible. Vérifiez l’adresse et le mot de passe.'
+            : 'Connexion impossible. Vérifiez vos identifiants et le serveur.',
+        ),
+      )
+    } finally {
+      start(false)
+    }
+  }
+  return (
+    <Modal
+      title={t(authenticated ? 'Mon compte' : create ? 'Créer un compte' : 'Se connecter')}
+      close={close}
+    >
+      <form
+        className="member-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        {authenticated ? (
+          <>
+            <p>{profile?.name || t('Joueur')}</p>
+            <Button type="button" variant="outline" onClick={dress}>
+              <Shirt />
+              {t('Mon avatar')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <label>
+              {t('Adresse e-mail')}
+              <input
+                autoComplete="email"
+                required
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <label>
+              {t('Mot de passe')}
+              <input
+                required
+                minLength={create ? 10 : 1}
+                autoComplete={create ? 'new-password' : 'current-password'}
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+            <p>
+              {t(
+                create
+                  ? 'Utilisez au moins 10 caractères pour créer un compte.'
+                  : 'Retrouvez votre avatar dans tous vos salons.',
+              )}
+            </p>
+          </>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <Button variant="default" type="submit" disabled={busy}>
+          {authenticated && <LogOut />}
+          {t(authenticated ? 'Déconnexion' : create ? 'Créer mon compte' : 'Se connecter')}
+        </Button>
+        {!authenticated && (
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setCreate(!create)
+              fail('')
+            }}
+          >
+            {t(create ? 'J’ai déjà un compte' : 'Créer un compte')}
+          </Button>
+        )}
+      </form>
+    </Modal>
+  )
+}

@@ -10,7 +10,7 @@ test('built-in cards, custom count, editable rules and play from simple mode', a
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.message))
   const btn = (name: string) => p.getByRole('button', { name, exact: true })
-  await p.goto('/')
+  await p.goto('/#/studio')
   await btn('Paquet').click()
   await btn('Remplacer par 52').click()
   await expect(btn('Paquet · 52')).toBeVisible()
@@ -51,7 +51,7 @@ test('ruler measures by dragging or two clicks in the editor and in play without
 }) => {
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto('/')
+  await p.goto('/#/studio')
   const canvas = p.locator('canvas')
   await expect(canvas).toBeVisible()
   await p.waitForTimeout(900)
@@ -94,7 +94,7 @@ test('starts a fifty card table with private hands and displays the played face'
   const btn = (name: string) => p.getByRole('button', { name, exact: true })
   const errors: string[] = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto('/')
+  await p.goto('/#/studio')
   await btn('Créer un jeu').click()
   await p.locator('.template.table .pick').click()
   await btn('Créer mon jeu').click()
@@ -125,7 +125,7 @@ test('two browsers keep separate hands and share only the card placed on the tab
 }) => {
   const b = await browser.newPage()
   try {
-    await Promise.all([a.goto('/'), b.goto('/')])
+    await Promise.all([a.goto('/#/studio'), b.goto('/#/studio')])
     await a.getByRole('button', { name: 'Créer un jeu', exact: true }).click()
     await a.locator('.template.table .pick').click()
     await a.getByRole('button', { name: 'Créer mon jeu' }).click()
