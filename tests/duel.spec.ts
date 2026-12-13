@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 test('duel is playable locally from demos and leaves the current draft intact', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/#/studio')
   const draft = () => page.evaluate(() => localStorage.getItem('tableverse.studio.v1'))
   const before = await draft()
   await page.getByText('Démos', { exact: true }).click()

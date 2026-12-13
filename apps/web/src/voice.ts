@@ -1,6 +1,7 @@
+import { proximity, type Positions } from '@tableverse/game-schema'
 import type { Room } from 'colyseus.js'
 import { create } from 'zustand'
-import { audioRate, frameSamples, type Voice } from '@tableverse/networking'
+import { audioRate, frameSamples, type Voice, type RoomView } from '@tableverse/networking'
 import captureUrl from './capture.js?url&no-inline'
 import { translate as t } from './i18n'
 
@@ -22,6 +23,18 @@ const decode = Float32Array.from({ length: 256 }, (_, n) => {
 })
 
 export class VoiceChannel {
+  private positions?: Positions
+  position(positions?: Positions) {
+    this.positions = positions
+    if (!this.context) return
+    for (const [speaker, output] of this.output) {
+      output.gain.gain.setTargetAtTime(
+        0.85 * proximity(positions, this.seat, speaker),
+        this.context.currentTime,
+        0.075,
+      )
+    }
+  }
   private context?: AudioContext
   private mic?: MediaStream
   private processor?: AudioWorkletNode
@@ -35,6 +48,27 @@ export class VoiceChannel {
     private seat: number,
   ) {}
 
+  // A participant keeps the same temporary ID while switching seats or games.
+  syncSeats(before: RoomView, after: RoomView) {
+    this.seat = after.seat
+    const now = new Map(Object.entries(after.presence).map(([seat, p]) => [p.peer, +seat]))
+    const moved = (seat: number) => now.get(before.presence[seat]?.peer)
+    if (Object.keys(before.presence).every((id) => moved(+id) === +id)) return
+    for (const [seat, output] of this.output) {
+      if (moved(seat) === seat) continue
+      output.gain.disconnect()
+      this.output.delete(seat)
+    }
+    this.timers.forEach((timer, seat) => {
+      if (moved(seat) === seat) return
+      window.clearTimeout(timer)
+      this.timers.delete(seat)
+    })
+    useVoice.setState(({ muted, talking }) => ({
+      muted: muted.map(moved).filter((i): i is number => i !== undefined),
+      talking: talking.filter((i) => moved(i) === i),
+    }))
+  }
   async listen() {
     if (this.context || !this.room.connection.isOpen) return
     try {
@@ -151,7 +185,7 @@ export class VoiceChannel {
     let output = this.output.get(seat)
     if (!output) {
       const gain = ctx.createGain()
-      gain.gain.value = 0.85
+      gain.gain.value = 0.85 * proximity(this.positions, this.seat, seat)
       gain.connect(ctx.destination)
       this.output.set(seat, (output = { gain, next: 0 }))
     }

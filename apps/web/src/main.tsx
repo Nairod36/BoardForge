@@ -1,3 +1,6 @@
+import { Logo } from './Logo'
+import { Home } from './Home'
+import { Salon, ReturnToSalon } from './Salon'
 import { DuelControls } from './Duel'
 import { CardRack, rackFor } from './Cards'
 import { MeasurePanel } from './MeasurePanel'
@@ -80,6 +83,7 @@ import { Tree, Assets, PlayPanel } from './Panels'
 import { Button, Icon, Modal, Name } from './controls'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
+import './community.css'
 
 const tools = [
   ['select', translate('Sélection · Q'), MousePointer2],
@@ -96,20 +100,6 @@ function exportJSON(name: string, data: unknown) {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
-}
-function Logo() {
-  return (
-    <div className="brand">
-      <svg width="32" height="34" viewBox="0 0 32 34" fill="none">
-        <path d="M16 1 31 9 16 17 1 9Z" fill="#b9a4ff" />
-        <path d="M1 12 14.5 19.2V33L1 25.4Z" fill="#8957f6" />
-        <path d="M31 12 17.5 19.2V33L31 25.4Z" fill="#6741d8" />
-        <path d="M9 9 16 5.4 23 9 16 12.5Z" fill="#6a40da" />
-        <path d="M5 18 10.5 21V26L5 23Z" fill="#302054" />
-      </svg>
-      <strong>BoardForge</strong>
-    </div>
-  )
 }
 function NewProject({ close }: { close: () => void }) {
   const { load } = useEditor()
@@ -148,6 +138,25 @@ function NewProject({ close }: { close: () => void }) {
   )
 }
 function App() {
+  const path = useLocation().pathname
+  const remote = useRoom((s) => s.view)
+  const game = useEditor((s) => s.game)
+  const params = new URLSearchParams(location.search)
+  if (remote?.salon?.waiting) return <Salon view={remote} />
+  if (
+    hosted &&
+    !remote &&
+    !game &&
+    path !== '/studio' &&
+    path !== '/rules' &&
+    !params.has('game') &&
+    params.get('duel') !== '1'
+  )
+    return <Home games={path === '/games'} />
+  return <Studio />
+}
+
+function Studio() {
   const route = useLocation()
   const navigate = useNavigate()
   const rulesOpen = route.pathname === '/rules'
@@ -286,7 +295,7 @@ function App() {
       const k = e.key.toLowerCase()
       if (k === 'escape') {
         setMeasure(undefined)
-        if (rulesOpen) navigate('/')
+        if (rulesOpen) navigate('/studio')
         close()
         setTool('select')
         return
@@ -310,14 +319,14 @@ function App() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  const { view: remote, retrying, grips, room, reactions } = useRoom()
+  const { view: remote, retrying, grips, room, reactions, bubbles } = useRoom()
   const talking = useVoice((s) => s.talking)
   const [table, setTable] = useState(false)
   const [panel, setPanel] = useState(() => innerWidth > 720)
   const wide = !!remote && table
   useEffect(() => {
     if (!remote) setTable(false)
-    else if (remote.seat < 0) switchView(true)
+    else if (remote.seat < 0 || remote.salon) switchView(true)
   }, [room?.roomId, !!remote])
   function switchView(showTable: boolean) {
     setTable(showTable)
@@ -354,6 +363,8 @@ function App() {
           : (person?.name || player?.name || spectatorName(i)) +
             (i === view.seat ? ' ' + translate('(vous)') : ''),
       animal: person?.animal,
+      bubble: bubbles?.[i],
+      look: person?.look,
       color: player?.color ?? spectatorColor,
       speaking: i >= 0 && talking.includes(i),
       emote: reaction && {
@@ -404,7 +415,14 @@ function App() {
       }}
     >
       <header className="top">
-        <Logo />
+        {hosted && !game ? (
+          <a title={translate('Salons')} href="/">
+            <Logo />
+          </a>
+        ) : (
+          <Logo />
+        )}
+        {remote?.salon && <ReturnToSalon view={remote} />}
         <span className="sep" />
         <div className="relative">
           <Button
@@ -640,8 +658,10 @@ function App() {
           className="test"
           aria-label={remote ? translate('Quitter la salle') : undefined}
           onClick={() => {
-            if (remote) leave()
-            else play(!game)
+            if (remote) {
+              leave()
+              if (remote.salon || location.search) window.location.assign('/')
+            } else play(!game)
             setTool('select')
             close()
           }}
@@ -1113,7 +1133,7 @@ function App() {
       {popup === 'room' && (
         <RoomDialog close={reset} versionId={version?.id} listed={version?.listed} />
       )}
-      {rulesOpen && !game && <Rules close={() => navigate('/')} />}
+      {rulesOpen && !game && <Rules close={() => navigate('/studio')} />}
       {popup === 'new' && (
         <NewProject
           close={() => {

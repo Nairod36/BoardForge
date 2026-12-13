@@ -25,7 +25,7 @@ test('two players see a live grab, choose views independently and opt into voice
     }
   }, d)
   try {
-    await Promise.all([a.goto('/'), b.goto('/')])
+    await Promise.all([a.goto('/#/studio'), b.goto('/#/studio')])
     await a.getByLabel('Multijoueur').click()
     await a.getByText('Créer une salle').click()
     const code = await a.locator('.invitation code').innerText()
@@ -99,7 +99,7 @@ test('emote wheel supports touch and keyboard without intercepting chat', async 
     reducedMotion: 'reduce',
   })
   try {
-    await page.goto('/')
+    await page.goto('/#/studio')
     await page.getByLabel('Multijoueur').click()
     await page.getByText('Créer une salle').click()
     const trigger = page.getByRole('button', { name: 'Émotes', exact: true })
@@ -151,7 +151,7 @@ test('a spectator watches from the rail, reacts and chats without seeing player 
   const errors: string[] = []
   for (const p of [a, b]) p.on('pageerror', (e) => errors.push(e.message))
   try {
-    await Promise.all([a.goto('/'), b.goto('/')])
+    await Promise.all([a.goto('/#/studio'), b.goto('/#/studio')])
     await a.getByLabel('Multijoueur').click()
     await a.getByText('Créer une salle').click()
     const code = await a.locator('.invitation code').innerText()

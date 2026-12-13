@@ -1,12 +1,23 @@
 # BoardForge
 
-Atelier de création et de simulation de jeux de plateau 3D. Version 0.2 avec un atelier local et des services facultatifs de jeu en ligne, de publication et de stockage. Le dépôt initial était vide. Le code est en TypeScript strict, avec un moteur sans DOM.
+BoardForge réunit des joueurs autour de tables virtuelles en 3D. L’accueil en ligne ouvre les salons. L’atelier permet de créer et de tester des jeux, y compris hors ligne.
+
+## Jouer ensemble
+
+1. Cliquez sur **Se connecter** pour créer ou retrouver votre compte. Ouvrez **Mon avatar** pour changer de tête, de tenue, de couleurs et d’accessoires. Après **Appliquer**, le même avatar vous suit dans les autres salons et sur vos autres appareils. En mode invité, la tenue reste sur ce navigateur.
+2. Rejoignez un salon public, ouvrez une invitation ou choisissez **Créer un salon**. Les salons privés sont accessibles par lien ou par code. Le bouton **Discord** copie un texte à partager. Il n’envoie aucun message.
+3. Touchez le sol, cliquez ou utilisez les flèches, ZQSD ou WASD pour vous déplacer. Les avatars contournent la table. Le cercle doré indique votre personnage. Ouvrez **Vocal de proximité** pour écouter, puis activez le micro si vous souhaitez parler. Les voix s’atténuent avec la distance. Une personne éloignée peut toujours entendre une conversation.
+4. Écrivez dans **Salon** pour parler à tout le monde ou dans **Joueurs** pour réserver votre message aux joueurs. En salon et en vue de table, une bulle temporaire suit votre avatar. Un cadenas indique le canal réservé aux joueurs.
+5. Cliquez sur **Prêt** ou **Proposer un jeu**. La proposition la plus soutenue apparaît sous la table. L’hôte peut la lancer ou choisir un jeu intégré, une publication de la communauté ou son projet en cours. Les personnes en tribune restent spectatrices. Les joueurs gardent leur vue rapprochée ou leur vue de table et se parlent au volume normal pendant la partie.
+6. Avec **Retour au salon**, l’hôte termine la partie pour tout le monde. Le groupe garde le code du salon et la discussion commune et peut choisir un autre jeu. **Rejouer** relance le dernier jeu avec une nouvelle distribution.
+
+Le [fonctionnement des salons](docs/architecture/salons.md) détaille la persistance, le vocal et les préparatifs pour Discord.
 
 Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/README.md). Le VPS peut [suivre automatiquement la branche main](deploy/README.md#suivre-automatiquement-main) et vérifier la révision servie sur `/version.txt`. Le profil de production regroupe le studio, les comptes, la galerie et les salles multijoueurs sous le même domaine.
 
 ## Créer son premier jeu
 
-1. Choisissez **Créer un jeu** puis Parcours, Escarmouche, Conquête, Duel de cartes, Table de cartes ou Plateau libre. Les cinq premiers incluent les règles et les pièces.
+1. Ouvrez **Atelier** et choisissez **Créer un jeu** puis Parcours, Escarmouche, Conquête, Duel de cartes, Table de cartes ou Plateau libre. Les cinq premiers incluent les règles et les pièces.
 2. Nommez le projet et les joueurs, choisissez les paramètres proposés puis cliquez sur **Créer mon jeu**.
 3. Cherchez un objet en bas de la scène, glissez-le sur la table et choisissez sa couleur et sa taille. Le bouton **Objets** agrandit la bibliothèque. Le catalogue de base compte 151 objets, dont 132 [miniatures Blender](models/README.md). **Bibliothèques 3D** donne accès à 638 modèles KayKit supplémentaires, aux favoris et à l’import.
 4. Cliquez sur **Tester**. Quitter le test conserve la création. Le **Mode expert** en bas à gauche donne accès à la hiérarchie, aux transformations détaillées, aux composants.

@@ -1,3 +1,8 @@
+import { defaultLook, type Look, type Profile } from '@tableverse/game-schema'
+import { Ball, Face, Clothes, Legs } from './Costume'
+import { Canvas } from '@react-three/fiber'
+import { OrbitControls } from '@react-three/drei'
+const cream = '#fff4d9'
 import { Html, RoundedBox } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
@@ -16,6 +21,8 @@ export type Seat = {
   color: string
   name: string
   animal?: string
+  look?: Look
+  bubble?: { text: string; id: string; private: boolean }
   emote?: { kind: Emote; started: number; icon: string; label: string }
   speaking: boolean
   active: boolean
@@ -147,96 +154,6 @@ function Furniture({ plan }: { plan: Layout }) {
   )
 }
 
-function Ball({ at, size, color, tilt = 0 }: { at: Vec; size: Vec; color: string; tilt?: number }) {
-  return (
-    <mesh position={at} scale={size} rotation-z={tilt}>
-      <sphereGeometry args={[1, 22, 16]} />
-      <meshStandardMaterial color={color} roughness={0.65} />
-    </mesh>
-  )
-}
-const ink = '#282535',
-  cream = '#fff4d9'
-const fur: Record<string, string> = {
-  fox: '#ed823c',
-  panda: '#faf4e9',
-  rabbit: '#ffe5eb',
-  cat: '#ffbd54',
-  bear: '#bf7443',
-  koala: '#a9b6cc',
-}
-
-function Face({ animal }: { animal: string }) {
-  const panda = animal === 'panda',
-    long = animal === 'rabbit',
-    koala = animal === 'koala'
-  const pointed = animal === 'cat' || animal === 'fox'
-  const coat = fur[animal]
-  return (
-    <>
-      {[-1, 1].map((s) => (
-        <group
-          key={s}
-          position={[s * (koala ? 0.74 : long ? 0.38 : 0.61), long ? 0.85 : 0.55, 0]}
-          rotation-z={-s * (long ? 0.16 : 0.44)}
-        >
-          {pointed ? (
-            <>
-              <mesh>
-                <coneGeometry args={[0.394, 0.9, 12]} />
-                <meshStandardMaterial color={coat} />
-              </mesh>
-              <mesh position={[0, 0.005, 0.14]}>
-                <coneGeometry args={[0.23, 0.56, 10]} />
-                <meshStandardMaterial color="#ffb39c" />
-              </mesh>
-            </>
-          ) : (
-            <>
-              <Ball
-                at={[0, 0, 0]}
-                size={long ? [0.23, 0.65, 0.19] : koala ? [0.42, 0.42, 0.26] : [0.316, 0.32, 0.219]}
-                color={panda ? ink : coat}
-              />
-              <Ball
-                at={[0, 0, 0.105]}
-                size={long ? [0.135, 0.53, 0.115] : [0.22, 0.22, 0.14]}
-                color={panda ? '#524453' : koala ? cream : '#ffa9ad'}
-              />
-            </>
-          )}
-        </group>
-      ))}
-      <Ball at={[0, 0, 0]} size={[0.91, 0.791, 0.78]} color={coat} />
-      {[-1, 1].map((s) => (
-        <group key={s}>
-          {panda && (
-            <Ball
-              at={[0.374 * s, 0.062, 0.64]}
-              size={[0.238, 0.28, 0.115]}
-              tilt={s * 0.48}
-              color={ink}
-            />
-          )}
-          <Ball at={[0.336 * s, 0.084, 0.718]} size={[0.089, 0.121, 0.063]} color="#171626" />
-          <Ball
-            at={[0.336 * s - 0.019, 0.133, 0.773]}
-            size={[0.032, 0.033, 0.019]}
-            color="#ffffff"
-          />
-          <Ball at={[0.532 * s, -0.104, 0.621]} size={[0.123, 0.062, 0.035]} color="#fb9994" />
-          <Ball at={[0.134 * s, -0.172, 0.695]} size={[0.234, 0.18, 0.159]} color={cream} />
-        </group>
-      ))}
-      <Ball
-        at={[0, -0.063, 0.837]}
-        size={koala ? [0.15, 0.188, 0.084] : [0.106, 0.073, 0.061]}
-        color={ink}
-      />
-    </>
-  )
-}
-
 const axis = new T.Vector3(0, 1, 0)
 function connect(mesh: T.Mesh, a: T.Vector3, b: T.Vector3) {
   const delta = new T.Vector3().subVectors(b, a)
@@ -293,7 +210,41 @@ function bend(arm: Limb, extension: number) {
   connect(arm.lower.current!, joint, paw)
 }
 
-function Avatar({
+function Speech({ bubble }: { bubble: NonNullable<Seat['bubble']> }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current!,
+      tag = el.parentElement!
+    const scene = el.closest('.table-view,main')
+    if (!scene) return
+    // Keep the bubble inside the moving camera's viewport at the room edges.
+    function place() {
+      const box = scene!.getBoundingClientRect(),
+        anchor = tag.getBoundingClientRect()
+      const center = (anchor.left + anchor.right) / 2
+      const offset = Math.max(
+        box.left + 6 + el.offsetWidth / 2 - center,
+        Math.min(0, box.right - 6 - el.offsetWidth / 2 - center),
+      )
+      el.style.setProperty('--offset', offset + 'px')
+      el.dataset.below = String(anchor.top - box.top < el.offsetHeight + 10)
+    }
+    place()
+    const timer = window.setInterval(place, 100)
+    return () => window.clearInterval(timer)
+  }, [])
+  return (
+    <div ref={ref} className="speech" data-private={bubble.private} aria-hidden>
+      <div dir="auto">
+        {bubble.private && '🔒 '}
+        {bubble.text}
+      </div>
+    </div>
+  )
+}
+
+export function Avatar({
+  stride,
   seat,
   place,
   held,
@@ -301,6 +252,7 @@ function Avatar({
   event,
   animate,
 }: {
+  stride?: { current: number }
   seat: Seat | Spectator
   place: Layout['places'][number]
   held?: string
@@ -314,7 +266,7 @@ function Avatar({
   const action = useRef<{ until: number; id?: string }>({ until: 0 })
   const { angle } = place
   const sign = angle > 0 ? -1 : 1
-  const standing = 'slot' in seat
+  const standing = !!stride || 'slot' in seat
   const lead = useArm(sign, standing)
   const other = useArm(-sign, standing)
   const { rest } = lead
@@ -372,11 +324,15 @@ function Avatar({
     const second = other.hand.current!
     second.position.copy(other.rest)
     second.rotation.x = 0
+    if (stride) {
+      paw.position.z += stride.current * 0.5
+      second.position.z -= stride.current * 0.5
+    }
     const face = head.current!
     face.position.y = 1.48 + (seat.speaking && animate ? 0.041 * Math.sin(now * 0.018) : 0)
     face.position.z = 0.26 * smooth
     const gaze = Math.abs(angle) === Math.PI / 2 ? sign * 0.77 : 0
-    face.rotation.set(0.025 + 0.28 * smooth, gaze * (1 - 0.81 * smooth), 0)
+    face.rotation.set((stride ? -0.44 : 0.025) + 0.28 * smooth, gaze * (1 - 0.81 * smooth), 0)
     if (pose) {
       const weight = T.MathUtils.smoothstep(Math.min(progress, 1 - progress), 0, 0.15)
       const move = (hand: T.Group, target: Vec) => {
@@ -396,59 +352,65 @@ function Avatar({
     if (animate && (following || current || pose || seat.speaking || (active ? u < 1 : u > 0)))
       invalidate()
   })
+  const look = seat.look ?? { ...defaultLook, top: seat.color }
+  const sleeve = look.outfit === 'varsity' ? look.accent : look.top
   return (
     <group ref={body}>
-      <Ball at={[0, 0.052, 0]} size={[0.78, 0.974, 0.617]} color={seat.color} />
-      <Ball at={[0, 0.597, 0]} size={[0.84, 0.24, 0.721]} color={seat.color} />
-      <Ball at={[0, 0.55, 0.707]} size={[0.118, 0.116, 0.043]} color="#ffd282" />
-      <group ref={head} position-y={1.48}>
-        <Face animal={animal} />
+      <Clothes look={look} />
+      <Legs stride={stride} look={look} seated={!standing} />
+      <group ref={head} position-y={1.48} scale={stride ? 1.17 : 1.05}>
+        <Face animal={animal} look={look} speaking={seat.speaking} animate={animate} />
       </group>
-      <Arm arm={lead} color={seat.color} />
-      <Arm arm={other} color={seat.color} />
-      <Html
-        center
-        zIndexRange={[1, 1]}
-        style={{ pointerEvents: 'none' }}
-        position={
-          standing
-            ? [0, 1.45, 0]
-            : place.lateral
-              ? [0, 1.65, -1.8]
-              : [0, animal === 'rabbit' ? 3.38 : 2.92, 0]
-        }
-      >
-        <div
-          className="name-tag"
-          data-spectator={standing}
-          data-side={standing ? (place.x < 0 ? 'left' : 'right') : undefined}
-          data-emote={seat.emote?.kind}
-          data-lateral={place.lateral}
-          data-speaking={seat.speaking}
-          data-active={seat.active}
-          data-holding={!!held}
+      <Arm arm={lead} color={sleeve} />
+      <Arm arm={other} color={sleeve} />
+      {seat.name && (
+        <Html
+          center
+          zIndexRange={seat.bubble ? [2, 2] : [1, 1]}
+          style={{ pointerEvents: 'none' }}
+          position={
+            stride
+              ? [0, 3.88, 0]
+              : standing
+                ? [0, 1.45, 0]
+                : place.lateral
+                  ? [0, 1.65, -1.8]
+                  : [0, animal === 'rabbit' ? 3.38 : 2.92, 0]
+          }
         >
-          {standing ? (
-            <svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label={seat.badge}>
-              <path
-                d="M2 12 Q12 -3 22 12 Q12 27 2 12Z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              />
-              <circle cx="12" cy="12" r="3.5" fill="currentColor" />
-            </svg>
-          ) : (
-            <i style={{ background: seat.color }} />
-          )}
-          <span>{seat.name}</span>
-          {seat.emote && (
-            <b className="avatar-emote" role="img" aria-label={seat.emote.label}>
-              {seat.emote.icon}
-            </b>
-          )}
-        </div>
-      </Html>
+          <div
+            className="name-tag"
+            data-spectator={'slot' in seat}
+            data-side={standing && !stride ? (place.x < 0 ? 'left' : 'right') : undefined}
+            data-emote={seat.emote?.kind}
+            data-lateral={place.lateral}
+            data-speaking={seat.speaking}
+            data-active={seat.active}
+            data-holding={!!held}
+          >
+            {'slot' in seat ? (
+              <svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label={seat.badge}>
+                <path
+                  d="M2 12 Q12 -3 22 12 Q12 27 2 12Z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                />
+                <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+              </svg>
+            ) : (
+              <i style={{ background: seat.color }} />
+            )}
+            <span>{seat.name}</span>
+            {seat.bubble && <Speech bubble={seat.bubble} key={seat.bubble.id} />}
+            {seat.emote && (
+              <b className="avatar-emote" role="img" aria-label={seat.emote.label}>
+                {seat.emote.icon}
+              </b>
+            )}
+          </div>
+        </Html>
+      )}
     </group>
   )
 }
@@ -473,15 +435,6 @@ function Observer({
         <ringGeometry args={[0.83, 0.91, 24]} />
         <meshBasicMaterial color={person.color} />
       </mesh>
-      {[-1, 1].map((side) => (
-        <group key={side} position-x={side * 0.32}>
-          <mesh position-y={-1.43}>
-            <cylinderGeometry args={[0.27, 0.22, 1.55, 12]} />
-            <meshStandardMaterial color="#414055" />
-          </mesh>
-          <Ball at={[0, -2.22, 0.12]} size={[0.31, 0.24, 0.45]} color={cream} />
-        </group>
-      ))}
       <Avatar seat={person} place={place} animate={animate} />
     </group>
   )
@@ -580,5 +533,51 @@ export function Lounge({
         )
       })}
     </>
+  )
+}
+
+export function AvatarPreview({ profile, angle }: { profile: Profile; angle: number }) {
+  return (
+    <Canvas
+      frameloop="demand"
+      dpr={[1, 2]}
+      camera={{ position: [0, 0.74, 9.7], fov: 36 }}
+      gl={{ alpha: true, antialias: true, toneMapping: T.NoToneMapping }}
+    >
+      <hemisphereLight intensity={1.82} color="#ffffff" groundColor="#ffebf4" />
+      <directionalLight position={[3, 5, 6]} intensity={2.12} />
+      <directionalLight position={[-4, 2, -4]} color="#ccb8ff" intensity={2} />
+      <group rotation-y={angle}>
+        <mesh position-y={-2.56}>
+          <cylinderGeometry args={[1.38, 1.45, 0.26, 48]} />
+          <meshStandardMaterial color="#7252bd" />
+        </mesh>
+        <mesh position-y={-2.415} rotation-x={-Math.PI / 2}>
+          <ringGeometry args={[1.21, 1.252, 48]} />
+          <meshBasicMaterial color="#dbc8ff" />
+        </mesh>
+        <Avatar
+          seat={{
+            ...profile,
+            name: '',
+            slot: 0,
+            badge: '',
+            color: defaultLook.top,
+            speaking: false,
+            active: false,
+          }}
+          animate={false}
+          place={{ angle: 0, x: 0, z: 0, scale: 1, lateral: false }}
+        />
+      </group>
+      <OrbitControls
+        target={[0, 0.23, 0]}
+        enablePan={false}
+        minDistance={5}
+        maxDistance={12}
+        minPolarAngle={0.72}
+        maxPolarAngle={1.9}
+      />
+    </Canvas>
   )
 }

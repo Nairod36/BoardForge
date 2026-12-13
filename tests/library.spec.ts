@@ -11,7 +11,7 @@ test('browse, favorite, insert, persist and export a library mesh', async ({ pag
   p.on('pageerror', (e) => errors.push(e.message))
   const requests: string[] = []
   p.on('request', (r) => requests.push(r.url()))
-  await p.goto('/')
+  await p.goto('/#/studio')
   const open = p.getByRole('button', { name: 'Bibliothèques 3D', exact: true })
   await open.click()
   const dialog = p.getByRole('dialog')
@@ -75,7 +75,7 @@ test('browse, favorite, insert, persist and export a library mesh', async ({ pag
 test('place the new Blender pieces by category in creation and expert modes', async ({
   page: p,
 }) => {
-  await p.goto('/')
+  await p.goto('/#/studio')
   const select = p.locator('.dock select')
   await p.locator('.catalog').click()
   await select.selectOption('Océan')

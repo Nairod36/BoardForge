@@ -1,6 +1,13 @@
+import { readIdentity } from './identity'
 import { duel } from '@tableverse/asset-library'
 import { VoiceChannel } from './voice'
-import { emoteDuration, type Emote, type Vec } from '@tableverse/game-schema'
+import {
+  emoteDuration,
+  type Emote,
+  type Vec,
+  type Positions,
+  type GameDefinition,
+} from '@tableverse/game-schema'
 import { translate } from './i18n'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
@@ -8,6 +15,8 @@ import { Client, type Room } from 'colyseus.js'
 import { useEditor } from '@tableverse/editor'
 import {
   applyPatch,
+  tableBytes,
+  type TableRequest,
   chatLimit,
   spectatorLimit,
   Profile,
@@ -21,6 +30,8 @@ import {
 import { Button, Modal, Toggle } from './controls'
 import { Users, Copy, Eye, RefreshCw, Link2 } from 'lucide-react'
 type Online = {
+  positions?: Positions
+  bubbles?: Record<number, { text: string; id: string; private: boolean }>
   reactions?: Record<number, { kind: Emote; started: number }>
   room?: Room
   view?: RoomView
@@ -28,21 +39,9 @@ type Online = {
   voice?: VoiceChannel
   grips?: Record<number, Grip>
 }
-const profileKey = 'boardforge.avatar'
-function preferred() {
-  try {
-    return Profile.safeParse(JSON.parse(localStorage.getItem(profileKey) ?? 'null')).data
-  } catch {
-    return undefined
-  }
-}
 export function updateProfile(profile: Profile) {
-  const { room } = useRoom.getState()
-  if (!room?.connection.isOpen) return
-  room.send('profile', profile)
-  try {
-    localStorage.setItem(profileKey, JSON.stringify(profile))
-  } catch {}
+  const room = useRoom.getState().room
+  if (room?.connection.isOpen) room.send('profile', profile)
 }
 export const useRoom = create<Online>(() => ({}))
 
@@ -68,12 +67,36 @@ const endpoint =
     : target || protocol + location.hostname + ':2567'
 const key = 'tableverse.seats.' + endpoint
 type Saved = { id: string; token: string; name: string }
-function saved(): Saved[] {
+export function saved(): Saved[] {
   try {
     return JSON.parse(localStorage.getItem(key) ?? '[]')
   } catch {
     return []
   }
+}
+export function forget(id: string) {
+  try {
+    localStorage.setItem(key, JSON.stringify(saved().filter((s) => s.id !== id)))
+  } catch {}
+}
+export async function directory(signal?: AbortSignal): Promise<RoomListing[]> {
+  const result = await fetch(endpoint.replace(/^ws/, 'http') + '/tables', {
+    signal,
+    cache: 'no-store',
+  })
+  if (!result.ok) throw Error(translate('Annuaire indisponible'))
+  return result.json()
+}
+export function sendTable(request: TableRequest) {
+  const { room, retrying } = useRoom.getState()
+  if (retrying || !room?.connection.isOpen) return false
+  const bytes = new TextEncoder().encode(JSON.stringify(request))
+  if (bytes.length > tableBytes + 1024) {
+    useEditor.getState().notify(translate('Ce projet est trop volumineux pour le multijoueur.'))
+    return false
+  }
+  room.sendBytes('table', bytes)
+  return true
 }
 function remember(data: Saved) {
   try {
@@ -94,8 +117,10 @@ export function leave() {
   voice?.close()
   useRoom.setState({
     room: undefined,
+    positions: undefined,
     voice: undefined,
     grips: undefined,
+    bubbles: undefined,
     reactions: undefined,
     view: undefined,
     retrying: false,
@@ -103,7 +128,9 @@ export function leave() {
   useEditor.setState({ game: undefined, selected: [], send: local })
   if (room?.connection.isOpen) void room.leave()
 }
-type Join = {
+export type Join = {
+  salon?: string
+  definition?: GameDefinition
   duel?: boolean
   id?: string
   token?: string
@@ -111,11 +138,12 @@ type Join = {
   open?: boolean
   versionId?: string
 }
-async function connect(params: Join, attempt = ++generation) {
+export async function connect(params: Join, attempt = ++generation) {
+  const { profile } = await readIdentity()
   const client = new Client(endpoint)
   const opts = {
     patches: true,
-    profile: preferred(),
+    profile,
     token: params.token,
     spectate: params.spectate,
   }
@@ -130,18 +158,32 @@ async function connect(params: Join, attempt = ++generation) {
   } else
     room = await client.create('table', {
       patches: true,
-      profile: preferred(),
+      profile,
       open: params.open,
+      salon: params.salon,
       ...(params.versionId
         ? { versionId: params.versionId }
-        : { definition: params.duel ? duel() : useEditor.getState().doc }),
+        : {
+            definition: params.salon
+              ? params.definition
+              : params.duel
+                ? duel()
+                : useEditor.getState().doc,
+          }),
     })
   if (generation !== attempt) {
     void room.leave()
     return
   }
-  useRoom.setState({ room, voice: undefined, grips: undefined, reactions: undefined })
-  let token = params.token
+  useRoom.setState({
+    room,
+    voice: undefined,
+    grips: undefined,
+    bubbles: undefined,
+    reactions: undefined,
+  })
+  let token = params.token,
+    observing = params.spectate
   const active = () => useRoom.getState().room === room && generation === attempt
   function display(view: RoomView) {
     if (!active()) return
@@ -159,15 +201,36 @@ async function connect(params: Join, attempt = ++generation) {
   })
   room.onMessage('view', ({ seatKey, ...view }: RoomView) => {
     if (!active()) return
+    const previous = useRoom.getState()
+    if (view.salon && previous.view) {
+      if (view.seat < 0 && previous.view.seat >= 0) {
+        previous.voice?.close()
+        useRoom.setState({ voice: undefined })
+        forget(room.roomId)
+        token = undefined
+      } else previous.voice?.syncSeats(previous.view, view)
+    }
+    observing = view.seat < 0
     if (view.seat >= 0 && !useRoom.getState().voice)
       useRoom.setState({ voice: new VoiceChannel(room, view.seat) })
     // Full views also arrive when a seat disconnects. Drop that player's gesture.
     for (const seat of timers.keys()) {
-      if (!view.presence[seat]) clearReaction(seat)
+      if (!view.presence[seat] || previous.view?.presence[seat]?.peer !== view.presence[seat].peer)
+        clearReaction(seat)
     }
-    useRoom.setState({ grips: undefined })
+    for (const seat of bubbleTimers.keys()) {
+      if (
+        previous.view?.seat !== view.seat ||
+        !view.presence[seat] ||
+        previous.view?.presence[seat]?.peer !== view.presence[seat].peer ||
+        previous.view?.salon?.waiting !== view.salon?.waiting
+      )
+        clearBubble(seat)
+    }
+    useRoom.getState().voice?.position(view.positions)
+    useRoom.setState({ grips: undefined, positions: view.positions })
     token = seatKey ?? token
-    if (token) remember({ id: room.roomId, token, name: view.metadata.name })
+    if (token) remember({ id: room.roomId, token, name: view.salon?.name ?? view.metadata.name })
     display(view)
   })
   room.onMessage('patch', (patch: Patch) => {
@@ -196,18 +259,45 @@ async function connect(params: Join, attempt = ++generation) {
       window.setTimeout(() => clearReaction(seat), emoteDuration),
     )
   }
+  const bubbleTimers = new Map<number, number>()
+  function clearBubble(seat: number) {
+    window.clearTimeout(bubbleTimers.get(seat))
+    bubbleTimers.delete(seat)
+    if (!active()) return
+    const bubbles = { ...useRoom.getState().bubbles }
+    delete bubbles[seat]
+    useRoom.setState({ bubbles })
+  }
   room.onMessage('emote', react)
   for (const channel of ['chat', 'spectatorChat'] as const) {
     room.onMessage(channel, (line: Line) => {
       const v = useRoom.getState().view
       if (!active() || !v || (v.seat < 0 && channel === 'chat')) return
       useRoom.setState({ view: { ...v, [channel]: [...v[channel].slice(1 - chatLimit), line] } })
+      // Only live, server-delivered messages get bubbles. Never replay chat history on join.
+      if (v.presence[line.seat]) {
+        const bubble = { text: line.text, id: channel + line.serial, private: channel === 'chat' }
+        window.clearTimeout(bubbleTimers.get(line.seat))
+        useRoom.setState({ bubbles: { ...useRoom.getState().bubbles, [line.seat]: bubble } })
+        bubbleTimers.set(
+          line.seat,
+          window.setTimeout(
+            () => clearBubble(line.seat),
+            Math.min(10000, 5000 + line.text.length * 50),
+          ),
+        )
+      }
       if (line.text === '👋') react({ seat: line.seat, kind: 'wave' })
     })
   }
   room.onMessage('presence', (presence: RoomView['presence']) => {
     const v = useRoom.getState().view
     if (active() && v) useRoom.setState({ view: { ...v, presence } })
+  })
+  room.onMessage('positions', (positions: Positions) => {
+    if (!active() || !useRoom.getState().view?.salon?.waiting) return
+    useRoom.getState().voice?.position(positions)
+    useRoom.setState({ positions })
   })
   room.onMessage('audio', (bytes: Uint8Array) => {
     if (active()) useRoom.getState().voice?.receive(bytes)
@@ -228,14 +318,21 @@ async function connect(params: Join, attempt = ++generation) {
   })
   room.onLeave(async () => {
     timers.forEach((id) => clearTimeout(id))
+    bubbleTimers.forEach((id) => clearTimeout(id))
     if (!active()) return
     useRoom.getState().voice?.close()
-    useRoom.setState({ retrying: true, voice: undefined, grips: undefined, reactions: undefined })
+    useRoom.setState({
+      retrying: true,
+      voice: undefined,
+      grips: undefined,
+      bubbles: undefined,
+      reactions: undefined,
+    })
     for (const wait of [350, 800, 1800, 3000, 5000, 8000]) {
       await new Promise((resolve) => setTimeout(resolve, wait))
       if (!active()) return
       try {
-        await connect({ id: room.roomId, token, spectate: params.spectate }, attempt)
+        await connect({ id: room.roomId, token, spectate: observing }, attempt)
         return
       } catch {
         /* The previous WebSocket may not have timed out yet. */
@@ -275,8 +372,7 @@ export function RoomDialog({
     [unavailable, setUnavailable] = useState(false)
   const seats = saved()
   function refresh() {
-    fetch(endpoint.replace(/^ws/, 'http') + '/tables')
-      .then((r) => r.json())
+    directory()
       .then((rows) => {
         setList(rows)
         setUnavailable(false)
@@ -404,7 +500,7 @@ export function RoomDialog({
             disabled={busy || (!r.available && !seats.some((s) => s.id === r.id))}
             onClick={() => enter(r.id)}
           >
-            <span>{r.name}</span>
+            <span>{r.salon?.name ?? r.name}</span>
             <small>
               {r.connected}/{r.capacity}
             </small>
@@ -428,7 +524,7 @@ export function RoomDialog({
     </Modal>
   )
 }
-async function copy(value: string) {
+export async function copy(value: string) {
   try {
     await navigator.clipboard.writeText(value)
     useEditor.getState().notify(translate('Copié'))

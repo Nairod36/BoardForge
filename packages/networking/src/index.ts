@@ -4,6 +4,7 @@ import {
   type GameDefinition,
   type GameState,
   type Emote,
+  type Positions,
   type Entity,
   type Vec,
 } from '@tableverse/game-schema'
@@ -19,23 +20,47 @@ export const Hold = z.strictObject({
 })
 export type Reaction = { seat: number; kind: Emote }
 export type Grip = { id: string; seat: number; position: Vec }
-export const animals = ['fox', 'panda', 'rabbit', 'cat', 'bear', 'koala'] as const
-export const Profile = z.strictObject({
-  animal: z.enum(animals),
-  name: z
-    .string()
-    .trim()
-    .max(20)
-    .regex(/^[^\p{C}]*$/u),
-})
-export type Profile = z.infer<typeof Profile>
+export { animals, Profile } from '@tableverse/game-schema'
+import type { Profile } from '@tableverse/game-schema'
 export const Voice = z.enum(['off', 'listen', 'speak'])
 export type Voice = z.infer<typeof Voice>
-export type Presence = Profile & { voice: Voice }
+export const LobbyVote = z.strictObject({
+  revision: z.int().nonnegative(),
+  ready: z.boolean(),
+  choice: z
+    .enum(['duel', 'path', 'path3', 'path4', 'kingdom', 'arcane', 'ether', 'again'])
+    .nullable(),
+})
+export type Presence = Profile & { voice: Voice; peer?: string; vote?: z.infer<typeof LobbyVote> }
 export const audioRate = 16000
 export const frameSamples = 640 // 40 ms, one μ-law byte per sample
 
+export const SalonName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(48)
+  .regex(/^[^\p{C}]*$/u)
+export const tableLimit = 16
+export const tableBytes = 256000
+export const TableRequest = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('again'), revision: z.int().nonnegative() }),
+  z.strictObject({ kind: z.literal('return'), revision: z.int().nonnegative() }),
+  z.strictObject({
+    kind: z.literal('project'),
+    revision: z.int().nonnegative(),
+    definition: z.unknown(),
+  }),
+  z.strictObject({
+    kind: z.literal('release'),
+    revision: z.int().nonnegative(),
+    versionId: z.string().uuid(),
+  }),
+])
+export type TableRequest = z.infer<typeof TableRequest>
+export type Salon = { name: string; waiting: boolean }
 export type RoomListing = {
+  salon?: Salon
   id: string
   name: string
   connected: number
@@ -45,6 +70,8 @@ export type RoomListing = {
 }
 export type Line = { seat: number; text: string; name?: string; serial: number }
 export type RoomView = {
+  positions?: Positions
+  salon?: Salon & { host: number | null; last?: { name: string; players: number } }
   seat: number
   connected: number
   online: number[]
