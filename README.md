@@ -6,12 +6,20 @@ BoardForge réunit des joueurs autour de tables virtuelles en 3D. L’accueil en
 
 1. Cliquez sur **Se connecter** pour créer ou retrouver votre compte. Ouvrez **Mon avatar** pour changer de tête, de tenue, de couleurs et d’accessoires. Après **Appliquer**, le même avatar vous suit dans les autres salons et sur vos autres appareils. En mode invité, la tenue reste sur ce navigateur.
 2. Rejoignez un salon public, ouvrez une invitation ou choisissez **Créer un salon**. Les salons privés sont accessibles par lien ou par code. Le bouton **Discord** copie un texte à partager. Il n’envoie aucun message.
-3. Touchez le sol, cliquez ou utilisez les flèches, ZQSD ou WASD pour vous déplacer. Les avatars contournent la table. Le cercle doré indique votre personnage. Ouvrez **Vocal de proximité** pour écouter, puis activez le micro si vous souhaitez parler. Les voix s’atténuent avec la distance. Une personne éloignée peut toujours entendre une conversation.
+3. Touchez le sol, cliquez ou utilisez les flèches, ZQSD ou WASD pour vous déplacer. Les avatars contournent les tables. Le cercle doré indique votre personnage. Ouvrez **Vocal de proximité** pour écouter, puis activez le micro si vous souhaitez parler. Les voix s’atténuent avec la distance. Une personne éloignée peut toujours entendre une conversation.
 4. Écrivez dans **Salon** pour parler à tout le monde ou dans **Joueurs** pour réserver votre message aux joueurs. En salon et en vue de table, une bulle temporaire suit votre avatar. Un cadenas indique le canal réservé aux joueurs.
 5. Cliquez sur **Prêt** ou **Proposer un jeu**. La proposition la plus soutenue apparaît sous la table. L’hôte peut la lancer ou choisir un jeu intégré, une publication de la communauté ou son projet en cours. Les personnes en tribune restent spectatrices. Les joueurs gardent leur vue rapprochée ou leur vue de table et se parlent au volume normal pendant la partie.
 6. Avec **Retour au salon**, l’hôte termine la partie pour tout le monde. Le groupe garde le code du salon et la discussion commune et peut choisir un autre jeu. **Rejouer** relance le dernier jeu avec une nouvelle distribution.
 
-Le [fonctionnement des salons](docs/architecture/salons.md) détaille la persistance, le vocal et les préparatifs pour Discord.
+### Jouer à plusieurs tables
+
+Choisissez **Cocon** pour une table commune, **Café jeux** pour deux tables ou **Grand club** pour trois. Dans les deux grands formats, sélectionnez une table et cliquez sur **Rejoindre**. La première personne assise choisit le jeu. Les autres tables continuent leurs parties. **Observer** permet de suivre un jeu en cours sans voir les mains privées. Les messages, le micro et les cartes restent dans la partie pendant que vous jouez.
+
+**Modifier le salon** permet à l’hôte de renommer le salon, de changer son ambiance et d’activer l’écran mural. Pour changer le nombre de tables, terminez d’abord les parties. Dans **Musique et vidéo**, choisissez une ambiance musicale ou partagez un fichier compatible de 32 Mo maximum. Chaque personne active le son séparément. Le lecteur du salon s’interrompt pour vous quand vous entrez en partie.
+
+### Jouer dans Discord
+
+L’activité **BoardForge** réunit les participants de la même instance dans un café à deux tables. Rejoignez la même table pour jouer ensemble. L’activité utilise un profil invité et laisse le micro du jeu désactivé à l’entrée. Le bouton **Discord** du site sert à partager une invitation web. Le [fonctionnement des salons](docs/architecture/salons.md) détaille la persistance, le vocal et la configuration de l’activité.
 
 Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/README.md). Le VPS peut [suivre automatiquement la branche main](deploy/README.md#suivre-automatiquement-main) et vérifier la révision servie sur `/version.txt`. Le profil de production regroupe le studio, les comptes, la galerie et les salles multijoueurs sous le même domaine.
 

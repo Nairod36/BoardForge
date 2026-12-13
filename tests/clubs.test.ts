@@ -1,0 +1,175 @@
+import { expect, it } from 'vitest'
+import { Client, type Room } from 'colyseus.js'
+import { createServer } from '../apps/multiplayer/src/server'
+import { duel } from '../packages/asset-library/src'
+import { type NowPlaying, type RoomView } from '../packages/networking/src'
+import { Walking } from '../apps/multiplayer/src/walking'
+import { desks, distance, insideDesk } from '../packages/game-schema/src'
+const settings = { theme: 'garden', layout: 3, screen: true }
+const addr = 'http://127.0.0.1:26776'
+const client = () => new Client(addr.replace('http', 'ws'))
+function attach(room: Room) {
+  const state = {
+    view: undefined as RoomView | undefined,
+    errors: [] as string[],
+    ticket: '',
+    media: null as NowPlaying | null,
+    token: '',
+  }
+  room.onMessage('view', (v: RoomView) => {
+    state.view = v
+    if (v.seatKey) state.token = v.seatKey
+  })
+  room.onMessage('rejected', (v: string) => state.errors.push(v))
+  room.onMessage('tables', (v: RoomView['tables']) => {
+    if (state.view) state.view.tables = v
+  })
+  room.onMessage('media', (v: NowPlaying) => (state.media = v))
+  room.onMessage('upload', (v: string) => (state.ticket = v))
+  for (const event of ['positions', 'locks', 'presence', 'chat', 'spectatorChat', 'emote'])
+    room.onMessage(event, () => {})
+  return {
+    room,
+    state,
+    view: () => state.view!,
+    table: (kind: string) =>
+      room.sendBytes(
+        'table',
+        new TextEncoder().encode(
+          JSON.stringify({
+            kind,
+            revision: state.view!.game.revision,
+            ...(kind === 'project' ? { definition: duel() } : {}),
+          }),
+        ),
+      ),
+  }
+}
+it('isolates simultaneous games, observers, host controls, media and Discord instances', async () => {
+  const server = createServer()
+  const rooms: Room[] = []
+  await server.listen(26776, '127.0.0.1')
+  async function add(request: Promise<Room>) {
+    const r = await request
+    rooms.push(r)
+    const p = attach(r)
+    await expect.poll(() => p.state.view).toBeDefined()
+    return p
+  }
+  try {
+    const a = await add(client().create('table', { salon: 'Club', decor: settings, open: true }))
+    const id = a.room.roomId
+    const b = await add(client().joinById(id)),
+      c = await add(client().joinById(id)),
+      d = await add(client().joinById(id)),
+      e = await add(client().joinById(id))
+    b.room.send('decorate', { ...settings, name: 'Pirate' })
+    a.room.send('decorate', { ...settings, name: 'Thé de nuit' })
+    await expect.poll(() => c.view().salon?.name).toEqual('Thé de nuit')
+    b.room.send('media', { kind: 'track', track: 'cafe' })
+    a.room.send('media', { kind: 'track', track: 'dusk' })
+    await expect.poll(() => e.state.media?.source).toBe('dusk')
+    a.room.send('media', { kind: 'seek', time: 25 })
+    a.room.send('media', { kind: 'pause' })
+    await expect.poll(() => e.state.media?.playing).toBe(false)
+    expect(e.state.media?.time).toBeGreaterThanOrEqual(25)
+    a.room.send('media', { kind: 'upload', mime: 'video/mp4' })
+    await expect.poll(() => a.state.ticket).not.toBe('')
+    const url = addr + '/media/' + a.state.ticket
+    const sample = Buffer.from('00000018667479706d70343200000000', 'hex')
+    expect((await fetch(url, { method: 'POST', body: sample })).status).toBe(204)
+    expect((await fetch(url, { method: 'POST', body: sample })).status).toBe(403)
+    await expect.poll(() => b.state.media?.kind).toBe('video')
+    const stream = addr + '/media/' + b.state.media?.source
+    const range = await fetch(stream, { headers: { range: 'bytes=4-7' } })
+    expect(range.status).toBe(206)
+    expect(await range.text()).toBe('ftyp')
+    a.room.send('media', { kind: 'stop' })
+    await expect.poll(() => c.state.media).toBeNull()
+    expect((await fetch(stream)).status).toBe(404)
+    for (const [i, p] of [a, b, c, d].entries()) {
+      p.room.send('visit', { table: Math.floor(i / 2) })
+      await expect.poll(() => e.view().tables?.[Math.floor(i / 2)].players).toContain(i)
+    }
+    b.table('project')
+    await expect.poll(() => b.state.errors.length).toBe(1)
+    a.table('project')
+    c.table('project')
+    await expect.poll(() => b.view().playingAt).toBe(0)
+    await expect.poll(() => d.view().playingAt).toBe(1)
+    expect(
+      e
+        .view()
+        .tables?.slice(0, 2)
+        .map((t) => t.players),
+    ).toEqual([
+      [0, 1],
+      [2, 3],
+    ])
+    expect(e.view().game.duel).toBeUndefined()
+    const unmodified = d.view().game.revision
+    a.room.send('intent', {
+      revision: a.view().game.revision,
+      action: { type: 'duel', choice: 'strike' },
+    })
+    await expect.poll(() => e.view().tables?.[0].turn).toBe(1)
+    expect(d.view().game.revision).toBe(unmodified)
+    expect(e.view().tables?.[0].action?.seat).toBe(0)
+    a.room.send('chat', 'privé')
+    e.room.send('visit', { table: 0, watch: true })
+    await expect.poll(() => e.view().seat).toBeLessThan(0)
+    expect(e.view().chat).toEqual([])
+    expect(e.view().game.players.every((p) => !p.hand.length)).toBe(true)
+    e.room.send('stand')
+    await expect.poll(() => e.view().seat).toBe(4)
+    a.table('return')
+    await expect.poll(() => b.view().salon?.waiting).toBe(true)
+    expect(c.view().playingAt).toBe(1)
+    expect(e.view().tables?.[1].game).toBe('Duel des remparts')
+    const key = d.state.token
+    await d.room.leave()
+    await expect.poll(() => e.view().tables?.[1].players.length).toBe(1)
+    e.room.send('visit', { table: 1 })
+    await expect.poll(() => e.state.errors.some((m) => m.includes('réservés'))).toBe(true)
+    const back = await add(client().joinById(id, { token: key }))
+    await expect.poll(() => back.view().playingAt).toBe(1)
+    expect(back.view().seat).toBe(1)
+    expect(back.view().game.revision).toBe(unmodified)
+    const instance = 'f'.repeat(64)
+    const [x, y] = await Promise.all([
+      add(client().joinOrCreate('activity', { instance })),
+      add(client().joinOrCreate('activity', { instance })),
+    ])
+    const z = await add(client().joinOrCreate('activity', { instance: 'b'.repeat(64) }))
+    expect(x.room.roomId).toBe(y.room.roomId)
+    expect(z.room.roomId).not.toBe(x.room.roomId)
+    expect(y.view().tables).toHaveLength(2)
+    expect((await (await fetch(addr + '/tables')).json()).map((r: { id: string }) => r.id)).toEqual(
+      [id],
+    )
+  } finally {
+    await Promise.allSettled(rooms.filter((r) => r.connection.isOpen).map((r) => r.leave()))
+    await server.gracefullyShutdown(false)
+  }
+}, 45000)
+
+it('keeps every step in the aisles with three desks', () => {
+  const hall = new Walking(3)
+  hall.enter(0)
+  for (const point of [
+    { x: -10.8, z: -7 },
+    { x: 11, z: 7 },
+    { x: 0, z: -7 },
+  ]) {
+    let before = hall.positions[0],
+      steps = 0
+    expect(hall.move(0, point)).toBe(true)
+    while (hall.step(0.315)) {
+      expect(++steps).toBeLessThan(200)
+      expect(desks(3).some((d) => insideDesk(hall.positions[0], d))).toBe(false)
+      expect(distance(before, hall.positions[0])).toBeLessThan(0.3151)
+      before = hall.positions[0]
+    }
+    expect(hall.positions[0]).toEqual(point)
+  }
+})

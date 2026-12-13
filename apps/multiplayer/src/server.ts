@@ -1,3 +1,4 @@
+import { Playback, Screening } from './media'
 import { Walking } from './walking'
 import { prepareTable } from './salon'
 import { randomBytes } from 'node:crypto'
@@ -6,6 +7,8 @@ import { Server, Room, ServerError, type Client } from '@colyseus/core'
 import { WebSocketTransport } from '@colyseus/ws-transport'
 import {
   Intent,
+  TableVisit,
+  type TableStatus,
   SalonName,
   TableRequest,
   tableBytes,
@@ -26,12 +29,14 @@ import {
   type RoomListing,
   type Line,
 } from '@tableverse/networking'
-import { Emote, emoteDuration, type GameState } from '@tableverse/game-schema'
+import { Decor, chair, Emote, emoteDuration, type GameState } from '@tableverse/game-schema'
 import { act, project, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
 
 type Options = {
   salon?: string
+  decor?: unknown
+  instance?: string
   definition?: unknown
   open?: boolean
   spectate?: boolean
@@ -42,17 +47,347 @@ type Options = {
   versionId?: string
 }
 type Services = {
+  media: Screening
   vault: Vault
   rooms: Map<string, RoomListing>
   loadVersion?: (id: string, listed: boolean) => Promise<unknown>
 }
+// One WebSocket per person. A session is either the hall or one private game at a desk.
+// Only the current session receives game messages or sends filtered state to the socket.
 class TableRoom extends Room {
+  private root!: Session
+  private instance?: string
+  async onCreate(options: Options & { services: Services }) {
+    if (this.roomName === 'activity') {
+      if (typeof options.instance !== 'string' || !/^[0-9a-f]{64}$/.test(options.instance))
+        throw new ServerError(400, 'Instance invalide')
+      this.instance = options.instance
+      options = {
+        services: options.services,
+        salon: 'Club Discord',
+        decor: { layout: 2, theme: 'neon', screen: true },
+      }
+    }
+    this.root = new Session(this, options.services)
+    await this.root.create(options)
+    this.onMessage('*', (c, type, body) => this.root.receive(c, String(type), body))
+    this.clock.setInterval(() => this.root.tick(), 50)
+  }
+  onJoin(c: Client, opts: Options) {
+    if (this.instance && opts.instance !== this.instance)
+      throw new ServerError(403, 'Instance différente')
+    this.root.onJoin(c, opts)
+  }
+  onLeave(c: Client) {
+    this.root?.onLeave(c)
+  }
+  onDispose() {
+    this.root?.onDispose()
+  }
+}
+
+class Session {
+  private get roomId() {
+    return this.owner.roomId
+  }
+  private children = new Map<number, Session>()
+  private station = new Map<number, number>()
+  private prior = new Map<number, Pick<Checkpoint, 'definition' | 'versionId'>>()
+  private handlers = new Map<string, (c: Client, body: unknown) => void>()
+  private get clients() {
+    return this.owner.clients.filter((c) => this.seats.has(c.sessionId) && this.current(c) === this)
+  }
+  private current(c: Client): Session {
+    for (const game of this.children.values()) if (game.seats.has(c.sessionId)) return game
+    return this
+  }
+  private onMessage(name: string, handler: (c: Client, body: unknown) => void) {
+    this.handlers.set(name, handler)
+  }
+  private broadcast(name: string, body: unknown) {
+    for (const c of this.clients) c.send(name, body)
+  }
+  receive(c: Client, type: string, body: unknown) {
+    const active = this.current(c)
+    active.handlers.get(type)?.(c, body)
+  }
+  private playback?: Playback
+  private frame = 0
+  tick() {
+    if (this.data?.salon?.waiting && this.walking.step(0.315))
+      this.broadcast('positions', this.walking.positions)
+    if (++this.frame % 100 === 0 && this.playback?.current?.playing && this.data?.salon?.waiting)
+      this.refreshMedia()
+    if (this.frame % 20 === 0) {
+      this.releaseExpired()
+      for (const table of this.children.values()) table.releaseExpired()
+    }
+  }
+  constructor(
+    private owner: TableRoom,
+    private services: Services,
+    private parent?: Session,
+    private desk?: number,
+  ) {}
+  private save(next: Checkpoint) {
+    if (this.parent && this.desk !== undefined) {
+      const root = {
+        ...this.parent.data,
+        tables: { ...this.parent.data.tables, [this.desk]: next },
+      }
+      this.parent.save(root)
+      this.parent.data = root
+    } else if (this.owner.roomName !== 'activity') this.services.vault.write(this.roomId, next)
+  }
+  private get multiple() {
+    return !this.parent && this.walking.tables.length > 1
+  }
+  private reserved(seat: number) {
+    const key = this.data.keys[seat]
+    return key && Array.from(this.children.values()).some((t) => t.data.keys.includes(key))
+  }
+  private group(index: number) {
+    return Array.from(this.station)
+      .filter(([seat, t]) => t === index && seat >= 0)
+      .map(([seat]) => seat)
+  }
+  private arrangement(): TableStatus[] {
+    return this.walking.tables.map((_, index) => {
+      const game = this.children.get(index)
+      const global = (slot: number) => {
+        if (!game) return undefined
+        for (const [id, local] of game.seats) if (local === slot) return this.seats.get(id)
+      }
+      const players = this.group(index)
+      const watchers = Array.from(this.station)
+        .filter(([s, t]) => t === index && (s < 0 || !players.includes(s)))
+        .map(([s]) => s)
+      const last = this.prior.get(index)?.definition
+      if (!game)
+        return {
+          players,
+          watchers,
+          host: players[0] ?? null,
+          capacity: tableLimit,
+          ...(last ? { last: { name: last.metadata.name, players: last.players.length } } : {}),
+        }
+      const playing = game.online.map(global).filter((n): n is number => n !== undefined)
+      const state = game.data.game
+      const event = state.events[0]
+      const actor = event && !event.audience ? global(event.player) : undefined
+      return {
+        players: playing,
+        watchers: [...watchers, ...players.filter((s) => !playing.includes(s))],
+        host: game.host === null ? null : (global(game.host) ?? null),
+        ...(actor !== undefined ? { action: { seat: actor, revision: event.revision } } : {}),
+        capacity: state.players.length,
+        game: game.data.definition.metadata.name,
+        turn: global(state.active),
+        round: state.turn,
+        winner: state.winner === null ? null : global(state.winner),
+      }
+    })
+  }
+  private announce() {
+    if (this.multiple) this.broadcast('tables', this.arrangement())
+  }
+  private child(i: number, saved: Checkpoint) {
+    const table = new Session(this.owner, this.services, this, i)
+    table.data = saved
+    table.install()
+    this.children.set(i, table)
+    return table
+  }
+  private attach(c: Client, table: Session, local: number) {
+    const id = c.sessionId,
+      seat = this.seats.get(id)!
+    const profile = this.profiles[seat]
+    delete profile.vote
+    profile.voice = 'off'
+    table.seats.set(id, local)
+    table.profiles[local] = profile
+    if (this.patches.has(id)) table.patches.add(id)
+    this.station.set(seat, table.desk!)
+    this.walking.move(seat, chair(this.walking.tables[table.desk!], local < 0 ? 16 + local : local))
+  }
+  private visit(c: Client, raw: unknown) {
+    const seat = this.seats.get(c.sessionId)
+    if (!this.multiple || seat === undefined || !this.rate(c)) return
+    const parsed = TableVisit.safeParse(raw)
+    if (!parsed.success) return
+    const { table: index, watch } = parsed.data
+    const desk = this.walking.tables[index]
+    if (!desk) return
+    const game = this.children.get(index)
+    if (!game) {
+      if (seat < 0) return c.send('rejected', 'Prenez place pour jouer.')
+      this.station.set(seat, index)
+      delete this.profiles[seat].vote
+      this.walking.move(seat, chair(desk, this.group(index).indexOf(seat)))
+      this.sync(true)
+      return
+    }
+    let local = -1
+    if (watch || seat < 0) {
+      while (game.profiles[local]) local--
+      if (local < -spectatorLimit) return c.send('rejected', 'Tribune complète')
+    } else {
+      const key = this.data.keys[seat]
+      local = game.data.keys.indexOf(key)
+      if (local < 0) {
+        local = game.data.keys.length
+        if (local >= game.data.game.players.length)
+          return c.send('rejected', 'Table complète ou sièges réservés. Vous pouvez observer.')
+        const next = { ...game.data, keys: [...game.data.keys, key] }
+        try {
+          game.save(next)
+        } catch {
+          return c.send('rejected', 'Sauvegarde impossible')
+        }
+        game.data = next
+      }
+    }
+    this.attach(c, game, local)
+    game.sync(true)
+    this.sync(true)
+  }
+  private stand(c: Client) {
+    const seat = this.seats.get(c.sessionId)
+    if (seat === undefined || !this.multiple) return
+    const game = this.current(c)
+    if (game !== this) {
+      game.drop(c)
+      this.profiles[seat].voice = 'off'
+      game.sync(true)
+    }
+    this.station.delete(seat)
+    delete this.profiles[seat].vote
+    this.sync(true)
+    this.refreshMedia()
+  }
+  private finish(index: number, c: Client) {
+    const t = this.children.get(index)
+    if (!t) return
+    const data = {
+      ...this.data,
+      tables: { ...this.data.tables },
+      game: { ...this.data.game, revision: this.data.game.revision + 1 },
+    }
+    delete data.tables[index]
+    try {
+      this.save(data)
+    } catch {
+      return c.send('rejected', 'Sauvegarde impossible')
+    }
+    this.data = data
+    this.prior.set(index, { definition: t.data.definition, versionId: t.data.versionId })
+    for (const [id, slot] of t.seats) {
+      const seat = this.seats.get(id)!
+      this.profiles[seat].voice = 'off'
+      if (slot < 0) this.station.delete(seat)
+    }
+    this.children.delete(index)
+    this.sync(true)
+    this.refreshMedia()
+  }
+  private async startGame(c: Client, req: TableRequest) {
+    const seat = this.seats.get(c.sessionId)!
+    const index = this.station.get(seat)
+    if (
+      index === undefined ||
+      this.group(index)[0] !== seat ||
+      this.children.has(index) ||
+      req.kind === 'return' ||
+      req.revision !== this.data.game.revision
+    )
+      return c.send('rejected', 'Rejoignez une table libre en premier pour choisir son jeu.')
+    const last = this.prior.get(index)
+    const versionId =
+      req.kind === 'release' ? req.versionId : req.kind === 'again' ? last?.versionId : undefined
+    const raw = versionId
+      ? await this.services.loadVersion?.(versionId, this.data.open)
+      : req.kind === 'project'
+        ? req.definition
+        : req.kind === 'again'
+          ? last?.definition
+          : undefined
+    if (
+      this.seats.get(c.sessionId) !== seat ||
+      this.group(index)[0] !== seat ||
+      this.children.has(index) ||
+      !this.multiple ||
+      this.data.game.revision !== req.revision
+    )
+      return
+    const players = this.group(index)
+    const setup = prepareTable(raw, false, req.revision + 1)
+    if (players.length > setup.game.players.length)
+      return c.send('rejected', 'Trop de joueurs à cette table.')
+    const saved: Checkpoint = {
+      format: 1,
+      open: false,
+      versionId,
+      ...setup,
+      keys: players.map((s) => this.data.keys[s]),
+      salon: { name: this.data.salon!.name, waiting: false },
+    }
+    const data = {
+      ...this.data,
+      tables: { ...this.data.tables, [index]: saved },
+    }
+    this.save(data)
+    this.data = data
+    const game = this.child(index, saved)
+    for (const member of this.clients) {
+      const local = players.indexOf(this.seats.get(member.sessionId)!)
+      if (local >= 0) this.attach(member, game, local)
+    }
+    game.sync(true)
+    this.sync(true)
+  }
+  private decorate(c: Client, raw: unknown) {
+    if (
+      this.parent ||
+      !this.data.salon?.waiting ||
+      this.seats.get(c.sessionId) !== this.host ||
+      !this.rate(c)
+    )
+      return
+    const result = Decor.safeParse(raw)
+    if (!result.success) return
+    const decor = result.data
+    const resize = decor.layout !== this.walking.tables.length
+    if (resize && (this.children.size || this.loading.size))
+      return c.send('rejected', 'Terminez les parties avant de déplacer les tables.')
+    const next = { ...this.data, salon: { ...this.data.salon, name: decor.name, decor } }
+    try {
+      this.save(next)
+    } catch {
+      return c.send('rejected', 'Sauvegarde impossible')
+    }
+    this.data = next
+    if (!decor.screen && this.playback?.current?.kind === 'video') {
+      this.playback.clear()
+      this.refreshMedia()
+    }
+    if (resize) {
+      this.station.clear()
+      this.prior.clear()
+      this.walking = new Walking(decor.layout)
+      for (const s of this.seats.values()) {
+        this.walking.enter(s)
+        delete this.profiles[s].vote
+      }
+    }
+    this.sync(true)
+  }
+
   private host: number | null = null
   private walking = new Walking()
   private last?: Pick<Checkpoint, 'definition' | 'versionId'>
-  private loading = false
+  private loading = new Set<number>()
   private data!: Checkpoint
-  private services!: Services
+
   private seats = new Map<string, number>()
   private counts = new Map<string, { time: number; n: number }>()
   private views = new Map<string, GameState>()
@@ -70,14 +405,13 @@ class TableRoom extends Room {
   private get full() {
     return this.online.length === this.data.game.players.length
   }
-  async onCreate(options: Options & { services: Services }) {
-    this.services = options.services
+  async create(options: Options) {
     const { vault, loadVersion } = this.services
     if (vault.active.size >= 100) throw new ServerError(429, 'Capacité atteinte')
     if (options.resume) {
       try {
         this.data = vault.read(options.resume, options.token)
-        this.roomId = options.resume
+        this.owner.roomId = options.resume
       } catch {
         throw new ServerError(403, 'Reprise indisponible')
       }
@@ -89,10 +423,20 @@ class TableRoom extends Room {
       try {
         const name = options.salon === undefined ? undefined : SalonName.parse(options.salon)
         const waiting = !!name && !versionId && options.definition === undefined
-        this.roomId = randomBytes(9).toString('hex')
+        this.owner.roomId = randomBytes(9).toString('hex')
         this.data = {
           format: 1,
-          ...(name ? { salon: { name, waiting } } : {}),
+          ...(name
+            ? {
+                salon: {
+                  name,
+                  waiting,
+                  ...(waiting && options.decor
+                    ? { decor: Decor.parse({ ...(options.decor as object), name }) }
+                    : {}),
+                },
+              }
+            : {}),
           ...prepareTable(raw, waiting),
           keys: [],
           open: options.open === true,
@@ -103,19 +447,58 @@ class TableRoom extends Room {
       }
     }
     vault.active.add(this.roomId)
-    this.maxClients =
+    this.owner.maxClients =
       (this.data.salon ? tableLimit : this.data.game.players.length) + spectatorLimit
-    await this.setPrivate(true) // only the curated directory below is public
-    this.clock.setInterval(() => this.releaseExpired(), 1000)
-    if (this.data.salon) {
-      this.clock.setInterval(() => {
-        if (this.data.salon?.waiting && this.walking.step())
-          this.broadcast('positions', this.walking.positions)
-      }, 100)
+    if (this.owner.roomName !== 'activity') await this.owner.setPrivate(true) // only the curated directory below is public
+    this.walking = new Walking(this.data.salon?.decor?.layout)
+    for (const [i, state] of Object.entries(this.data.tables ?? {})) this.child(Number(i), state)
+    this.install()
+  }
+  private refreshMedia() {
+    if (this.playback)
+      this.broadcast('media', this.data.salon?.waiting ? this.playback.current : null)
+  }
+  private install() {
+    this.onMessage('stand', (c) => {
+      if (this.rate(c)) (this.parent ?? this).stand(c)
+    })
+    if (this.data.salon && !this.parent) {
+      this.playback = new Playback(this.services.media, () => this.refreshMedia())
+      this.onMessage('media', (c, raw) => {
+        if (!this.rate(c)) return
+        const video =
+          typeof raw === 'object' &&
+          raw &&
+          'mime' in raw &&
+          typeof raw.mime === 'string' &&
+          raw.mime.startsWith('video/')
+        const allowed = () =>
+          !(video && this.data.salon?.decor?.screen === false) &&
+          this.data.salon?.waiting === true &&
+          this.host === this.seats.get(c.sessionId) &&
+          this.current(c) === this
+        const ticket = this.playback!.control(raw, allowed)
+        if (ticket) c.send('upload', ticket)
+      })
+      this.onMessage('visit', (c, raw) => this.visit(c, raw))
+      this.onMessage('decorate', (c, raw) => this.decorate(c, raw))
+      this.onMessage('clearDesk', (c, i) => {
+        if (
+          this.host === this.seats.get(c.sessionId) &&
+          typeof i === 'number' &&
+          this.children.get(i)?.online.length === 0 &&
+          this.rate(c)
+        )
+          this.finish(i, c)
+      })
       this.onMessage('walk', (client, raw) => {
         const seat = this.seats.get(client.sessionId)
         if (seat !== undefined && this.data.salon?.waiting && this.rate(client))
-          this.walking.move(seat, raw)
+          if (this.walking.move(seat, raw) && this.station.delete(seat)) {
+            delete this.profiles[seat].vote
+            this.broadcast('presence', this.profiles)
+            this.announce()
+          }
       })
     }
     this.onMessage('vote', (client, raw) => {
@@ -125,7 +508,8 @@ class TableRoom extends Room {
       if (
         !vote.success ||
         vote.data.revision !== this.data.game.revision ||
-        (!this.last && vote.data.choice === 'again')
+        (!(this.multiple ? this.prior.has(this.station.get(seat) ?? -1) : this.last) &&
+          vote.data.choice === 'again')
       )
         return
       this.profiles[seat].vote = vote.data
@@ -177,6 +561,7 @@ class TableRoom extends Room {
       const profile = Profile.safeParse(raw)
       if (seat === undefined || !profile.success || !this.rate(client)) return
       Object.assign(this.profiles[seat], profile.data)
+      if (this.parent) this.parent.broadcast('presence', this.parent.profiles)
       this.broadcast('presence', this.profiles)
     })
     this.onMessage('voice', (client, raw) => {
@@ -301,7 +686,7 @@ class TableRoom extends Room {
       }
       const next = { ...this.data, game }
       try {
-        vault.write(this.roomId, next)
+        this.save(next)
       } catch {
         client.send('rejected', 'Sauvegarde impossible, action annulée')
         return
@@ -315,12 +700,14 @@ class TableRoom extends Room {
   }
   private vacant() {
     const online = new Set(this.online)
-    return this.data.game.players.findIndex((_, i) => !online.has(i))
+    return this.data.game.players.findIndex((_, i) => !online.has(i) && !this.reserved(i))
   }
 
   private switchSeat(client: Client) {
     const old = this.seats.get(client.sessionId)
     if (old === undefined || !this.data.salon?.waiting || !this.rate(client)) return
+    if (old >= 0 && this.reserved(old))
+      return client.send('rejected', 'Une partie en cours utilise ce siège.')
     const keys = [...this.data.keys]
     let seat = -1,
       token: string | undefined
@@ -337,11 +724,12 @@ class TableRoom extends Room {
     }
     const next = { ...this.data, keys }
     try {
-      this.services.vault.write(this.roomId, next)
+      this.save(next)
     } catch {
       return client.send('rejected', 'Sauvegarde impossible')
     }
     this.data = next
+    this.station.delete(old)
     const spot = this.walking.positions[old]
     this.walking.leave(old)
     this.walking.positions[seat] = spot
@@ -363,12 +751,23 @@ class TableRoom extends Room {
     )
       return
     const reject = (why: string) => client.send('rejected', why)
-    if (this.host !== this.seats.get(client.sessionId) || this.host === null)
+    if (!this.multiple && (this.host !== this.seats.get(client.sessionId) || this.host === null))
       return reject('Seul l’hôte peut changer de jeu.')
-    if (this.loading) return reject('Un jeu est déjà en cours de chargement.')
-    this.loading = true
+    // Other tables can choose and load their games in the same lobby revision.
+    const slot = this.multiple ? (this.station.get(this.seats.get(client.sessionId)!) ?? -1) : -1
+    if (this.loading.has(slot)) return reject('Un jeu est déjà en cours de chargement.')
+    this.loading.add(slot)
     try {
       const req = TableRequest.parse(JSON.parse(new TextDecoder().decode(bytes)))
+      if (this.multiple) {
+        await this.startGame(client, req)
+        return
+      }
+      if (this.parent) {
+        if (req.kind === 'return' && req.revision === this.data.game.revision)
+          this.parent.finish(this.desk!, client)
+        return
+      }
       const waiting = req.kind === 'return'
       if (waiting === salon.waiting || req.revision !== this.data.game.revision)
         return reject('La table a changé.')
@@ -403,7 +802,7 @@ class TableRoom extends Room {
         salon: { ...salon, waiting },
         keys: players.map((i) => this.data.keys[i]),
       }
-      this.services.vault.write(this.roomId, next)
+      this.save(next)
       this.last = waiting
         ? { definition: this.data.definition, versionId: this.data.versionId }
         : undefined
@@ -417,14 +816,15 @@ class TableRoom extends Room {
       }
       this.host = players.indexOf(this.host)
       this.profiles = profiles
-      this.walking = new Walking()
+      this.walking = new Walking(salon.decor?.layout)
       if (waiting) for (const seat of this.seats.values()) this.walking.enter(seat)
       this.locks.clear()
       this.sync(true)
+      this.refreshMedia()
     } catch {
       reject('Impossible de charger ce jeu. Vérifiez sa taille et sa disponibilité.')
     } finally {
-      this.loading = false
+      this.loading.delete(slot)
     }
   }
 
@@ -462,7 +862,7 @@ class TableRoom extends Room {
       const next = { ...this.data, keys: [...keys] }
       if (next.keys[seat]) this.chats.chat = []
       next.keys[seat] = digest(token)
-      this.services.vault.write(this.roomId, next)
+      this.save(next)
       this.data = next
     }
     const profile = Profile.safeParse(opts.profile)
@@ -476,8 +876,26 @@ class TableRoom extends Room {
     this.seats.set(client.sessionId, seat)
     if (opts.patches === true) this.patches.add(client.sessionId)
     this.sync(true, undefined, client, token)
+    this.refreshMedia()
+    if (seat >= 0 && opts.token) {
+      for (const [index, table] of this.children) {
+        if (table.data.keys.includes(this.data.keys[seat])) {
+          this.visit(client, { table: index })
+          break
+        }
+      }
+    }
   }
   onLeave(client: Client) {
+    const game = this.current(client)
+    if (game !== this) {
+      game.drop(client)
+      game.sync(true)
+    }
+    this.drop(client)
+    this.sync(true)
+  }
+  private drop(client: Client) {
     const id = client.sessionId,
       seat = this.seats.get(id)
     if (seat === undefined) return
@@ -490,9 +908,10 @@ class TableRoom extends Room {
     this.lastEmote.delete(id)
     delete this.profiles[seat]
     this.patches.delete(id)
-    this.sync(true)
+    this.station.delete(seat)
   }
   onDispose() {
+    this.playback?.clear()
     this.services?.vault.active.delete(this.roomId)
     this.services?.rooms.delete(this.roomId)
   }
@@ -530,17 +949,22 @@ class TableRoom extends Room {
       capacity = game.players.length
     const salon = this.data.salon
     if (salon && (this.host === null || !online.includes(this.host))) this.host = online[0] ?? null
-    if (open && connected)
+    if (!this.parent && open && connected)
       this.services.rooms.set(this.roomId, {
         id: this.roomId,
         name: metadata.name,
         connected,
         capacity,
-        available: capacity - (salon?.waiting ? connected : keys.length),
+        available:
+          capacity -
+          (salon?.waiting
+            ? connected + keys.filter((_, i) => !online.includes(i) && this.reserved(i)).length
+            : keys.length),
         ...(salon ? { salon } : {}),
         spectators: this.seats.size - connected,
       })
-    else this.services.rooms.delete(this.roomId)
+    else if (!this.parent) this.services.rooms.delete(this.roomId)
+    this.parent?.announce()
     for (const client of this.clients) {
       if (only && only !== client) continue
       const id = client.sessionId,
@@ -553,6 +977,8 @@ class TableRoom extends Room {
         client.send('patch', difference(previous, filtered))
       } else {
         const view: RoomView = {
+          ...(this.multiple ? { tables: this.arrangement() } : {}),
+          ...(this.parent ? { playingAt: this.desk } : {}),
           ...(salon?.waiting ? { positions: this.walking.positions } : {}),
           ...(salon
             ? {
@@ -594,8 +1020,18 @@ class TableRoom extends Room {
   }
 }
 export function createServer(dir?: string, loadVersion?: Services['loadVersion']) {
-  const services: Services = { vault: new Vault(dir), rooms: new Map(), loadVersion }
+  const services: Services = {
+    media: new Screening(),
+    vault: new Vault(dir),
+    rooms: new Map(),
+    loadVersion,
+  }
   const http = createHttpServer((req, res) => {
+    const media = /^\/media\/([a-f0-9]{48})$/.exec(req.url ?? '')
+    if (media) {
+      void services.media.handle(media[1], req, res)
+      return
+    }
     if (req.url !== '/tables' || req.method !== 'GET') {
       res.writeHead(404).end()
       return
@@ -613,5 +1049,6 @@ export function createServer(dir?: string, loadVersion?: Services['loadVersion']
     gracefullyShutdown: false,
   })
   server.define('table', TableRoom, { services })
+  server.define('activity', TableRoom, { services }).filterBy(['instance'])
   return server
 }

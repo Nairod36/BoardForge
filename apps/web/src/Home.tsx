@@ -1,3 +1,5 @@
+import { Customize, sizes, template } from './Club'
+import type { Decor } from '@tableverse/game-schema'
 import { Portrait } from './Portrait'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -148,7 +150,17 @@ function Directory({
                 <div className="table-title">
                   <b>{r.salon?.name ?? r.name}</b>
                   <small>
-                    {r.salon?.waiting ? t('Choix du jeu') : r.salon ? r.name : t('Partie directe')}
+                    {r.salon?.waiting && r.salon.decor
+                      ? t(sizes[r.salon.decor.layout]) +
+                        ' · ' +
+                        r.salon.decor.layout +
+                        ' ' +
+                        t(r.salon.decor.layout === 1 ? 'table' : 'tables')
+                      : r.salon?.waiting
+                        ? t('Choix du jeu')
+                        : r.salon
+                          ? r.name
+                          : t('Partie directe')}
                   </small>
                 </div>
                 <span className="live-label" data-open={!!r.available}>
@@ -196,6 +208,7 @@ export function Home({ games }: { games: boolean }) {
   const [name, rename] = useState(''),
     [open, list] = useState(false),
     [game, pick] = useState<Choice>()
+  const [style, design] = useState<Decor>(template)
   const [recent, setRecent] = useState(saved)
   useEffect(() => {
     void readIdentity()
@@ -388,6 +401,7 @@ export function Home({ games }: { games: boolean }) {
               if (SalonName.safeParse(name).success)
                 void join({
                   salon: name.trim(),
+                  decor: !game ? { ...style, name: name.trim() } : undefined,
                   open,
                   definition: game?.definition,
                   versionId: game?.versionId,
@@ -405,6 +419,7 @@ export function Home({ games }: { games: boolean }) {
                 placeholder={t('La table des amis')}
               />
             </label>
+            {!game && <Customize value={style} set={design} />}
             <div className="audience">
               {[false, true].map((isPublic) => (
                 <button

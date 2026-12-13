@@ -74,7 +74,7 @@ function useWalking(enabled: boolean) {
       const x = pressed('arrowright', 'd') - pressed('arrowleft', 'a', 'q')
       const z = pressed('arrowdown', 's') - pressed('arrowup', 'w', 'z')
       if (x || z) {
-        const size = 0.8 / Math.hypot(x, z)
+        const size = 1.06 / Math.hypot(x, z)
         walk({
           x: Math.min(hallSize.x, Math.max(-hallSize.x, current.x + x * size)),
           z: Math.min(hallSize.z, Math.max(-hallSize.z, current.z + z * size)),
@@ -108,7 +108,7 @@ function useWalking(enabled: boolean) {
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', clear)
-    const timer = setInterval(step, 110)
+    const timer = setInterval(step, 80)
     return () => {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
@@ -118,16 +118,24 @@ function useWalking(enabled: boolean) {
   }, [enabled])
 }
 
-export const MeetingTable = memo(function MeetingTable({ view }: { view?: RoomView }) {
+export const MeetingTable = memo(function MeetingTable({
+  view,
+  onTable,
+}: {
+  view?: RoomView
+  onTable?: (index: number) => void
+}) {
   useWalking(!!view)
   const bubbles = useRoom((s) => s.bubbles)
   const reactions = useRoom((r) => r.reactions)
   const talking = useVoice((v) => v.talking)
   const entities = useMemo(decoration, [])
   function seat(i: number) {
+    const turns = view?.tables?.some((d) => d.turn === i)
     const profile = view ? view.presence[i] : undefined
     const reaction = reactions?.[i]
     return {
+      actionRevision: view?.tables?.find((t) => t.action?.seat === i)?.action?.revision,
       bubble: bubbles?.[i],
       look: view
         ? profile?.look
@@ -143,12 +151,12 @@ export const MeetingTable = memo(function MeetingTable({ view }: { view?: RoomVi
       animal: view ? profile?.animal : visitors[i].animal,
       color: view ? (view.game.players[i]?.color ?? spectatorColor) : visitors[i].color,
       name: view
-        ? (profile?.vote?.ready ? '✓ ' : '') +
+        ? (turns ? '★ ' : profile?.vote?.ready ? '✓ ' : '') +
           (profile?.name || view.game.players[i]?.name || spectatorName(i)) +
           (i === view.seat ? ' ' + t('(vous)') : '')
         : '',
       speaking: talking.includes(i),
-      active: !!profile?.vote?.ready,
+      active: turns || !!profile?.vote?.ready,
       emote: reaction && {
         ...reaction,
         icon: emotes[reaction.kind].icon,
@@ -162,6 +170,16 @@ export const MeetingTable = memo(function MeetingTable({ view }: { view?: RoomVi
       <MovingHall
         me={view.seat}
         onWalk={walk}
+        layout={view.salon?.decor?.layout}
+        theme={view.salon?.decor?.theme}
+        onTable={onTable}
+        tables={view.tables?.map((d, i) => ({
+          ...d,
+          label: t('Table') + ' ' + (i + 1) + ' · ' + d.players.length,
+          detail: d.game
+            ? d.game + ' · ' + t('Tour') + ' ' + d.round
+            : t(d.players.length ? 'Choix du jeu' : 'Table libre'),
+        }))}
         animate={!matchMedia('(prefers-reduced-motion: reduce)').matches}
         participants={Object.fromEntries(
           people.map((i) => [

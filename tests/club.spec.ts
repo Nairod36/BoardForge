@@ -1,0 +1,90 @@
+import { test, expect } from '@playwright/test'
+
+test('two visitors share the screen and watch a live game from another table', async ({
+  page: a,
+  browser,
+}) => {
+  test.setTimeout(390000)
+  const b = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+  })
+  const errors: string[] = []
+  for (const p of [a, b]) p.on('pageerror', (e) => errors.push(e.message))
+  try {
+    await a.goto('/')
+    await a.getByText('Créer un salon').click()
+    await a.getByLabel('Nom du salon').fill('Le ciné-club')
+    await a.getByRole('button', { name: /Grand club/ }).click()
+    await a.getByRole('button', { name: 'Jardin' }).click()
+    await a.getByText('Ouvrir le salon').click()
+    await expect(a.locator('.desk-marker')).toHaveCount(3, { timeout: 50000 })
+    const code = await a.locator('.salon-tools code').innerText()
+    await b.goto('/?room=' + code)
+    await b.getByRole('dialog').getByText('Rejoindre', { exact: true }).click()
+    await expect(b.locator('.salon-name')).toContainText('Le ciné-club', { timeout: 45000 })
+    await a.getByLabel('Modifier le salon').click()
+    await a.getByRole('button', { name: 'Néon' }).click()
+    await a.getByText('Appliquer', { exact: true }).click()
+    await expect(b.locator('.salon-page')).toHaveAttribute('data-theme', 'neon')
+    await a.getByLabel('Musique et vidéo').click()
+    await a.getByText('Café velours').click()
+    await b.getByLabel('Musique et vidéo').click()
+    await expect(b.locator('.media-panel')).toContainText('Café velours')
+    await b.getByText('Activer le son', { exact: true }).click()
+    await a.getByText('Pause', { exact: true }).click()
+    await expect(b.locator('.media-panel')).toContainText('En pause')
+    await expect(b.locator('.upload-media')).toHaveCount(0)
+    // Generate our own short test clip entirely in Chromium.
+    const clip = await a.evaluate(async () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 128
+      canvas.height = 72
+      const stream = canvas.captureStream(10)
+      const r = new MediaRecorder(stream, { mimeType: 'video/webm' })
+      const blob = new Promise<Blob>((resolve) => (r.ondataavailable = (e) => resolve(e.data)))
+      const ctx = canvas.getContext('2d')!
+      r.start()
+      for (const color of ['red', 'blue', 'green', 'yellow']) {
+        ctx.fillStyle = color
+        ctx.fillRect(0, 0, 128, 72)
+        await new Promise((resolve) => setTimeout(resolve, 160))
+      }
+      r.stop()
+      const data = await blob
+      stream.getTracks().forEach((t) => t.stop())
+      return Array.from(new Uint8Array(await data.arrayBuffer()))
+    })
+    await a
+      .locator('.upload-media input')
+      .setInputFiles({ name: 'test.webm', mimeType: 'video/webm', buffer: Buffer.from(clip) })
+    await expect(b.locator('.media-panel')).toContainText('Projection')
+    for (const p of [a, b]) {
+      await p.getByRole('dialog').getByLabel('Fermer').click()
+      await expect(p.locator('video.wall-screen')).toHaveJSProperty('videoWidth', 128, {
+        timeout: 25000,
+      })
+    }
+    await a.locator('.desk-marker').first().click()
+    await a.locator('.table-list article').first().getByText('Rejoindre').click()
+    await a.getByText('Choisir un jeu', { exact: true }).click()
+    await a.getByText('Duel des remparts', { exact: true }).click()
+    await expect(b.locator('.desk-marker').first()).toHaveAttribute('data-game', 'true', {
+      timeout: 40000,
+    })
+    await b.getByRole('button', { name: 'Tables du salon' }).click()
+    await b.getByText('Observer', { exact: true }).click()
+    await b.getByLabel('Retour au salon').click({ timeout: 50000 })
+    await expect(b.locator('video.wall-screen')).toHaveJSProperty('videoWidth', 128, {
+      timeout: 35000,
+    })
+    await a.getByLabel('Retour au salon').click()
+    await a.getByText('Terminer la partie').click()
+    await expect(a.locator('.desk-marker').first()).toHaveAttribute('data-game', 'false', {
+      timeout: 50000,
+    })
+    expect(errors).toEqual([])
+  } finally {
+    await b.close()
+  }
+})

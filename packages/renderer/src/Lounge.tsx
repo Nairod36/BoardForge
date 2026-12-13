@@ -18,6 +18,7 @@ import {
 import { dimensions } from '@tableverse/shared'
 
 export type Seat = {
+  actionRevision?: number
   color: string
   name: string
   animal?: string
@@ -244,6 +245,7 @@ function Speech({ bubble }: { bubble: NonNullable<Seat['bubble']> }) {
 }
 
 export function Avatar({
+  seated = false,
   stride,
   seat,
   place,
@@ -252,6 +254,7 @@ export function Avatar({
   event,
   animate,
 }: {
+  seated?: boolean
   stride?: { current: number }
   seat: Seat | Spectator
   place: Layout['places'][number]
@@ -262,7 +265,8 @@ export function Avatar({
 }) {
   const body = useRef<T.Group>(null),
     head = useRef<T.Group>(null)
-  const initial = useRef(event?.revision)
+  const revision = event?.revision ?? seat.actionRevision
+  const initial = useRef(revision)
   const action = useRef<{ until: number; id?: string }>({ until: 0 })
   const { angle } = place
   const sign = angle > 0 ? -1 : 1
@@ -274,14 +278,15 @@ export function Avatar({
   const animal = seat.animal!
   useLayoutEffect(() => {
     if (!animate) action.current = { until: 0 }
-    if (!event || event.revision === initial.current) return
-    initial.current = event.revision
+    if (revision === initial.current) return
+    initial.current = revision
+    if (revision === undefined) return
     if (animate)
       action.current = {
-        until: performance.now() + (event.type === 'roll' ? 1050 : 715),
-        id: event.pieceId,
+        until: performance.now() + (event?.type === 'roll' ? 1050 : 715),
+        id: event?.pieceId,
       }
-  }, [event, animate])
+  }, [event, revision, animate])
   useFrame(({ scene, invalidate }, delta) => {
     const { current: state } = motion
     const now = performance.now()
@@ -296,7 +301,9 @@ export function Avatar({
     let following = false
     if (active) {
       const obj = id ? (scene.getObjectByName('piece:' + id) as T.Mesh | undefined) : undefined
-      const goal = new T.Vector3(0.73 * sign, 1.61, 1.13)
+      const goal = stride
+        ? new T.Vector3(0.48 * sign, 0.35, 1.85)
+        : new T.Vector3(0.73 * sign, 1.61, 1.13)
       if (obj) {
         if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox()
         goal.set(0, obj.geometry.boundingBox!.max.y, 0)
@@ -357,7 +364,7 @@ export function Avatar({
   return (
     <group ref={body}>
       <Clothes look={look} />
-      <Legs stride={stride} look={look} seated={!standing} />
+      <Legs stride={stride} look={look} seated={!standing || seated} />
       <group ref={head} position-y={1.48} scale={stride ? 1.17 : 1.05}>
         <Face animal={animal} look={look} speaking={seat.speaking} animate={animate} />
       </group>

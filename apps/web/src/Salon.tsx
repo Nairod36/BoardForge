@@ -1,3 +1,7 @@
+import { Settings, TableMap, DeskButton } from './Club'
+import { MediaCenter, MediaButton } from './MediaCenter'
+import { inDiscord } from './DiscordActivity'
+import './club.css'
 import { useState } from 'react'
 import { useEditor } from '@tableverse/editor'
 import { type RoomView, spectatorLimit } from '@tableverse/networking'
@@ -26,7 +30,19 @@ import { Logo } from './Logo'
 
 export function ReturnToSalon({ view }: { view: RoomView }) {
   const [show, confirm] = useState(false)
-  if (view.seat !== view.salon?.host) return null
+  if (view.seat !== view.salon?.host)
+    return view.playingAt === undefined ? null : (
+      <Button
+        variant="outline"
+        className="to-salon"
+        aria-label={t('Retour au salon')}
+        title={t('Retour au salon')}
+        onClick={() => useRoom.getState().room?.send('stand')}
+      >
+        <ArrowLeft />
+        <span>{t('Retour au salon')}</span>
+      </Button>
+    )
   return (
     <>
       <Button
@@ -69,20 +85,28 @@ export function Salon({ view }: { view: RoomView }) {
   const [games, choose] = useState(false),
     [members, show] = useState(false)
   const salon = view.salon!
-  const host = salon.host === view.seat
+  const [controls, toggle] = useState(false)
+  const [selected, inspect] = useState<number>()
+  const index = view.tables?.findIndex((t) => t.players.includes(view.seat)) ?? -1
+  const desk = view.tables?.[index]
+  const group = desk?.players ?? view.online
+  const last = desk?.last ?? (!view.tables ? salon.last : undefined)
+  const owner = salon.host === view.seat
+  const leader = desk?.host ?? salon.host
+  const host = leader === view.seat
+  const free = !!view.tables && !desk
   const seated = view.seat >= 0
   const hostName =
-    salon.host !== null ? view.presence[salon.host]?.name || view.game.players[salon.host].name : ''
+    leader !== null ? view.presence[leader]?.name || view.game.players[leader].name : ''
   const code = room!.roomId
   const mine = view.presence[view.seat]?.vote
-  const ready = view.online.filter((i) => view.presence[i]?.vote?.ready).length
-  const count = (id: string) =>
-    view.online.filter((i) => view.presence[i]?.vote?.choice === id).length
+  const ready = group.filter((i) => view.presence[i]?.vote?.ready).length
+  const count = (id: string) => group.filter((i) => view.presence[i]?.vote?.choice === id).length
   const picks = catalog
-    .filter((g) => count(g.id) > 0 && g.players >= view.connected)
+    .filter((g) => count(g.id) > 0 && g.players >= group.length)
     .sort((a, b) => count(b.id) - count(a.id))
   const next = picks[0]
-  const again = salon.last && salon.last.players >= view.connected
+  const again = last && last.players >= group.length
   const offer = again && (!next || count('again') >= count(next.id)) ? 'again' : next?.id
   const propose = (choice: string | null, ready: boolean) => {
     room?.send('vote', { revision: view.game.revision, choice, ready })
@@ -101,7 +125,11 @@ export function Salon({ view }: { view: RoomView }) {
       choose(false)
   }
   return (
-    <div className="salon-page online">
+    <div
+      className="salon-page online"
+      data-theme={salon.decor?.theme ?? 'twilight'}
+      data-multi={!!view.tables}
+    >
       <header className="top">
         <Logo />
         <div className="salon-name">
@@ -132,31 +160,43 @@ export function Salon({ view }: { view: RoomView }) {
       </header>
       <div className="gather">
         <div className="salon-tools">
-          <Button variant="outline" onClick={() => copy(code)} title={t('Copier le code')}>
-            <code>{code}</code>
-            <Copy />
-          </Button>
-          <Button variant="outline" onClick={() => copyInvite(code)}>
-            <Link2 />
-            {t('Inviter')}
-          </Button>
-          <Button
-            variant="outline"
-            className="discord-copy"
-            title={t('Copier une invitation pour Discord')}
-            onClick={() =>
-              copy(
-                t('Rejoins mon salon sur BoardForge !') +
-                  ' ' +
-                  location.origin +
-                  location.pathname +
-                  '?room=' +
-                  code,
-              )
-            }
-          >
-            Discord
-          </Button>
+          {!inDiscord && (
+            <>
+              <Button
+                className="copy-code"
+                variant="outline"
+                onClick={() => copy(code)}
+                title={t('Copier le code')}
+              >
+                <code>{code}</code>
+                <Copy />
+              </Button>
+              <Button variant="outline" onClick={() => copyInvite(code)}>
+                <Link2 />
+                {t('Inviter')}
+              </Button>
+              <Button
+                variant="outline"
+                className="discord-copy"
+                title={t('Copier une invitation pour Discord')}
+                onClick={() =>
+                  copy(
+                    t('Rejoins mon salon sur BoardForge !') +
+                      ' ' +
+                      location.origin +
+                      location.pathname +
+                      '?room=' +
+                      code,
+                  )
+                }
+              >
+                Discord
+              </Button>
+            </>
+          )}
+          {view.tables && <DeskButton open={() => inspect(-1)} />}
+          {owner && <Settings view={view} />}
+          <MediaButton open={() => toggle(true)} />
         </div>
         <div className="walk-tip">
           <span>{t('Cliquez au sol ou utilisez les flèches, ZQSD ou WASD.')}</span>
@@ -164,44 +204,62 @@ export function Salon({ view }: { view: RoomView }) {
           {seated && t('Plus vous êtes proches, mieux vous vous entendez.')}
         </div>
         <div className="table-view">
-          <MeetingTable view={view} />
+          <MeetingTable view={view} onTable={inspect} />
+          <MediaCenter
+            owner={owner}
+            screen={salon.decor?.screen !== false}
+            controls={controls}
+            toggle={toggle}
+          />
         </div>
         <div className="salon-actions">
           <strong className="table-mood" aria-live="polite">
-            {ready > 0 && (
-              <span className="ready-count">
-                <Check /> {ready}/{view.connected} {t(ready === 1 ? 'prêt' : 'prêts')}
-              </span>
-            )}
-            {offer ? (
-              <button
-                className="suggestion"
-                disabled={!seated || retrying}
-                onClick={() => {
-                  if (!host) return propose(mine?.choice === offer ? null : offer, true)
-                  if (offer === 'again') sendTable({ kind: 'again', revision: view.game.revision })
-                  else launch(next)
-                }}
-              >
-                {offer === 'again' ? <RotateCcw /> : <ThumbsUp />}
-                {host
-                  ? t(offer === 'again' ? 'Rejouer' : 'Lancer')
-                  : t(mine?.choice === offer ? 'Voté' : 'Voter')}{' '}
-                · {offer === 'again' ? salon.last?.name : t(next.name)}
-                {count(offer) > 0 && ' · ' + count(offer)}
-              </button>
-            ) : retrying ? (
-              t('Reconnexion…')
-            ) : host ? (
-              t('La table est à vous')
-            ) : hostName ? (
-              hostName + ' ' + t('choisit le jeu')
+            {free ? (
+              <>{t('Choisissez une table dans le salon')}</>
             ) : (
-              t('La table est libre')
+              <>
+                {desk && (
+                  <span>
+                    {t('Table')} {index + 1} ·{' '}
+                  </span>
+                )}
+                {ready > 0 && (
+                  <span className="ready-count">
+                    <Check /> {ready}/{group.length} {t(ready === 1 ? 'prêt' : 'prêts')}
+                  </span>
+                )}
+                {offer ? (
+                  <button
+                    className="suggestion"
+                    disabled={!seated || retrying}
+                    onClick={() => {
+                      if (!host) return propose(mine?.choice === offer ? null : offer, true)
+                      if (offer === 'again')
+                        sendTable({ kind: 'again', revision: view.game.revision })
+                      else launch(next)
+                    }}
+                  >
+                    {offer === 'again' ? <RotateCcw /> : <ThumbsUp />}
+                    {host
+                      ? t(offer === 'again' ? 'Rejouer' : 'Lancer')
+                      : t(mine?.choice === offer ? 'Voté' : 'Voter')}{' '}
+                    · {offer === 'again' ? last?.name : t(next.name)}
+                    {count(offer) > 0 && ' · ' + count(offer)}
+                  </button>
+                ) : retrying ? (
+                  t('Reconnexion…')
+                ) : host ? (
+                  t('La table est à vous')
+                ) : hostName ? (
+                  hostName + ' ' + t('choisit le jeu')
+                ) : (
+                  t('La table est libre')
+                )}
+              </>
             )}
           </strong>
           <div className="row">
-            {seated && (
+            {seated && !free && (
               <Button
                 className="ready-switch"
                 aria-pressed={!!mine?.ready}
@@ -213,20 +271,31 @@ export function Salon({ view }: { view: RoomView }) {
                 {t('Prêt')}
               </Button>
             )}
-            {seated && (
+            {seated && !free && (
               <Button variant="default" disabled={retrying} onClick={() => choose(true)}>
                 <Gamepad2 />
                 {t(host ? 'Choisir un jeu' : 'Proposer un jeu')}
               </Button>
             )}
-            {(!seated || view.connected > 1) && (
+            {free && (
+              <Button variant="default" onClick={() => inspect(-1)}>
+                <Armchair />
+                {t('Choisir une table')}
+              </Button>
+            )}
+            {desk && (
+              <Button variant="outline" onClick={() => room?.send('stand')}>
+                {t('Se lever')}
+              </Button>
+            )}
+            {(!seated || (!view.tables && group.length > 1)) && (
               <Button
                 variant="outline"
                 disabled={
                   retrying ||
                   (seated
                     ? view.spectators >= spectatorLimit
-                    : view.connected >= view.game.players.length)
+                    : group.length >= view.game.players.length)
                 }
                 onClick={() => room?.send('switchSeat')}
               >
@@ -247,7 +316,10 @@ export function Salon({ view }: { view: RoomView }) {
         </div>
         <Chat pinned key={view.seat} view={view} />
       </div>
-      {games && seated && (
+      {selected !== undefined && view.tables && (
+        <TableMap view={view} index={selected} close={() => inspect(undefined)} />
+      )}
+      {games && seated && !free && (
         <Modal title={t(host ? 'Choisir un jeu' : 'Proposer un jeu')} close={() => choose(false)}>
           <p>
             {t(
@@ -268,10 +340,10 @@ export function Salon({ view }: { view: RoomView }) {
                 }
               >
                 <RotateCcw />
-                {t('Rejouer')} · {salon.last?.name}
+                {t('Rejouer')} · {last?.name}
               </Button>
             )}
-            <GameShelf voting={!host} count={view.connected} onPick={launch} />
+            <GameShelf voting={!host} count={group.length} onPick={launch} />
           </div>
         </Modal>
       )}

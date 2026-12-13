@@ -52,6 +52,8 @@ export function PlayerList() {
             const person = view.presence[i],
               self = i === view.seat,
               speaking = talking.includes(i)
+            const desk =
+              view.tables?.findIndex((t) => t.players.includes(i) || t.watchers.includes(i)) ?? -1
             const mute = muted.includes(i)
             const reaction = reactions?.[i]
             const status = !person
@@ -84,6 +86,7 @@ export function PlayerList() {
                     {person?.name || p.name} {self && t('(vous)')}
                   </b>
                   <small>
+                    {desk >= 0 && t('Table') + ' ' + (desk + 1) + ' · '}
                     {view.salon?.host === i && t('Hôte') + ' · '}
                     {person?.name && p.name + ' · '}
                     {status}

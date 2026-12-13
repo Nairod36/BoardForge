@@ -26,13 +26,20 @@ Le client envoie une destination bornée. Le serveur détermine le chemin autour
 
 Le micro est coupé à l’entrée. Le canal vocal est réservé aux joueurs ayant choisi de l’activer. Les spectateurs ont accès au texte commun et peuvent prendre une place dans le salon si elle est libre. Chaque auditeur ajuste le gain Web Audio de chaque voix en fonction des positions, avec un lissage de 75 ms. Le volume relatif est maximal jusqu’à trois unités, puis décroît jusqu’au bord du salon. Cette atténuation locale ne protège pas la confidentialité. Les joueurs qui veulent empêcher toute transmission doivent couper leur micro. Les joueurs peuvent aussi quitter le vocal ou couper individuellement un interlocuteur.
 
-## Extension Discord envisagée
+## Plusieurs tables
 
-Le bouton Discord copie déjà une invitation web au salon. Pour permettre ensuite une partie intégrée dans Discord, créer une application avec une activité et un point d’entrée dédié. Les préparatifs suivants restent à réaliser.
+Un salon Colyseus conserve le placement dans la pièce et une session par partie. La première personne à une table peut lancer un jeu. Le serveur associe les connexions aux sièges de la partie et filtre les vues avec les mêmes règles que sur une table unique. Une personne en observation reçoit la projection publique. Le salon reçoit seulement les places, le jeu, le tour, le résultat et le numéro de révision avec le siège des actions publiques. Une action privée ne déclenche aucun geste dans le salon.
 
-1. Configurer les correspondances d’URL du proxy pour le client, l’API et le WebSocket. Garder les restrictions d’encadrement du site principal. Définir une politique d’intégration limitée à l’origine de l’activité.
-2. Charger le SDK dans cette entrée uniquement, attendre `ready()`, puis échanger le code d’autorisation sur le serveur. Recueillir l’accord du joueur avant de lier un compte Discord au compte BoardForge. Garder les secrets sur le serveur.
-3. Associer une instance Discord à un salon privé après vérification des participants. Réutiliser la sélection de jeu, les avatars et la session de salon. Éviter de doubler le vocal Discord en laissant le micro BoardForge désactivé par défaut.
-4. Tester les sessions intégrées, la reprise, les invitations et le routage WebSocket sur ordinateur et mobile avec une application de développement avant diffusion.
+Les sauvegardes web contiennent les parties actives sous leur numéro de table et les empreintes des clés de reprise. Les votes, les déplacements, la diffusion audio et les fichiers partagés restent temporaires. Le serveur recalcule le trajet à chaque destination en évitant les rectangles occupés, puis avance toutes les 50 ms. Le client interpole les déplacements et les gestes.
 
-Documentation de référence [Discord Activities](https://docs.discord.com/developers/activities/overview) et [Embedded App SDK](https://docs.discord.com/developers/developer-tools/embedded-app-sdk).
+L’hôte peut charger un fichier avec un ticket à usage unique valable 90 secondes. Le serveur contrôle la taille, les premiers octets et les droits lors du transfert. Les fichiers sont accessibles par une URL aléatoire tant que la diffusion reste active. Toute personne possédant cette URL peut lire le fichier. La limite globale est de 128 Mio, transferts compris. Un arrêt, un remplacement ou la fermeture du salon supprime le fichier de la mémoire du serveur. Le serveur transmet un temps de lecture relatif que les clients recalent toutes les cinq secondes.
+
+## Activité Discord
+
+L’application `1581695510073315471` utilise une correspondance racine `/` vers `boardforge.duckdns.org/activity`. Nginx sert la page intégrable, les ressources, le catalogue public et la passerelle HTTP et WebSocket sous ce chemin. La page principale conserve ses protections contre l’intégration. Le profil renvoyé par le point d’entrée de l’activité est un profil invité.
+
+Le SDK chargé sur le domaine de l’activité attend le signal READY. L’empreinte SHA-256 de l’identifiant d’application et de l’instance sert à regrouper les connexions. Elle ne prouve aucune identité Discord et ne donne aucun privilège de compte. Les salons de l’activité sont exclus de l’annuaire web. Ils disparaissent au départ de la dernière personne. Une future liaison de comptes nécessitera le consentement du joueur et un échange OAuth côté serveur.
+
+Pour tester l’activité non vérifiée, activez le mode développeur dans Discord sur ordinateur. Ajoutez votre ami dans **App Testers** et faites-lui accepter l’invitation reçue par e-mail. Le testeur active le mode de test d’application avec l’identifiant ci-dessus. Dans un serveur privé de moins de 25 membres, ouvrez le lanceur d’applications d’un canal vocal, démarrez BoardForge puis rejoignez la même instance et la même table.
+
+[Accès des testeurs](https://support-dev.discord.com/hc/en-us/articles/21204493235991-How-Can-Users-Discover-and-Play-My-Activity) · [Réseau de l’activité](https://docs.discord.com/developers/activities/development-guides/networking)

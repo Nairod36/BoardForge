@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import type { GameDefinition, GameState } from '@tableverse/game-schema'
 
 export type Checkpoint = {
+  tables?: Record<number, Checkpoint>
   salon?: Salon
   format: 1
   definition: GameDefinition

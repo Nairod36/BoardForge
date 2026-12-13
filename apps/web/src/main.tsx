@@ -1,3 +1,4 @@
+import { DiscordActivity, inDiscord } from './DiscordActivity'
 import { Logo } from './Logo'
 import { Home } from './Home'
 import { Salon, ReturnToSalon } from './Salon'
@@ -142,6 +143,7 @@ function App() {
   const remote = useRoom((s) => s.view)
   const game = useEditor((s) => s.game)
   const params = new URLSearchParams(location.search)
+  if (inDiscord && !remote) return <DiscordActivity />
   if (remote?.salon?.waiting) return <Salon view={remote} />
   if (
     hosted &&
@@ -660,7 +662,7 @@ function Studio() {
           onClick={() => {
             if (remote) {
               leave()
-              if (remote.salon || location.search) window.location.assign('/')
+              if (!inDiscord && (remote.salon || location.search)) window.location.assign('/')
             } else play(!game)
             setTool('select')
             close()
@@ -690,6 +692,7 @@ function Studio() {
           onMeasure={setMeasure}
           animate={!!game && motion}
           event={display?.events[0]}
+          grips={grips}
           seats={
             wide && remote ? remote.game.players.map((_, i) => participant(remote, i)) : undefined
           }

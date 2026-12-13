@@ -5,6 +5,7 @@ import {
   type GameState,
   type Emote,
   type Positions,
+  type Decor,
   type Entity,
   type Vec,
 } from '@tableverse/game-schema'
@@ -58,7 +59,42 @@ export const TableRequest = z.discriminatedUnion('kind', [
   }),
 ])
 export type TableRequest = z.infer<typeof TableRequest>
-export type Salon = { name: string; waiting: boolean }
+export type Salon = { name: string; waiting: boolean; decor?: Decor }
+export type TableStatus = {
+  action?: { seat: number; revision: number }
+  players: number[]
+  watchers: number[]
+  host: number | null
+  game?: string
+  capacity: number
+  turn?: number
+  round?: number
+  winner?: number | null
+  last?: { name: string; players: number }
+}
+export const TableVisit = z.strictObject({
+  table: z.int().min(0).max(2),
+  watch: z.boolean().optional(),
+})
+export type NowPlaying = {
+  kind: 'music' | 'video' | 'audio'
+  source: string
+  label: string
+  playing: boolean
+  time: number
+  updated: number
+}
+export const MediaAction = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('track'), track: z.enum(['cafe', 'dusk']) }),
+  z.strictObject({
+    kind: z.literal('upload'),
+    mime: z.enum(['audio/mpeg', 'audio/ogg', 'audio/mp4', 'video/mp4', 'video/webm']),
+  }),
+  z.strictObject({ kind: z.literal('seek'), time: z.number().min(0).max(86400) }),
+  z.strictObject({ kind: z.literal('play') }),
+  z.strictObject({ kind: z.literal('pause') }),
+  z.strictObject({ kind: z.literal('stop') }),
+])
 export type RoomListing = {
   salon?: Salon
   id: string
@@ -70,6 +106,8 @@ export type RoomListing = {
 }
 export type Line = { seat: number; text: string; name?: string; serial: number }
 export type RoomView = {
+  tables?: TableStatus[]
+  playingAt?: number
   positions?: Positions
   salon?: Salon & { host: number | null; last?: { name: string; players: number } }
   seat: number

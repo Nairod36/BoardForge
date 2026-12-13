@@ -158,7 +158,13 @@ function sky(c: Brush) {
     c.fillRect(x, 0, 10, 240)
   }
 }
-export function Inlay({ art }: { art: 'floor' | 'table' | 'sky' | 'lamp' }) {
+export function Inlay({
+  art,
+  theme = 'twilight',
+}: {
+  theme?: 'twilight' | 'garden' | 'neon'
+  art: 'floor' | 'table' | 'sky' | 'lamp'
+}) {
   const [w, h] =
     art === 'floor'
       ? [1300, 950]
@@ -172,12 +178,33 @@ export function Inlay({ art }: { art: 'floor' | 'table' | 'sky' | 'lamp' }) {
     canvas.width = w
     canvas.height = h
     const c = canvas.getContext('2d')!
-    if (art === 'lamp') haze(c, 80, 80, 80, '#ffbb578f')
+    if (art === 'lamp') haze(c, 80, 80, 80, theme === 'neon' ? '#ff5cd68f' : '#ffbb578f')
     else ({ floor: parquet, table: velvet, sky })[art](c)
+    if (theme !== 'twilight' && art !== 'lamp') {
+      c.resetTransform()
+      c.globalCompositeOperation = 'color'
+      c.globalAlpha = art === 'sky' ? 0.55 : 0.7
+      c.fillStyle =
+        theme === 'garden'
+          ? art === 'floor'
+            ? '#4f936d'
+            : '#90de96'
+          : art === 'table'
+            ? '#673fb5'
+            : '#6d3fee'
+      c.fillRect(0, 0, w, h)
+      if (theme === 'neon' && art === 'floor') {
+        c.globalCompositeOperation = 'screen'
+        c.strokeStyle = '#7eddff55'
+        c.lineWidth = 2
+        for (let x = 0; x < w; x += 65) c.strokeRect(x, 0, 65, h)
+        for (let y = 0; y < h; y += 63) c.strokeRect(0, y, w, 63)
+      }
+    }
     const tex = new CanvasTexture(canvas)
     tex.colorSpace = SRGBColorSpace
     return tex
-  }, [art, w, h])
+  }, [art, w, h, theme])
   useEffect(() => () => map.dispose(), [map])
   return (
     <meshBasicMaterial

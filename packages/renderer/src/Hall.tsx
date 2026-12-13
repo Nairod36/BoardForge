@@ -1,9 +1,18 @@
 import { Inlay } from './Inlay'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { RoundedBox } from '@react-three/drei'
-import { memo, useLayoutEffect, useRef } from 'react'
+import { RoundedBox, Html } from '@react-three/drei'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Group } from 'three'
-import { hallSize, type Point, type Positions, type Vec } from '@tableverse/game-schema'
+import {
+  hallSize,
+  desks,
+  insideDesk,
+  type LayoutSize,
+  type Decor,
+  type Point,
+  type Positions,
+  type Vec,
+} from '@tableverse/game-schema'
 import { Avatar, type Seat, type Spectator } from './Lounge'
 import { Ball } from './Costume'
 
@@ -16,9 +25,14 @@ function Block({ at, size, color }: { at: Vec; size: Vec; color: string }) {
   )
 }
 
-const Room = memo(function Room() {
-  const wood = '#663840',
-    gold = '#f5ae62'
+type Theme = Decor['theme']
+const palette = {
+  twilight: { wood: '#663840', gold: '#f5ae62', wall: '#443962', light: '#ffb264' },
+  garden: { wood: '#584431', gold: '#ffda94', wall: '#326460', light: '#fff59e' },
+  neon: { wood: '#3b2763', gold: '#53e1ed', wall: '#342376', light: '#ff6ae7' },
+}
+const Room = memo(function Room({ theme }: { theme: Theme }) {
+  const { wood, gold, wall, light } = palette[theme]
   return (
     <>
       <hemisphereLight args={['#fff5ea', '#bc8eee', 2.05]} />
@@ -26,7 +40,7 @@ const Room = memo(function Room() {
       <Block at={[0, -0.46, 0]} size={[26.6, 0.71, 19]} color="#422838" />
       <mesh position-y={0} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[26, 19]} />
-        <Inlay art="floor" />
+        <Inlay theme={theme} art="floor" />
       </mesh>
       {[-1, 1].map((s) => (
         <group key={s} position={[s * 12.33, 0, 8.72]}>
@@ -50,7 +64,7 @@ const Room = memo(function Room() {
           ))}
         </group>
       ))}
-      <Block at={[0, 1.52, -9.5]} size={[26.6, 3.7, 0.48]} color="#443962" />
+      <Block at={[0, 1.52, -9.5]} size={[26.6, 3.7, 0.48]} color={wall} />
       <Block at={[0, 3.45, -9.5]} size={[26.8, 0.23, 0.6]} color={wood} />
       <Block at={[0, 0.35, -9.15]} size={[26, 0.7, 0.24]} color={wood} />
       {[-1, 1].map((s) => (
@@ -78,13 +92,13 @@ const Room = memo(function Room() {
               <Block at={[0, 0, 0]} size={[0.84, 1.77, 0.45]} color={wood} />
               <mesh position-z={0.22}>
                 <octahedronGeometry args={[0.63]} />
-                <meshBasicMaterial color="#ffeab3" />
+                <meshBasicMaterial color={theme === 'neon' ? '#ffbbfb' : '#ffeab3'} />
               </mesh>
               <mesh position-z={0.68} rotation-x={-0.64}>
                 <planeGeometry args={[3.7, 3.7]} />
-                <Inlay art="lamp" />
+                <Inlay theme={theme} art="lamp" />
               </mesh>
-              <pointLight position={[0, 0, 1]} color="#ffb264" intensity={8} distance={5} />
+              <pointLight position={[0, 0, 1]} color={light} intensity={8} distance={5} />
             </group>
           ))}
         </group>
@@ -93,8 +107,36 @@ const Room = memo(function Room() {
       <Block at={[0, 2, -9]} size={[4.56, 2.41, 0.17]} color="#59479e" />
       <mesh position={[0, 2, -8.9]}>
         <planeGeometry args={[4.58, 2.4]} />
-        <Inlay art="sky" />
+        <Inlay theme={theme} art="sky" />
       </mesh>
+      {theme === 'garden' &&
+        [-1, 1].map((s) => (
+          <group key={s} position={[s * 11.75, 0, -8.7]}>
+            {Array.from({ length: 13 }, (_, i) => (
+              <Ball
+                key={i}
+                at={[s * Math.sin(i) * 0.44, 1 + i * 0.21, 0.85]}
+                size={[0.37, 0.58, 0.33]}
+                tilt={Math.sin(i) * 1.1}
+                color={['#669954', '#7dd98c', '#2b885d'][i % 3]}
+              />
+            ))}
+          </group>
+        ))}
+      {theme === 'neon' &&
+        [-1, 1].map((s) => (
+          <mesh key={s} position={[0, 3.52, -9.15]} rotation-z={s * 0.01}>
+            <boxGeometry args={[26, 0.09, 0.12]} />
+            <meshBasicMaterial color={s === 1 ? '#69ffff' : '#ff6ee3'} />
+          </mesh>
+        ))}
+    </>
+  )
+})
+const Furniture = memo(function Furniture({ theme }: { theme: Theme }) {
+  const { gold, wood } = palette[theme]
+  return (
+    <>
       {[-1, 1].flatMap((x) =>
         [-1, 1].map((z) => (
           <Block
@@ -106,14 +148,14 @@ const Room = memo(function Room() {
         )),
       )}
       <RoundedBox args={[8.45, 0.68, 4.86]} radius={0.3} smoothness={3} position-y={1.55}>
-        <meshStandardMaterial color="#7b4236" />
+        <meshStandardMaterial color={wood} />
       </RoundedBox>
       <RoundedBox args={[7.96, 0.15, 4.37]} radius={0.07} smoothness={1} position-y={1.87}>
         <meshStandardMaterial color={gold} />
       </RoundedBox>
       <mesh position-y={1.96} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[7.73, 4.15]} />
-        <Inlay art="table" />
+        <Inlay theme={theme} art="table" />
       </mesh>
       {[-1, 1].map((s) => (
         <group key={s} position={[2.35 * s, 2, -0.3 * s]}>
@@ -144,16 +186,21 @@ const Figure = memo(Avatar)
 const origin = { x: 0, z: 0, angle: 0, scale: 1, lateral: false }
 function Walker({
   seat,
+  facing,
   point,
   me,
   animate,
 }: {
   seat: Seat | Spectator
+  facing?: Point
   point: Point
   me: boolean
   animate: boolean
 }) {
   const root = useRef<Group>(null)
+  const [seated, sit] = useState(false)
+  const goal = useRef(point)
+  const stationary = useRef(0)
   const start = useRef<Vec>([point.x, 0, point.z])
   const stride = useRef(0),
     phase = useRef(0)
@@ -162,15 +209,27 @@ function Walker({
     const x = point.x - g.position.x,
       z = point.z - g.position.z
     const distance = Math.hypot(x, z)
+    if (point.x !== goal.current.x || point.z !== goal.current.z) {
+      goal.current = point
+      stationary.current = 0
+    }
+    if (facing && (!animate || distance < 0.06)) {
+      stationary.current += delta
+      if (!animate || stationary.current > 0.11) {
+        if (!seated) sit(true)
+      } else invalidate()
+    } else if (seated) sit(false)
     if (distance < 0.012 || !animate) {
       // Turn slightly toward the table and the other players when coming to rest.
-      const facing = -Math.sign(point.x) * 0.27
-      const diff = facing - g.rotation.y
+      const angle = facing
+        ? Math.atan2(facing.x - point.x, facing.z - point.z)
+        : -Math.sign(point.x) * 0.27
+      const diff = angle - g.rotation.y
       const turn = Math.atan2(Math.sin(diff), Math.cos(diff))
       if (animate && Math.abs(turn) > 0.01) {
         g.rotation.y += turn * (1 - Math.exp(-delta * 8))
         invalidate()
-      } else g.rotation.y = facing
+      } else g.rotation.y = angle
       g.position.set(point.x, 0, point.z)
       stride.current = 0
       return
@@ -191,10 +250,20 @@ function Walker({
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={0.135}>
         <ringGeometry args={[0.79, me ? 0.94 : 0.86, 40]} />
-        <meshBasicMaterial color={seat.speaking ? '#73ffb5' : me ? '#ffdf83' : seat.color} />
+        <meshBasicMaterial
+          color={seat.speaking ? '#73ffb5' : seat.active ? '#8dffcb' : me ? '#ffdf83' : seat.color}
+        />
       </mesh>
+      {seated && (
+        <group position-y={0.69}>
+          <Block at={[0, 0, 0]} size={[1.32, 0.28, 1.26]} color="#744449" />
+          <Block at={[0, 0.48, -0.57]} size={[1.32, 1.19, 0.19]} color="#995842" />
+          <Block at={[0, 0.12, 0]} size={[1.24, 0.21, 1.12]} color={seat.color} />
+          <Block at={[0, -0.38, 0]} size={[0.62, 0.76, 0.62]} color="#543344" />
+        </group>
+      )}
       <group position-y={2.03} scale={0.79}>
-        <Figure seat={seat} place={origin} animate={animate} stride={stride} />
+        <Figure seated={seated} seat={seat} place={origin} animate={animate} stride={stride} />
       </group>
     </group>
   )
@@ -213,25 +282,67 @@ function Camera() {
 
 export function Hall({
   participants,
+  layout = 1,
+  theme = 'twilight',
+  tables,
+  onTable,
   positions,
   me,
   onWalk,
   animate,
 }: {
+  layout?: LayoutSize
+  theme?: Theme
+  tables?: { players: number[]; turn?: number; game?: string; label: string; detail: string }[]
+  onTable?: (id: number) => void
   participants: Record<number, Seat | Spectator>
   positions: Positions
   me: number
   onWalk: (p: Point) => void
   animate: boolean
 }) {
+  const plan = useMemo(() => desks(layout), [layout])
   return (
     <Canvas orthographic frameloop="demand" camera={{ position: [0, 26, 25] }} dpr={[1, 1.5]}>
       <Camera />
-      <Room />
+      <Room theme={theme} />
+      {plan.map((d, i) => {
+        const t = tables?.[i]
+        return (
+          <group
+            key={i}
+            position={[d.x, 0, d.z]}
+            scale={d.scale}
+            onPointerDown={(e) => {
+              if (t && e.button === 0) {
+                e.stopPropagation()
+                onTable?.(i)
+              }
+            }}
+          >
+            <Furniture theme={theme} />
+            {t && (
+              <Html center position={[0, 2.02, 1.3]} zIndexRange={[1, 1]}>
+                <button
+                  className="desk-marker"
+                  data-game={!!t.game}
+                  data-mine={t.players.includes(me)}
+                  onClick={() => onTable?.(i)}
+                >
+                  <b>{t.label}</b>
+                  <small>{t.detail}</small>
+                </button>
+              </Html>
+            )}
+          </group>
+        )
+      })}
       <mesh
         rotation-x={-Math.PI / 2}
         position-y={0.01}
         onPointerDown={({ point, button }) => {
+          const desk = plan.findIndex((d) => insideDesk(point, d))
+          if (button === 0 && tables && desk >= 0) return onTable?.(desk)
           if (button === 0)
             onWalk({
               x: Math.max(-hallSize.x, Math.min(hallSize.x, point.x)),
@@ -245,7 +356,14 @@ export function Hall({
       {Object.entries(participants).map(
         ([id, seat]) =>
           positions[+id] && (
-            <Walker key={id} seat={seat} point={positions[+id]} me={me === +id} animate={animate} />
+            <Walker
+              facing={plan[tables?.findIndex((t) => t.players.includes(+id)) ?? -1]}
+              key={id}
+              seat={seat}
+              point={positions[+id]}
+              me={me === +id}
+              animate={animate}
+            />
           ),
       )}
     </Canvas>

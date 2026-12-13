@@ -47,6 +47,7 @@ export type SceneProps = {
   onView: (angle: number, zoom: number) => void
   command: { name: string }
   playing: boolean
+  grips?: Record<number, { id: string; position: Vec }>
   seats?: Seat[]
   spectators?: Spectator[]
   onHold?: (id: string, release: boolean, position?: Vec) => void
@@ -186,6 +187,7 @@ function Piece({
   selected,
   tool,
   preview,
+  grip,
   roll,
   interpolate,
   playing,
@@ -202,6 +204,7 @@ function Piece({
   e: Entity
   selected: boolean
   tool: Tool
+  grip?: Vec
   preview?: Transform
   interpolate?: boolean
   roll?: number
@@ -209,7 +212,8 @@ function Piece({
   const moving = useRef<T.Group>(null)
   const invalidate = useThree((state) => state.invalidate)
   const { Mesh: m, Dice: d, Card: c } = e.components
-  const t = preview ?? e.components.Transform
+  const t =
+    preview ?? (grip ? { ...e.components.Transform, position: grip } : e.components.Transform)
   const root = useRef<T.Group>(null)
   const [x, y, z] = t.position
   const previousFace = useRef(c?.faceUp)
@@ -255,7 +259,7 @@ function Piece({
     const from = last.current
     const start = performance.now()
     const waypoints: Vec[] = [from]
-    if (animate && e.components.CustomProperties?.runner && path.length) {
+    if (animate && !grip && e.components.CustomProperties?.runner && path.length) {
       const idx = ([a, , b]: Vec) => path.findIndex(([i, , j]) => Math.hypot(a - i, b - j) < 0.38)
       const before = idx(from),
         after = idx([x, y, z])
@@ -273,19 +277,19 @@ function Piece({
       // RAF timestamps refer to the start of the frame, which can predate this layout effect.
       const progress = Math.min(
         1,
-        Math.max(0, now - start) / (animate ? Math.min(1650, 260 * count + 95) : 145),
+        Math.max(0, now - start) / (grip ? 105 : animate ? Math.min(1650, 260 * count + 95) : 145),
       )
       const segment = Math.min(count - 1, Math.floor(progress * count))
       const u = progress * count - segment,
         a = waypoints[segment],
         b = waypoints[segment + 1]
-      const t = animate ? u * u * (3 - 2 * u) : 1 - (1 - u) ** 3
+      const t = animate && !grip ? u * u * (3 - 2 * u) : 1 - (1 - u) ** 3
       group.position.set(
         a[0] + (b[0] - a[0]) * t,
         a[1] + (b[1] - a[1]) * t,
         a[2] + (b[2] - a[2]) * t,
       )
-      if (animate) moving.current!.position.y = 0.27 * 4 * u * (1 - u)
+      if (animate && !grip) moving.current!.position.y = 0.27 * 4 * u * (1 - u)
       last.current = group.position.toArray()
       invalidate()
       if (progress < 1) frame = requestAnimationFrame(motion)
@@ -302,7 +306,7 @@ function Piece({
       cancelAnimationFrame(frame)
       piece.position.y = 0
     }
-  }, [animate, interpolate, x, y, z, !!preview, invalidate])
+  }, [animate, interpolate, x, y, z, !!preview, !!grip, invalidate])
   const texture = useMemo(() => (m.texture ? pixelTexture(m.texture) : undefined), [m.texture])
   useEffect(() => () => texture?.dispose(), [texture])
   const packed = useModel(m.kit)
@@ -734,7 +738,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           p.snap,
         )
       }
-      if (!g.next || performance.now() - (g.previewAt ?? 0) >= 120) {
+      if (!g.next || performance.now() - (g.previewAt ?? 0) >= 80) {
         g.previewAt = performance.now()
         p.onHold?.(g.id, false, t.position)
       }
@@ -939,6 +943,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           <Suspense key={e.id} fallback={null}>
             <Piece
               e={e}
+              grip={props.grips && Object.values(props.grips).find((g) => g.id === e.id)?.position}
               interpolate={props.online && props.animate}
               path={props.path}
               target={props.targets?.includes(e.id) ?? false}

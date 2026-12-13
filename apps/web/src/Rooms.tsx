@@ -1,3 +1,4 @@
+import type { Decor } from '@tableverse/game-schema'
 import { readIdentity } from './identity'
 import { duel } from '@tableverse/asset-library'
 import { VoiceChannel } from './voice'
@@ -24,12 +25,14 @@ import {
   type Reaction,
   type Patch,
   type RoomView,
+  type NowPlaying,
   type RoomListing,
   type Line,
 } from '@tableverse/networking'
 import { Button, Modal, Toggle } from './controls'
 import { Users, Copy, Eye, RefreshCw, Link2 } from 'lucide-react'
 type Online = {
+  media?: NowPlaying
   positions?: Positions
   bubbles?: Record<number, { text: string; id: string; private: boolean }>
   reactions?: Record<number, { kind: Emote; started: number }>
@@ -65,6 +68,14 @@ const endpoint =
   target === '/rooms'
     ? protocol + location.host + '/rooms'
     : target || protocol + location.hostname + ':2567'
+export const mediaUrl = (id: string) => endpoint.replace(/^ws/, 'http') + '/media/' + id
+const pending = new WeakMap<Room, File>()
+export function uploadMedia(file: File) {
+  const room = useRoom.getState().room
+  if (!room?.connection.isOpen) return
+  pending.set(room, file)
+  room.send('media', { kind: 'upload', mime: file.type })
+}
 const key = 'tableverse.seats.' + endpoint
 type Saved = { id: string; token: string; name: string }
 export function saved(): Saved[] {
@@ -118,6 +129,7 @@ export function leave() {
   useRoom.setState({
     room: undefined,
     positions: undefined,
+    media: undefined,
     voice: undefined,
     grips: undefined,
     bubbles: undefined,
@@ -129,6 +141,8 @@ export function leave() {
   if (room?.connection.isOpen) void room.leave()
 }
 export type Join = {
+  decor?: Decor
+  instance?: string
   salon?: string
   definition?: GameDefinition
   duel?: boolean
@@ -140,7 +154,9 @@ export type Join = {
 }
 export async function connect(params: Join, attempt = ++generation) {
   const { profile } = await readIdentity()
-  const client = new Client(endpoint)
+  // The root Discord mapping already serves both matchmaking and sockets at /rooms.
+  // Colyseus would otherwise add /.proxy/colyseus, which expects a separate mapping.
+  const client = new Client(endpoint, params.instance ? { urlBuilder: (url) => url.href } : undefined)
   const opts = {
     patches: true,
     profile,
@@ -148,7 +164,17 @@ export async function connect(params: Join, attempt = ++generation) {
     spectate: params.spectate,
   }
   let room: Room
-  if (params.id) {
+  if (params.instance) {
+    let cached: string | undefined
+    try {
+      cached = sessionStorage.getItem('activity-seat.' + params.instance) ?? undefined
+    } catch {}
+    room = await client.joinOrCreate('activity', {
+      ...opts,
+      instance: params.instance,
+      token: params.token ?? cached,
+    })
+  } else if (params.id) {
     try {
       room = await client.joinById(params.id, opts)
     } catch (e) {
@@ -161,6 +187,7 @@ export async function connect(params: Join, attempt = ++generation) {
       profile,
       open: params.open,
       salon: params.salon,
+      decor: params.decor,
       ...(params.versionId
         ? { versionId: params.versionId }
         : {
@@ -177,6 +204,7 @@ export async function connect(params: Join, attempt = ++generation) {
   }
   useRoom.setState({
     room,
+    media: undefined,
     voice: undefined,
     grips: undefined,
     bubbles: undefined,
@@ -202,7 +230,10 @@ export async function connect(params: Join, attempt = ++generation) {
   room.onMessage('view', ({ seatKey, ...view }: RoomView) => {
     if (!active()) return
     const previous = useRoom.getState()
-    if (view.salon && previous.view) {
+    if (previous.view && view.playingAt !== previous.view.playingAt) {
+      previous.voice?.close()
+      useRoom.setState({ voice: undefined })
+    } else if (view.salon && previous.view) {
       if (view.seat < 0 && previous.view.seat >= 0) {
         previous.voice?.close()
         useRoom.setState({ voice: undefined })
@@ -210,7 +241,7 @@ export async function connect(params: Join, attempt = ++generation) {
         token = undefined
       } else previous.voice?.syncSeats(previous.view, view)
     }
-    observing = view.seat < 0
+    if (view.playingAt === undefined) observing = view.seat < 0
     if (view.seat >= 0 && !useRoom.getState().voice)
       useRoom.setState({ voice: new VoiceChannel(room, view.seat) })
     // Full views also arrive when a seat disconnects. Drop that player's gesture.
@@ -230,7 +261,12 @@ export async function connect(params: Join, attempt = ++generation) {
     useRoom.getState().voice?.position(view.positions)
     useRoom.setState({ grips: undefined, positions: view.positions })
     token = seatKey ?? token
-    if (token) remember({ id: room.roomId, token, name: view.salon?.name ?? view.metadata.name })
+    if (token && params.instance) {
+      try {
+        sessionStorage.setItem('activity-seat.' + params.instance, token)
+      } catch {}
+    } else if (token)
+      remember({ id: room.roomId, token, name: view.salon?.name ?? view.metadata.name })
     display(view)
   })
   room.onMessage('patch', (patch: Patch) => {
@@ -294,6 +330,31 @@ export async function connect(params: Join, attempt = ++generation) {
     const v = useRoom.getState().view
     if (active() && v) useRoom.setState({ view: { ...v, presence } })
   })
+  room.onMessage('media', (m: NowPlaying | null) => {
+    if (active()) useRoom.setState({ media: m ? { ...m, updated: performance.now() } : undefined })
+  })
+  room.onMessage('upload', async (id: string) => {
+    const body = pending.get(room)
+    if (!body || !active() || !/^[a-f0-9]{48}$/.test(id)) return
+    pending.delete(room)
+    try {
+      const res = await fetch(mediaUrl(id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body,
+      })
+      if (!res.ok) throw Error()
+    } catch {
+      if (active())
+        useEditor
+          .getState()
+          .notify(translate('Envoi impossible. Vérifiez la taille et le format du fichier.'))
+    }
+  })
+  room.onMessage('tables', (tables: RoomView['tables']) => {
+    const v = useRoom.getState().view
+    if (active() && v?.tables) useRoom.setState({ view: { ...v, tables } })
+  })
   room.onMessage('positions', (positions: Positions) => {
     if (!active() || !useRoom.getState().view?.salon?.waiting) return
     useRoom.getState().voice?.position(positions)
@@ -323,6 +384,7 @@ export async function connect(params: Join, attempt = ++generation) {
     useRoom.getState().voice?.close()
     useRoom.setState({
       retrying: true,
+      media: undefined,
       voice: undefined,
       grips: undefined,
       bubbles: undefined,
@@ -332,7 +394,10 @@ export async function connect(params: Join, attempt = ++generation) {
       await new Promise((resolve) => setTimeout(resolve, wait))
       if (!active()) return
       try {
-        await connect({ id: room.roomId, token, spectate: observing }, attempt)
+        await connect(
+          { id: room.roomId, instance: params.instance, token, spectate: observing },
+          attempt,
+        )
         return
       } catch {
         /* The previous WebSocket may not have timed out yet. */
