@@ -8,7 +8,7 @@ Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/RE
 
 1. Choisissez **Créer un jeu** puis Parcours, Escarmouche, Conquête, Duel de cartes, Table de cartes ou Plateau libre. Les cinq premiers incluent les règles et les pièces.
 2. Nommez le projet et les joueurs, choisissez les paramètres proposés puis cliquez sur **Créer mon jeu**.
-3. Cherchez un objet en bas de la scène, glissez-le sur la table et choisissez sa couleur et sa taille. Le bouton **Objets** agrandit la bibliothèque. Le catalogue de base compte 115 objets, dont 96 [miniatures Blender](models/README.md). **Bibliothèques 3D** donne accès à 638 modèles KayKit supplémentaires, aux favoris et à l’import.
+3. Cherchez un objet en bas de la scène, glissez-le sur la table et choisissez sa couleur et sa taille. Le bouton **Objets** agrandit la bibliothèque. Le catalogue de base compte 151 objets, dont 132 [miniatures Blender](models/README.md). **Bibliothèques 3D** donne accès à 638 modèles KayKit supplémentaires, aux favoris et à l’import.
 4. Cliquez sur **Tester**. Quitter le test conserve la création. Le **Mode expert** en bas à gauche donne accès à la hiérarchie, aux transformations détaillées, aux composants.
 
 Le bouton **Démos** permet de jouer sans changer de brouillon ou de modifier une copie. Dans **Les Veilleurs d’Éther**, déplacez une des trois unités sur les cases turquoise puis choisissez une cible rouge à portée. Chaque joueur dispose de deux actions. Les relais contrôlés à la fin du tour rapportent un point chacun. Le premier camp à cinq points ou le dernier avec une unité en jeu gagne. Pour une partie à deux navigateurs, ouvrez une copie puis créez une salle.

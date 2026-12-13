@@ -761,6 +761,684 @@ box(ink,0,.81,.281,.652,.061,.065)
 ball(paint,0,.826,.326,.303,.234,.236)
 ball(snow,0,.826,.425,.176)
 
+# Adventurers and companions. Keep the original indices stable and place each
+# new set on its own row in the Blender scene.
+navy, amber, jade = '#253b54', '#ff8d35', '#38cfa1'
+
+def rod(c, a, b, width, form='tile'):
+    """Orient a Y-axis primitive between two points. The tip points to b."""
+    from math import atan2, hypot
+    x,y,z = [(u+v)/2 for u,v in zip(a,b)]
+    dx,dy,dz = [v-u for u,v in zip(a,b)]
+    span = hypot(dx,dy)
+    p(form,c,x,y,z,width,hypot(span,dz),width,atan2(-dx,dy),0,atan2(dz,span))
+
+def lens(c,x,y,z,w,h=None):
+    p('post',c,x,y,z,w,.036,h or w,0,0,pi/2)
+
+def traveller(key, label, color, coat=paint, robe=False):
+    item(key,label,color,'Figurines')
+    base()
+    if robe:
+        p('slope',coat,0,.51,0,.56,.62,.48)
+        p('cap',brass,0,.256,0,.55,.056,.47)
+        box(brass,0,.44,.21,.044,.36,.036,0,0,-.14)
+    else:
+        for s in both:
+            box(navy,.112*s,.39,-.04*s,.152,.32,.18,.11*s)
+            box(ink,.127*s,.284,.034-.04*s,.182,.16,.26)
+            box(wood,.124*s,.362,-.04*s,.167,.06,.19)
+        p('cap',coat,0,.655,0,.45,.37,.347)
+    p('cap',ink,0,.566,0,.425,.085,.36)
+    box(brass,0,.57,.18,.114,.088,.037)
+    disc(brass,.836,.38,.06)
+    ball(ink,0,1.042,0,.478,.464,.443)
+    eyes(1.05,.207,.084,bone)
+
+def sleeve(s,hand,c=paint,glove=wood):
+    rod(c,(s*.162,.767,0),hand,.172,'cap')
+    p('rock',glove,*hand,.166,.168,.173)
+
+traveller('bard','Barde','#c24771')
+# Lute, tuning pegs and a swept feather.
+disc(paint,1.226,.66,.055)
+p('slope',paint,-.045,1.31,0,.463,.145,.415,.18)
+p('rock',bone,-.252,1.391,0,.141,.432,.086,.77)
+sleeve(-1,(-.258,.64,.288))
+sleeve(1,(.235,.812,.24))
+ball(wood,-.101,.636,.263,.431,.442,.164)
+ball('#f7bb68',-.101,.636,.289,.39,.395,.156)
+rod(wood,(-.085,.649,.3),(.39,.971,.274),.084,'box')
+lens(ink,-.052,.676,.356,.115)
+for i in range(3):
+    rod(brass,(.269+i*.051,.81+i*.035,.27),(.2+i*.051,.931+i*.035,.27),.031)
+box(wood,-.172,.575,.364,.116,.04,.024,-.98)
+for i in (-1,1):
+    rod(bone,(-.172,.575+i*.017,.377),(.056,.732+i*.017,.344),.009,'box')
+
+traveller('alchemist','Alchimiste','#159988',navy,True)
+ball(paint,0,1.087,-.064,.569,.601,.498)
+for s in both:
+    lens(brass,s*.111,1.084,.195,.212)
+    lens(mint,s*.111,1.084,.221,.151)
+    lens(snow,s*.111-.025,1.116,.241,.044)
+rod(bone,(0,1.014,.188),(0,.879,.422),.182,'spire')
+sleeve(-1,(-.293,.604,.145))
+sleeve(1,(.332,.771,.131))
+ball(jade,.346,.905,.161,.231,.245,.225)
+disc(mint,1.04,.103,.114,.346,.161)
+disc(wood,1.104,.082,.053,.346,.161)
+p('rock',snow,.315,.935,.267,.061)
+
+traveller('samurai','Samouraï','#c73742',navy)
+for s in both:
+    for i in range(3):
+        box(paint,s*(.274+i*.025),.806-i*.087,0,.22,.075,.354,-s*.14)
+        box(paint,s*(.153+i*.021),.515-i*.063,.098,.206,.05,.239,-s*.19)
+    p('rock',ink,s*.316,.477,.09,.177,.205,.173)
+    rod(brass,(s*.03,1.216,.244),(s*.367,1.473,.14),.144,'spire')
+    box(paint,s*.209,1.039,-.03,.105,.256,.31,s*.223)
+p('cap',paint,0,1.25,0,.577,.131,.543)
+ball(navy,0,1.272,0,.483,.296,.476)
+rune(0,1.25,.277,.115,brass)
+box(paint,0,.942,.179,.281,.087,.073)
+for i in range(3): box(brass,0,.652+i*.056,.175,.261,.022,.024)
+
+traveller('druid','Druidesse','#649e41',paint,True)
+for s in both:
+    rod(wood,(s*.147,1.175,0),(s*.344,1.399,0),.074)
+    rod(wood,(s*.338,1.378,0),(s*.37,1.594,0),.062,'spire')
+    rod(wood,(s*.306,1.351,0),(s*.199,1.529,.034),.056,'spire')
+    for i in range(3):
+        p('rock',jade if i==1 else paint,s*(.135+.083*i),.844-.051*i,.102,.152,.348,.243,-s*(.5+i*.26))
+    p('rock',paint,s*.158,1.226,.103,.19,.341,.213,-s*1.24)
+sleeve(-1,(-.267,.582,.103),wood)
+sleeve(1,(.321,.704,.167),wood)
+rod(wood,(.29,.209,.141),(.39,1.147,.188),.051)
+rune(.39,1.191,.188,.149,jade)
+rune(0,1.22,.215,.09,brass)
+
+traveller('buccaneer','Pirate','#ae3d39')
+disc(paint,1.149,.475,.067)
+for s in both:
+    box(ink,s*.179,1.279,.015,.411,.184,.427,s*.35)
+    box(brass,s*.187,1.359,.014,.407,.034,.435,s*.35)
+lens(bone,0,1.301,.24,.131)
+for s in both: lens(ink,s*.029,1.308,.259,.034)
+lens(wood,-.085,1.066,.224,.117)
+box(wood,-.073,1.097,.203,.265,.026,.034,-.582)
+sleeve(1,(.257,.583,.11),paint)
+box(bone,0,.717,.169,.084,.155,.032)
+for y in (.662,.761): lens(brass,.091,y,.167,.037)
+sleeve(-1,(-.275,.75,.139),paint)
+p('halo',brass,-.295,.858,.18,.159,.159,.211,0,0,pi/2)
+p('rock',jade,.267,.989,.028,.203,.29,.183)
+rod(amber,(.264,1.021,.097),(.277,.99,.221),.096,'spire')
+lens(ink,.274,1.044,.118,.049)
+
+traveller('monk','Moine','#ef872e')
+p('spire',bone,0,1.376,0,.86,.303,.86)
+disc(wood,1.232,.841,.045)
+disc(paint,1.509,.151,.056)
+for s in both:
+    sleeve(s,(s*.055,.746,.279),paint,bone)
+    for i in range(4):
+        p('rock',wood,s*(.032+i*.046),.838+i*i*.005,.185-i*.012,.077)
+rune(0,.803,.216,.079,brass)
+rod(wood,(-.385,.284,-.228),(.378,1.182,-.202),.064)
+
+traveller('tinkerer','Mécanicienne','#e99736')
+box(wood,0,.758,-.21,.492,.461,.246)
+for s in both:
+    disc(steel,1.014,.133,.286,s*.176,-.268)
+    disc(ink,1.161,.144,.06,s*.176,-.268)
+    p('post',brass,s*.223,1.059,0,.199,.106,.2,pi/2)
+    lens(brass,s*.115,1.207,.175,.193)
+    lens(navy,s*.115,1.209,.201,.146)
+    lens(mint,s*.115,1.217,.222,.092)
+sleeve(-1,(-.285,.54,.135))
+sleeve(1,(.31,.681,.19))
+rod(steel,(.27,.44,.201),(.366,.991,.2),.064,'box')
+for s in both:
+    box(steel,.368+s*.068,1.026,.2,.061,.163,.075,-s*.268)
+box(steel,.364,.966,.2,.14,.073,.078)
+p('cap',paint,0,1.221,-.033,.432,.173,.417)
+disc(wood,1.315,.303,.033,0,-.033)
+
+traveller('necromancer','Nécromancien','#994ad6',navy,True)
+p('slope',paint,0,1.289,-.076,.511,.32,.442)
+for s in both:
+    p('rock',paint,s*.219,1.017,-.042,.174,.619,.4,-s*.17)
+    p('rock',bone,s*.263,.851,0,.215,.199,.312)
+    sleeve(s,(s*.32,.773,.207),paint,bone)
+    lens(jade,s*.086,1.048,.221,.072,.042)
+rod(ink,(.327,.21,.211),(.325,1.197,.208),.05)
+ball(bone,.325,1.261,.211,.266,.229,.209)
+box(bone,.325,1.178,.255,.153,.095,.115)
+for s in both: lens(ink,.325+s*.055,1.255,.304,.066)
+rune(0,.742,.179,.137,jade)
+rune(.325,1.43,.214,.112,jade)
+
+traveller('polar','Exploratrice polaire','#e85b34')
+box(navy,0,.761,-.201,.46,.493,.261)
+p('post',teal,0,1.027,-.28,.191,.583,.19,pi/2)
+ball(paint,0,1.058,-.056,.633,.615,.542)
+p('halo',bone,0,1.052,.144,.578,.568,.668,0,0,pi/2)
+for s in both:
+    sleeve(s,(s*.274,.628,.166),paint,navy)
+    p('cap',bone,s*.253,.676,.13,.186,.078,.185,s*.58)
+box(navy,0,1.078,.22,.357,.119,.066)
+box('#60d5f3',0,1.092,.257,.302,.07,.032)
+box(bone,-.076,1.092,.278,.044,.07,.013,-.438)
+box(navy,0,.879,.178,.352,.102,.149)
+
+traveller('jester','Bouffon','#9450e7')
+for s,c in [(-1,paint),(1,red)]:
+    rod(c,(0,1.236,0),(s*.302,1.379,0),.278,'slope')
+    rod(c,(s*.265,1.379,0),(s*.373,1.162,0),.176,'spire')
+    ball(brass,s*.375,1.17,0,.109)
+    sleeve(s,(s*.314,.71+s*.124,.149),c,bone)
+    box(bone,s*.119,.817,.151,.147,.147,.068,pi/4)
+    rune(s*.134,.963,.171,.043,red)
+ball(paint,0,1.234,-.039,.45,.275,.391)
+for y in [.644,.737]: rune(0,y,.176,.062,brass)
+
+traveller('diver','Scaphandrier','#138591',navy)
+ball(brass,0,1.082,0,.653,.644,.613)
+lens(wood,0,1.073,.213,.489)
+lens(brass,0,1.073,.244,.43)
+lens(navy,0,1.073,.273,.36)
+for i in (-1,0,1): box(brass,.082*i,1.073,.297,.023,.344-.043*abs(i),.028)
+box(brass,0,1.073,.302,.343,.025,.028)
+disc(wood,1.376,.273,.086)
+disc(brass,1.436,.201,.051)
+for s in both:
+    sleeve(s,(s*.308,.514,.076),paint,brass)
+    p('post',wood,s*.31,1.097,0,.234,.072,.236,pi/2)
+    p('post',mint,s*.351,1.097,0,.168,.023,.178,pi/2)
+
+traveller('automaton','Robot à vapeur','#2195b8',steel)
+box(paint,0,1.089,0,.607,.405,.462)
+box(navy,0,1.093,.235,.482,.224,.052)
+for s in both:
+    lens(mint,s*.115,1.103,.268,.092,.122)
+    box(brass,s*.318,1.077,0,.105,.166,.212)
+    box(paint,s*.284,.749,0,.188,.225,.33)
+    box(ink,s*.316,.583,.042,.129,.189,.161)
+    box(steel,s*.341,.46,.073,.204,.211,.21)
+    box(brass,s*.342,.52,.076,.224,.049,.237)
+rod(ink,(0,1.293,0),(.086,1.476,0),.034)
+ball(red,.092,1.488,0,.119)
+lens(navy,0,.721,.175,.178)
+lens(amber,0,.721,.2,.112)
+
+def companion(key, label, color):
+    item(key,label,color,'Créatures')
+    base()
+
+companion('owl','Hibou','#97664c')
+ball(paint,0,.656,-.023,.676,.823,.569)
+ball(bone,0,.622,.132,.477,.533,.337)
+ball(paint,0,1.008,0,.757,.53,.598)
+for s in both:
+    p('rock',paint,s*.29,.681,.015,.247,.629,.426,s*.263)
+    rod(paint,(s*.202,1.189,.026),(s*.369,1.371,0),.211,'spire')
+    lens(bone,s*.146,1.038,.24,.318)
+    lens(amber,s*.146,1.032,.269,.226)
+    lens(ink,s*.146,1.032,.297,.14)
+    lens(snow,s*.146-.024,1.062,.322,.053)
+    p('rock',amber,s*.117,.263,.145,.181,.116,.221)
+    for i in range(2): p('rock',wood,s*.065,.572+i*.105,.293,.064,.111,.03,s*.57)
+rod(brass,(0,.97,.311),(0,.844,.404),.149,'spire')
+
+companion('slime','Slime royal','#27c7a9')
+ball(paint,0,.545,0,.855,.713,.801)
+for x,z,a in ring(6,.304):
+    p('rock',paint,x,.307,z,.371,.228,.341)
+eyes(.592,.373,.141,ink)
+lens(snow,-.173,.735,.301,.097,.061)
+lens(snow,-.25,.674,.287,.046)
+for s in both:
+    box(ink,s*.031,.493,.389,.073,.026,.027,s*.373)
+    lens('#ff9f9f',s*.234,.517,.322,.084,.045)
+disc(brass,.877,.339,.113)
+for x,z,a in ring(5,.141):
+    p('spire',brass,x,.975,z,.127,.194,.127)
+    p('rock',red,x,1.075,z,.054)
+
+companion('spider','Araignée de cristal','#8d5ed6')
+ball(ink,0,.635,-.135,.609,.62,.609)
+p('rock',paint,0,.757,-.139,.543,.564,.57)
+ball(paint,0,.577,.203,.532,.406,.434)
+for s in both:
+    for i in range(4):
+        z=.297-i*.186
+        knee=(s*(.453-.026*abs(i-1.5)),.699-.074*abs(i-1.5),z)
+        rod(ink,(s*.133,.54,z*.48),knee,.078)
+        rod(paint,knee,(s*.275,.193,z*.73),.102,'spire')
+        p('rock',brass,*knee,.108)
+    for i in range(2):
+        lens(ink,s*(.072+i*.078),.606+i*.04,.406-i*.044,.132-i*.057)
+        lens(red,s*(.072+i*.078),.606+i*.04,.429-i*.044,.087-i*.04)
+    rod(bone,(s*.088,.51,.351),(s*.056,.353,.396),.081,'spire')
+
+companion('stag','Cerf sylvestre','#bb683a')
+ball(paint,0,.623,-.079,.425,.394,.66)
+rod(paint,(0,.629,.04),(0,.969,.181),.307)
+ball(paint,0,1.017,.185,.461,.413,.414)
+ball(bone,0,.942,.313,.312,.235,.278)
+p('rock',ink,0,.979,.437,.133,.081,.084)
+eyes(1.06,.35,.104,ink)
+for s in both:
+    for z in (-.249,.115):
+        p('cap',wood,s*.122,.425,z,.099,.41,.122)
+        box(ink,s*.122,.265,z+.019,.112,.119,.148)
+    p('rock',paint,s*.245,1.122,.137,.158,.322,.126,-s*1.013)
+    rod(wood,(s*.106,1.16,.138),(s*.343,1.378,.052),.064)
+    for x,y,dx in [(.173,1.22,-.067),(.262,1.295,-.021),(.335,1.37,.031)]:
+        rod(brass,(s*x,y,.099),(s*(x+dx),y+.183,.052),.075,'spire')
+    p('rock',jade,s*.173,.844,.157,.131,.254,.126,-s*.68)
+rune(0,.816,.296,.113,jade)
+p('rock',bone,0,.732,-.37,.124,.216,.158,0,0,-.57)
+
+companion('mimic','Coffre mimique','#904e37')
+box(paint,0,.452,0,.711,.445,.531)
+box(ink,0,.726,-.086,.665,.31,.361,0,0,-.271)
+box(paint,0,.932,-.047,.729,.25,.56,0,0,-.463)
+for s in both:
+    box(brass,s*.254,.448,0,.07,.455,.542)
+    box(brass,s*.254,.936,-.047,.07,.267,.567,0,0,-.463)
+    lens(ink,s*.115,1.038,.216,.186)
+    lens(amber,s*.115,1.038,.238,.128)
+    lens(ink,s*.115,1.038,.26,.038,.096)
+for i in range(-3,4):
+    p('spire',bone,i*.094,.717,.226,.09,.132,.095)
+    p('spire',bone,i*.094,.865,.213,.096,.165,.092,pi)
+box(brass,0,.269,0,.735,.074,.549)
+box(brass,0,.538,.277,.136,.147,.034)
+ball('#e74365',0,.702,.224,.193,.092,.391,0,0,.299)
+ball('#e74365',0,.62,.379,.19,.228,.103,0,0,-.23)
+
+companion('golem','Golem de lave','#53566c')
+for s in both:
+    box(paint,s*.149,.364,.016,.258,.319,.343)
+    box(amber,s*.149,.409,.016,.265,.047,.35)
+    p('rock',paint,s*.303,.929,-.016,.402,.432,.486)
+    box(ink,s*.354,.706,.046,.182,.201,.263)
+    box(amber,s*.354,.699,.046,.207,.066,.27)
+    box(paint,s*.336,.531,.099,.252,.257,.33,-s*.15)
+    for i in range(3): box(ink,s*(.268+i*.071),.464,.263,.052,.116,.064)
+p('rock',paint,0,.788,0,.689,.824,.56)
+p('rock',ink,0,.821,.203,.419,.455,.169)
+rune(0,.825,.274,.243,amber)
+rune(0,.825,.327,.115,gold)
+p('cap',paint,0,1.176,0,.437,.344,.407)
+box(ink,0,1.204,.175,.303,.104,.057)
+for s in both:
+    box(amber,s*.079,1.211,.211,.11,.039,.026,s*.234)
+    p('rock',amber,s*.327,1.129,0,.122,.342,.146,-s*.336)
+
+companion('snail','Escargot lunaire','#4a7eca')
+ball(jade,0,.351,0,.505,.296,.843)
+ball(paint,0,.741,-.118,.521,.811,.713)
+for s in both:
+    p('halo',brass,s*.168,.751,-.123,.524,.504,.422,0,pi/2,pi/2)
+    p('rock',mint,s*.249,.747,-.12,.098,.235,.189)
+    rod(jade,(s*.081,.62,.277),(s*.178,.953,.295),.067)
+    ball(jade,s*.178,.967,.295,.182)
+    lens(bone,s*.178,.973,.367,.131)
+    lens(ink,s*.178,.977,.393,.076)
+ball(jade,0,.606,.23,.363,.461,.352)
+for s in both: box(ink,s*.032,.581,.404,.077,.021,.022,s*.427)
+
+companion('moth','Papillon astral','#8250c9')
+p('rock',navy,0,.507,0,.216,.711,.227)
+ball(paint,0,.883,0,.391,.38,.368)
+eyes(.911,.153,.081,gold)
+for s in both:
+    rod(ink,(s*.064,1.014,0),(s*.219,1.234,.053),.03)
+    p('rock',gold,s*.219,1.234,.053,.084)
+    for y,t,w,h in [(.945,-.706,.387,.806),(.579,.78,.315,.547)]:
+        p('rock',navy,s*.232,y,-.084,w,h,.163,s*t)
+        p('rock',paint,s*.232,y,-.044,w*.844,h*.872,.146,s*t)
+        lens(brass,s*.286,y+.053 if y>.8 else y-.053,.026,w*.421)
+        lens(mint,s*.286,y+.053 if y>.8 else y-.053,.053,w*.263)
+for i in range(2): disc(brass,.489+i*.121,.211,.036)
+
+companion('cobra','Cobra solaire','#259177')
+for y,w in [(.313,.815),(.472,.641)]:
+    p('halo',paint,0,y,0,w,.927,w)
+rod(bone,(0,.451,.121),(0,1.084,.08),.259)
+ball(paint,0,1.168,.12,.521,.373,.547)
+for s in both:
+    p('rock',paint,s*.198,.934,-.058,.389,.691,.214,-s*.332)
+    p('rock',brass,s*.229,.955,.019,.232,.43,.105,-s*.332)
+    lens(gold,s*.139,1.204,.328,.126)
+    lens(ink,s*.139,1.207,.348,.043,.103)
+    rod(red,(0,1.066,.42),(s*.043,1.04,.475),.033,'spire')
+    p('spire',bone,s*.101,1.012,.311,.065,.165,.069,pi)
+rune(0,1.278,.298,.081,brass)
+rod(red,(0,1.072,.301),(0,1.066,.43),.036)
+
+companion('sprout','Mandragore','#64bc46')
+ball('#cf8c4f',0,.651,0,.642,.708,.562)
+for s in both:
+    rod(wood,(s*.117,.458,.017),(s*.179,.241,.099),.155,'slope')
+    p('rock',wood,s*.177,.257,.123,.173,.115,.204)
+    rod('#cf8c4f',(s*.237,.633,0),(s*.401,.699+s*.149,.078),.151,'slope')
+    p('rock',paint,s*.201,1.073,.024,.244,.631,.167,-s*1.037)
+    p('rock',jade,s*.103,1.189,-.063,.213,.622,.171,-s*.439)
+    lens(ink,s*.117,.698,.25,.091,.124)
+    lens(snow,s*.117-.012,.723,.272,.035)
+    lens('#ec6c4a',s*.172,.592,.227,.095,.047)
+lens(ink,0,.589,.278,.092,.115)
+for i in range(5):
+    a=i*2*pi/5
+    p('rock',bone,.087*sin(a),1.022+.087*cos(a),.153,.123,.127,.083)
+ball(gold,0,1.022,.174,.139)
+
+companion('ghost','Fantôme','#9ed4ee')
+# Wisps rise out of the socket to support the floating silhouette.
+p('rock',paint,-.065,.47,0,.39,.616,.341,-.418)
+ball(paint,0,.873,0,.707,.773,.582)
+for s in both:
+    p('rock',paint,s*.317,.768+s*.108,.055,.181,.38,.193,-s*.901)
+    lens(navy,s*.124,.938,.251,.128,.2)
+    lens(snow,s*.124-.016,.979,.271,.046)
+    lens('#f5a4cb',s*.201,.809,.229,.08,.042)
+lens(navy,0,.798,.282,.101,.12)
+p('rock',paint,-.192,.324,0,.29,.322,.254,.769)
+p('rock',paint,.082,1.192,0,.214,.312,.202,-.599)
+
+companion('gryphon','Griffon','#bd6f35')
+ball(paint,0,.607,-.045,.551,.541,.655)
+for s in both:
+    for z in (-.186,.175):
+        p('cap',paint if z<0 else brass,s*.136,.408,z,.157,.287,.155)
+        p('rock',brass,s*.136,.28,z+.04,.205,.155,.235)
+    for i in range(4):
+        p('rock',paint if i%2 else wood,s*(.259+.033*i),.738+.082*i,-.131,
+          .187,.547+.082*i,.255,-s*.281,0,-.517)
+    for i in range(2):
+        p('rock',brass,s*(.244+.047*i),.749+i*.063,-.009,.107,.41,.193,-s*.29,0,-.52)
+    p('rock',bone,s*.133,1.108,.077,.154,.418,.145,-s*.497)
+ball(bone,0,.964,.177,.566,.561,.494)
+for s in both:
+    lens(ink,s*.117,1.006,.393,.114,.135)
+    lens(gold,s*.117,1.014,.414,.061)
+    box(wood,s*.121,1.081,.386,.152,.038,.043,s*.264)
+rod(amber,(0,.949,.37),(0,.871,.49),.206,'spire')
+
+# Two original sci-fi squads. Shared heraldry and visor colors distinguish
+# the factions even when the player uses the same paint for both.
+def squad(key,name,ash=False):
+    global trim, alloy, energy
+    trim,alloy,energy = ('#db814c','#393043','#ff5037') if ash else (brass,'#364764',mint)
+    item(key,name + (' de cendre' if ash else ' d’azur'),
+         '#973447' if ash else '#2857b8','Figurines')
+    base()
+
+def sigil(x,y,z,w):
+    box(trim,x,y,z,w,w,.033,pi/4)
+    box(alloy,x,y,z+.019,.72*w,.72*w,.022,pi/4)
+    box(energy,x,y,z+.033,.39*w,.39*w,.019,pi/4)
+
+def trooper(key,name,ash=False):
+    squad(key,name,ash)
+    for s in both:
+        z=s*.042
+        box(ink,.145*s,.483,z,.189,.43,.193,s*.104)
+        box(alloy,s*.16,.287,z+.045,.222,.166,.313)
+        box(trim,s*.16,.238,z+.048,.227,.052,.321)
+        p('cap',paint,s*.157,.414,z,.236,.205,.252)
+        box(trim,s*.153,.5,z+.123,.159,.108,.086)
+        box(alloy,s*.146,.617,.008,.182,.161,.242,-s*.18)
+        box(alloy,s*.316,.777,0,.168,.371,.216,s*.112)
+        # Flared shoulder plates and illuminated helmet.
+        box(trim,s*.31,.943,0,.265,.26,.383,-s*.148)
+        box(paint,s*.31,.955,.001,.274,.204,.394,-s*.148)
+        box(trim,s*.323,.983,.201,.127,.026,.027,-s*.148)
+        if ash:
+            p('spire',trim,s*.359,1.151,0,.138,.296,.144,-s*.361)
+        else:
+            box(light,s*.317,.942,.201,.085,.026,.027,-s*.148)
+        box(ink,s*.173,1.069,-.223,.139,.356,.159)
+        box(trim,s*.173,1.212,-.223,.154,.06,.17)
+    p('cap',alloy,0,.779,0,.469,.366,.419)
+    p('rock',paint,0,.894,.09,.635,.448,.407)
+    sigil(0,.914,.278,.127)
+    box(ink,0,.677,.191,.394,.079,.057)
+    box(trim,0,.677,.223,.106,.083,.031)
+    p('cap',paint,0,1.186,.011,.411,.313,.38)
+    box(ink,0,1.202,.174,.328,.123,.064)
+    for s in both:
+        box(energy,s*.074,1.211,.213,.126,.038,.032,s*.184)
+        box(trim,s*.166,1.139,.115,.054,.162,.145,s*.083)
+    p('rock',alloy,0,1.122,.188,.184,.181,.154)
+    for i in range(-1,2): box(ink,.036*i,1.119,.248,.016,.066,.014)
+
+def gauntlet(s,y,z):
+    rod(alloy,(s*.324,.813,.025),(s*.339,y,z),.167)
+    box(ink,s*.339,y,z,.158,.152,.158)
+    box(paint,s*.339,y,z+.062,.172,.139,.072)
+    box(trim,s*.339,y+.041,z+.101,.151,.031,.016)
+
+def prism(x,y,z,w,h):
+    p('rock',trim,x,y,z,w,h,w*.474)
+    p('rock',energy,x,y,z+.025,w*.66,h*.881,w*.401)
+
+trooper('azurePaladin','Paladin')
+gauntlet(-1,.718,.193)
+gauntlet(1,.737,.248)
+# Kite shield and a radiant crystal sword.
+box(alloy,-.246,.748,.306,.371,.507,.102)
+box(paint,-.246,.748,.362,.311,.445,.055)
+for s in both:
+    box(trim,-.246+s*.167,.754,.395,.032,.48,.041)
+    box(trim,-.246+s*.085,.537,.397,.043,.236,.04,s*-.82)
+box(trim,-.246,.982,.393,.371,.037,.041)
+sigil(-.246,.767,.397,.168)
+rod(ink,(.339,.543,.263),(.339,.947,.263),.065)
+box(trim,.339,.879,.271,.279,.064,.115)
+prism(.339,1.192,.275,.193,.697)
+p('rock',light,0,1.386,-.065,.103,.282,.439,0,0,-.605)
+
+trooper('azureGunner','Fusilier')
+gauntlet(-1,.622,.266)
+gauntlet(1,.746,.203)
+box(alloy,.208,.766,.321,.523,.196,.205,.249)
+box(paint,.222,.806,.387,.417,.129,.113,.249)
+for i in range(4): box(energy,.116+i*.056,.788+i*.014,.45,.023,.077,.013,.249)
+box(trim,.016,.719,.341,.07,.229,.22,.249)
+box(ink,-.09,.692,.329,.139,.146,.143,.249)
+box(alloy,-.202,.66,.326,.127,.118,.123,.249)
+box(trim,-.215,.655,.329,.054,.151,.15,.249)
+lens(trim,.134,1.197,.217,.134)
+lens(energy,.134,1.197,.238,.079)
+rod(alloy,(-.198,1.233,-.223),(-.224,1.498,-.245),.031)
+
+trooper('azureMarshal','Maréchal')
+gauntlet(-1,.567,.158)
+gauntlet(1,.724,.219)
+p('slope',alloy,0,.672,-.18,.682,.881,.258)
+box(paint,0,.551,.249,.162,.306,.039)
+box(trim,0,.551,.276,.044,.306,.019)
+for s in both:
+    for i in range(3):
+        p('rock',light,s*(.225+.056*i),1.344-i*.038,-.207,.115,.491-i*.062,.151,-s*.604)
+disc(trim,1.346,.338,.05)
+rune(0,1.426,0,.132,energy)
+rod(trim,(.339,.312,.221),(.339,1.329,.221),.053)
+box(alloy,.327,1.254,.224,.291,.19,.166)
+for s in both: box(trim,.327+s*.127,1.254,.224,.065,.246,.195)
+sigil(.327,1.254,.309,.087)
+box(energy,.327,1.355,.223,.167,.032,.111)
+
+def mech_legs(w):
+    for s in both:
+        box(alloy,s*w,.29,.05,.24,.166,.352)
+        for j in (-1,1): box(trim,s*w+j*.059,.27,.209,.084,.105,.092)
+        rod(ink,(s*w,.33,0),(s*(w+.021),.571,-.085),.177)
+        rod(steel,(s*(w+.021),.571,-.085),(s*.11,.762,.021),.166)
+        box(paint,s*w,.527,.015,.214,.207,.234,s*.191)
+        box(trim,s*w,.54,.142,.148,.044,.026,s*.191)
+
+squad('azureWalker','Marcheur')
+mech_legs(.172)
+box(ink,0,.737,0,.447,.22,.366)
+p('rock',paint,0,.993,0,.728,.647,.69)
+lens(alloy,0,1.047,.259,.325)
+lens(trim,0,1.047,.289,.257)
+lens(ink,0,1.047,.31,.199)
+lens(energy,0,1.047,.334,.149)
+for s in both:
+    box(trim,s*.34,.966,-.018,.22,.284,.471)
+    box(paint,s*.34,.986,.011,.231,.23,.485)
+    for j in both:
+        lens(ink,s*.34,.979+j*.059,.263,.097)
+        lens(energy,s*.34,.979+j*.059,.287,.051)
+    rod(alloy,(s*.151,1.187,-.14),(s*.181,1.498,-.157),.032)
+sigil(0,.807,.29,.084)
+
+squad('azureDrone','Drone')
+p('spire',energy,0,.421,0,.421,.46,.421,pi)
+disc(alloy,.655,.409,.105)
+ball(paint,0,.881,0,.603,.466,.529)
+lens(trim,0,.915,.232,.23)
+lens(ink,0,.915,.26,.177)
+lens(energy,0,.915,.284,.109)
+for s in both:
+    box(ink,s*.262,.862,0,.283,.143,.144)
+    p('halo',trim,s*.351,.895,0,.267,.74,.587)
+    p('cap',paint,s*.354,.816,0,.191,.243,.358)
+    p('spire',energy,s*.354,.62,0,.116,.242,.158,pi)
+    p('rock',light,s*.272,1.132,-.086,.167,.553,.256,-s*.537)
+    box(alloy,s*.142,.688,.216,.113,.132,.323)
+    lens(energy,s*.142,.688,.389,.08)
+rune(0,1.133,0,.134,energy)
+
+squad('azureTitan','Titan')
+mech_legs(.16)
+box(alloy,0,.947,0,.529,.61,.492)
+box(paint,0,1.15,.073,.487,.327,.438)
+box(ink,0,1.173,.301,.395,.134,.052)
+box(energy,0,1.177,.33,.31,.046,.019)
+for i in range(-2,3): box(alloy,i*.036,1.077,.294,.018,.054,.039)
+for s in both:
+    box(trim,s*.198,1.286,.285,.044,.083,.045)
+    box(trim,s*.166,.834,.249,.038,.169,.044,s*.187)
+sigil(0,.912,.261,.202)
+for s in both:
+    box(trim,s*.358,1.152,0,.236,.289,.506)
+    box(paint,s*.358,1.18,0,.25,.238,.518)
+    box(ink,s*.356,.883,.074,.185,.386,.219)
+    box(paint,s*.354,.705,.127,.254,.271,.374)
+    box(trim,s*.354,.834,.123,.269,.075,.393)
+    for i in range(3):
+        box(alloy,s*(.282+.072*i),.664,.316,.056,.167,.093)
+        box(energy,s*(.282+.072*i),.708,.364,.042,.031,.018)
+    for i in range(2): box(light,s*.36,1.145+i*.075,.264,.144,.034,.028,s*.292)
+    box(trim,s*.168,1.336,-.1,.108,.181,.169)
+
+trooper('ashReaver','Faucheur',True)
+for s in both:
+    gauntlet(s,.679,.186)
+    box(trim,s*.341,.789,.25,.201,.047,.102)
+    for i in both:
+        x=s*.342+i*.048
+        rod(trim,(x,.8,.249),(x+s*.031,1.192,.34),.083,'spire')
+        rod(energy,(x,.8,.288),(x+s*.031,1.192,.352),.074,'spire')
+    rod(trim,(s*.119,1.313,0),(s*.192,1.518,-.086),.112,'spire')
+
+trooper('ashBreaker','Briseur',True)
+gauntlet(1,.6,.114)
+gauntlet(-1,.684,.141)
+box(ink,-.252,.729,.226,.331,.266,.386)
+for i in range(3): box(trim,-.257,.855,.147+.083*i,.197,.052,.044)
+box(paint,-.252,.753,.259,.345,.182,.345)
+lens(trim,-.252,.761,.434,.277)
+lens(alloy,-.252,.761,.456,.211)
+lens(energy,-.252,.761,.477,.138)
+for i in range(3):
+    x=.231+.082*i
+    box(alloy,x,1.19,-.162,.071,.352+i*.089,.098)
+    box(energy,x,1.372+i*.044,-.162,.06,.039,.078)
+p('rock',alloy,.082,1.325,0,.181,.209,.177)
+
+trooper('ashRegent','Régent',True)
+gauntlet(1,.746,.214)
+gauntlet(-1,.64,.117)
+for s in both:
+    rod(trim,(s*.122,1.298,.008),(s*.236,1.438,.003),.084)
+    rod(trim,(s*.232,1.403,0),(s*.186,1.596,0),.104,'spire')
+    box(paint,s*.124,.544,.236,.198,.304,.051,s*.24)
+    box(trim,s*.126,.552,.264,.038,.29,.026,s*.24)
+rod(trim,(.34,.24,.215),(.34,1.446,.215),.052)
+for s in both:
+    p('rock',alloy,.339+s*.086,1.271,.211,.159,.472,.158,s*.026)
+    p('rock',energy,.339+s*.112,1.271,.233,.109,.461,.105)
+rune(.339,1.292,.284,.104,trim)
+
+squad('ashCrawler','Scorpion',True)
+p('rock',paint,0,.536,.045,.689,.526,.702)
+for s in both:
+    for i in range(3):
+        z=(i-1)*.217
+        knee=(s*.376,.504,z)
+        rod(alloy,(s*.14,.55,z*.7),knee,.124)
+        rod(paint,knee,(s*.281,.198,z*.72),.143,'spire')
+        p('rock',trim,*knee,.128)
+    lens(ink,s*.092,.578,.334,.153)
+    lens(energy,s*.092,.578,.361,.084)
+    for j in both:
+        p('rock',alloy,s*.274+j*.045,.572,.299,.131,.144,.318,0,j*-.173)
+sigil(0,.74,.19,.093)
+tail=[(0,.556,-.174),(0,.747,-.346),(0,1.048,-.303),(0,1.219,-.118),(0,1.191,.107)]
+for a,b in zip(tail,tail[1:]):
+    rod(alloy,a,b,.141)
+    p('rock',trim,*b,.191)
+rod(energy,tail[-1],(0,.916,.246),.156,'spire')
+for i in (-1,0,1): box(energy,i*.041,.482,.32,.021,.078,.017)
+
+squad('ashWheel','Cyclope',True)
+p('post',ink,0,.484,0,.567,.253,.567,pi/2)
+for i in range(-3,4):
+    a=i*pi/9
+    box(alloy,0,.484+.279*sin(a),.279*cos(a),.233,.043,.031,0,0,-a)
+for s in both:
+    p('post',trim,s*.127,.484,0,.359,.037,.359,pi/2)
+    p('post',alloy,s*.154,.484,0,.227,.039,.227,pi/2)
+    box(paint,s*.177,.694,0,.089,.441,.169)
+    box(alloy,s*.312,.925,.073,.213,.234,.521)
+    box(trim,s*.312,.926,.212,.224,.255,.067)
+    for j in both: lens(energy,s*.312+j*.048,.928,.34,.068)
+    rod(trim,(s*.211,1.135,-.084),(s*.394,1.342,-.152),.107,'spire')
+p('rock',paint,0,1.025,0,.742,.699,.637)
+lens(ink,0,1.047,.26,.351)
+lens(trim,0,1.047,.29,.282)
+lens(energy,0,1.047,.313,.192)
+lens(ink,0,1.047,.332,.057,.151)
+
+squad('ashJuggernaut','Béhémoth',True)
+mech_legs(.164)
+p('rock',alloy,0,.954,0,.779,.822,.715)
+p('cap',paint,0,1.213,0,.561,.294,.532)
+box(ink,0,1.246,.25,.389,.156,.086)
+for s in both:
+    box(energy,s*.092,1.251,.302,.141,.038,.038,s*.222)
+    p('rock',paint,s*.318,1.063,0,.371,.433,.569)
+    box(trim,s*.329,.937,0,.258,.064,.407)
+    box(alloy,s*.339,.731,.082,.228,.347,.288)
+    box(paint,s*.339,.716,.155,.25,.235,.265)
+    for j in (-1,0,1):
+        x=s*.342+j*.078
+        rod(trim,(x,.735,.269),(x,.398,.406),.09,'spire')
+    rod(trim,(s*.252,1.102,-.105),(s*.393,1.576,-.166),.203,'spire')
+    p('spire',energy,s*.213,1.422,-.072,.126,.248,.144,-s*.262)
+lens(trim,0,.926,.291,.304)
+lens(ink,0,.926,.325,.244)
+lens(energy,0,.926,.354,.172)
+
 # Keep each miniature as one mesh with paint slots. Bake transforms from Blender,
 # sharing a small library of vertex/index buffers in the browser.
 def material(color):
@@ -801,14 +1479,14 @@ for i,(key,parts) in enumerate(figures.items()):
     for poly,index in zip(mesh.polygons,slots): poly.material_index=index
     assert len(faces)<=1500 and 0 in slots, (key,len(faces))
     obj=bpy.data.objects.new(label,mesh)
-    obj.location=((i%12-5.5)*2,(3.5-i//12)*2,0)
+    obj.location=((i%12-5.5)*2,(5.0-i//12)*2,0)
     obj['boardforge_kind']=key
     collections[category].objects.link(obj)
 for a in bpy.context.screen.areas:
     if a.type=='VIEW_3D':
         a.spaces.active.shading.color_type='MATERIAL'
         a.spaces.active.overlay.show_floor=False
-        a.spaces.active.region_3d.view_distance=21
+        a.spaces.active.region_3d.view_distance=24
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'models/BoardForge.blend'),compress=True)
 dump('packages/renderer/src/atelier.json',{'shapes':geometry,'pieces':export})
 types='// Generated by scripts/atelier.py\nexport const atelierKinds = '+json.dumps(list(labels))+' as const\n'
