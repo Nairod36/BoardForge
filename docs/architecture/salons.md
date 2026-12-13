@@ -40,9 +40,11 @@ L’application `1581695510073315471` utilise une correspondance racine `/` vers
 
 Le SDK chargé sur le domaine de l’activité attend le signal READY. L’empreinte SHA-256 de l’identifiant d’application et de l’instance sert à regrouper les connexions. Elle ne prouve aucune identité Discord et ne donne aucun privilège de compte. Les salons de l’activité sont exclus de l’annuaire web. Ils disparaissent au départ de la dernière personne. Une future liaison de comptes nécessitera le consentement du joueur et un échange OAuth côté serveur.
 
-Pour tester l’activité non vérifiée, activez le mode développeur dans Discord sur ordinateur. Ajoutez votre ami dans **App Testers** et faites-lui accepter l’invitation reçue par e-mail. Le testeur active le mode de test d’application avec l’identifiant ci-dessus. Dans un serveur privé de moins de 25 membres, ouvrez le lanceur d’applications d’un canal vocal, démarrez BoardForge puis rejoignez la même instance et la même table.
+[Lancer BoardForge dans Discord](https://discord.com/activities/1581695510073315471). L’activité est vérifiée et la Découverte est activée. Dans un salon vocal, lancez BoardForge une fois, puis demandez aux autres joueurs de rejoindre l’activité en cours. Choisissez la même table pour jouer ensemble. Ouvrir séparément le lien de lancement peut créer des sessions différentes.
 
-[Accès des testeurs](https://support-dev.discord.com/hc/en-us/articles/21204493235991-How-Can-Users-Discover-and-Play-My-Activity) · [Réseau de l’activité](https://docs.discord.com/developers/activities/development-guides/networking)
+L’icône de Discord reprend le cube du site sur fond sombre. Sa [source vectorielle](../discord/BoardForge.svg) et son [export PNG de 1 024 × 1 024 pixels](../discord/BoardForge.png) sont prévus pour l’application et son serveur d’aide. Pour réexporter le fichier depuis la racine du projet, exécutez `inkscape docs/discord/BoardForge.svg -w 1024 -o docs/discord/BoardForge.png`.
+
+[Accès aux activités](https://support-dev.discord.com/hc/en-us/articles/21204493235991-How-Can-Users-Discover-and-Play-My-Activity) · [Réseau de l’activité](https://docs.discord.com/developers/activities/development-guides/networking)
 
 ### Documents destinés aux joueurs
 
