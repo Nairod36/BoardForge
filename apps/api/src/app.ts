@@ -1,5 +1,6 @@
 import { compile } from './macros'
 import { models } from './models'
+import { activityProfile } from './activityProfile'
 import { community } from './community'
 import Fastify, { type FastifyRequest } from 'fastify'
 import rateLimit from '@fastify/rate-limit'
@@ -82,6 +83,12 @@ export async function createApi() {
   )
   models(app, owner, new URL(baseURL).origin)
   community(app, owner, new URL(baseURL).origin)
+  activityProfile(
+    app,
+    new URL(baseURL).origin,
+    async (req) =>
+      (await auth.api.getSession({ headers: fromNodeHeaders(req.headers) }))?.session.id,
+  )
   app.get('/api/projects', async (req, reply) => {
     const ownerId = await owner(req)
     if (!ownerId) return reply.code(401).send()

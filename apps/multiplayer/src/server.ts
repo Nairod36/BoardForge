@@ -35,7 +35,7 @@ import {
   type RoomListing,
   type Line,
 } from '@tableverse/networking'
-import { Decor, onSofa, chair, Emote, emoteDuration, type GameState } from '@tableverse/game-schema'
+import { Decor, chair, Emote, emoteDuration, type GameState } from '@tableverse/game-schema'
 import { act, project, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
 
@@ -695,7 +695,7 @@ class Session {
       const seat = this.seats.get(client.sessionId)
       const profile = Profile.safeParse(raw)
       if (seat === undefined || !profile.success || !this.rate(client)) return
-      Object.assign(this.profiles[seat], profile.data)
+      Object.assign(this.profiles[seat], { look: undefined }, profile.data)
       if (this.parent) this.parent.broadcast('presence', this.parent.profiles)
       this.broadcast('presence', this.profiles)
     })
@@ -723,7 +723,8 @@ class Session {
             ['link', 'youtube'].includes(current.kind) &&
             (this.playback?.current?.id === current.id ||
               (current.kind === 'youtube' && this.playback?.current?.kind === 'youtube')) &&
-            onSofa(this.walking.positions[seat])
+            this.data.salon?.waiting === true &&
+            this.data.salon.decor?.screen !== false
           )
         }
         if (!valid() || (kind === 'mic' && profile.voice !== 'listen')) return

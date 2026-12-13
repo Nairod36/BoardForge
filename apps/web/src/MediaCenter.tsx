@@ -9,6 +9,8 @@ import {
   Volume2,
   VolumeX,
   Maximize2,
+  Tv,
+  TvMinimal,
   SkipForward,
   ListMusic,
   Trash2,
@@ -17,7 +19,7 @@ import {
 } from 'lucide-react'
 import { onSofa, sofaPlace, televisionGain } from '@tableverse/game-schema'
 import { inDiscord } from './DiscordActivity'
-import { ConsentPlayer } from './Projection'
+import { Projection } from './Projection'
 import { parseScreenLink, queueLimit, type NowPlaying } from '@tableverse/networking'
 import { Button, Modal } from './controls'
 import { requestCompanion, mediaUrl, uploadMedia, useRoom } from './Rooms'
@@ -83,13 +85,13 @@ export function MediaButton({ open }: { open: () => void }) {
   )
 }
 export function MediaCenter({
-  setVideo,
+  setPanel,
   owner,
   screen,
   controls,
   toggle,
 }: {
-  setVideo: (el?: HTMLVideoElement) => void
+  setPanel: (el: HTMLDivElement | null) => void
   owner: boolean
   screen: boolean
   controls: boolean
@@ -112,10 +114,24 @@ export function MediaCenter({
   const link = state?.kind === 'link' || state?.kind === 'youtube'
   const isVideo = state?.kind === 'video'
   const showing = screen && (isVideo || link)
+  const [picture, display] = useState(true)
+  const [nearby, attenuate] = useState(false)
+  const [consent, accept] = useState<string>()
+  const allowed = !!consent && consent === consentKey && !inDiscord && showing
+  const direct = allowed && state?.kind === 'link'
+  const youtube = allowed && state?.kind === 'youtube'
+  const native = isVideo || direct
+  const factor = native && nearby ? gain : 1
   const [muted, mute] = useState(true),
     [volume, level] = useState(0.45),
     [error, fail] = useState('')
   const video = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    fail('')
+  }, [state?.id])
+  useEffect(() => {
+    if (!showing || consent !== consentKey) accept(undefined)
+  }, [consent, consentKey, showing])
   const audio = useRef<
     | {
         ctx: AudioContext
@@ -145,7 +161,7 @@ export function MediaCenter({
       }
       void audio.current.ctx.resume()
       if (video.current && state?.playing) {
-        video.current.muted = false
+        video.current.muted = factor === 0
         void video.current.play().catch(() => mute(true))
       }
     }
@@ -181,16 +197,21 @@ export function MediaCenter({
     const current = state
     function sync() {
       if (!element) return
-      const target = Number.isFinite(element.duration)
-        ? elapsed(current) % element.duration
-        : elapsed(current)
+      const target =
+        !direct && Number.isFinite(element.duration)
+          ? elapsed(current) % element.duration
+          : elapsed(current)
       if (
+        // A recorded WebM can initially have no index or known duration.
+        // Seeking past its buffered data would leave it on its first frame.
+        Number.isFinite(element.duration) &&
         Number.isFinite(target) &&
         Math.abs(element.currentTime - target) > (current.playing ? 0.65 : 0.04)
       )
         element.currentTime = target
       // Distance changes adjust volume without seeking or restarting playback.
-      if (!current.playing) element.pause()
+      if (!current.playing || (direct && element.ended && target >= element.duration))
+        element.pause()
       else if (element.paused)
         void element.play().catch((e) => {
           if (e.name === 'NotAllowedError') mute(true)
@@ -199,7 +220,7 @@ export function MediaCenter({
     if (element.readyState) sync()
     else element.addEventListener('loadedmetadata', sync)
     return () => element.removeEventListener('loadedmetadata', sync)
-  }, [state, muted, volume])
+  }, [state, muted, volume, direct])
   useEffect(() => {
     if (!seated || !showing) {
       focus(false)
@@ -209,8 +230,7 @@ export function MediaCenter({
   }, [seated, showing])
   useEffect(() => {
     focus(false)
-    setVideo(undefined)
-  }, [consentKey, setVideo])
+  }, [consentKey])
   useEffect(() => {
     const el = video.current
     if (!owner || !el || !state) return
@@ -220,28 +240,32 @@ export function MediaCenter({
     send()
     el.addEventListener('durationchange', send)
     return () => el.removeEventListener('durationchange', send)
-  }, [owner, state?.id])
-  useEffect(() => () => setVideo(undefined), [setVideo])
+  }, [owner, state?.id, direct])
   useEffect(() => {
-    if (video.current) video.current.volume = volume * (isVideo ? gain : 1)
-  }, [volume, isVideo, gain, state?.source])
+    if (video.current) video.current.volume = volume * factor
+  }, [volume, factor, direct, state?.id])
   const sit = () => {
     const { room, positions } = useRoom.getState()
     room?.send('walk', sofaPlace(positions ?? {}, seat))
     toggle(false)
   }
-  const open = () => {
+  const external = link && inDiscord
+  const startLink = () => {
+    if (inDiscord) requestCompanion('tv')
+    else {
+      accept(consentKey)
+      display(true)
+    }
     toggle(false)
-    if (!seated) return sit()
-    if (link && inDiscord) requestCompanion('tv')
-    else focus(true)
   }
-  const label = seated
-    ? link && inDiscord
-      ? 'Regarder dans le navigateur'
-      : 'Regarder la projection'
-    : 'Aller au canapé'
-  const big = watch && seated && showing
+  const open = () => {
+    if (!seated) return sit()
+    if (link && !allowed) return toggle(true)
+    toggle(false)
+    focus(true)
+  }
+  const big = watch && seated && showing && (isVideo || allowed)
+  const label = seated ? 'Agrandir la vidéo' : 'Aller au canapé'
   const expand = () => {
     const v = video.current
     if (v?.requestFullscreen) void v.requestFullscreen().catch(() => toggle(true))
@@ -250,43 +274,61 @@ export function MediaCenter({
     <>
       {showing && seated && !controls && !big && (
         <button className="cinema-join" onClick={open}>
-          <Play />
-          {label}
+          <Maximize2 />
+          {link && !allowed ? 'Options de la télé' : label}
         </button>
       )}
-      {big && link && state && (
-        <Modal title="Projection du salon" close={() => focus(false)}>
-          <div className="cinema-player">
-            <ConsentPlayer state={state} key={consentKey} report={owner ? report : undefined} />
-          </div>
-        </Modal>
+      {showing && link && !allowed && !controls && !seated && (
+        <div className="cinema-mounted tv-link" ref={setPanel}>
+          <button className="tv-invite" onClick={() => toggle(true)}>
+            <Play /> {state.kind === 'youtube' ? 'YouTube' : 'Vidéo'}
+            {external && ' ↗'}
+          </button>
+        </div>
       )}
-      {state && (isVideo || state.kind === 'audio') && (
-        <div className={big ? 'cinema-enlarged' : 'cinema-away'}>
+      {state && (native || youtube || state.kind === 'audio') && (
+        <div
+          ref={native ? setPanel : undefined}
+          className={
+            big
+              ? 'cinema-enlarged'
+              : youtube
+                ? 'cinema-youtube'
+                : native && picture
+                  ? 'cinema-mounted'
+                  : 'cinema-away'
+          }
+        >
           {big && (
             <div className="cinema-actions">
-              <Button onClick={listen}>{muted ? 'Activer le son' : 'Couper le son'}</Button>
-              {document.fullscreenEnabled && <Button onClick={expand}>Plein écran</Button>}
+              {native && (
+                <Button onClick={listen}>{muted ? 'Activer le son' : 'Couper le son'}</Button>
+              )}
+              {native && document.fullscreenEnabled && (
+                <Button onClick={expand}>Plein écran</Button>
+              )}
               <Button onClick={() => focus(false)}>Retour au salon</Button>
             </div>
           )}
-          <video
-            ref={video}
-            key={state.id}
-            muted={muted || (isVideo && gain === 0)}
-            playsInline
-            loop
-            preload="auto"
-            src={mediaUrl(state.source)}
-            className="wall-screen"
-            hidden={!isVideo || !screen}
-            onClick={() => focus(false)}
-            onError={() => fail(t('Lecture impossible dans ce navigateur.'))}
-            onLoadedMetadata={(e) => {
-              fail('')
-              if (isVideo) setVideo(e.currentTarget)
-            }}
-          />
+          {youtube ? (
+            <Projection key={state.id} state={state} report={owner ? report : undefined} />
+          ) : (
+            <video
+              ref={video}
+              key={state.id}
+              muted={muted || factor === 0}
+              playsInline
+              loop={!direct}
+              preload="auto"
+              src={direct ? state.source : mediaUrl(state.source)}
+              className="wall-screen"
+              data-picture={native && picture}
+              hidden={!native || !screen}
+              onClick={() => (big ? focus(false) : toggle(true))}
+              onError={() => fail(t('Lecture impossible dans ce navigateur.'))}
+              onLoadedMetadata={() => fail('')}
+            />
+          )}
         </div>
       )}
       {controls &&
@@ -303,19 +345,96 @@ export function MediaCenter({
               </section>
               {showing && (
                 <div className="cinema-info">
-                  <span>
-                    {seated
-                      ? 'Vous êtes sur le canapé.'
-                      : link
-                        ? 'Installez-vous sur le canapé pour regarder ensemble.'
-                        : 'Approchez-vous pour entendre la télévision.'}
-                  </span>
-                  <Button variant="default" onClick={open}>
-                    {label}
-                  </Button>
+                  <div className="tv-heading">
+                    <Tv /> Ma télé <small>Réglages personnels</small>
+                  </div>
+                  {link && !allowed ? (
+                    <>
+                      <span>
+                        {external
+                          ? 'Discord ouvre les liens dans un onglet synchronisé. Vous pouvez vous déplacer librement.'
+                          : 'Le lecteur se connectera à ' +
+                            (state.kind === 'youtube' ? 'YouTube' : state.label) +
+                            ' pour afficher la vidéo dans le salon.'}
+                      </span>
+                      <Button variant="default" onClick={startLink}>
+                        <Play />
+                        {external ? 'Regarder dans le navigateur' : 'Afficher sur la télé'}
+                      </Button>
+                    </>
+                  ) : youtube ? (
+                    <>
+                      <span>
+                        Activez le son dans le lecteur YouTube. Gardez le lecteur visible pour
+                        écouter.
+                      </span>
+                      <Button variant="outline" onClick={() => accept(undefined)}>
+                        Fermer YouTube pour moi
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="row">
+                        <Button
+                          variant="outline"
+                          aria-pressed={picture}
+                          onClick={() => display(!picture)}
+                        >
+                          <TvMinimal />
+                          {picture ? 'Masquer l’image' : 'Afficher l’image'}
+                        </Button>
+                        <Button variant="outline" aria-pressed={!muted} onClick={listen}>
+                          {muted ? <VolumeX /> : <Volume2 />}
+                          {t(muted ? 'Activer le son' : 'Couper le son')}
+                        </Button>
+                      </div>
+                      <label className="tv-level">
+                        Volume
+                        <input
+                          type="range"
+                          aria-label={t('Volume personnel')}
+                          value={volume}
+                          min={0}
+                          max={1}
+                          step={0.01}
+                          onChange={(e) => level(+e.target.value)}
+                        />
+                        <output>{Math.round(volume * factor * 100)} %</output>
+                      </label>
+                      <label className="tv-near">
+                        <input
+                          type="checkbox"
+                          checked={nearby}
+                          onChange={(e) => attenuate(e.target.checked)}
+                        />
+                        Baisser le son avec la distance
+                      </label>
+                      <small>
+                        {nearby
+                          ? gain === 0
+                            ? 'Hors de portée de la télé.'
+                            : 'Le son suit votre position.'
+                          : 'Volume constant dans tout le salon.'}
+                      </small>
+                      {direct && (
+                        <Button variant="outline" onClick={() => accept(undefined)}>
+                          Fermer ce lien pour moi
+                        </Button>
+                      )}
+                    </>
+                  )}
+                  {!external && (!seated || !link || allowed) && (
+                    <div className="row">
+                      <Button variant="outline" onClick={open}>
+                        <Maximize2 />
+                        {label}
+                      </Button>
+                      {!seated && <small>Pour agrandir la vidéo</small>}
+                    </div>
+                  )}
                 </div>
               )}
-              {!link && (
+              {!showing && !link && (
                 <div className="row">
                   <Button variant="outline" onClick={listen}>
                     {muted ? <VolumeX /> : <Volume2 />}
@@ -330,16 +449,6 @@ export function MediaCenter({
                     step={0.01}
                     onChange={(e) => level(+e.target.value)}
                   />
-                  {screen && seated && isVideo && document.fullscreenEnabled && (
-                    <Button
-                      variant="outline"
-                      title={t('Plein écran')}
-                      aria-label={t('Plein écran')}
-                      onClick={expand}
-                    >
-                      <Maximize2 />
-                    </Button>
-                  )}
                 </div>
               )}
               {owner && state && (

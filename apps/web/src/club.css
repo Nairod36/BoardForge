@@ -295,6 +295,16 @@
     padding-inline: 9px;
   }
 }
+@media (min-width: 681px) and (max-width: 840px) {
+  .salon-page .salon-tools .discord-copy {
+    display: none;
+  }
+  .salon-page .salon-tools .copy-code code {
+    overflow: hidden;
+    max-width: 10ch;
+    text-overflow: ellipsis;
+  }
+}
 @media (max-width: 680px) {
   .salon-page .salon-tools .discord-copy,
   .salon-tools .btn span {
@@ -360,7 +370,7 @@
 .cinema-join {
   position: absolute;
   z-index: 4;
-  top: 16%;
+  bottom: 17%;
   left: 50%;
   translate: -50% 0;
   padding: 10px 16px;
@@ -428,13 +438,133 @@
 .projection-link .row .btn {
   flex: 0 0 auto;
 }
-.dialog:has(.cinema-player) {
-  width: min(92vw, 920px);
+.hall-stage {
+  position: absolute;
+  inset: 0;
 }
-.cinema-player {
+.tv-invite,
+.cinema-mounted,
+.cinema-youtube {
+  position: absolute;
+  z-index: 3;
+  cursor: pointer;
+}
+.tv-invite {
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #f4ca90;
+  color: white;
+  background: #211835;
+  border-radius: 12px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.tv-invite svg {
+  width: 14px;
+  height: 14px;
+}
+.cinema-mounted {
+  left: var(--tv-left);
+  top: var(--tv-top);
+  width: var(--tv-width, 0px);
+  height: var(--tv-height, 0px);
+  overflow: hidden;
+}
+.cinema-mounted .wall-screen {
+  /* Same 45° wall angle as the room camera, preserving the source aspect. */
+  object-fit: contain;
+  height: 141.4214%;
+  transform: scaleY(0.707107);
+  transform-origin: top;
+}
+.cinema-youtube {
+  left: 50%;
+  translate: -50% 0;
+  top: max(5px, calc(50% - min(24.6cqw, 38cqh) - 100px));
+  width: min(356px, 96%);
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 4px #8867bd,
+    0 8px 28px #0d081cb8;
+  overflow: hidden;
+}
+.cinema-youtube .projection-image,
+.cinema-enlarged .projection-image {
+  max-height: none;
+  height: 100%;
+}
+.cinema-youtube .projection-image {
+  height: 200px;
+}
+@container (height >= 370px) {
+  .hall-stage:has(~ .cinema-youtube) {
+    top: 162px;
+  }
+  .cinema-youtube {
+    top: max(5px, calc(50% + 81px - min(24.6cqw, 38cqh - 61.56px) - 160px));
+  }
+}
+@container (height < 370px) and (width >= 470px) {
+  .hall-stage:has(~ .cinema-youtube) {
+    left: min(36cqw, 310px);
+  }
+  .cinema-youtube {
+    width: clamp(200px, 34cqw, 294px);
+    left: 5px;
+    translate: none;
+  }
+}
+.tv-heading,
+.tv-level,
+.tv-near {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.tv-heading {
+  font-size: 14px;
+  font-weight: 650;
+}
+.tv-heading small {
+  margin-left: auto;
+}
+.tv-level output {
+  font-variant-numeric: tabular-nums;
+  width: 44px;
+  text-align: right;
+}
+.tv-near {
+  justify-content: flex-start;
+  cursor: pointer;
+}
+.media-panel .tv-near input[type='checkbox'] {
+  flex: 0 0 16px;
+  padding: 0;
+  min-height: 0;
+  margin: 0;
+  accent-color: #bd91ff;
+  width: 16px;
+  height: 16px;
+}
+.media-panel .cinema-info {
   display: grid;
   gap: 10px;
+  justify-content: stretch;
+  text-align: left;
+  border: 1px solid #594772;
+  background: linear-gradient(135deg, #2a2541, #201e30);
 }
+.media-panel .cinema-info .row {
+  align-items: center;
+}
+.cinema-info .btn {
+  min-width: fit-content;
+}
+
 .projection-image {
   display: block;
   width: 100%;
@@ -564,4 +694,35 @@
 .projection-link input {
   width: 100%;
   min-width: 0;
+}
+
+.room-account span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.seats .room-account {
+  max-width: 100%;
+  width: 100%;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.profile-code input[readonly] {
+  width: 100%;
+  height: 52px;
+  padding: 12px;
+  text-align: center;
+  font: bold clamp(14px, 4vw, 21px) monospace;
+  color: #ffdf9d;
+  user-select: all;
+}
+.member-form [role='alert'] {
+  overflow-wrap: anywhere;
+}
+
+.cinema-mounted.tv-link {
+  overflow: visible;
+}
+.tv-invite {
+  white-space: nowrap;
 }
