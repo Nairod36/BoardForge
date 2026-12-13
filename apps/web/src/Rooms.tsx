@@ -51,6 +51,13 @@ export function updateProfile(profile: Profile) {
 }
 export const useRoom = create<Online>(() => ({}))
 
+let requested: { kind: 'mic' | 'tv'; room: Room; expires: number } | undefined
+export function requestCompanion(kind: 'mic' | 'tv') {
+  const room = useRoom.getState().room
+  if (!room?.connection.isOpen) return
+  requested = { kind, room, expires: Date.now() + 15000 }
+  room.send('companion', kind)
+}
 export const spectatorColor = '#53d8c2'
 export function spectatorName(seat: number) {
   return translate('Spectateur') + ' ' + Math.abs(seat)
@@ -67,7 +74,7 @@ const local = useEditor.getState().send
 export const hosted = ['http:', 'https:'].includes(location.protocol)
 const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://'
 const target = import.meta.env.VITE_ROOM_URL
-const endpoint =
+export const endpoint =
   target === '/rooms'
     ? protocol + location.host + '/rooms'
     : target || protocol + location.hostname + ':2567'
@@ -400,6 +407,32 @@ export async function connect(params: Join, attempt = ++generation) {
     if (view.salon?.waiting) useRoom.getState().voice?.position(positions)
     useRoom.setState({ positions })
   })
+  room.onMessage(
+    'companion',
+    async (msg: { kind: 'mic' | 'tv'; key?: string; active?: boolean; closed?: boolean }) => {
+      if (!active()) return
+      if (msg.key) {
+        if (
+          requested?.room !== room ||
+          requested.kind !== msg.kind ||
+          Date.now() > requested.expires
+        )
+          return
+        requested = undefined
+        try {
+          const { openCompanion } = await import('./DiscordActivity')
+          await openCompanion(msg.key)
+        } catch {
+          if (active())
+            useEditor
+              .getState()
+              .notify('Ouverture annulée. Autorisez le lien BoardForge dans Discord et réessayez.')
+        }
+        return
+      }
+      if (msg.kind === 'mic') useRoom.getState().voice?.linked(!!msg.active)
+    },
+  )
   room.onMessage('audio', (bytes: Uint8Array) => {
     if (active()) useRoom.getState().voice?.receive(bytes)
   })

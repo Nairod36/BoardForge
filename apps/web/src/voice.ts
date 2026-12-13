@@ -85,6 +85,11 @@ export class VoiceChannel {
     }
   }
 
+  linked(live: boolean) {
+    if (!this.context || this.mic || useVoice.getState().mode === 'off') return
+    useVoice.setState({ mode: live ? 'speak' : 'listen', pending: false, error: undefined })
+  }
+
   async speak() {
     const context = this.context
     if (!context || this.mic || !this.room.connection.isOpen) return

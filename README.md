@@ -15,7 +15,13 @@ BoardForge réunit des joueurs autour de tables virtuelles en 3D. L’accueil en
 
 Choisissez **Cocon** pour une table commune, **Café jeux** pour deux tables ou **Grand club** pour trois. Dans les deux grands formats, sélectionnez une table et cliquez sur **Rejoindre**. La première personne assise choisit le jeu. Les autres tables continuent leurs parties. **Observer** permet de suivre un jeu en cours sans voir les mains privées. Les messages, le micro et les cartes restent dans la partie pendant que vous jouez.
 
-**Modifier le salon** permet à l’hôte de renommer le salon, de changer son ambiance et d’activer l’écran mural. Pour changer le nombre de tables, terminez d’abord les parties. Dans **Musique et vidéo**, choisissez une ambiance musicale ou partagez un fichier compatible de 32 Mo maximum. Chaque personne active le son séparément. Le lecteur du salon s’interrompt pour vous quand vous entrez en partie.
+**Modifier le salon** permet à l’hôte de renommer le salon, de changer son ambiance et d’activer l’écran mural. Pour changer le nombre de tables, terminez d’abord les parties.
+
+### Regarder une vidéo ensemble
+
+L’hôte ouvre **Musique et vidéo**. Il peut choisir une ambiance, partager un fichier compatible de 32 Mo maximum ou coller un lien YouTube ou HTTPS direct vers une vidéo MP4 ou WebM. Les boutons **Pause**, **Reprendre**, **+10 s** et **Arrêter** pilotent la séance. Choisissez des vidéos qui autorisent la lecture intégrée et des liens publics sans information confidentielle.
+
+Cliquez sur **Canapé** ou approchez-vous du canapé à pied. Choisissez **Regarder la projection**. Chacun active son propre son. Pour les fichiers vidéo partagés, les personnes près de l’écran entendent aussi le son, qui baisse progressivement puis se coupe à distance. Les vidéos externes demandent une confirmation et s’arrêtent pour vous quand vous quittez le canapé. Dans Discord, les liens s’ouvrent dans un onglet BoardForge synchronisé. La diffusion d’un fichier reste dans la pièce.
 
 ### Choisir un jeu à la table
 
@@ -68,6 +74,8 @@ Deux créations pour 2 à 6 joueurs sont disponibles dans **Cartes**.
 L’activité [BoardForge](https://discord.com/activities/1581695510073315471) réunit les participants de la même instance dans un café à deux tables. Rejoignez la même table pour jouer ensemble. L’activité utilise un profil invité et laisse le micro du jeu désactivé à l’entrée. Le bouton **Discord** du site sert à partager une invitation web. Le [fonctionnement des salons](docs/architecture/salons.md) détaille la persistance, le vocal et la configuration de l’activité.
 
 Le salon occupe toute la zone de l’activité. Appuyez sur **Entrée** pour discuter et **Échap** pour refermer le chat. Sur mobile, touchez la bulle en bas à gauche. Utilisez la loupe pour passer de la vue d’ensemble à la caméra qui suit votre avatar, et l’œil pour masquer ou réafficher les commandes.
+
+Pour le vocal de proximité, activez l’écoute puis le micro dans BoardForge. Si Discord bloque le micro, choisissez **Ouvrir le micro BoardForge**, puis **Activer mon micro** dans le navigateur. Acceptez la demande d’autorisation et gardez cet onglet ouvert. Coupez le micro du canal Discord pour éviter de transmettre votre voix deux fois. Coupez le micro BoardForge depuis le jeu ou l’onglet. Un changement entre le salon et une partie coupe le vocal.
 
 Une mise à jour du serveur suspend les nouveaux départs et laisse les parties en cours se terminer. Un compte à rebours de 30 secondes précède la maintenance.
 

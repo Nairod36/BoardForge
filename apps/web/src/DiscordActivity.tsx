@@ -18,6 +18,13 @@ export async function showDocument(page: 'conditions' | 'confidentialite') {
     url: 'https://boardforge.duckdns.org/' + page + '.html',
   })
 }
+export async function openCompanion(key: string) {
+  if (!activity || !/^[a-f0-9]{48}$/.test(key)) throw Error('Lien indisponible')
+  const result = await activity.commands.openExternalLink({
+    url: 'https://boardforge.duckdns.org/#/companion/' + key,
+  })
+  if (!result.opened) throw Error('Ouverture refusée')
+}
 async function ready() {
   const { DiscordSDK } = await import('@discord/embedded-app-sdk')
   const sdk = new DiscordSDK(application, { disableConsoleLogOverride: true })

@@ -100,6 +100,7 @@ export function Salon({ view }: { view: RoomView }) {
   const immersive = inDiscord || !!play
   const [clean, hide] = useState(false)
   const [follow, focus] = useState(() => matchMedia('(max-aspect-ratio: 1/1)').matches)
+  const [video, setVideo] = useState<HTMLVideoElement>()
   const [controls, toggle] = useState(false)
   const [selected, inspect] = useState<number>()
   const index = view.tables?.findIndex((t) => t.players.includes(view.seat)) ?? -1
@@ -250,6 +251,7 @@ export function Salon({ view }: { view: RoomView }) {
         </div>
         <div className="table-view">
           <MeetingTable
+            video={video}
             play={play}
             focus={inDiscord ? follow : undefined}
             view={view}
@@ -257,6 +259,7 @@ export function Salon({ view }: { view: RoomView }) {
           />
           {!play && (
             <MediaCenter
+              setVideo={setVideo}
               owner={owner}
               screen={salon.decor?.screen !== false}
               controls={controls}

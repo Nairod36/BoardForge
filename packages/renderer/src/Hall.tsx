@@ -1,3 +1,4 @@
+import { Cinema } from './Cinema'
 import { Tabletop, type LiveTable, type Play } from './Tabletop'
 import { frameSize, radians, shortAngle } from './tableCamera'
 import { useTableGestures } from './useTableGestures'
@@ -8,6 +9,10 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Group } from 'three'
 import {
   hallSize,
+  onSofa,
+  sofaPlace,
+  tvWall,
+  sofaZ,
   desks,
   insideDesk,
   type LayoutSize,
@@ -196,12 +201,14 @@ const origin = { x: 0, z: 0, angle: 0, scale: 1, lateral: false }
 function Walker({
   seat,
   facing,
+  sofa,
   point,
   tables,
   me,
   animate,
 }: {
   seat: Seat | Spectator
+  sofa: boolean
   facing?: Point
   point: Location
   tables: Desk[]
@@ -282,7 +289,7 @@ function Walker({
           color={seat.speaking ? '#73ffb5' : seat.active ? '#8dffcb' : me ? '#ffdf83' : seat.color}
         />
       </mesh>
-      {seated && (
+      {seated && !sofa && (
         <group position-y={0.69}>
           <Block at={[0, 0, 0]} size={[1.32, 0.28, 1.26]} color="#744449" />
           <Block at={[0, 0.48, -0.57]} size={[1.32, 1.19, 0.19]} color="#995842" />
@@ -390,6 +397,9 @@ function Camera({
 
 export function Hall({
   play,
+  screen = true,
+  live = false,
+  video,
   art,
   focus,
   participants,
@@ -403,6 +413,9 @@ export function Hall({
   animate,
 }: {
   play?: Play
+  screen?: boolean
+  live?: boolean
+  video?: HTMLVideoElement
   art: { faces: string; covers: string }
   focus?: boolean
   layout?: LayoutSize
@@ -416,6 +429,8 @@ export function Hall({
   animate: boolean
 }) {
   const plan = useMemo(() => desks(layout), [layout])
+  const seated = onSofa(positions[me])
+  const sit = () => onWalk(seated ? { x: 0, z: sofaZ + 2 } : sofaPlace(positions, me))
   const match = play ? tables?.[play.index]?.surface?.match : undefined
   const closeWidth = !match?.width
     ? 7.9
@@ -443,6 +458,15 @@ export function Hall({
       <group scale={[1.5, 1.5, 1.5]}>
         <Room theme={theme} />
       </group>
+      {screen && (
+        <Cinema
+          theme={theme}
+          live={live}
+          video={video}
+          seated={seated && !play}
+          onSit={!play ? sit : undefined}
+        />
+      )}
       {plan.map((d, i) => {
         const t = tables?.[i]
         return (
@@ -514,7 +538,12 @@ export function Hall({
         ([id, seat]) =>
           positions[+id] && (
             <Walker
-              facing={plan[tables?.findIndex((t) => t.players.includes(+id)) ?? -1]}
+              sofa={screen && onSofa(positions[+id])}
+              facing={
+                screen && onSofa(positions[+id])
+                  ? tvWall
+                  : plan[tables?.findIndex((t) => t.players.includes(+id)) ?? -1]
+              }
               key={id}
               seat={seat}
               point={positions[+id]}

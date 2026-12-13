@@ -36,11 +36,15 @@ Les sauvegardes web contiennent les parties actives sous leur numéro de table e
 
 L’hôte peut charger un fichier avec un ticket à usage unique valable 90 secondes. Le serveur contrôle la taille, les premiers octets et les droits lors du transfert. Les fichiers sont accessibles par une URL aléatoire tant que la diffusion reste active. Toute personne possédant cette URL peut lire le fichier. La limite globale est de 128 Mio, transferts compris. Un arrêt, un remplacement ou la fermeture du salon supprime le fichier de la mémoire du serveur. Le serveur transmet un temps de lecture relatif que les clients recalent toutes les cinq secondes.
 
+Le canapé et la télévision utilisent les coordonnées du salon, quel que soit son plan. Les fichiers vidéo chargés utilisent un volume local selon la distance à la télévision. Le lecteur externe est chargé sur demande depuis le canapé. Le serveur garde uniquement l’identifiant YouTube ou le lien direct HTTPS et la position de lecture. Les clients web lisent les vidéos depuis leur hébergeur. Le lecteur YouTube utilise un document dédié `/cinema.html` et l’API IFrame officielle, avec ses règles de chargement propres. Le navigateur transmet seulement l’origine comme référent.
+
 ## Activité Discord
 
 L’application `1581695510073315471` utilise une correspondance racine `/` vers `boardforge.duckdns.org/activity`. Nginx sert la page intégrable, les ressources, le catalogue public et la passerelle HTTP et WebSocket sous ce chemin. La page principale conserve ses protections contre l’intégration. Le profil renvoyé par le point d’entrée de l’activité est un profil invité.
 
 Le SDK chargé sur le domaine de l’activité attend le signal READY. L’empreinte SHA-256 de l’identifiant d’application et de l’instance sert à regrouper les connexions. Elle ne prouve aucune identité Discord et ne donne aucun privilège de compte. Les salons de l’activité sont exclus de l’annuaire web. Ils disparaissent au départ de la dernière personne. Une future liaison de comptes nécessitera le consentement du joueur et un échange OAuth côté serveur.
+
+Quand le micro est bloqué dans l’activité, un joueur en écoute peut demander un lien à usage unique. Un second lien distinct est réservé au lecteur de vidéos externes depuis le canapé. Le SDK ouvre un onglet via `openExternalLink`. Le jeton aléatoire de 192 bits expire au bout de 90 secondes et est retiré du fragment d’URL dès l’ouverture. Une connexion Colyseus dédiée n’obtient aucun siège ni état de jeu. Le serveur attache le flux audio au profil qui a demandé le lien, avec les mêmes contrôles de taille et de débit que dans le jeu. Couper le micro ou quitter le vocal déconnecte le micro externe. Quitter le canapé ou changer de vidéo termine la connexion du lecteur.
 
 Ouvrez [BoardForge dans Discord](https://discord.com/activities/1581695510073315471) ou lancez l’activité depuis un canal vocal. Les amis qui rejoignent la même instance peuvent s’asseoir à la même table. Le salon remplit la surface fournie par Discord. Les commandes de la fenêtre Discord restent sous le contrôle du client.
 
