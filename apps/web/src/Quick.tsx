@@ -124,7 +124,12 @@ export function TacticalFields({ e, change }: { e: Entity; change: Change }) {
   )
 }
 export function ExportMiniature({ e }: { e: Entity }) {
-  if (!e.components.Mesh.kit && !atelierKinds.some((k) => k === e.components.Mesh.kind)) return null
+  if (
+    !e.components.Dice &&
+    !e.components.Mesh.kit &&
+    !atelierKinds.some((k) => k === e.components.Mesh.kind)
+  )
+    return null
   return (
     <Button
       className="more"
@@ -132,7 +137,9 @@ export function ExportMiniature({ e }: { e: Entity }) {
         try {
           const data = await miniatureGLB(e)
           const a = document.createElement('a')
-          a.download = (e.components.Mesh.kit?.replace(':', '-') ?? e.components.Mesh.kind) + '.glb'
+          a.download = e.components.Dice
+            ? 'D' + e.components.Dice.sides + '.glb'
+            : (e.components.Mesh.kit?.replace(':', '-') ?? e.components.Mesh.kind) + '.glb'
           const url = URL.createObjectURL(new Blob([data], { type: 'model/gltf-binary' }))
           a.href = url
           a.click()

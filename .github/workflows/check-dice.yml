@@ -44,7 +44,7 @@ jobs:
             await page.locator('main').screenshot({path:'test-results/dice-board.jpg',type:'jpeg',quality:92})
           })
           SPEC
-      - run: pnpm exec playwright test tests/dice.spec.ts tests/editor.spec.ts --grep 'dice selection|set custom sides|two browsers join|a visual rule scores' --timeout=90000 --reporter=line
+      - run: pnpm exec playwright test tests/dice.spec.ts tests/editor.spec.ts --grep 'dice selection|custom die shows|set custom sides|two browsers join|a visual rule scores' --timeout=75000 --reporter=line
       - name: Inspect dice
         if: always()
         run: |

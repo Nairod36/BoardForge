@@ -75,6 +75,7 @@ export function DieRoll({
       .multiply(diePose(sides, previous.value).rotation)
       .multiply(diePose(sides, value).rotation.invert())
       .multiply(inverseYaw)
+    const direction = roll % 2 ? 1 : -1
     const axis = new T.Vector3(
       1,
       Math.sin(roll * 1.17) * 0.72,
@@ -89,7 +90,7 @@ export function DieRoll({
       rest = new T.Quaternion()
     function pose(t: number, height: number) {
       const ease = 1 - (1 - t) ** 2
-      spin.setFromAxisAngle(axis, (roll % 2 ? 1 : -1) * Math.PI * 4 * ease)
+      spin.setFromAxisAngle(axis, direction * Math.PI * 4 * ease)
       group.quaternion.slerpQuaternions(from, rest, ease).premultiply(spin)
       // Lift the lowest vertex clear of the board throughout the tumble.
       normal
@@ -101,7 +102,7 @@ export function DieRoll({
       for (let i = 0; i < positions.count; i++)
         low = Math.min(low, point.fromBufferAttribute(positions, i).dot(normal))
       group.position.copy(pivot).negate().applyQuaternion(group.quaternion)
-      group.position.x += 0.32 * Math.sin(t * Math.PI) * (roll % 2 ? 1 : -1)
+      group.position.x += 0.32 * Math.sin(t * Math.PI) * direction
       group.position.z += 0.16 * Math.sin(t * 2 * Math.PI)
       group.position.y = height - low
       invalidate()
