@@ -23,7 +23,9 @@ Depuis le salon, ouvrez la note de musique **Musique et vidéo**. Tout le monde,
 
 Le premier titre démarre si la file est vide. Les suivants s’ajoutent dans l’ordre, dans la limite de 24 titres en attente par salon. Seul l’hôte peut retirer un titre, mettre en pause, reprendre, avancer ou passer au suivant. **Arrêter** conserve les propositions restantes. **Lancer** reprend avec la première. L’enchaînement est automatique quand la durée est connue. Pour YouTube, l’hôte doit ouvrir le lecteur ou utiliser **Suivant**.
 
-Cliquez sur **Canapé** ou approchez-vous du canapé à pied. Choisissez **Regarder la projection**. Chacun active son propre son. Pour les fichiers vidéo partagés, les personnes près de l’écran entendent aussi le son, qui baisse progressivement puis se coupe à distance. Les vidéos externes demandent une confirmation et s’arrêtent pour vous quand vous quittez le canapé. Dans Discord, les liens s’ouvrent dans un onglet BoardForge synchronisé. La diffusion d’un fichier reste dans la pièce.
+Cliquez sur la télé ou ouvrez **Musique et vidéo**. Pour les fichiers partagés, l’image est diffusée dans la pièce dès le début de la lecture. Chacun peut masquer l’image, activer le son, ajuster le volume ou cocher **Baisser le son avec la distance**. Le son est coupé à l’arrivée. Par défaut, une fois activé, il porte dans toute la pièce. Asseyez-vous sur le canapé pour **Agrandir la vidéo** ou passer en plein écran si votre navigateur le permet. Se lever conserve vos réglages.
+
+Pour les liens externes, choisissez **Afficher sur la télé** sur le site. Le lecteur YouTube garde ses propres commandes de son et doit rester visible. Dans Discord, choisissez **Regarder dans le navigateur** pour ouvrir un onglet synchronisé. La lecture continue quand vous vous déplacez. Pour regarder sur la télé directement dans Discord, partagez un fichier MP4 ou WebM depuis le compte de l’hôte.
 
 ### Choisir un jeu à la table
 
@@ -73,7 +75,9 @@ Deux créations pour 2 à 6 joueurs sont disponibles dans **Cartes**.
 
 ### Jouer dans Discord
 
-L’activité [BoardForge](https://discord.com/activities/1581695510073315471) réunit les participants de la même instance dans un café à deux tables. Rejoignez la même table pour jouer ensemble. L’activité utilise un profil invité et laisse le micro du jeu désactivé à l’entrée. Le bouton **Discord** du site sert à partager une invitation web. Le [fonctionnement des salons](docs/architecture/salons.md) détaille la persistance, le vocal et la configuration de l’activité.
+L’activité [BoardForge](https://discord.com/activities/1581695510073315471) réunit les participants de la même instance dans un café à deux tables. Rejoignez la même table pour jouer ensemble. L’activité démarre en invité et laisse le micro du jeu désactivé à l’entrée. Le bouton **Discord** du site sert à partager une invitation web. Le [fonctionnement des salons](docs/architecture/salons.md) détaille la persistance, le vocal et la configuration de l’activité.
+
+Pour utiliser un compte BoardForge existant, choisissez **Se connecter** dans le salon, puis **Ouvrir BoardForge**. Connectez-vous sur le site et cliquez sur **Générer mon code**. Collez-le sous **Code à usage unique** dans l’activité puis cliquez sur **Utiliser mon compte**. Le code est personnel et expire en trois minutes. Le pseudo et l’avatar sont alors modifiables depuis l’activité. **Mon compte** permet de revenir au profil invité. Une nouvelle ouverture de l’activité nécessite un nouveau code.
 
 Le salon occupe toute la zone de l’activité. Appuyez sur **Entrée** pour discuter et **Échap** pour refermer le chat. Sur mobile, touchez la bulle en bas à gauche. Utilisez la loupe pour passer de la vue d’ensemble à la caméra qui suit votre avatar, et l’œil pour masquer ou réafficher les commandes.
 

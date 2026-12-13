@@ -1,3 +1,4 @@
+import { RoomAccount } from './RoomAccount'
 import { inDiscord } from './DiscordActivity'
 import { Portrait } from './Portrait'
 import { proximity } from '@tableverse/game-schema'
@@ -37,6 +38,7 @@ export function PlayerList() {
   const groups = view.seat < 0 ? [watchers, players] : [players, watchers]
   return (
     <div className="seats">
+      <RoomAccount />
       {groups.map((group) => (
         <div className="seat-group" key={group === players ? 'players' : 'watchers'}>
           <div className="seat-heading">

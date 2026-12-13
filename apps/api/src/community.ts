@@ -44,6 +44,25 @@ const card = {
 const moderator = (id?: string) =>
   !!id && (process.env.MODERATOR_USER_IDS || '').split(',').includes(id)
 type ById = { Params: { id: string } }
+export async function avatarFor(id: string) {
+  const user = await db.user.findUniqueOrThrow({
+    where: { id },
+    select: { alias: true, avatar: true },
+  })
+  const profile = Profile.safeParse(user.avatar)
+  return {
+    authenticated: true,
+    profile: profile.success
+      ? profile.data
+      : {
+          name: Array.from(user.alias ?? '')
+            .slice(0, 20)
+            .join(''),
+          animal: 'fox',
+          look: defaultLook,
+        },
+  }
+}
 export function community(
   app: FastifyInstance,
   owner: (req: FastifyRequest) => Promise<string | undefined>,
@@ -58,23 +77,7 @@ export function community(
       api.get('/avatar', async (req) => {
         const id = await owner(req)
         if (!id) return { authenticated: false }
-        const user = await db.user.findUniqueOrThrow({
-          where: { id },
-          select: { alias: true, avatar: true },
-        })
-        const profile = Profile.safeParse(user.avatar)
-        return {
-          authenticated: true,
-          profile: profile.success
-            ? profile.data
-            : {
-                name: Array.from(user.alias ?? '')
-                  .slice(0, 20)
-                  .join(''),
-                animal: 'fox',
-                look: defaultLook,
-              },
-        }
+        return avatarFor(id)
       })
       api.post('/avatar', { bodyLimit: 2048 }, async (req, rep) => {
         const id = await owner(req)

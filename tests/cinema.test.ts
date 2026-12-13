@@ -61,7 +61,7 @@ it('normalizes YouTube IDs without tracking parameters and accepts direct video 
     expect(parseScreenLink(u)).toBeUndefined()
 })
 
-it('binds consented audio and an at-sofa player to a single Discord seat and revokes both', async () => {
+it('binds consented audio and a mobile TV player to a single Discord seat and revokes both', async () => {
   const server = createServer()
   await server.listen(26886, '127.0.0.1')
   const peers: Room[] = []
@@ -125,10 +125,7 @@ it('binds consented audio and an at-sofa player to a single Discord seat and rev
     b.peer.send('media', { kind: 'link', url: 'https://example.org/ignored.mp4' })
     a.peer.send('media', { kind: 'link', url: 'https://youtu.be/abcde-FG_12' })
     await expect.poll(() => b.s.media?.source).toBe('abcde-FG_12')
-    a.peer.send('companion', 'tv')
-    a.peer.send('walk', sofaPlace(a.s.positions, 0))
-    await expect.poll(() => onSofa(a.s.positions[0]), { timeout: 15000 }).toBe(true)
-    expect(a.s.ticket).toBe(key)
+    expect(onSofa(a.s.positions[0])).toBe(false)
     a.peer.send('companion', 'tv')
     await expect.poll(() => a.s.ticket).not.toBe(key)
     const screen = await connect(a.s.ticket)
@@ -147,10 +144,16 @@ it('binds consented audio and an at-sofa player to a single Discord seat and rev
     await expect.poll(() => screen.s.media?.source).toBe('M7lc1UVf-VE')
     expect(screen.s.media?.id).not.toBe(firstId)
     expect(screen.s.left).toBe(false)
+    a.peer.send('walk', sofaPlace(a.s.positions, 0))
+    await expect.poll(() => onSofa(a.s.positions[0]), { timeout: 15000 }).toBe(true)
     a.peer.send('walk', { x: 0, z: 7 })
-    await expect.poll(() => screen.s.left).toBe(true)
+    await expect.poll(() => onSofa(a.s.positions[0]), { timeout: 15000 }).toBe(false)
+    a.peer.send('media', { kind: 'pause' })
+    await expect.poll(() => screen.s.media?.playing).toBe(false)
+    expect(screen.s.left).toBe(false)
     a.peer.send('decorate', { name: 'Club', layout: 2, screen: false, theme: 'garden' })
     await expect.poll(() => b.s.media).toBeNull()
+    await expect.poll(() => screen.s.left).toBe(true)
     a.peer.send('media', { kind: 'link', url: 'https://example.org/cinema.mp4' })
     a.peer.send('media', { kind: 'track', track: 'cafe' })
     await expect.poll(() => b.s.media?.kind).toBe('music')

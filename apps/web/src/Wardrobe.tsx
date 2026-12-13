@@ -285,6 +285,8 @@ export function MemberDialog({ close, dress }: { close: () => void; dress: () =>
       const next = await readIdentity()
       if (next.unavailable || next.authenticated === authenticated) throw Error()
       if (create && profile) await saveAppearance({ ...profile, look: profile.look ?? defaultLook })
+      if (!create) updateProfile(next.profile ?? { name: '', animal: 'fox', look: defaultLook })
+      else if (profile) updateProfile({ ...profile, look: profile.look ?? defaultLook })
       if (create) dress()
       else close()
     } catch {

@@ -399,7 +399,8 @@ export function Hall({
   play,
   screen = true,
   live = false,
-  video,
+  panel,
+  onScreen,
   art,
   focus,
   participants,
@@ -415,7 +416,8 @@ export function Hall({
   play?: Play
   screen?: boolean
   live?: boolean
-  video?: HTMLVideoElement
+  panel?: HTMLElement | null
+  onScreen?: () => void
   art: { faces: string; covers: string }
   focus?: boolean
   layout?: LayoutSize
@@ -462,7 +464,8 @@ export function Hall({
         <Cinema
           theme={theme}
           live={live}
-          video={video}
+          panel={panel}
+          onScreen={onScreen}
           seated={seated && !play}
           onSit={!play ? sit : undefined}
         />

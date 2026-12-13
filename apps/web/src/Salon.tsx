@@ -1,3 +1,4 @@
+import { RoomAccount } from './RoomAccount'
 import { usePlay, TableTools } from './MatchTable'
 import { edition } from '@tableverse/asset-library'
 import { LegalMenu } from './Legal'
@@ -100,7 +101,7 @@ export function Salon({ view }: { view: RoomView }) {
   const immersive = inDiscord || !!play
   const [clean, hide] = useState(false)
   const [follow, focus] = useState(() => matchMedia('(max-aspect-ratio: 1/1)').matches)
-  const [video, setVideo] = useState<HTMLVideoElement>()
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null)
   const [controls, toggle] = useState(false)
   const [selected, inspect] = useState<number>()
   const index = view.tables?.findIndex((t) => t.players.includes(view.seat)) ?? -1
@@ -231,6 +232,7 @@ export function Salon({ view }: { view: RoomView }) {
           <MediaButton open={() => toggle(true)} />
           {inDiscord && (
             <>
+              <RoomAccount compact />
               <LegalMenu />
               <Icon
                 title={t(follow ? 'Voir tout le salon' : 'Suivre mon avatar')}
@@ -250,16 +252,19 @@ export function Salon({ view }: { view: RoomView }) {
           {seated && t('Plus vous êtes proches, mieux vous vous entendez.')}
         </div>
         <div className="table-view">
-          <MeetingTable
-            video={video}
-            play={play}
-            focus={inDiscord ? follow : undefined}
-            view={view}
-            onTable={inspect}
-          />
+          <div className="hall-stage">
+            <MeetingTable
+              panel={panel}
+              onScreen={play ? undefined : () => toggle(true)}
+              play={play}
+              focus={inDiscord ? follow : undefined}
+              view={view}
+              onTable={inspect}
+            />
+          </div>
           {!play && (
             <MediaCenter
-              setVideo={setVideo}
+              setPanel={setPanel}
               owner={owner}
               screen={salon.decor?.screen !== false}
               controls={controls}

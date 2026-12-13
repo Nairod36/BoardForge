@@ -142,12 +142,14 @@ function useWalking(enabled: boolean) {
 
 export const MeetingTable = memo(function MeetingTable({
   view,
-  video,
+  panel,
+  onScreen,
   focus,
   play,
   onTable,
 }: {
-  video?: HTMLVideoElement
+  panel?: HTMLElement | null
+  onScreen?: () => void
   focus?: boolean
   play?: Play
   view?: RoomView
@@ -267,7 +269,8 @@ export const MeetingTable = memo(function MeetingTable({
       <Hall
         art={art}
         screen={decor?.screen !== false}
-        video={video}
+        panel={panel}
+        onScreen={onScreen}
         live={projection}
         positions={coords}
         focus={focus}

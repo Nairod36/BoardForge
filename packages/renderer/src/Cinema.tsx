@@ -1,42 +1,27 @@
-import { useEffect, useMemo } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { RoundedBox, Html } from '@react-three/drei'
-import { SRGBColorSpace, VideoTexture } from 'three'
+import { Vector3 } from 'three'
 import { sofaZ, type Decor } from '@tableverse/game-schema'
 
-// In a demand-rendered room only decoded frames should wake the renderer.
-function Picture({ video }: { video: HTMLVideoElement }) {
-  const invalidate = useThree((s) => s.invalidate)
-  const map = useMemo(() => {
-    const texture = new VideoTexture(video)
-    texture.colorSpace = SRGBColorSpace
-    return texture
-  }, [video])
-  useEffect(() => {
-    let request = 0
-    const draw = () => {
-      invalidate()
-      request = video.requestVideoFrameCallback(draw)
-    }
-    if (typeof video.requestVideoFrameCallback === 'function') draw()
-    const timer = !request
-      ? window.setInterval(() => {
-          if (!video.paused) invalidate()
-        }, 66)
-      : undefined
-    return () => {
-      if (request) video.cancelVideoFrameCallback(request)
-      clearInterval(timer)
-      map.dispose()
-    }
-  }, [invalidate, video, map])
-  const ratio = video.videoWidth / video.videoHeight || 16 / 9
-  return (
-    <mesh position={[0, 3, -13.29]}>
-      <planeGeometry args={[Math.min(6.83, 3.57 * ratio), Math.min(3.57, 6.83 / ratio)]} />
-      <meshBasicMaterial map={map} toneMapped={false} />
-    </mesh>
-  )
+// Let the browser composite live video even while the 3D scene is idle.
+// This also works for cross-origin clips which cannot be sampled by WebGL.
+// Project the actual screen corners onto the same viewport for the HTML player.
+function WallPlayer({ panel }: { panel: HTMLElement }) {
+  const point = useMemo(() => new Vector3(), [])
+  useFrame(({ camera, size }) => {
+    point.set(-3.415, 4.785, -13.29).project(camera)
+    const left = ((1 + point.x) * size.width) / 2
+    const top = ((1 - point.y) * size.height) / 2
+    point.set(3.415, 1.215, -13.29).project(camera)
+    const width = ((1 + point.x) * size.width) / 2 - left
+    const height = ((1 - point.y) * size.height) / 2 - top
+    panel.style.setProperty('--tv-left', left + 'px')
+    panel.style.setProperty('--tv-top', top + 'px')
+    panel.style.setProperty('--tv-width', width + 'px')
+    panel.style.setProperty('--tv-height', height + 'px')
+  })
+  return null
 }
 const fabric = { twilight: '#ab4863', garden: '#25766c', neon: '#7950ba' }
 function Pillow({
@@ -59,13 +44,15 @@ function Pillow({
 export function Cinema({
   theme,
   live,
-  video,
+  panel,
+  onScreen,
   onSit,
   seated,
 }: {
   theme: Decor['theme']
   live: boolean
-  video?: HTMLVideoElement
+  panel?: HTMLElement | null
+  onScreen?: () => void
   onSit?: () => void
   seated: boolean
 }) {
@@ -78,33 +65,45 @@ export function Cinema({
           <meshBasicMaterial color="#14142d" />
         </mesh>
       )}
-      {live &&
-        (video && seated ? (
-          <Picture video={video} />
-        ) : (
-          <group position={[0, 3, -13.28]}>
-            <mesh>
-              <circleGeometry args={[1.12, 48]} />
-              <meshBasicMaterial color={cloth} toneMapped={false} />
-            </mesh>
-            <mesh position-z={0.008}>
-              <ringGeometry args={[1.07, 1.12, 48]} />
-              <meshBasicMaterial color="#ffd497" toneMapped={false} />
-            </mesh>
-            <mesh position-z={0.015}>
-              <circleGeometry args={[0.71, 3]} />
-              <meshBasicMaterial color="#fff5d9" toneMapped={false} />
-            </mesh>
-            {[-1, 1].flatMap((side) =>
-              [0.42, 1.03, 1.62, 0.81, 1.11, 0.47].map((h, i) => (
-                <mesh key={side * (1 + i)} position-x={side * (1.52 + i * 0.29)}>
-                  <planeGeometry args={[0.13, h]} />
-                  <meshBasicMaterial color={i % 2 ? '#bc9bf6' : '#f495a2'} toneMapped={false} />
-                </mesh>
-              )),
-            )}
-          </group>
-        ))}
+      {live && panel && <WallPlayer panel={panel} />}
+      {onScreen && (
+        <mesh
+          position={[0, 3, -13.24]}
+          onPointerDown={(e) => {
+            if (e.button === 0) {
+              e.stopPropagation()
+              onScreen()
+            }
+          }}
+        >
+          <planeGeometry args={[6.86, 3.6]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+      {live && (
+        <group position={[0, 3, -13.28]}>
+          <mesh>
+            <circleGeometry args={[1.12, 48]} />
+            <meshBasicMaterial color={cloth} toneMapped={false} />
+          </mesh>
+          <mesh position-z={0.008}>
+            <ringGeometry args={[1.07, 1.12, 48]} />
+            <meshBasicMaterial color="#ffd497" toneMapped={false} />
+          </mesh>
+          <mesh position-z={0.015}>
+            <circleGeometry args={[0.71, 3]} />
+            <meshBasicMaterial color="#fff5d9" toneMapped={false} />
+          </mesh>
+          {[-1, 1].flatMap((side) =>
+            [0.42, 1.03, 1.62, 0.81, 1.11, 0.47].map((h, i) => (
+              <mesh key={side * (1 + i)} position-x={side * (1.52 + i * 0.29)}>
+                <planeGeometry args={[0.13, h]} />
+                <meshBasicMaterial color={i % 2 ? '#bc9bf6' : '#f495a2'} toneMapped={false} />
+              </mesh>
+            )),
+          )}
+        </group>
+      )}
       <group
         position={[0, 0, sofaZ]}
         onPointerDown={(e) => {
@@ -164,7 +163,7 @@ export function Cinema({
               onClick={onSit}
               aria-label={seated ? 'Quitter le canapé' : 'Rejoindre le canapé'}
             >
-              {seated ? 'Se lever' : live ? '▶ Projection' : 'Canapé'}
+              {seated ? 'Se lever' : 'Canapé'}
             </button>
           </Html>
         )}

@@ -88,6 +88,44 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
       const get = async (path: string, cookie = '') =>
         app.inject({ url: '/api/' + path, headers: { cookie } })
       const { database } = await import('../packages/database/src')
+      const codePath = 'avatar/discord-code'
+      const scoped = (payload: object) =>
+        post('activity-profile', payload, '', 'https://1581695510073315471.discordsays.com')
+      expect((await post(codePath, {}, '')).statusCode).toBe(401)
+      expect(
+        (await post(codePath, {}, a, 'https://1581695510073315471.discordsays.com')).statusCode,
+      ).toBe(403)
+      const issue = async (cookie = a) => (await post(codePath, {}, cookie)).json().code
+      const first = await issue()
+      const code = await issue()
+      expect((await scoped({ kind: 'redeem', code: first })).statusCode).toBe(401)
+      const redeemed = await Promise.all([
+        scoped({ kind: 'redeem', code }),
+        scoped({ kind: 'redeem', code }),
+      ])
+      expect(redeemed.map((v) => v.statusCode).sort()).toEqual([200, 401])
+      const avatar = redeemed.find((v) => v.statusCode === 200)!.json()
+      const { token } = avatar
+      expect(avatar).toEqual({
+        token: expect.stringMatching(/^[a-f0-9]{48}$/),
+        authenticated: true,
+        profile: outfit,
+      })
+      expect((await scoped({ kind: 'read', token })).json().profile).toEqual(outfit)
+      expect(
+        (await scoped({ kind: 'save', token, profile: { ...outfit, ownerId: 'other' } }))
+          .statusCode,
+      ).toBe(400)
+      const updated = { ...outfit, name: 'Nina' }
+      expect((await scoped({ kind: 'save', token, profile: updated })).statusCode).toBe(200)
+      expect((await loadAvatar(a)).profile).toEqual(updated)
+      expect((await loadAvatar(b)).profile).not.toEqual(updated)
+      expect((await scoped({ kind: 'disconnect', token })).statusCode).toBe(200)
+      expect((await scoped({ kind: 'read', token })).statusCode).toBe(401)
+      const third = await signup()
+      const grant = (await scoped({ kind: 'redeem', code: await issue(third) })).json()
+      expect((await post('auth/sign-out', {}, third)).statusCode).toBe(200)
+      expect((await scoped({ kind: 'read', token: grant.token })).statusCode).toBe(401)
       expect((await post('compile', [{ op: 'validateGame' }], '')).statusCode).toBe(401)
       const expanded = await post('compile', [
         { op: 'repeat', count: 2, commands: [{ op: 'validateGame' }] },

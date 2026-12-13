@@ -34,6 +34,9 @@ test('two visitors share the screen and watch a live game from another table', a
     await b.getByText('Activer le son', { exact: true }).click()
     await a.getByText('Pause', { exact: true }).click()
     await expect(b.locator('.media-panel')).toContainText('En pause')
+    // Starting the first ambience enables sound for its initiator. The host
+    // explicitly mutes it while the visitor keeps listening across the switch.
+    await a.getByText('Couper le son', { exact: true }).click()
     await expect(b.locator('.upload-media input')).toHaveAttribute(
       'accept',
       'audio/mpeg,audio/ogg,audio/mp4',
@@ -77,6 +80,31 @@ test('two visitors share the screen and watch a live game from another table', a
         timeout: 25000,
       })
     }
+    // Both viewers are away from the sofa. Image and sound are local choices.
+    const hostTV = a.locator('video.wall-screen')
+    const guestTV = b.locator('video.wall-screen')
+    await expect(hostTV).toBeVisible()
+    await expect(guestTV).toBeVisible()
+    for (const tv of [hostTV, guestTV]) {
+      await expect.poll(() => tv.evaluate((el) => el.clientWidth)).toBeGreaterThan(35)
+      await expect(tv).toHaveJSProperty('paused', false)
+    }
+    await expect(hostTV).toHaveAttribute('data-picture', 'true')
+    await expect(guestTV).toHaveAttribute('data-picture', 'true')
+    await expect(hostTV).toHaveJSProperty('muted', true)
+    await expect(guestTV).toHaveJSProperty('muted', false)
+    await b.getByLabel('Musique et vidéo').click()
+    await b.getByText('Masquer l’image').click()
+    await expect(guestTV).toHaveAttribute('data-picture', 'false')
+    await expect(guestTV).toHaveJSProperty('muted', false)
+    await expect(guestTV).toHaveJSProperty('volume', 0.45)
+    await expect(hostTV).toHaveJSProperty('muted', true)
+    await expect(hostTV).toHaveAttribute('data-picture', 'true')
+    await b.getByText('Couper le son', { exact: true }).click()
+    await expect(guestTV).toHaveJSProperty('muted', true)
+    await b.getByText('Afficher l’image').click()
+    await expect(guestTV).toHaveAttribute('data-picture', 'true')
+    await b.getByRole('dialog').getByLabel('Fermer').click()
     await a.locator('.desk-marker').first().click()
     await a.locator('.table-list article').first().getByText('Rejoindre').click()
     await a.getByText('Choisir un jeu', { exact: true }).click()
