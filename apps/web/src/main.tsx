@@ -21,7 +21,16 @@ import { Commands } from './Commands'
 import { Workflow, Braces, Globe } from 'lucide-react'
 import { useEffect, useRef, useState, useMemo, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
-import { RoomDialog, hosted, useRoom, leave, hold } from './Rooms'
+import {
+  RoomDialog,
+  hosted,
+  useRoom,
+  leave,
+  hold,
+  spectatorSlots,
+  spectatorName,
+  spectatorColor,
+} from './Rooms'
 import {
   Users,
   Undo2,
@@ -308,7 +317,8 @@ function App() {
   const wide = !!remote && table
   useEffect(() => {
     if (!remote) setTable(false)
-  }, [!!remote])
+    else if (remote.seat < 0) switchView(true)
+  }, [room?.roomId, !!remote])
   function switchView(showTable: boolean) {
     setTable(showTable)
     commandView(showTable ? 'table' : 'home')
@@ -333,6 +343,26 @@ function App() {
     (!remote || (!retrying && remote.connected === display.players.length))
       ? options(board, entities, activePiece)
       : undefined
+  function participant(view: NonNullable<typeof remote>, i: number) {
+    const person = view.presence[i]
+    const reaction = reactions?.[i]
+    const player = view.game.players[i]
+    return {
+      name:
+        (person?.name || player?.name || spectatorName(i)) +
+        (i === view.seat ? ' ' + translate('(vous)') : ''),
+      animal: person?.animal,
+      color: player?.color ?? spectatorColor,
+      speaking: i >= 0 && talking.includes(i),
+      emote: reaction && {
+        ...reaction,
+        icon: emotes[reaction.kind].icon,
+        label: translate(emotes[reaction.kind].label),
+      },
+      active: i >= 0 && view.turns && view.game.active === i && view.game.winner === null,
+      grip: grips?.[i],
+    }
+  }
   function mode() {
     try {
       localStorage.setItem('boardforge.mode', simple ? 'expert' : 'simple')
@@ -639,26 +669,15 @@ function App() {
           animate={!!game && motion}
           event={display?.events[0]}
           seats={
+            wide && remote ? remote.game.players.map((_, i) => participant(remote, i)) : undefined
+          }
+          spectators={
             wide && remote
-              ? remote.game.players.map((p, i) => {
-                  const person = remote.presence[i]
-                  const reaction = reactions?.[i]
-                  return {
-                    name:
-                      (person?.name || p.name) +
-                      (i === remote.seat ? ' ' + translate('(vous)') : ''),
-                    animal: person?.animal,
-                    speaking: talking.includes(i),
-                    emote: reaction && {
-                      ...reaction,
-                      icon: emotes[reaction.kind].icon,
-                      label: translate(emotes[reaction.kind].label),
-                    },
-                    active: remote.turns && remote.game.active === i && remote.game.winner === null,
-                    color: p.color,
-                    grip: grips?.[i],
-                  }
-                })
+              ? spectatorSlots(remote).map((i) => ({
+                  ...participant(remote, i),
+                  slot: -i - 1,
+                  badge: translate('Spectateur'),
+                }))
               : undefined
           }
           destinations={choices?.points}

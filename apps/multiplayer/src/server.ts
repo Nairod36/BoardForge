@@ -5,6 +5,9 @@ import { WebSocketTransport } from '@colyseus/ws-transport'
 import {
   Intent,
   Chat,
+  chatLimit,
+  spectatorLimit,
+  type ChatChannel,
   Hold,
   animals,
   Profile,
@@ -43,8 +46,7 @@ class TableRoom extends Room {
   private views = new Map<string, GameState>()
   private patches = new Set<string>()
   private lastEmote = new Map<string, number>()
-  private chat: Line[] = []
-  private serial = 0
+  private chats: Record<ChatChannel, Line[]> = { chat: [], spectatorChat: [] }
   private profiles: Record<number, Presence> = {}
   private audioCounts = new Map<string, { time: number; n: number }>()
   private locks = new Map<string, { seat: number; until: number }>()
@@ -90,7 +92,7 @@ class TableRoom extends Room {
       }
     }
     vault.active.add(this.roomId)
-    this.maxClients = this.data.game.players.length + 8
+    this.maxClients = this.data.game.players.length + spectatorLimit
     await this.setPrivate(true) // only the curated directory below is public
     this.clock.setInterval(() => this.releaseExpired(), 1000)
     this.onMessage('resync', (client) => {
@@ -99,7 +101,7 @@ class TableRoom extends Room {
     this.onMessage('emote', (client, raw) => {
       const id = client.sessionId
       const seat = this.seats.get(id)
-      if (seat === undefined || seat < 0 || !this.rate(client)) return
+      if (seat === undefined || !this.rate(client)) return
       const now = Date.now()
       if (now - (this.lastEmote.get(id) ?? 0) < emoteDuration) return
       const emote = Emote.safeParse(raw)
@@ -107,18 +109,28 @@ class TableRoom extends Room {
       this.lastEmote.set(id, now)
       this.broadcast('emote', { seat, kind: emote.data })
     })
-    this.onMessage('chat', (client, raw) => {
-      const seat = this.seats.get(client.sessionId),
-        text = Chat.safeParse(raw)
-      if (seat === undefined || !text.success || !this.rate(client)) return
-      const name = this.profiles[seat]?.name
-      this.chat = [...this.chat.slice(-39), { seat, name, text: text.data, serial: ++this.serial }]
-      this.broadcast('chat', this.chat.at(-1))
-    })
+    for (const channel of ['chat', 'spectatorChat'] as const) {
+      this.onMessage(channel, (client, raw) => {
+        const seat = this.seats.get(client.sessionId)
+        if (seat === undefined || (channel === 'chat' && seat < 0) || !this.rate(client)) return
+        const text = Chat.safeParse(raw)
+        if (!text.success) return
+        const history = this.chats[channel]
+        const serial = (history.at(-1)?.serial ?? 0) + 1
+        const line = { seat, serial, name: this.profiles[seat].name, text: text.data }
+        history.push(line)
+        if (history.length > chatLimit) history.shift()
+        for (const recipient of this.clients) {
+          const viewer = this.seats.get(recipient.sessionId)
+          if (viewer !== undefined && (channel === 'spectatorChat' || viewer >= 0))
+            recipient.send(channel, line)
+        }
+      })
+    }
     this.onMessage('profile', (client, raw) => {
       const seat = this.seats.get(client.sessionId)
       const profile = Profile.safeParse(raw)
-      if (seat === undefined || seat < 0 || !profile.success || !this.rate(client)) return
+      if (seat === undefined || !profile.success || !this.rate(client)) return
       Object.assign(this.profiles[seat], profile.data)
       this.broadcast('presence', this.profiles)
     })
@@ -139,6 +151,7 @@ class TableRoom extends Room {
       if (
         !this.rate(client, this.audioCounts, 32) ||
         seat === undefined ||
+        seat < 0 ||
         this.profiles[seat]?.voice !== 'speak' ||
         !(bytes instanceof Uint8Array) ||
         bytes.byteLength !== frameSamples
@@ -265,7 +278,9 @@ class TableRoom extends Room {
       token: string | undefined
     const { game, keys } = this.data
     if (opts.spectate === true) {
-      if (this.seats.size - this.online.length >= 8) throw new ServerError(403, 'Tribune complète')
+      // Negative slots are temporary, unique and independent of reserved player seats.
+      while (this.profiles[seat]) seat--
+      if (seat < -spectatorLimit) throw new ServerError(403, 'Tribune complète')
     } else if (opts.token !== undefined) {
       seat = lookup(keys, opts.token)
       if (seat < 0 || this.online.includes(seat)) throw new ServerError(403, 'Siège indisponible')
@@ -277,12 +292,11 @@ class TableRoom extends Room {
       this.services.vault.write(this.roomId, next)
       this.data = next
     }
-    if (seat >= 0) {
-      const profile = Profile.safeParse(opts.profile)
-      this.profiles[seat] = {
-        ...(profile.success ? profile.data : { animal: animals[seat % animals.length], name: '' }),
-        voice: 'off',
-      }
+    const profile = Profile.safeParse(opts.profile)
+    const index = seat < 0 ? game.players.length - seat - 1 : seat
+    this.profiles[seat] = {
+      ...(profile.success ? profile.data : { animal: animals[index % animals.length], name: '' }),
+      voice: 'off',
     }
     this.seats.set(client.sessionId, seat)
     if (opts.patches === true) this.patches.add(client.sessionId)
@@ -345,6 +359,7 @@ class TableRoom extends Room {
         connected,
         capacity,
         available: capacity - keys.length,
+        spectators: this.seats.size - connected,
       })
     else this.services.rooms.delete(this.roomId)
     for (const client of this.clients) {
@@ -352,7 +367,8 @@ class TableRoom extends Room {
       const id = client.sessionId,
         seat = this.seats.get(id)
       if (seat === undefined) continue
-      const filtered = project(game, seat)
+      // The game engine uses a single public audience (-1) for all observers.
+      const filtered = project(game, Math.max(-1, seat))
       const previous = this.views.get(id)
       if (!full && previous && this.patches.has(id)) {
         client.send('patch', difference(previous, filtered))
@@ -369,7 +385,8 @@ class TableRoom extends Room {
           presence: this.profiles,
           open,
           spectators: this.seats.size - connected,
-          chat: this.chat,
+          chat: seat >= 0 ? this.chats.chat : [],
+          spectatorChat: this.chats.spectatorChat,
           locks: this.locksFor(seat),
           versionId,
           ...(joining === client && token ? { seatKey: token } : {}),

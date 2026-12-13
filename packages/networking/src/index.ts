@@ -8,6 +8,9 @@ import {
   type Vec,
 } from '@tableverse/game-schema'
 export const Intent = z.object({ revision: z.int().nonnegative(), action: GameAction }).strict()
+export const spectatorLimit = 8
+export const chatLimit = 40
+export type ChatChannel = 'chat' | 'spectatorChat'
 export const Chat = z.string().trim().min(1).max(400)
 export const Hold = z.strictObject({
   id: z.string().min(1).max(64),
@@ -38,6 +41,7 @@ export type RoomListing = {
   connected: number
   capacity: number
   available: number
+  spectators: number
 }
 export type Line = { seat: number; text: string; name?: string; serial: number }
 export type RoomView = {
@@ -53,7 +57,8 @@ export type RoomView = {
   path: GameDefinition['settings']['path']
   metadata: GameDefinition['metadata']
   seatKey?: string
-  chat: Line[]
+  chat: Line[] // Player-only. Always empty for spectators.
+  spectatorChat: Line[]
   locks: Record<string, number>
   versionId?: string
 }

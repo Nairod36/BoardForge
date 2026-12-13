@@ -22,6 +22,8 @@ export type Seat = {
   grip?: { id: string; position: Vec }
 }
 
+export type Spectator = Seat & { slot: number; badge: string }
+
 export function layout(board: Board, count: number) {
   const [w, d] = dimensions(board)
   const unit = Math.max(0.8, w / 10, d / 10)
@@ -49,6 +51,21 @@ export function layout(board: Board, count: number) {
   return { unit, width, depth, height, places }
 }
 type Layout = ReturnType<typeof layout>
+
+// Keep the near edge free and slots stable when someone leaves the gallery.
+export function spectatorPlace(plan: Layout, slot: number) {
+  const side = slot % 2 === 0 ? -1 : 1
+  const row = [-0.75, 0.25, -0.25, 0.75][Math.floor(slot / 2)]
+  const scale = Math.min(0.88 * plan.unit, plan.depth / 9.8)
+  return {
+    x: side * (plan.width / 2 + 3.25 * plan.unit),
+    y: plan.height - 2.7 * plan.unit + 2.62 * scale,
+    z: (row * plan.depth) / 2,
+    scale,
+    lateral: false,
+    angle: -side * (1.04 + 0.36 * row),
+  }
+}
 
 function Furniture({ plan }: { plan: Layout }) {
   const { unit, height } = plan
@@ -228,7 +245,7 @@ function connect(mesh: T.Mesh, a: T.Vector3, b: T.Vector3) {
   mesh.quaternion.setFromUnitVectors(axis, delta.normalize())
 }
 
-function useArm(sign: number) {
+function useArm(sign: number, standing: boolean) {
   return {
     sign,
     hand: useRef<T.Group>(null),
@@ -236,7 +253,11 @@ function useArm(sign: number) {
     upper: useRef<T.Mesh>(null),
     lower: useRef<T.Mesh>(null),
     shoulder: useMemo(() => new T.Vector3(0.51 * sign, 0.46, 0.06), [sign]),
-    rest: useMemo(() => new T.Vector3(0.61 * sign, 0.24, 1), [sign]),
+    rest: useMemo(
+      () =>
+        standing ? new T.Vector3(0.82 * sign, -0.54, 0.32) : new T.Vector3(0.61 * sign, 0.24, 1),
+      [sign, standing],
+    ),
   }
 }
 type Limb = ReturnType<typeof useArm>
@@ -280,7 +301,7 @@ function Avatar({
   event,
   animate,
 }: {
-  seat: Seat
+  seat: Seat | Spectator
   place: Layout['places'][number]
   held?: string
   preview?: Vec
@@ -293,8 +314,9 @@ function Avatar({
   const action = useRef<{ until: number; id?: string }>({ until: 0 })
   const { angle } = place
   const sign = angle > 0 ? -1 : 1
-  const lead = useArm(sign)
-  const other = useArm(-sign)
+  const standing = 'slot' in seat
+  const lead = useArm(sign, standing)
+  const other = useArm(-sign, standing)
   const { rest } = lead
   const motion = useRef({ extension: 0, target: rest.clone() })
   const animal = seat.animal!
@@ -392,13 +414,26 @@ function Avatar({
       >
         <div
           className="name-tag"
+          data-spectator={standing}
           data-emote={seat.emote?.kind}
           data-lateral={place.lateral}
           data-speaking={seat.speaking}
           data-active={seat.active}
           data-holding={!!held}
         >
-          <i style={{ background: seat.color }} />
+          {standing ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label={seat.badge}>
+              <path
+                d="M2 12 Q12 -3 22 12 Q12 27 2 12Z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              />
+              <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+            </svg>
+          ) : (
+            <i style={{ background: seat.color }} />
+          )}
           <span>{seat.name}</span>
           {seat.emote && (
             <b className="avatar-emote" role="img" aria-label={seat.emote.label}>
@@ -411,9 +446,44 @@ function Avatar({
   )
 }
 
+function Observer({
+  plan,
+  person,
+  animate,
+}: {
+  plan: Layout
+  person: Spectator
+  animate: boolean
+}) {
+  const place = spectatorPlace(plan, person.slot)
+  return (
+    <group position={[place.x, place.y, place.z]} rotation-y={place.angle} scale={place.scale}>
+      <mesh position-y={-2.54}>
+        <cylinderGeometry args={[0.94, 1, 0.16, 24]} />
+        <meshStandardMaterial color="#1c3941" />
+      </mesh>
+      <mesh position-y={-2.455} rotation-x={-Math.PI / 2}>
+        <ringGeometry args={[0.83, 0.91, 24]} />
+        <meshBasicMaterial color={person.color} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <group key={side} position-x={side * 0.32}>
+          <mesh position-y={-1.43}>
+            <cylinderGeometry args={[0.27, 0.22, 1.55, 12]} />
+            <meshStandardMaterial color="#414055" />
+          </mesh>
+          <Ball at={[0, -2.22, 0.12]} size={[0.31, 0.24, 0.45]} color={cream} />
+        </group>
+      ))}
+      <Avatar seat={person} place={place} animate={animate} />
+    </group>
+  )
+}
+
 export function Lounge({
   board,
   seats,
+  spectators,
   locks,
   event,
   drag,
@@ -421,6 +491,7 @@ export function Lounge({
 }: {
   board: Board
   seats: Seat[]
+  spectators?: Spectator[]
   locks?: Record<string, number>
   event?: GameEvent
   drag?: { id: string; t: { position: Vec } }
@@ -430,6 +501,9 @@ export function Lounge({
   return (
     <>
       <Furniture plan={plan} />
+      {spectators?.map((person) => (
+        <Observer key={person.slot} plan={plan} person={person} animate={animate} />
+      ))}
       {seats.map((seat, i) => {
         const place = plan.places[i]
         const held = Object.keys(locks ?? {}).find((id) => locks![id] === i)

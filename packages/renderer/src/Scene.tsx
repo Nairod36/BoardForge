@@ -1,6 +1,6 @@
 import { kitGeometry, useModel } from './kits'
 import { Suspense } from 'react'
-import { Lounge, layout, type Seat } from './Lounge'
+import { Lounge, layout, type Seat, type Spectator } from './Lounge'
 import { CardFace } from './CardFace'
 import { MeasureOverlay } from './MeasureOverlay'
 import type { Measure } from '@tableverse/shared'
@@ -48,6 +48,7 @@ export type SceneProps = {
   command: { name: string }
   playing: boolean
   seats?: Seat[]
+  spectators?: Spectator[]
   onHold?: (id: string, release: boolean, position?: Vec) => void
   locks?: Record<string, number>
   viewer?: number
@@ -419,6 +420,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
   const baseZoom = useRef(1)
   const command = props.command
   const count = props.seats?.length ?? 0
+  const audience = !!props.spectators?.length
   const cards = props.entities.some((e) => e.components.Card?.role)
   const height = props.board.thickness
   const lastWide = useRef(false)
@@ -430,8 +432,8 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     const plan = layout(props.board, count)
     const fit = count
       ? Math.max(
-          (plan.width + 4.9 * plan.unit) / aspect,
-          (plan.depth + (count >= 7 ? 3.8 : count >= 3 ? 2.5 : 0) * plan.unit) * 0.65 +
+          (plan.width + (audience ? 10 : 4.9) * plan.unit) / aspect,
+          (plan.depth + (audience || count >= 7 ? 3.8 : count >= 3 ? 2.5 : 0) * plan.unit) * 0.65 +
             5.55 * plan.unit,
         )
       : top
@@ -530,6 +532,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
   }, [
     command,
     count,
+    audience,
     cards,
     height,
     width,
@@ -872,6 +875,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         <Lounge
           board={props.board}
           seats={props.seats}
+          spectators={props.spectators}
           locks={props.locks}
           event={props.event}
           drag={drag}

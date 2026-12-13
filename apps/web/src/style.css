@@ -2078,16 +2078,49 @@ main:has(.measure-ui) canvas {
 .chat-panel h2 {
   border-bottom: 1px solid var(--line);
 }
+.chat-channels {
+  display: flex;
+  gap: 4px;
+  padding: 10px 12px 4px;
+}
+.chat-channels button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 36px;
+  font-size: 12px;
+  color: var(--text);
+}
+.chat-channels button[aria-pressed='true'] {
+  background: #392f56;
+  border-color: #7560a7;
+  color: #e2d8ff;
+}
+.chat-channels button:last-child[aria-pressed='true'] {
+  background: #1b3739;
+  border-color: #357971;
+  color: #83ebd3;
+}
+.chat-panel .chat-audience {
+  padding: 5px 14px 10px;
+  font-size: 11px;
+  border-bottom: 1px solid var(--line);
+}
 .chat-panel .chat {
   padding: 14px;
   min-height: 90px;
-  max-height: min(44dvh, 400px);
+  max-height: min(44dvh, 400px, calc(100dvh - 256px));
+  overflow-y: auto;
   user-select: text;
 }
 .chat-panel p + p {
   margin-top: 12px;
 }
-.chat-panel b {
+.chat-panel .chat b {
   display: block;
   font-size: 11px;
   margin-bottom: 2px;
@@ -2110,6 +2143,32 @@ main:has(.measure-ui) canvas {
   border-bottom: 1px solid var(--line);
   max-height: 210px;
   overflow: auto;
+}
+.seat-group {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+}
+.seat-heading,
+.watching {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: #82dfd1;
+  font-size: 11px;
+}
+.seat-heading:not(:has(svg)) {
+  color: var(--text);
+}
+.seat-heading svg.lucide,
+.watching svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.seat[data-spectator='true'] .portrait {
+  border-radius: 10px;
+  background: #1b3739;
 }
 .seat {
   gap: 11px;
@@ -2220,6 +2279,15 @@ main:has(.measure-ui) canvas {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+}
+.name-tag[data-spectator='true'] {
+  border-color: #57d6c3;
+  color: #bafbf1;
+  background: #123135f5;
+  border-radius: 7px;
+}
+.name-tag[data-spectator='true'] span {
+  max-width: min(9vw, 106px);
 }
 .name-tag[data-speaking='true'] {
   border-color: #70ffd0;

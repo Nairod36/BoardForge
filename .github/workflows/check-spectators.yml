@@ -1,0 +1,35 @@
+name: Check spectators
+on:
+  push:
+    branches: [codex/spectator-gallery]
+permissions:
+  contents: read
+jobs:
+  room:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm --filter @tableverse/web build
+      - run: pnpm exec playwright install chromium
+      - run: pnpm exec playwright test tests/social.spec.ts tests/editor.spec.ts --grep 'two browsers join|two players see|emote wheel|a spectator watches' --reporter=line --timeout=110000
+      - name: Inspect spectator test snapshots
+        if: always()
+        run: |
+          for file in test-results/spectator-*.jpg; do
+            if test -f "$file"; then
+              echo "START:$file"
+              base64 "$file"
+              echo "END:$file"
+            fi
+          done
