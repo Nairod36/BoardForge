@@ -21,6 +21,8 @@ La discussion accepte 400 caractères par message et conserve les 40 derniers me
 
 La roue envoie un message `emote` contenant uniquement l’identifiant du geste (`wave`, `clap`, `laugh`, `cheer`, `heart`, `think`, `no` ou `yes`). Le serveur accepte un geste par joueur assis toutes les 1,8 seconde. Il diffuse `{ seat, kind }` à toute la salle, spectateurs compris, indépendamment du tour et du vocal. Le geste ne modifie ni la partie ni le chat. Il expire localement et ne se rejoue pas à la reconnexion. La manipulation des pièces est prioritaire. Si les animations sont coupées, le symbole reste visible.
 
+![La roue des huit émotes en vue Plateau](emotes.png)
+
 Pendant un glisser, `hold` peut inclure une position temporaire. Le client espace ces envois de 120 ms au minimum. Le serveur vérifie la prise, les limites du plateau et la visibilité de la pièce au départ et au survol pour chaque destinataire de `grip`. Il ne diffuse pas la position des zones en cours de manipulation. La prévisualisation n’écrit rien dans la partie. Le geste final utilise le champ `pieceId` de l’événement filtré par audience. Seule une intention validée déplace la pièce.
 
 ## Vocal
