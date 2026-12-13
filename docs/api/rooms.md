@@ -4,6 +4,8 @@ L’hôte crée une salle avec Colyseus. L’option open rend la salle visible d
 
 Avec `spectate: true`, le serveur attribue un emplacement libre de −1 à −8, sans clé de siège. Ces identifiants distinguent les avatars debout et leurs gestes. Chaque emplacement est libéré au départ de son occupant. Les spectateurs partagent la même vue publique de la partie. Seuls les joueurs comptent pour le démarrage, peuvent réserver un objet avec `hold` et agir avec `intent`.
 
+![Deux joueurs assis et huit spectateurs debout en vue Table](spectator-gallery.jpg)
+
 Le premier message view transmet une clé de siège aléatoire de 32 octets au seul titulaire. La clé ne figure ni dans un lien, ni dans l’annuaire. Le serveur conserve son empreinte SHA-256. Le navigateur conserve localement les vingt dernières clés, indépendamment du compte de projets. Utiliser des profils de navigateur distincts sur un appareil partagé. La perte de la clé empêche de récupérer le siège. Le client tente une reconnexion après une coupure. Une sortie volontaire laisse les autres joueurs en attente. Pour reprendre, ouvrir Multijoueur et choisir une partie. Un retour valide réutilise le même siège et la même main. Une nouvelle connexion ne peut pas prendre une place réservée.
 
 La sauvegarde serveur est un instantané privé de la définition, de l’état complet et des empreintes de sièges. Le processus écrit un fichier temporaire puis le renomme avant d’accepter l’action. Le répertoire .tableverse du serveur peut être déplacé via ROOM_DIRECTORY. Le conserver sur un disque persistant, hors du contenu servi par le Web. Les fichiers expirent après sept jours sans écriture et sont purgés au démarrage. La restauration exige une clé valide. Une salle tourne dans un seul processus. Ne pas partager son répertoire entre plusieurs processus. Chat et verrous sont éphémères.
@@ -23,6 +25,8 @@ Les deux canaux de discussion acceptent 400 caractères par message. Chacun cons
 
 - **Joueurs** utilise `chat`. Le serveur ignore les envois des spectateurs et limite la diffusion aux joueurs. Dans chaque message `view` envoyé à un spectateur, y compris après une resynchronisation, `chat` est un tableau vide.
 - **Spectateurs** utilise `spectatorChat`. Tous les participants peuvent y écrire et lire son historique dans `view.spectatorChat`.
+
+![Les deux canaux vus par un joueur dans la discussion partagée](spectator-chat.jpg)
 
 Le bouton de salut envoie 👋 dans le canal partagé. Le texte 👋 déclenche un salut pendant 1,8 seconde. Les messages déjà présents à la connexion ne rejouent pas les saluts.
 
