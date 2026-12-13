@@ -61,7 +61,27 @@ export const TableRequest = z.discriminatedUnion('kind', [
 ])
 export type TableRequest = z.infer<typeof TableRequest>
 export type Salon = { name: string; waiting: boolean; decor?: Decor }
+export const Preview = z.strictObject({
+  revision: z.int().nonnegative(),
+  lift: z
+    .strictObject({
+      kind: z.enum(['card', 'deck', 'unit', 'tile', 'jewel']),
+      source: z.int().min(0).max(80).optional(),
+      x: z.number().min(-3.9).max(3.9),
+      z: z.number().min(-2.1).max(2.1),
+    })
+    .nullable(),
+})
+export type HallView = {
+  decor?: Decor
+  presence: Record<number, Presence>
+  slots: Record<number, number>
+  tables: TableStatus[]
+}
 export type TableStatus = {
+  surface?: import('@tableverse/game-schema').TableSurface
+  slots?: Record<number, number>
+
   action?: { seat: number; revision: number }
   players: number[]
   watchers: number[]
@@ -107,6 +127,7 @@ export type RoomListing = {
 }
 export type Line = { seat: number; text: string; name?: string; serial: number }
 export type RoomView = {
+  hall?: HallView
   tables?: TableStatus[]
   playingAt?: number
   positions?: Positions

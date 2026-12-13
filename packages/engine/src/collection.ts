@@ -1,26 +1,15 @@
-import { type GameState, type Title, type Match, type Move, face } from '@tableverse/game-schema'
+import { isClassic } from '@tableverse/game-schema'
+import { setupBoard, classicBoardMoves } from './classicBoard'
+import { setupCards, classicCardMoves } from './classicCards'
+import { type GameState, type Title, type Match, face } from '@tableverse/game-schema'
 import { boardMoves, buildBoard } from './maps'
 
-export const range = (count: number) => Array.from({ length: count }, (_, i) => i)
-export function shuffle(s: GameState, values: number[]) {
-  for (let i = values.length - 1; i > 0; i--) {
-    s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0
-    const j = Math.floor((s.seed / 4294967296) * (i + 1))
-    ;[values[j], values[i]] = [values[i], values[j]]
-  }
-  return values
-}
+import { range, shuffle, finish, type Option } from './editionHelpers'
 const deck = (s: GameState, families: number, ranks: number) =>
   shuffle(
     s,
     range(families).flatMap((f) => range(ranks).map((i) => 10 * f + i + 1)),
   )
-export function finish(s: GameState, winners?: number[]) {
-  const high = Math.max(...s.players.map((p) => p.points))
-  const top = winners ?? range(s.players.length).filter((i) => s.players[i].points === high)
-  s.match!.victors = top
-  s.winner = top[0]
-}
 function dealRound(s: GameState, m: Match) {
   m.step = 0
   m.lead = (m.round - 1) % s.players.length
@@ -72,6 +61,12 @@ export function dealEdition(s: GameState, id: Title) {
     wind: s.seed % 4,
   }
   s.match = m
+  if (isClassic(id)) {
+    m.limit = 0
+    m.classic = {}
+    if (!setupBoard(s, m)) setupCards(s, m)
+    return
+  }
   switch (id) {
     case 'tides':
     case 'fireflies':
@@ -96,7 +91,7 @@ export function dealEdition(s: GameState, id: Title) {
       buildBoard(s, m)
   }
 }
-export type Option = Move & { apply: () => string }
+
 function draftPoints(m: Match, seat: number) {
   const [moons, stars, flowers, lights] = range(4).map(
     (v) => m.sets[seat].filter((c) => c === v).length,
@@ -280,6 +275,7 @@ function cardMoves(s: GameState, m: Match): Option[] {
 }
 
 function legal(s: GameState, m: Match) {
+  if (m.classic) return m.width ? classicBoardMoves(s, m) : classicCardMoves(s, m)
   return m.width ? boardMoves(s, m) : cardMoves(s, m)
 }
 export function playEdition(prev: GameState, actor: number, index: number) {
@@ -308,6 +304,11 @@ export function filterEdition(result: GameState, viewer: number) {
   // are never exposed in the public log, including for a reconnect.
   if (viewer === result.active && result.winner === null)
     m.choices = legal(result, m).map(({ apply, ...choice }) => choice)
+  if (m.classic) {
+    delete m.classic.positions
+    delete m.classic.waste
+    if (m.id === 'poker') m.market = []
+  }
   m.stock = m.deck.length
   m.deck = []
   m.handSizes = m.hands.map((h) => h.length)

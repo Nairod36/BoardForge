@@ -282,3 +282,273 @@
     display: none;
   }
 }
+
+/* A single camera and the same canvas are kept while sitting down and standing up. */
+.salon-page.at-table :is(.walk-tip, .salon-tools) {
+  display: none !important;
+}
+.felt-input {
+  position: relative;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.felt-input button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  touch-action: none;
+  cursor: pointer;
+}
+.felt-input button[data-source] {
+  cursor: grab;
+}
+.felt-input button:active {
+  cursor: grabbing;
+}
+.felt-input button:focus-visible {
+  border-radius: 12%;
+  outline: 2px solid #fff1a9;
+}
+.felt-bar,
+.felt-view,
+.felt-status,
+.felt-scores {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.felt-bar,
+.felt-view,
+.felt-status,
+.felt-scores > div {
+  background: var(--hud);
+  border: 1px solid #dac4ff47;
+  box-shadow: 0 5px 17px #130a2242;
+  backdrop-filter: blur(16px);
+  border-radius: 16px;
+  padding: 5px;
+}
+.felt-bar {
+  top: var(--edge);
+  left: var(--edge);
+  max-width: calc(100% - 134px);
+  z-index: 6;
+}
+.felt-title {
+  margin: 0 8px;
+  min-width: 0;
+}
+.felt-title b,
+.felt-title small,
+.felt-scores b,
+.felt-scores span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.felt-title b {
+  font-size: 14px;
+  color: #ffdf99;
+}
+.felt-title small,
+.felt-scores span {
+  font-size: 11px;
+  color: #ded7ef;
+}
+.felt-bar .social > .btn span,
+.felt-bar .voice .btn span,
+.felt-bar .to-salon span {
+  display: none;
+}
+.felt-bar .btn,
+.felt-view .btn {
+  min-width: 32px;
+  width: 33px;
+  height: 33px;
+  padding: 4px;
+  border-radius: 10px;
+}
+.felt-view {
+  right: var(--edge);
+  top: var(--edge);
+}
+.felt-scores {
+  top: calc(var(--edge) + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 98%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.felt-scores > div {
+  flex: none;
+  max-width: 184px;
+  border-radius: 12px;
+  padding: 4px 11px;
+}
+.felt-scores > div[data-active='true'] {
+  border-color: currentColor;
+  box-shadow: inset 0 -2px currentColor;
+}
+.felt-status {
+  bottom: var(--edge);
+  left: 50%;
+  translate: -50%;
+  padding: 8px 16px;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.25;
+  text-align: center;
+  width: max-content;
+  max-width: calc(100% - 485px);
+}
+.felt-status b {
+  color: #ffe4a5;
+  font-size: 14px;
+}
+.felt-status span {
+  margin-left: 12px;
+  color: #85f2dc;
+  font-weight: 650;
+}
+.felt-status small {
+  color: #c6badc;
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  width: 100%;
+  font-size: 11px;
+}
+.felt-status .btn {
+  height: 30px;
+}
+.felt-extra {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+.felt-extra:not(:empty) {
+  margin-top: 4px;
+}
+.salon-page.at-table .table-view .name-tag {
+  font-size: 11px;
+}
+.salon-page.at-table[data-camera='close'] .table-view .name-tag:not(:has(.speech)) {
+  visibility: hidden;
+}
+@media (max-width: 980px) {
+  .felt-status {
+    max-width: calc(100% - 135px);
+  }
+  .at-table .floating-chat > .btn {
+    width: 37px;
+    justify-content: center;
+    padding: 0;
+  }
+  .at-table .floating-chat > .btn span,
+  .at-table .floating-chat kbd {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .felt-bar {
+    max-width: calc(100% - 2 * var(--edge));
+    width: 100%;
+    gap: 2px;
+  }
+  .felt-title {
+    margin: 0 auto 0 4px;
+  }
+  .felt-title b {
+    font-size: 12px;
+  }
+  .felt-bar .btn,
+  .felt-view .btn {
+    min-width: 28px;
+    width: 28px;
+    height: 30px;
+  }
+  .felt-bar .social {
+    gap: 2px;
+  }
+  .felt-view {
+    top: calc(var(--edge) + 54px);
+  }
+  .felt-scores {
+    left: var(--edge);
+    transform: none;
+    max-width: calc(100% - 108px);
+  }
+  .felt-scores > div {
+    max-width: 124px;
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .felt-scores span {
+    font-size: 10px;
+  }
+  .felt-status {
+    left: auto;
+    right: var(--edge);
+    translate: none;
+    max-width: calc(100% - 77px);
+    font-size: 11px;
+    min-width: calc(100% - 78px);
+    padding: 8px;
+  }
+  .felt-status b {
+    font-size: 12px;
+  }
+  .felt-status .btn {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+}
+@media (max-height: 590px) and (min-width: 681px) {
+  .at-table .felt-scores {
+    top: var(--edge);
+    right: 113px;
+    left: auto;
+    max-width: 26%;
+    transform: none;
+  }
+  .felt-bar {
+    max-width: calc(72% - 120px);
+  }
+  .felt-tip,
+  .felt-status small {
+    display: none;
+  }
+  .felt-status {
+    flex-direction: row;
+    max-width: calc(100% - 170px);
+    gap: 10px;
+  }
+}
+@media (max-height: 480px) {
+  .felt-bar,
+  .felt-view {
+    top: 5px;
+  }
+  .felt-status {
+    bottom: 5px;
+    padding: 4px 9px;
+  }
+  .felt-scores,
+  .felt-tip,
+  .felt-status small {
+    display: none;
+  }
+  .salon-page.at-table .felt-bar {
+    max-width: calc(100% - 112px);
+  }
+}

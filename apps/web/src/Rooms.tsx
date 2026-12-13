@@ -32,6 +32,8 @@ import {
 import { Button, Modal, Toggle } from './controls'
 import { Users, Copy, Eye, RefreshCw, Link2 } from 'lucide-react'
 type Online = {
+  previews?: Record<number, import('@tableverse/game-schema').MotionOnTable>
+
   maintenance?: import('@tableverse/networking').UpdateNotice
   media?: NowPlaying
   positions?: Positions
@@ -267,8 +269,8 @@ export async function connect(params: Join, attempt = ++generation) {
       )
         clearBubble(seat)
     }
-    useRoom.getState().voice?.position(view.positions)
-    useRoom.setState({ grips: undefined, positions: view.positions })
+    useRoom.getState().voice?.position(view.salon?.waiting ? view.positions : undefined)
+    useRoom.setState({ grips: undefined, positions: view.positions, previews: undefined })
     token = seatKey ?? token
     if (token && params.instance) {
       try {
@@ -360,13 +362,42 @@ export async function connect(params: Join, attempt = ++generation) {
           .notify(translate('Envoi impossible. Vérifiez la taille et le format du fichier.'))
     }
   })
+  const fades = new Map<number, number>()
+  room.onMessage('preview', (event: import('@tableverse/game-schema').MotionOnTable) => {
+    if (!active()) return
+    const key = event.table
+    window.clearTimeout(fades.get(key))
+    const previews = { ...useRoom.getState().previews }
+    if (event.lift) previews[key] = event
+    else delete previews[key]
+    useRoom.setState({ previews })
+    if (event.lift)
+      fades.set(
+        key,
+        window.setTimeout(() => {
+          if (!active()) return
+          const updated = { ...useRoom.getState().previews }
+          if (updated[key] === event) {
+            delete updated[key]
+            useRoom.setState({ previews: updated })
+          }
+        }, 1500),
+      )
+  })
+  room.onMessage('hall', (hall: RoomView['hall']) => {
+    const v = useRoom.getState().view
+    if (active() && v?.hall) useRoom.setState({ view: { ...v, hall } })
+  })
   room.onMessage('tables', (tables: RoomView['tables']) => {
     const v = useRoom.getState().view
-    if (active() && v?.tables) useRoom.setState({ view: { ...v, tables } })
+    if (!active() || !v || !tables) return
+    if (v.hall) useRoom.setState({ view: { ...v, hall: { ...v.hall, tables } } })
+    else if (v.tables) useRoom.setState({ view: { ...v, tables } })
   })
   room.onMessage('positions', (positions: Positions) => {
-    if (!active() || !useRoom.getState().view?.salon?.waiting) return
-    useRoom.getState().voice?.position(positions)
+    const view = useRoom.getState().view
+    if (!active() || !(view?.salon?.waiting || view?.hall)) return
+    if (view.salon?.waiting) useRoom.getState().voice?.position(positions)
     useRoom.setState({ positions })
   })
   room.onMessage('audio', (bytes: Uint8Array) => {
@@ -388,6 +419,7 @@ export async function connect(params: Join, attempt = ++generation) {
   })
   room.onLeave(async () => {
     timers.forEach((id) => clearTimeout(id))
+    fades.forEach((id) => clearTimeout(id))
     bubbleTimers.forEach((id) => clearTimeout(id))
     if (!active()) return
     useRoom.getState().voice?.close()

@@ -1,3 +1,4 @@
+import { usePlay, TableTools } from './MatchTable'
 import { edition } from '@tableverse/asset-library'
 import { LegalMenu } from './Legal'
 import { Settings, TableMap, DeskButton } from './Club'
@@ -90,7 +91,9 @@ export function Salon({ view }: { view: RoomView }) {
   const notice = useEditor((e) => e.notice)
   const [games, choose] = useState(false),
     [members, show] = useState(false)
-  const salon = view.salon!
+  const salon = view.salon ?? { name: view.metadata.name, waiting: false, host: null }
+  const { play, camera } = usePlay(view)
+  const immersive = inDiscord || !!play
   const [clean, hide] = useState(false)
   const [follow, focus] = useState(() => matchMedia('(max-aspect-ratio: 1/1)').matches)
   const [controls, toggle] = useState(false)
@@ -141,42 +144,48 @@ export function Salon({ view }: { view: RoomView }) {
   }
   return (
     <div
-      className={'salon-page online' + (inDiscord ? ' immersive' : '')}
-      data-clean={clean}
+      className={'salon-page online' + (immersive ? ' immersive' : '') + (play ? ' at-table' : '')}
+      data-game={view.game.match?.id}
+      data-camera={play?.camera}
+      data-clean={!play && clean}
       data-people={view.connected + view.spectators}
       data-theme={salon.decor?.theme ?? 'twilight'}
       data-multi={!!view.tables}
     >
-      <header className="top">
-        <Logo />
-        <div className="salon-name">
-          <b>{salon.name}</b>
-          <small>
-            {view.open ? <Globe2 /> : <Lock />}
-            {t(view.open ? 'Salon public' : 'Salon privé')}
-          </small>
-        </div>
-        <Social inline />
-        <Icon
-          title={t('Participants')}
-          className="members-toggle"
-          active={members}
-          onClick={() => show(!members)}
-        >
-          <UsersRound />
-        </Icon>
-        <Button
-          variant="danger"
-          title={t('Quitter le salon')}
-          aria-label={t('Quitter le salon')}
-          onClick={leave}
-        >
-          <LogOut />
-          <span>{t('Quitter')}</span>
-        </Button>
-      </header>
+      {play ? (
+        <TableTools view={view} play={play} camera={camera} members={() => show(true)} />
+      ) : (
+        <header className="top">
+          <Logo />
+          <div className="salon-name">
+            <b>{salon.name}</b>
+            <small>
+              {view.open ? <Globe2 /> : <Lock />}
+              {t(view.open ? 'Salon public' : 'Salon privé')}
+            </small>
+          </div>
+          <Social inline />
+          <Icon
+            title={t('Participants')}
+            className="members-toggle"
+            active={members}
+            onClick={() => show(!members)}
+          >
+            <UsersRound />
+          </Icon>
+          <Button
+            variant="danger"
+            title={t('Quitter le salon')}
+            aria-label={t('Quitter le salon')}
+            onClick={leave}
+          >
+            <LogOut />
+            <span>{t('Quitter')}</span>
+          </Button>
+        </header>
+      )}
       <div className="gather">
-        <div className="salon-tools">
+        <div className="salon-tools" hidden={!!play}>
           {!inDiscord && (
             <>
               <Button
@@ -212,7 +221,7 @@ export function Salon({ view }: { view: RoomView }) {
             </>
           )}
           {view.tables && <DeskButton open={() => inspect(-1)} />}
-          {owner && <Settings view={view} />}
+          {!play && owner && <Settings view={view} />}
           <MediaButton open={() => toggle(true)} />
           {inDiscord && (
             <>
@@ -235,113 +244,126 @@ export function Salon({ view }: { view: RoomView }) {
           {seated && t('Plus vous êtes proches, mieux vous vous entendez.')}
         </div>
         <div className="table-view">
-          <MeetingTable focus={inDiscord ? follow : undefined} view={view} onTable={inspect} />
-          <MediaCenter
-            owner={owner}
-            screen={salon.decor?.screen !== false}
-            controls={controls}
-            toggle={toggle}
+          <MeetingTable
+            play={play}
+            focus={inDiscord ? follow : undefined}
+            view={view}
+            onTable={inspect}
           />
+          {!play && (
+            <MediaCenter
+              owner={owner}
+              screen={salon.decor?.screen !== false}
+              controls={controls}
+              toggle={toggle}
+            />
+          )}
         </div>
-        <div className="salon-actions">
-          <strong data-free={free} className="table-mood" aria-live="polite">
-            {free ? (
-              <>{t('Choisissez une table dans le salon')}</>
-            ) : (
-              <>
-                {desk && (
-                  <span>
-                    {t('Table')} {index + 1} ·{' '}
-                  </span>
-                )}
-                {ready > 0 && (
-                  <span className="ready-count">
-                    <Check /> {ready}/{group.length} {t(ready === 1 ? 'prêt' : 'prêts')}
-                  </span>
-                )}
-                {paused ? (
-                  t('Mise à jour prévue')
-                ) : offer ? (
-                  <button
-                    className="suggestion"
-                    disabled={!seated || retrying}
-                    onClick={() => {
-                      if (!host) return propose(mine?.choice === offer ? null : offer, true)
-                      if (offer === 'again')
-                        sendTable({ kind: 'again', revision: view.game.revision })
-                      else launch(next)
-                    }}
-                  >
-                    {offer === 'again' ? <RotateCcw /> : <ThumbsUp />}
-                    {host
-                      ? t(offer === 'again' ? 'Rejouer' : 'Lancer')
-                      : t(mine?.choice === offer ? 'Voté' : 'Voter')}{' '}
-                    · {offer === 'again' ? last?.name : t(next.name)}
-                    {count(offer) > 0 && ' · ' + count(offer)}
-                  </button>
-                ) : retrying ? (
-                  t('Reconnexion…')
-                ) : host ? (
-                  t('La table est à vous')
-                ) : hostName ? (
-                  hostName + ' ' + t('choisit le jeu')
-                ) : (
-                  t('La table est libre')
-                )}
-              </>
-            )}
-          </strong>
-          <div className="row">
-            {seated && !free && (
-              <Button
-                className="ready-switch"
-                aria-pressed={!!mine?.ready}
-                variant="outline"
-                disabled={retrying}
-                onClick={() => propose(mine?.choice ?? null, !mine?.ready)}
-              >
-                <Check />
-                {t('Prêt')}
-              </Button>
-            )}
-            {seated && !free && (
-              <Button variant="default" disabled={retrying || paused} onClick={() => choose(true)}>
-                <Gamepad2 />
-                {t(host ? 'Choisir un jeu' : 'Proposer un jeu')}
-              </Button>
-            )}
-            {free && (
-              <Button variant="default" onClick={() => inspect(-1)}>
-                <Armchair />
-                {t('Choisir une table')}
-              </Button>
-            )}
-            {desk && (
-              <Button variant="outline" onClick={() => room?.send('stand')}>
-                {t('Se lever')}
-              </Button>
-            )}
-            {(!seated || (!view.tables && group.length > 1)) && (
-              <Button
-                variant="outline"
-                disabled={
-                  retrying ||
-                  (seated
-                    ? view.spectators >= spectatorLimit
-                    : group.length >= view.game.players.length)
-                }
-                onClick={() => room?.send('switchSeat')}
-              >
-                {seated ? <Eye /> : <Armchair />}
-                {t(seated ? 'Passer en tribune' : 'Prendre place')}
-              </Button>
-            )}
+        {!play && (
+          <div className="salon-actions">
+            <strong data-free={free} className="table-mood" aria-live="polite">
+              {free ? (
+                <>{t('Choisissez une table dans le salon')}</>
+              ) : (
+                <>
+                  {desk && (
+                    <span>
+                      {t('Table')} {index + 1} ·{' '}
+                    </span>
+                  )}
+                  {ready > 0 && (
+                    <span className="ready-count">
+                      <Check /> {ready}/{group.length} {t(ready === 1 ? 'prêt' : 'prêts')}
+                    </span>
+                  )}
+                  {paused ? (
+                    t('Mise à jour prévue')
+                  ) : offer ? (
+                    <button
+                      className="suggestion"
+                      disabled={!seated || retrying}
+                      onClick={() => {
+                        if (!host) return propose(mine?.choice === offer ? null : offer, true)
+                        if (offer === 'again')
+                          sendTable({ kind: 'again', revision: view.game.revision })
+                        else launch(next)
+                      }}
+                    >
+                      {offer === 'again' ? <RotateCcw /> : <ThumbsUp />}
+                      {host
+                        ? t(offer === 'again' ? 'Rejouer' : 'Lancer')
+                        : t(mine?.choice === offer ? 'Voté' : 'Voter')}{' '}
+                      · {offer === 'again' ? last?.name : t(next.name)}
+                      {count(offer) > 0 && ' · ' + count(offer)}
+                    </button>
+                  ) : retrying ? (
+                    t('Reconnexion…')
+                  ) : host ? (
+                    t('La table est à vous')
+                  ) : hostName ? (
+                    hostName + ' ' + t('choisit le jeu')
+                  ) : (
+                    t('La table est libre')
+                  )}
+                </>
+              )}
+            </strong>
+            <div className="row">
+              {seated && !free && (
+                <Button
+                  className="ready-switch"
+                  aria-pressed={!!mine?.ready}
+                  variant="outline"
+                  disabled={retrying}
+                  onClick={() => propose(mine?.choice ?? null, !mine?.ready)}
+                >
+                  <Check />
+                  {t('Prêt')}
+                </Button>
+              )}
+              {seated && !free && (
+                <Button
+                  variant="default"
+                  disabled={retrying || paused}
+                  onClick={() => choose(true)}
+                >
+                  <Gamepad2 />
+                  {t(host ? 'Choisir un jeu' : 'Proposer un jeu')}
+                </Button>
+              )}
+              {free && (
+                <Button variant="default" onClick={() => inspect(-1)}>
+                  <Armchair />
+                  {t('Choisir une table')}
+                </Button>
+              )}
+              {desk && (
+                <Button variant="outline" onClick={() => room?.send('stand')}>
+                  {t('Se lever')}
+                </Button>
+              )}
+              {(!seated || (!view.tables && group.length > 1)) && (
+                <Button
+                  variant="outline"
+                  disabled={
+                    retrying ||
+                    (seated
+                      ? view.spectators >= spectatorLimit
+                      : group.length >= view.game.players.length)
+                  }
+                  onClick={() => room?.send('switchSeat')}
+                >
+                  {seated ? <Eye /> : <Armchair />}
+                  {t(seated ? 'Passer en tribune' : 'Prendre place')}
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
-      {inDiscord ? (
+      {immersive ? (
         <>
-          {clean ? (
+          {clean && !play ? (
             <Icon
               className="hud-restore"
               title={t('Afficher les commandes')}
@@ -350,7 +372,7 @@ export function Salon({ view }: { view: RoomView }) {
               <Eye />
             </Icon>
           ) : (
-            <Chat floating key={view.seat} view={view} />
+            <Chat floating key={String(!!play) + '-' + view.seat} view={view} />
           )}
           {members && (
             <Modal
@@ -373,10 +395,10 @@ export function Salon({ view }: { view: RoomView }) {
           <Chat pinned key={view.seat} view={view} />
         </div>
       )}
-      {selected !== undefined && view.tables && (
+      {!play && selected !== undefined && view.tables && (
         <TableMap view={view} index={selected} close={() => inspect(undefined)} />
       )}
-      {games && seated && !free && !paused && (
+      {!play && games && seated && !free && !paused && (
         <Modal title={t(host ? 'Choisir un jeu' : 'Proposer un jeu')} close={() => choose(false)}>
           <p>
             {t(

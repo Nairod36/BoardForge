@@ -1,3 +1,4 @@
+import { Tabletop, type LiveTable, type Play } from './Tabletop'
 import { Inlay } from './Inlay'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { RoundedBox, Html } from '@react-three/drei'
@@ -9,6 +10,7 @@ import {
   insideDesk,
   type LayoutSize,
   type Decor,
+  type Desk,
   type Point,
   type Positions,
   type Vec,
@@ -133,7 +135,7 @@ const Room = memo(function Room({ theme }: { theme: Theme }) {
     </>
   )
 })
-const Furniture = memo(function Furniture({ theme }: { theme: Theme }) {
+const Furniture = memo(function Furniture({ theme, playing }: { theme: Theme; playing: boolean }) {
   const { gold, wood } = palette[theme]
   return (
     <>
@@ -157,27 +159,29 @@ const Furniture = memo(function Furniture({ theme }: { theme: Theme }) {
         <planeGeometry args={[7.73, 4.15]} />
         <Inlay theme={theme} art="table" />
       </mesh>
-      {[-1, 1].map((s) => (
-        <group key={s} position={[2.35 * s, 2, -0.3 * s]}>
-          <mesh rotation-y={0.3 * s}>
-            <boxGeometry args={[1, 0.28, 1.45]} />
-            <meshStandardMaterial color="#f9e1ba" />
-          </mesh>
-          <mesh position-y={0.16} rotation-y={0.3 * s}>
-            <boxGeometry args={[0.87, 0.04, 1.32]} />
-            <meshStandardMaterial color={s < 0 ? '#9151b5' : '#db6357'} />
-          </mesh>
-        </group>
-      ))}
-      {['#ffaf58', '#8e78ef', '#ff7586'].map((color, i) => (
-        <group key={i} position={[i - 1, 2.4, i === 1 ? -0.6 : 0.45]}>
-          <mesh>
-            <cylinderGeometry args={[0.17, 0.41, 0.81, 24]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
-          <Ball at={[0, 0.51, 0]} size={[0.35, 0.35, 0.35]} color={color} />
-        </group>
-      ))}
+      {!playing &&
+        [-1, 1].map((s) => (
+          <group key={s} position={[2.35 * s, 2, -0.3 * s]}>
+            <mesh rotation-y={0.3 * s}>
+              <boxGeometry args={[1, 0.28, 1.45]} />
+              <meshStandardMaterial color="#f9e1ba" />
+            </mesh>
+            <mesh position-y={0.16} rotation-y={0.3 * s}>
+              <boxGeometry args={[0.87, 0.04, 1.32]} />
+              <meshStandardMaterial color={s < 0 ? '#9151b5' : '#db6357'} />
+            </mesh>
+          </group>
+        ))}
+      {!playing &&
+        ['#ffaf58', '#8e78ef', '#ff7586'].map((color, i) => (
+          <group key={i} position={[i - 1, 2.4, i === 1 ? -0.6 : 0.45]}>
+            <mesh>
+              <cylinderGeometry args={[0.17, 0.41, 0.81, 24]} />
+              <meshStandardMaterial color={color} />
+            </mesh>
+            <Ball at={[0, 0.51, 0]} size={[0.35, 0.35, 0.35]} color={color} />
+          </group>
+        ))}
     </>
   )
 })
@@ -263,49 +267,87 @@ function Walker({
         </group>
       )}
       <group position-y={2.03} scale={0.79}>
-        <Figure seated={seated} seat={seat} place={origin} animate={animate} stride={stride} />
+        <Figure
+          held={seat.grip?.id}
+          preview={seat.grip?.position}
+          seated={seated}
+          seat={seat}
+          place={origin}
+          animate={animate}
+          stride={stride}
+        />
       </group>
     </group>
   )
 }
 
-function Camera({ point, focus, animate }: { point?: Point; focus?: boolean; animate: boolean }) {
+function Camera({
+  point,
+  focus,
+  animate,
+  desk,
+  mode,
+  closeWidth,
+}: {
+  point?: Point
+  focus?: boolean
+  animate: boolean
+  desk?: Desk
+  mode?: Play['camera']
+  closeWidth: number
+}) {
   const { size, camera, invalidate } = useThree()
-  const overview = Math.min(size.width / 27.7, size.height / 17.9)
-  const zoom = focus
+  const wide = Math.min(size.width / 41.55, size.height / 26.85)
+  const playing = desk && mode !== 'room'
+  const close = mode === 'close'
+  const height = Math.max(size.height * 0.5, size.height - (size.width < 700 ? 213 : 175))
+  const visibleWidth = close ? closeWidth : 11.65
+  const zoom = playing
     ? Math.min(
-        size.height / 10,
-        Math.max(overview * 1.43, Math.min(size.width / 10, size.height / 11), size.height / 18),
-      )
-    : overview
-  // Keep the viewing direction fixed. Pan only the cropped axes.
-  const follow = (at: number, limit: number) =>
-    focus && limit > 0 ? Math.min(limit, Math.max(-limit, at)) : 0
-  const x = follow(point?.x ?? 0, 13 - size.width / (2 * zoom))
-  const z = 25 + follow(point?.z ?? 0, 11 - size.height / (1.4 * zoom))
+        size.width / visibleWidth,
+        height / (close ? (size.height < 590 ? 4.55 : 4.88) : 6.3),
+      ) / desk.scale
+    : focus
+      ? Math.min(
+          size.height / 12,
+          Math.max(wide * 1.43, Math.min(size.width / 11, size.height / 14), size.height / 26),
+        )
+      : wide
+  const pan = (v: number, limit: number) =>
+    focus && limit > 0 ? Math.max(-limit, Math.min(limit, v)) : 0
+  const x = playing ? desk.x : pan(point?.x ?? 0, 19.5 - size.width / (2 * zoom))
+  const z = playing ? desk.z : -1.85 + pan(point?.z ?? 0, 16 - size.height / (1.4 * zoom))
+  const y = playing ? 2.28 : 0
+  const angle = playing ? (close ? 1.39 : 1.012) : Math.PI / 4
+  const current = useRef({ x, y, z, zoom, angle })
   useLayoutEffect(() => {
-    camera.position.set(0, 26, 25)
-    camera.lookAt(0, 0, -1.25)
-    camera.zoom = overview
-    camera.updateProjectionMatrix()
     invalidate()
-  }, [camera, overview, invalidate])
-  useLayoutEffect(() => invalidate(), [invalidate, x, z, zoom])
-  useFrame((_, delta) => {
-    const dx = x - camera.position.x,
-      dz = z - camera.position.z,
-      dZoom = zoom - camera.zoom
-    const easing = animate && Math.hypot(dx, dz, dZoom) > 0.01 ? 1 - Math.exp(-delta * 9) : 1
-    camera.position.x += easing * dx
-    camera.position.z += easing * dz
-    camera.zoom += easing * dZoom
+  }, [x, y, z, zoom, angle, invalidate])
+  useFrame((_, dt) => {
+    const v = current.current
+    const target = { x, y, z, zoom, angle }
+    let moving = false
+    for (const k of ['x', 'y', 'z', 'zoom', 'angle'] as const) {
+      const delta = target[k] - v[k]
+      if (!animate || Math.abs(delta) < 0.001) v[k] = target[k]
+      else {
+        v[k] += delta * (1 - Math.exp(-Math.min(dt, 0.05) * 9))
+        moving = true
+      }
+    }
+    camera.position.set(v.x, v.y + Math.sin(v.angle) * 50, v.z + Math.cos(v.angle) * 50)
+    camera.rotation.set(-v.angle, 0, 0)
+    camera.zoom = v.zoom
     camera.updateProjectionMatrix()
-    if (easing < 1) invalidate()
-  })
+    camera.updateMatrixWorld()
+    if (moving) invalidate()
+  }, -2)
   return null
 }
 
 export function Hall({
+  play,
+  art,
   focus,
   participants,
   layout = 1,
@@ -317,10 +359,12 @@ export function Hall({
   onWalk,
   animate,
 }: {
+  play?: Play
+  art: { faces: string; covers: string }
   focus?: boolean
   layout?: LayoutSize
   theme?: Theme
-  tables?: { players: number[]; turn?: number; game?: string; label: string; detail: string }[]
+  tables?: LiveTable[]
   onTable?: (id: number) => void
   participants: Record<number, Seat | Spectator>
   positions: Positions
@@ -329,30 +373,66 @@ export function Hall({
   animate: boolean
 }) {
   const plan = useMemo(() => desks(layout), [layout])
+  const match = play ? tables?.[play.index]?.surface?.match : undefined
+  const closeWidth = !match?.width
+    ? 7.9
+    : match.id === 'garden' ||
+        match.id === 'prism' ||
+        (match.classic && !['chess', 'draughts'].includes(match.id))
+      ? 6.65
+      : 4.85
   return (
     <Canvas orthographic frameloop="demand" camera={{ position: [0, 26, 25] }} dpr={[1, 1.5]}>
-      <Camera point={positions[me]} focus={focus} animate={animate} />
-      <Room theme={theme} />
+      <Camera
+        desk={play ? plan[play.index] : undefined}
+        mode={play?.camera}
+        closeWidth={closeWidth}
+        point={positions[me]}
+        focus={!play && focus}
+        animate={animate}
+      />
+      <group scale={[1.5, 1.5, 1.5]}>
+        <Room theme={theme} />
+      </group>
       {plan.map((d, i) => {
         const t = tables?.[i]
         return (
           <group
             key={i}
             position={[d.x, 0, d.z]}
-            scale={d.scale}
+            scale={[d.scale, 1, d.scale]}
             onPointerDown={(e) => {
-              if (t && e.button === 0) {
+              if (t && !play && e.button === 0) {
                 e.stopPropagation()
                 onTable?.(i)
               }
             }}
           >
-            <Furniture theme={theme} />
-            {t && (
-              <Html center position={[0, 2.02, 1.3]} zIndexRange={[1, 1]}>
+            <Furniture theme={theme} playing={!!t?.surface} />
+            {t?.surface && (
+              <group position-y={1.977}>
+                <Tabletop
+                  surface={t.surface}
+                  art={art}
+                  scale={d.scale}
+                  motion={t.motion}
+                  animate={animate}
+                  play={play?.index === i ? play : undefined}
+                />
+              </group>
+            )}
+            {t && !play && (
+              <Html
+                center
+                position={t.surface ? [0, 2.01, 2.8] : [0, 2.02, 1.3]}
+                zIndexRange={[1, 1]}
+              >
                 <button
                   className="desk-marker"
                   data-game={!!t.game}
+                  data-surface={t.surface?.match.id}
+                  data-revision={t.surface?.revision}
+                  data-lift={t.motion?.kind}
                   data-mine={t.players.includes(me)}
                   onClick={() => onTable?.(i)}
                 >
@@ -368,6 +448,7 @@ export function Hall({
         rotation-x={-Math.PI / 2}
         position-y={0.01}
         onPointerDown={({ point, button }) => {
+          if (play) return
           const desk = plan.findIndex((d) => insideDesk(point, d))
           if (button === 0 && tables && desk >= 0) return onTable?.(desk)
           if (button === 0)
@@ -377,7 +458,7 @@ export function Hall({
             })
         }}
       >
-        <planeGeometry args={[26, 19]} />
+        <planeGeometry args={[39, 28.5]} />
         <meshBasicMaterial visible={false} />
       </mesh>
       {Object.entries(participants).map(

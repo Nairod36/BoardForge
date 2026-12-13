@@ -19,7 +19,9 @@ Choisissez **Cocon** pour une table commune, **Café jeux** pour deux tables ou 
 
 ### Choisir un jeu à la table
 
-Installez-vous à la même table avant de choisir un jeu. Les places s’adaptent au groupe, avec un minimum de deux. Depuis la page **Jeux**, vous pouvez aussi réserver le nombre de places à remplir. Pendant la partie, le livre ouvre les règles et l’horloge affiche les derniers coups.
+Installez-vous à la même table avant de choisir un jeu. Les places s’adaptent au groupe, avec un minimum de deux. Depuis la page **Jeux**, vous pouvez aussi réserver le nombre de places à remplir. Pour les jeux ci-dessous, les cartes et les figurines apparaissent directement sur votre table. Glissez une carte vers le centre ou une pièce sur une case éclairée. Au tactile, vous pouvez aussi toucher l’objet puis sa destination. La loupe rapproche la caméra et le bouton de vue d’ensemble permet de regarder les autres tables. Les personnes qui passent voient les coups et les dos des cartes en mouvement. Les mains et les mises non révélées restent privées.
+
+Pendant la partie, le livre ouvre les règles et l’horloge affiche les derniers coups.
 
 | Jeux intégrés | Joueurs | Principe |
 | --- | --- | --- |
@@ -32,6 +34,27 @@ Installez-vous à la même table avant de choisir un jeu. Les places s’adapten
 | Prisme | 2 à 4 | Aligner quatre cristaux et décaler les colonnes par la base. |
 | Gardiens de basalte | 2 à 4 | Activer deux golems par tour pour garder les sanctuaires. |
 | Armadas d’éther | 2 à 4 | Rapporter des cristaux au port en déjouant les flottes adverses. |
+
+### Les classiques à la table
+
+Dans **Choisir un jeu**, utilisez le filtre **Classiques**. Pour les cartes, la main est personnelle. Le dos de la carte se déplace sur le tapis en temps réel. Les grandes mains se feuillettent avec les flèches sur téléphone. Les combinaisons du poker deviennent publiques à l’abattage.
+
+| Jeu | Joueurs | Matériel et variante |
+| --- | --- | --- |
+| 8 américain | 2 à 6 | 54 cartes, huit et jokers libres. |
+| Président | 2 à 6 | 54 cartes, simples, paires, brelans et carrés. |
+| Bataille | 2 à 6 | 54 cartes, un passage avec batailles en cas d’égalité. |
+| Rami | 2 à 4 | 52 cartes, sept en main, as haut ou bas. |
+| Blackjack | 2 à 5 | 52 cartes, cinq manches contre la banque sans mise. |
+| Poker fermé | 2 à 6 | 52 cartes, trois manches avec échanges et abattage, sans mise. |
+| Échecs | 2 | Roque, prise en passant et quatre promotions au choix. |
+| Go | 2 | Goban 9 × 9, score de surface, komi de 6,5 points. |
+| Quatre en ligne | 2 | Sept colonnes et six rangées, sans extraction. |
+| Dames anglaises | 2 | Damier 8 × 8, prises et rafles obligatoires. |
+| Reversi | 2 | Retournement dans huit directions. |
+| Morpion | 2 | Grille 3 × 3. |
+
+Le filtre **Cartes** propose aussi **Chroma · Les aurores**, une création pour 2 à 6 joueurs. Reliez deux cartes par leur ciel ou leur nombre. Deux valeurs différentes dont la somme vaut 14 déclenchent une éclipse et permettent de rejouer dans le sens inverse.
 
 ### Jouer dans Discord
 
@@ -47,7 +70,7 @@ Pour installer la version en ligne, suivre le [guide du serveur HTTPS](deploy/RE
 
 1. Ouvrez **Atelier** et choisissez **Créer un jeu** puis Parcours, Escarmouche, Conquête, Duel de cartes, Table de cartes ou Plateau libre. Les cinq premiers incluent les règles et les pièces.
 2. Nommez le projet et les joueurs, choisissez les paramètres proposés puis cliquez sur **Créer mon jeu**.
-3. Cherchez un objet en bas de la scène, glissez-le sur la table et choisissez sa couleur et sa taille. Le bouton **Objets** agrandit la bibliothèque. Le catalogue de base compte 151 objets, dont 132 [miniatures Blender](models/README.md). **Bibliothèques 3D** donne accès à 638 modèles KayKit supplémentaires, aux favoris et à l’import.
+3. Cherchez un objet en bas de la scène, glissez-le sur la table et choisissez sa couleur et sa taille. Le bouton **Objets** agrandit la bibliothèque. Le catalogue de base compte 173 objets, dont 154 [miniatures Blender](models/README.md). **Bibliothèques 3D** donne accès à 638 modèles KayKit supplémentaires, aux favoris et à l’import.
 4. Cliquez sur **Tester**. Quitter le test conserve la création. Le **Mode expert** en bas à gauche donne accès à la hiérarchie, aux transformations détaillées, aux composants.
 
 Le bouton **Démos** permet de jouer sans changer de brouillon ou de modifier une copie. Dans **Les Veilleurs d’Éther**, déplacez une des trois unités sur les cases turquoise puis choisissez une cible rouge à portée. Chaque joueur dispose de deux actions. Les relais contrôlés à la fin du tour rapportent un point chacun. Le premier camp à cinq points ou le dernier avec une unité en jeu gagne. Pour une partie à deux navigateurs, ouvrez une copie puis créez une salle.

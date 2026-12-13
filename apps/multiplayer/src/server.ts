@@ -11,6 +11,8 @@ import { WebSocketTransport } from '@colyseus/ws-transport'
 import {
   Intent,
   TableVisit,
+  Preview,
+  type HallView,
   type TableStatus,
   SalonName,
   TableRequest,
@@ -140,8 +142,9 @@ class Session {
   private playback?: Playback
   private frame = 0
   tick() {
-    if (this.data?.salon?.waiting && this.walking.step(0.315))
-      this.broadcast('positions', this.walking.positions)
+    if (this.data?.salon?.waiting && this.walking.step(0.4)) {
+      for (const c of this.owner.clients) c.send('positions', this.walking.positions)
+    }
     if (++this.frame % 100 === 0 && this.playback?.current?.playing && this.data?.salon?.waiting)
       this.refreshMedia()
     if (this.frame % 20 === 0) {
@@ -203,6 +206,17 @@ class Session {
       const actor = event && !event.audience ? global(event.player) : undefined
       return {
         players: playing,
+        ...(state.match
+          ? {
+              surface: {
+                match: project(state, -1).match!,
+                revision: state.revision,
+                active: state.active,
+                colors: state.players.map((p) => p.color),
+              },
+              slots: game.slots(),
+            }
+          : {}),
         watchers: [...watchers, ...players.filter((s) => !playing.includes(s))],
         host: game.host === null ? null : (global(game.host) ?? null),
         ...(actor !== undefined ? { action: { seat: actor, revision: event.revision } } : {}),
@@ -214,8 +228,76 @@ class Session {
       }
     })
   }
+  private slots() {
+    const slots: Record<number, number> = {}
+    for (const [id, seat] of this.seats) {
+      const global = this.parent?.seats.get(id)
+      if (global !== undefined) slots[seat] = global
+    }
+    return slots
+  }
+  private hall(tables?: TableStatus[]): HallView | undefined {
+    if (!this.parent || !this.data.game.match) return
+    return {
+      presence: this.parent.profiles,
+      decor: this.parent.data.salon?.decor,
+      slots: this.slots(),
+      tables: tables ?? this.parent.arrangement(),
+    }
+  }
   private announce() {
-    if (this.multiple) this.broadcast('tables', this.arrangement())
+    if (!this.multiple) return
+    const tables = this.arrangement()
+    for (const c of this.owner.clients) c.send('tables', tables)
+  }
+  private gestures = new Map<string, { time: number; n: number }>()
+  private preview(c: Client, raw: unknown) {
+    const s = this.data.game,
+      seat = this.seats.get(c.sessionId)
+    if (
+      !s.match ||
+      seat !== s.active ||
+      !this.full ||
+      s.winner !== null ||
+      !this.rate(c, this.gestures, 24)
+    )
+      return
+    const result = Preview.safeParse(raw)
+    if (!result.success || s.revision !== result.data.revision) return
+    let lift = result.data.lift
+    if (lift) {
+      const { kind, source } = lift
+      if ((kind === 'unit' || kind === 'tile') !== (source !== undefined)) return
+      // A hand can be sorted by value (e.g. Masks). Hide the starting slot
+      // even from someone recording the stream of cursor coordinates.
+      if (
+        kind === 'card' &&
+        (lift.z > 0.58 ||
+          s.match.id === 'masks' ||
+          s.match.id === 'fireflies' ||
+          s.match.id === 'poker')
+      ) {
+        lift = { kind: 'card', x: 0, z: Math.min(0.92, lift.z) }
+      }
+      const legal = project(s, seat).match!.choices
+      if (
+        !legal.some((o) =>
+          kind === 'unit'
+            ? o.from === source
+            : kind === 'tile'
+              ? o.slot === source
+              : kind === 'jewel'
+                ? o.kind === 'drop'
+                : kind === 'deck'
+                  ? o.label === 'Piocher' || o.label === 'Retourner'
+                  : o.card !== undefined,
+        )
+      )
+        return
+    }
+    for (const peer of this.owner.clients)
+      if (peer !== c)
+        peer.send('preview', { table: this.desk ?? 0, revision: s.revision, seat, lift })
   }
   private child(i: number, saved: Checkpoint) {
     const table = new Session(this.owner, this.services, this, i)
@@ -488,6 +570,7 @@ class Session {
       this.broadcast('media', this.data.salon?.waiting ? this.playback.current : null)
   }
   private install() {
+    this.onMessage('preview', (c, body) => this.preview(c, body))
     this.onMessage('stand', (c) => {
       if (this.rate(c)) (this.parent ?? this).stand(c)
     })
@@ -949,6 +1032,7 @@ class Session {
     this.seats.delete(id)
     this.views.delete(id)
     this.counts.delete(id)
+    this.gestures.delete(id)
     this.audioCounts.delete(id)
     this.lastEmote.delete(id)
     delete this.profiles[seat]
@@ -1011,6 +1095,14 @@ class Session {
       })
     else if (!this.parent) this.services.rooms.delete(this.roomId)
     this.parent?.announce()
+    if (this.multiple && full) {
+      const tables = this.arrangement()
+      for (const t of this.children.values()) {
+        const hall = t.hall(tables)
+        if (hall) t.broadcast('hall', hall)
+      }
+    }
+    const hall = this.hall()
     for (const client of this.clients) {
       if (only && only !== client) continue
       const id = client.sessionId,
@@ -1025,6 +1117,7 @@ class Session {
         const view: RoomView = {
           ...(this.multiple ? { tables: this.arrangement() } : {}),
           ...(this.parent ? { playingAt: this.desk } : {}),
+          ...(hall ? { hall, positions: this.parent!.walking.positions } : {}),
           ...(salon?.waiting ? { positions: this.walking.positions } : {}),
           ...(salon
             ? {

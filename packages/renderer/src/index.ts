@@ -4,3 +4,5 @@ export { thumbnail } from './models'
 export { miniatureGLB } from './export'
 export { AvatarPreview } from './Lounge'
 export { Hall } from './Hall'
+
+export type { LiveTable, Play } from './Tabletop'

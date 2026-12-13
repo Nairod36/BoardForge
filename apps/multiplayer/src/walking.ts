@@ -76,21 +76,14 @@ export class Walking {
   enter(seat: number) {
     const n = seat < 0 ? 16 - seat - 1 : seat,
       side = n % 2 ? 1 : -1
-    this.positions[seat] =
-      this.tables.length > 1
-        ? {
-            x:
-              side *
-              (this.tables.length === 3 && n < 8
-                ? [5.15, 8.2, 10.9, 1.65][Math.floor(n / 2)]
-                : 1.35 + Math.floor((n % 8) / 2) * 2.92),
-            z: n < 8 ? (this.tables.length === 3 && n < 6 ? 6.76 : 7.56) : n < 16 ? -6.87 : 0.55,
-          }
-        : n < 8
-          ? { x: side * (5.95 + Math.floor(n / 4) * 2.65), z: n % 4 < 2 ? 2.5 : -2.5 }
-          : { x: side * (1.45 + Math.floor(((n - 8) % 8) / 2) * 2.82), z: n < 16 ? 5.85 : -5.85 }
-    const p = this.positions[seat]
-    if (this.tables.some((d) => insideDesk(p, d))) p.z = this.tables.length === 2 ? 4.6 : 1.16
+    const pair = Math.floor((n % 8) / 2)
+    // Keep both entrances and the aisle between the lower and upper tables clear.
+    if (this.tables.length === 1 && n < 8) {
+      this.positions[seat] = { x: side * (8 + Math.floor(n / 4) * 3), z: n % 4 < 2 ? 2.25 : -2.25 }
+    } else {
+      const row = this.tables.length === 3 ? [6.65, 9.6, 12.55, 15.5] : [1.65, 5.4, 9.15, 12.9]
+      this.positions[seat] = { x: side * row[pair], z: n < 8 ? 8.6 : n < 16 ? -9 : 10.85 }
+    }
   }
   leave(seat: number) {
     delete this.positions[seat]

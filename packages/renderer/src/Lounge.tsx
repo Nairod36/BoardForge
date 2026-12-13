@@ -304,7 +304,13 @@ export function Avatar({
       const goal = stride
         ? new T.Vector3(0.48 * sign, 0.35, 1.85)
         : new T.Vector3(0.73 * sign, 1.61, 1.13)
-      if (obj) {
+      if (stride && preview) {
+        goal.set(...preview)
+        body.current!.worldToLocal(goal)
+        goal.y += 0.18
+        // Reach towards a remote piece without stretching across the whole room.
+        goal.sub(lead.shoulder).clampLength(0, 1.95).add(lead.shoulder)
+      } else if (obj) {
         if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox()
         goal.set(0, obj.geometry.boundingBox!.max.y, 0)
         obj.localToWorld(goal)

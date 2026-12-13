@@ -1,8 +1,12 @@
+import faces from './faces.webp'
+import covers from './tables.webp'
+import { chair, desks, type Positions } from '@tableverse/game-schema'
+const art = { faces, covers }
 import { useMemo, useEffect, memo } from 'react'
 import { blank, entity } from '@tableverse/asset-library'
 import { defaultLook, hallSize, type Point, type Kind } from '@tableverse/game-schema'
 import type { RoomView } from '@tableverse/networking'
-import { Scene, Hall } from '@tableverse/renderer'
+import { Scene, Hall, type Play, type LiveTable } from '@tableverse/renderer'
 import { translate as t } from './i18n'
 import { useVoice } from './voice'
 import { emotes } from './Emotes'
@@ -48,10 +52,6 @@ function decoration() {
   })
 }
 
-function MovingHall(props: Omit<Parameters<typeof Hall>[0], 'positions'>) {
-  const positions = useRoom((s) => s.positions)
-  return <Hall {...props} positions={positions ?? {}} />
-}
 function walk(p: Point) {
   const { room, retrying, view } = useRoom.getState()
   if (view?.salon?.waiting && !retrying) room?.send('walk', p)
@@ -74,7 +74,7 @@ function useWalking(enabled: boolean) {
       const x = pressed('arrowright', 'd') - pressed('arrowleft', 'a', 'q')
       const z = pressed('arrowdown', 's') - pressed('arrowup', 'w', 'z')
       if (x || z) {
-        const size = 1.06 / Math.hypot(x, z)
+        const size = 1.31 / Math.hypot(x, z)
         walk({
           x: Math.min(hallSize.x, Math.max(-hallSize.x, current.x + x * size)),
           z: Math.min(hallSize.z, Math.max(-hallSize.z, current.z + z * size)),
@@ -121,24 +121,35 @@ function useWalking(enabled: boolean) {
 export const MeetingTable = memo(function MeetingTable({
   view,
   focus,
+  play,
   onTable,
 }: {
   focus?: boolean
+  play?: Play
   view?: RoomView
   onTable?: (index: number) => void
 }) {
-  useWalking(!!view)
+  useWalking(!!view && !play)
+  const positions = useRoom((s) => s.positions)
+  const previews = useRoom((s) => s.previews)
   const bubbles = useRoom((s) => s.bubbles)
   const reactions = useRoom((r) => r.reactions)
   const talking = useVoice((v) => v.talking)
   const entities = useMemo(decoration, [])
-  function seat(i: number) {
-    const turns = view?.tables?.some((d) => d.turn === i)
-    const profile = view ? view.presence[i] : undefined
-    const reaction = reactions?.[i]
+  function seat(
+    i: number,
+    global = i,
+    table?: LiveTable,
+    grip?: { id: string; position: [number, number, number] },
+  ) {
+    const local = !view?.hall || view.hall.slots[i] === global
+    const turns = table?.turn === global
+    const profile = view ? (local ? view.presence[i] : view.hall?.presence[global]) : undefined
+    const reaction = local ? reactions?.[i] : undefined
     return {
-      actionRevision: view?.tables?.find((t) => t.action?.seat === i)?.action?.revision,
-      bubble: bubbles?.[i],
+      grip,
+      actionRevision: table?.action?.seat === global ? table.action.revision : undefined,
+      bubble: local ? bubbles?.[i] : undefined,
       look: view
         ? profile?.look
         : {
@@ -151,13 +162,17 @@ export const MeetingTable = memo(function MeetingTable({
             eyes: i === 2 ? ('happy' as const) : ('round' as const),
           },
       animal: view ? profile?.animal : visitors[i].animal,
-      color: view ? (view.game.players[i]?.color ?? spectatorColor) : visitors[i].color,
+      color: view
+        ? ((local ? view.game.players[i]?.color : undefined) ?? spectatorColor)
+        : visitors[i].color,
       name: view
         ? (turns ? '★ ' : profile?.vote?.ready ? '✓ ' : '') +
-          (profile?.name || view.game.players[i]?.name || spectatorName(i)) +
-          (i === view.seat ? ' ' + t('(vous)') : '')
+          (profile?.name ||
+            (local ? view.game.players[i]?.name : undefined) ||
+            (global >= 0 ? 'Joueur ' + (global + 1) : spectatorName(global))) +
+          (local && i === view.seat ? ' ' + t('(vous)') : '')
         : '',
-      speaking: talking.includes(i),
+      speaking: local && talking.includes(i),
       active: turns || !!profile?.vote?.ready,
       emote: reaction && {
         ...reaction,
@@ -167,28 +182,87 @@ export const MeetingTable = memo(function MeetingTable({
     }
   }
   if (view) {
-    const people = Object.keys(view.presence).map(Number)
+    const { hall, game } = view
+    const decor = hall?.decor ?? view.salon?.decor
+    const plan = desks(decor?.layout)
+    const all = hall?.presence ?? view.presence
+    const coords: Positions = { ...positions }
+    const global = (local: number) => hall?.slots[local] ?? local
+    const localSeats = new Map(Object.entries(hall?.slots ?? {}).map(([key, g]) => [g, +key]))
+    const tables: LiveTable[] = (hall?.tables ?? view.tables ?? []).map((d, i) => ({
+      ...d,
+      label: t('Table') + ' ' + (i + 1) + ' · ' + d.players.length,
+      detail: d.game
+        ? d.game + ' · ' + t('Tour') + ' ' + d.round
+        : t(d.players.length ? 'Choix du jeu' : 'Table libre'),
+    }))
+    if (play && game.match) {
+      const current = tables[play.index]
+      const event = game.events[0]
+      tables[play.index] = {
+        ...current,
+        label: view.metadata.name,
+        detail: '',
+        game: view.metadata.name,
+        players: view.online.map(global),
+        turn: global(game.active),
+        action: event ? { seat: global(event.player), revision: event.revision } : undefined,
+        surface: {
+          match: game.match,
+          colors: game.players.map((p) => p.color),
+          active: game.active,
+          revision: game.revision,
+        },
+      }
+      if (!hall)
+        for (const slot of Object.keys(all).map(Number))
+          coords[slot] = chair(plan[0], slot < 0 ? 16 + slot : slot)
+    }
+    const people = Object.keys(all).map(Number)
+    const hands: Record<number, { id: string; position: [number, number, number] }> = {}
+    tables.forEach((d, index) => {
+      const motion = previews?.[index],
+        desk = plan[index]
+      if (
+        !motion?.lift ||
+        !desk ||
+        !d.surface ||
+        motion.revision !== d.surface.revision ||
+        motion.seat !== d.surface.active ||
+        d.turn === undefined
+      )
+        return
+      d.motion = motion.lift
+      hands[d.turn] = {
+        id: 'table-' + index,
+        position: [desk.x + desk.scale * motion.lift.x, 2.41, desk.z + desk.scale * motion.lift.z],
+      }
+    })
     return (
-      <MovingHall
+      <Hall
+        art={art}
+        positions={coords}
         focus={focus}
-        me={view.seat}
+        play={play}
+        me={global(view.seat)}
         onWalk={walk}
-        layout={view.salon?.decor?.layout}
-        theme={view.salon?.decor?.theme}
+        layout={decor?.layout}
+        theme={decor?.theme}
         onTable={onTable}
-        tables={view.tables?.map((d, i) => ({
-          ...d,
-          label: t('Table') + ' ' + (i + 1) + ' · ' + d.players.length,
-          detail: d.game
-            ? d.game + ' · ' + t('Tour') + ' ' + d.round
-            : t(d.players.length ? 'Choix du jeu' : 'Table libre'),
-        }))}
+        tables={tables.length ? tables : undefined}
         animate={!matchMedia('(prefers-reduced-motion: reduce)').matches}
         participants={Object.fromEntries(
-          people.map((i) => [
-            i,
-            i < 0 ? { ...seat(i), slot: -i - 1, badge: t('Spectateur') } : seat(i),
-          ]),
+          people.map((g) => {
+            const i = localSeats.get(g) ?? g
+            const d = tables.find((t) => t.players.includes(g))
+            const info = seat(i, g, d, hands[g])
+            return [
+              g,
+              (localSeats.has(g) ? i : g) < 0
+                ? { ...info, slot: -i - 1, badge: t('Spectateur') }
+                : info,
+            ]
+          }),
         )}
       />
     )

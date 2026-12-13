@@ -1,6 +1,6 @@
 # Atelier de miniatures
 
-Le fichier [BoardForge.blend](BoardForge.blend) contient 132 maillages originaux créés pour BoardForge, répartis dans quinze collections. La première matière de chaque objet correspond à sa couleur personnalisable. Les noms techniques restent disponibles dans la propriété Blender `boardforge_kind`.
+Le fichier [BoardForge.blend](BoardForge.blend) contient 154 maillages originaux créés pour BoardForge, répartis dans seize collections. La première matière de chaque objet correspond à sa couleur personnalisable. Les noms techniques restent disponibles dans la propriété Blender `boardforge_kind`.
 
 Pour utiliser une figurine seule, choisir un nouveau modèle dans la bibliothèque, le sélectionner et cliquer sur « Exporter en GLB ». Dans Blender, importer le fichier au format glTF 2.0 et activer l’aperçu des matériaux. Le GLB contient la géométrie, les couleurs de sommets et l’échelle. Les coordonnées sur la table et les composants de jeu restent dans le projet JSON.
 
@@ -16,11 +16,15 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/atelier.py
 
 Le script triangule les formes partagées dans Blender et conserve les matrices de chaque partie dans le catalogue de rendu. La scène web assemble ces éléments en une géométrie par modèle. Le serveur de jeu utilise uniquement les identifiants du schéma. Le chargement des miniatures dans l’éditeur est différé selon la zone de défilement.
 
-La version livrée contient 87 016 triangles au total. Les tests contrôlent la correspondance des entrées du catalogue, le nombre de triangles, les couleurs personnalisables et la lecture du GLB exporté.
+La version livrée contient 99 688 triangles au total. Les tests contrôlent la correspondance des entrées du catalogue, le nombre de triangles, les couleurs personnalisables et la lecture du GLB exporté.
+
+## Tables du salon
+
+Les 22 modèles dont l’identifiant commence par `club` comprennent le matériel de jeu, les paysages, les golems, les voiliers et l’aérostat. Les salons réutilisent les maillages de l’atelier. Le moteur applique les couleurs des joueurs, les valeurs et les illustrations des cartes au moment de l’affichage.
 
 ## Figurines et créatures
 
-Dans **Objets**, les catégories **Figurines** et **Créatures** proposent respectivement 33 et 20 pièces. Les trois dernières rangées du fichier Blender regroupent les 36 ajouts ci-dessous. Dans le jeu, la couleur de chaque pièce se règle indépendamment et les détails conservent leurs couleurs.
+Dans **Objets**, les catégories **Figurines** et **Créatures** proposent respectivement 39 et 20 pièces. Les 36 miniatures ci-dessous précèdent les pièces des salons. Dans le jeu, la couleur de chaque pièce se règle indépendamment et les détails conservent leurs couleurs.
 
 Dans **Figurines**, cherchez **azur** ou **cendre** pour isoler une escouade de science-fiction. Chacune compte trois soldats en armure et trois machines. Leurs équipements font partie du maillage. Les règles, les équipes et les capacités sont à définir dans le jeu.
 

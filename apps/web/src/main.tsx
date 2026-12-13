@@ -1,4 +1,3 @@
-import { MatchTable } from './MatchTable'
 import { DiscordActivity, inDiscord } from './DiscordActivity'
 import { Logo } from './Logo'
 import { Home } from './Home'
@@ -147,8 +146,7 @@ function App() {
   const game = useEditor((s) => s.game)
   const params = new URLSearchParams(location.search)
   if (inDiscord && !remote) return <DiscordActivity />
-  if (remote?.game.match) return <MatchTable key={remote.game.match.id} view={remote} />
-  if (remote?.salon?.waiting) return <Salon view={remote} />
+  if (remote?.game.match || remote?.salon?.waiting) return <Salon view={remote} />
   if (
     hosted &&
     !remote &&

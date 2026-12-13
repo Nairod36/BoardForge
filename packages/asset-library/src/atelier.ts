@@ -659,5 +659,115 @@ export const atelier: Record<typeof import("@tableverse/game-schema").atelierKin
     "Béhémoth de cendre",
     "#973447",
     "Figurines"
+  ],
+  "clubCard": [
+    "Carte dorée",
+    "#64428c",
+    "Accessoires"
+  ],
+  "clubDeck": [
+    "Pioche cerclée",
+    "#674698",
+    "Accessoires"
+  ],
+  "clubBoard": [
+    "Plateau de noyer",
+    "#215652",
+    "Plateaux"
+  ],
+  "clubTile": [
+    "Tuile de faïence",
+    "#724477",
+    "Accessoires"
+  ],
+  "clubJewel": [
+    "Prisme taillé",
+    "#5ae4ec",
+    "Accessoires"
+  ],
+  "clubSeal": [
+    "Sceau d’enchère",
+    "#cd3d5a",
+    "Accessoires"
+  ],
+  "clubAtlas": [
+    "Colosse de lave",
+    "#f77530",
+    "Figurines"
+  ],
+  "clubFang": [
+    "Coureur de basalte",
+    "#5792ff",
+    "Figurines"
+  ],
+  "clubOracle": [
+    "Sage du sanctuaire",
+    "#59d3aa",
+    "Figurines"
+  ],
+  "clubShrine": [
+    "Sanctuaire solaire",
+    "#ffa92d",
+    "Décors"
+  ],
+  "clubRange": [
+    "Col enneigé",
+    "#617491",
+    "Décors"
+  ],
+  "clubPines": [
+    "Forêt de sapins",
+    "#348464",
+    "Décors"
+  ],
+  "clubGalleon": [
+    "Nef des nuées",
+    "#e87442",
+    "Figurines"
+  ],
+  "clubSkiff": [
+    "Sillage d’éther",
+    "#4eaed7",
+    "Figurines"
+  ],
+  "clubAerostat": [
+    "Aérostat postal",
+    "#e87259",
+    "Figurines"
+  ],
+  "clubSquall": [
+    "Orage violet",
+    "#7758b5",
+    "Décors"
+  ],
+  "clubParcel": [
+    "Colis de soie",
+    "#fdb432",
+    "Accessoires"
+  ],
+  "clubHarbour": [
+    "Port céleste",
+    "#328fb1",
+    "Décors"
+  ],
+  "clubFalls": [
+    "Cascade suspendue",
+    "#63cdff",
+    "Décors"
+  ],
+  "clubOrchard": [
+    "Verger suspendu",
+    "#8edd7f",
+    "Décors"
+  ],
+  "clubRose": [
+    "Roseraie suspendue",
+    "#ff7493",
+    "Décors"
+  ],
+  "clubTemple": [
+    "Temple suspendu",
+    "#ffa658",
+    "Décors"
   ]
 }

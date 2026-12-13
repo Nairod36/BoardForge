@@ -1439,6 +1439,237 @@ lens(trim,0,.926,.291,.304)
 lens(ink,0,.926,.325,.244)
 lens(energy,0,.926,.354,.172)
 
+# Les tables du club. One paint slot per mesh, including the team livery.
+def club(code, name, accent='#45bfec', family='Figurines'):
+    item('club'+code,name,accent,family)
+
+def plinth():
+    disc(ink,.042,.92,.084)
+    p('cap',brass,0,.102,0,.91,.04,.91)
+    disc(paint,.139,.77,.046)
+    disc(navy,.17,.6,.022)
+
+def facet(c, x, y, z, w, height, angle=0):
+    p('tile',c,x,y,z,w,height,w,angle)
+    p('spire',c,x-height*.49*sin(angle),y+height*.49*cos(angle),z,w,.53*w,w,angle)
+
+def round_slab(key,r):
+    # Four beveled rings, the top face is inset to leave a foil edge.
+    pts, idx = [], []
+    for y,k in [(-.5,.955),(-.21,1),(.21,1),(.5,.955)]:
+        for x,z,corner in [(1,1,0),(-1,1,1),(-1,-1,2),(1,-1,3)]:
+            for n in range(4):
+                a = (corner+n/3)*pi/2
+                pts.append([round(k*(x*(.5-r)+r*cos(a)),5), y,round(k*(z*(.5-r)+r*sin(a)),5)])
+    for i in range(16):
+        j=(i+1)%16
+        for row in range(3):
+            a,b=row*16+i,row*16+j
+            idx.extend([a,a+16,b,b,a+16,b+16])
+        if 0<i<15: idx.extend([0,i,j,48,j+48,i+48])
+    geometry[key]=[pts,idx]
+round_slab('fillet',.09)
+round_slab('filletWide',.16)
+club('Card','Carte dorée','#64428c','Accessoires')
+for y,c,w,h in [(.012,brass,1,.024),(.027,bone,.978,.014),(.037,paint,.934,.01)]:
+    p('fillet',c,0,y,0,w,h,w*1.405)
+for k in both:
+    box(brass,0,.044,.554*k,.68,.004,.017)
+    box(brass,.405*k,.044,0,.014,.004,1.04)
+    for l in both: p('roof',brass,l*.398,.045,k*.55,.09,.014,.09)
+for size,c,y in [(.625,brass,.045),(.55,ink,.048),(.36,brass,.05)]:
+    p('box',c,0,y,0,size,.005,size,0,pi/4)
+club('Deck','Pioche cerclée','#674698','Accessoires')
+for n in range(7):
+    p('fillet',bone if n%2 else '#bf9767',0,.03+n*.054,0,1,.054,1.4,0,.012*(n%3))
+p('fillet',paint,0,.396,0,.995,.036,1.394)
+for w,col,y in [(.76,brass,.42),(.65,ink,.428),(.43,paint,.436)]:
+    p('box',col,0,y,0,w,.013,w,0,pi/4)
+for k in both: box(brass,0,.425,.584*k,.72,.01,.038)
+club('Board','Plateau de noyer','#215652','Plateaux')
+for y,c,w,h in [(.05,wood,1,.1),(.105,brass,.988,.023),(.124,ink,.977,.024),(.14,paint,.95,.012)]:
+    p('fillet',c,0,y,0,w,h,w)
+for k in both:
+    for l in both:
+        p('tile',brass,k*.448,.15,l*.448,.055,.015,.055)
+        p('tile',ink,k*.448,.162,l*.448,.029,.01,.029)
+club('Tile','Tuile de faïence','#724477','Accessoires')
+p('filletWide',ink,0,.055,0,1,.11,1)
+p('filletWide',brass,0,.123,0,.994,.027,.994)
+p('filletWide',paint,0,.15,0,.947,.039,.947)
+club('Jewel','Prisme taillé','#5ae4ec','Accessoires')
+disc(brass,.06,.92,.12)
+p('post',ink,0,.14,0,.82,.05,.82)
+p('cap',paint,0,.245,0,.8,.19,.8)
+p('slope',paint,0,.385,0,.67,.106,.67)
+for i in range(6):
+    a=i*pi/3
+    p('tile',bone,.27*sin(a),.405,.27*cos(a),.046,.046,.046)
+club('Seal','Sceau d’enchère','#cd3d5a','Accessoires')
+disc(ink,.04,.94,.08)
+disc(brass,.105,.96,.055)
+disc(paint,.14,.79,.06)
+for i in range(10):
+    a=i*pi/5
+    p('rock',bone,.31*cos(a),.175,.31*sin(a),.062)
+p('box',brass,0,.177,0,.33,.06,.33,0,pi/4)
+
+obsidian='#37314b'
+for r,(code,label) in enumerate([('Atlas','Colosse de lave'),('Fang','Coureur de basalte'),('Oracle','Sage du sanctuaire')]):
+    club(code,label,['#f77530','#5792ff','#59d3aa'][r])
+    plinth()
+    if r==0:
+        for s in both:
+            p('filletWide',obsidian,s*.19,.315,.07,.31,.252,.41)
+            p('rock',paint,s*.21,.52,0,.29,.42,.31)
+            p('rock',obsidian,s*.392,1.008,0,.53,.49,.61,-s*.24)
+            p('rock',paint,s*.42,1.095,.09,.43,.32,.54)
+            rod(brass,(s*.27,.96,.27),(s*.51,1.09,.22),.063)
+            p('cap',paint,s*.484,.822,.08,.284,.194,.3)
+            p('filletWide',obsidian,s*.48,.602,.145,.32,.32,.39)
+            box(brass,s*.486,.749,.17,.322,.055,.38)
+            for j in (-1,0,1):box(stone,s*.48+j*.093,.602,.339,.074,.143,.054)
+        p('rock',obsidian,0,.843,0,.84,.866,.67)
+        p('rock',brass,0,.889,.3,.441,.434,.138)
+        p('rock',paint,0,.89,.351,.326,.334,.131)
+        p('rock',obsidian,0,1.285,0,.564,.51,.471)
+        box(ink,0,1.28,.206,.368,.133,.074)
+        for s in both:
+            box(paint,s*.091,1.276,.25,.121,.045,.034,s*.19)
+            facet(brass,s*.176,1.441,0,.111,.251,-s*.21)
+    elif r==1:
+        p('rock',obsidian,0,.656,-.031,.569,.58,1.036,0,0,-.12)
+        for s in both:
+            for j in both:
+                x,z=s*.283,j*.24
+                p('rock',paint,x,.635,z,.271,.371,.42)
+                rod(obsidian,(x,.606,z),(s*.35,.251,z+.089),.179)
+                p('filletWide',brass,s*.35,.258,z+.135,.218,.116,.241)
+            facet(paint,s*.213,.969,.231,.142,.299,-s*.37)
+            for j in range(3):
+                rod(brass,(s*.279,.769,.12-j*.126),(s*.48,.97+j*.052,-.34-j*.158),.115,'spire')
+        p('rock',paint,0,.842,.352,.553,.413,.479)
+        p('rock',obsidian,0,.751,.554,.413,.251,.19)
+        for s in both:box(bone,s*.138,.846,.528,.105,.041,.03,s*.26)
+        rod(paint,(0,.613,-.42),(0,1.079,-.66),.12)
+    else:
+        p('slope',paint,0,.568,0,.693,.8,.692)
+        disc(brass,.31,.674,.079)
+        p('rock',obsidian,0,1.124,0,.635,.69,.577)
+        p('rock',paint,0,1.207,-.039,.717,.762,.61)
+        lens(brass,0,1.142,.205,.51,.569)
+        lens(ink,0,1.135,.24,.449,.493)
+        eyes(1.134,.267)
+        for s in both:
+            rod(obsidian,(s*.26,.89,.039),(s*.19,.718,.34),.24)
+            p('rock',brass,s*.197,.724,.35,.19)
+            rod(brass,(s*.31,.382,.148),(s*.13,.857,.266),.043)
+        ball(mint,0,.875,.4,.323)
+        p('rock',brass,0,1.445,.223,.12,.229,.084)
+club('Shrine','Sanctuaire solaire','#ffa92d','Décors')
+for i in range(3):p('tile',brass if i==1 else ink,0,.068+i*.101,0,1-i*.137,.116,1-i*.137)
+for i in range(-1,2):facet(paint,i*.225,.56-.094*abs(i),0,.274,.566-.194*abs(i),-.24*i)
+for i in range(6):p('rock',bone,.348*cos(pi*i/3),.342,.348*sin(pi*i/3),.081)
+club('Range','Col enneigé','#617491','Décors')
+for x,z,h in [(0,-.137,1.148),(-.237,.15,.706),(.243,.106,.841)]:
+    p('spire',paint,x,h/2,z,.714,h,.718)
+    p('spire',light,x,h*.823,z,.293,h*.401,.293)
+club('Pines','Forêt de sapins','#348464','Décors')
+for x,z,h in [(0,-.222,1.106),(-.243,.19,.818),(.263,.161,.907)]:
+    p('post',wood,x,.2,z,.104,.4,.104)
+    for i in range(3):p('spire',paint if i!=1 else jade,x,(.386+i*.198)*h,z,.586-i*.113,.514*h,.583-i*.117)
+
+# Curved sails, cut from a grid with a billowing belly.
+verts,idx=[],[]
+for j in range(5):
+    for i in range(5):
+        u,v=i/4,j/4
+        verts.append([(u-.5)*(1-v*.25),v-.5,.228*sin(pi*v)+.086*sin(pi*u)])
+        if j*i:
+            a=j*5+i
+            idx.extend([a-6,a-5,a,a-6,a,a-1])
+geometry['sail']=[verts,idx]
+for r,(code,label) in enumerate([('Galleon','Nef des nuées'),('Skiff','Sillage d’éther')]):
+    club(code,label,'#4eaed7' if r else '#e87442')
+    plinth()
+    disc(brass,.274,.11,.287)
+    p('cap',wood,0,.548,0,.603,.373,1.347,0,0,pi)
+    p('cap',brass,0,.697,0,.642,.065,1.388)
+    p('cap',ink,0,.73,0,.54,.038,1.205)
+    for s in both:
+        for i in range(4):p('rock',bone,s*.274,.578,-.32+i*.21,.069)
+        rod(brass,(0,.533,.46),(s*.063,.83,.846),.04)
+        rod(paint,(s*.201,.627,.19),(s*(.767 if r else .498),.828,-.392),.196,'spire')
+    for j in range(1 if r else 2):
+        z=.15-j*.51
+        ht=1.616-j*.245
+        rod(wood,(0,.64,z),(0,ht,z),.044)
+        for y in [.83,ht-.155]:box(brass,0,y,z,.846,.033,.046)
+        p('sail',paint if r or j else bone,0,(.83+ht-.155)/2,z,.874,ht-.985,.78,0,-.29)
+        p('rock',brass,0,ht,z,.116)
+        box(paint,.172,ht-.03,z,.293,.126,.047)
+    if r:rod(brass,(0,.73,-.53),(0,1.538,.116),.027)
+club('Aerostat','Aérostat postal','#e87259')
+plinth()
+p('fillet',wood,0,.377,0,.411,.373,.341)
+box(brass,0,.48,0,.427,.088,.379)
+for x in both:
+    for z in both:rod(brass,(x*.181,.497,z*.14),(x*.266,.937,z*.221),.035)
+ball(bone,0,1.259,0,.912,1.073,.912)
+for i in range(6):
+    a=i*pi/3
+    p('orb',paint,.177*sin(a),1.24,.177*cos(a),.642,1.18,.332,0,a)
+disc(brass,1.81,.164,.069)
+club('Squall','Orage violet','#7758b5','Décors')
+for i in range(5):
+    a=i*2*pi/5
+    p('rock',paint,.247*cos(a),.223,.25*sin(a),.584,.452,.594)
+ball('#494664',0,.365,0,.762,.399,.734)
+for a,b in [((-.17,.61,-.33),(.071,.61,0)),((.071,.61,0),(-.17,.61,.035)),((-.17,.61,.035),(.142,.61,.35))]:rod(brass,a,b,.107)
+club('Parcel','Colis de soie','#fdb432','Accessoires')
+p('fillet',paint,0,.296,0,.856,.582,.695)
+box(bone,0,.324,0,.128,.583,.702)
+box(bone,0,.324,0,.863,.588,.123)
+for s in both:p('halo',brass,s*.153,.658,0,.362,.188,.299,s*.31,0,pi/2)
+club('Harbour','Port céleste','#328fb1','Décors')
+p('tile',wood,0,.076,0,1,.152,1)
+p('slope',bone,0,.471,0,.537,.717,.538)
+disc(paint,.568,.51,.132)
+disc(ink,.84,.65,.117)
+disc(brass,.966,.383,.167)
+p('spire',paint,0,1.161,0,.663,.318,.663)
+
+for r,(code,label) in enumerate([('Falls','Cascade suspendue'),('Orchard','Verger suspendu'),('Rose','Roseraie suspendue'),('Temple','Temple suspendu')]):
+    club(code,label,['#63cdff','#8edd7f','#ff7493','#ffa658'][r],'Décors')
+    p('fillet',wood,0,.054,0,.953,.108,.951)
+    p('fillet',jade,0,.121,0,.986,.053,.988)
+    if r==0:
+        for s in both:p('rock',stone,s*.254,.472,-.137,.537,.828,.544)
+        ball(paint,0,.185,.196,.887,.173,.54)
+        for i in range(-1,2):
+            box(paint,i*.123,.535,.098,.127,.673,.132,0,0,.09)
+            p('rock',bone,i*.146,.233,.171,.171)
+    if r==1:
+        disc(wood,.399,.17,.587)
+        for i in range(5):
+            a=i*2*pi/5
+            p('rock',paint,.235*sin(a),.657,.235*cos(a),.539,.557,.543)
+            ball(amber,.389*sin(a),.696,.389*cos(a),.147)
+        p('rock',jade,0,.88,0,.666,.617,.657)
+    if r==2:
+        for i in range(4):
+            x,z=.248*(1 if i%2 else -1),.232*(1 if i>1 else -1)
+            p('rock','#27564a',x,.299,z,.61,.52,.553)
+            for j in range(5):p('rock',paint,x+.118*sin(j*1.257),.549,z+.117*cos(j*1.257),.247,.214,.214)
+            p('rock',brass,x,.607,z,.119)
+    if r==3:
+        for j in range(2):
+            box(paint,0,.324+j*.368,0,.548,.387,.557)
+            for s in both:box(ink,s*.116,.336+j*.361,.285,.118,.186,.03)
+            p('roof',obsidian,0,.65+j*.368,0,1.21-j*.1,.373,1.21-j*.1,0,pi/4)
+        facet(brass,0,1.188,0,.099,.269)
+
+
 # Keep each miniature as one mesh with paint slots. Bake transforms from Blender,
 # sharing a small library of vertex/index buffers in the browser.
 def material(color):
@@ -1486,7 +1717,7 @@ for a in bpy.context.screen.areas:
     if a.type=='VIEW_3D':
         a.spaces.active.shading.color_type='MATERIAL'
         a.spaces.active.overlay.show_floor=False
-        a.spaces.active.region_3d.view_distance=24
+        a.spaces.active.region_3d.view_distance=27
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'models/BoardForge.blend'),compress=True)
 dump('packages/renderer/src/atelier.json',{'shapes':geometry,'pieces':export})
 types='// Generated by scripts/atelier.py\nexport const atelierKinds = '+json.dumps(list(labels))+' as const\n'

@@ -4,6 +4,7 @@ import { assets, duel } from '@tableverse/asset-library'
 import { CoverArt } from './CoverArt'
 import {
   titles,
+  isClassic,
   collection,
   type Title,
   parseProject,
@@ -128,6 +129,7 @@ export function GameShelf({
       ? games.filter(
           (g) =>
             category === 'Tous' ||
+            (category === 'Classiques' && isClassic(g.id) && g.id !== 'aurora') ||
             (g.edition
               ? collection[g.edition].category
               : g.id === 'duel' || g.id === 'arcane'
@@ -181,7 +183,7 @@ export function GameShelf({
       )}
       {!compact && tab === 0 && (
         <nav className="ed-filters" aria-label="Types de jeux">
-          {['Tous', 'Cartes', 'Plateau', 'Wargame'].map((label) => (
+          {['Tous', 'Classiques', 'Cartes', 'Plateau', 'Wargame'].map((label) => (
             <button key={label} aria-pressed={category === label} onClick={() => filter(label)}>
               {label}
             </button>
@@ -212,7 +214,7 @@ export function GameShelf({
                 <b>{t(g.name)}</b>
                 <small>
                   <UsersRound />
-                  {g.edition ? '2–' : ''}
+                  {g.edition && g.players > 2 ? '2–' : ''}
                   {g.players} {t('joueurs')}
                   {g.edition && ' · ' + collection[g.edition].minutes + ' min'}
                   {count > g.players && ' · ' + t('Trop de joueurs')}

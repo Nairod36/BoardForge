@@ -1,3 +1,5 @@
+import { classics, classicIds, isClassic, standardFace, type ClassicState } from './classics'
+export * from './classics'
 export const titles = [
   'tides',
   'masks',
@@ -8,6 +10,7 @@ export const titles = [
   'prism',
   'basalt',
   'armada',
+  ...classicIds,
 ] as const
 export type Title = (typeof titles)[number]
 export type Edition = {
@@ -20,6 +23,7 @@ export type Edition = {
   rules: string[]
 }
 export const collection: Record<Title, Edition> = {
+  ...classics,
   tides: {
     name: 'Marées de jade',
     category: 'Cartes',
@@ -161,6 +165,7 @@ export type Figure = {
 }
 export type Match = {
   id: Title
+  classic?: ClassicState
   round: number
   limit: number
   step: number
@@ -204,8 +209,20 @@ export const homeCell = (i: number, w: number) => [0, w * w - 1, w - 1, w * (w -
 export const address = (i: number, w: number) =>
   String.fromCharCode(65 + (i % w)) + (1 + Math.floor(i / w))
 export const face = (id: Title, c: number) => {
+  if (isClassic(id)) return standardFace(id, c)
   if (id === 'fireflies') return insects[c]
   if (id === 'garden') return flora[c]
   const family = id === 'tides' ? symbols : id === 'masks' ? treasures : essences
   return family[Math.floor(c / 10)] + ' ' + (c % 10)
 }
+
+// Local felt coordinates, shared by seated players and spectators. A preview
+// intentionally carries no hand index, card value, bid or upcoming move.
+export type Lift = {
+  kind: 'card' | 'deck' | 'unit' | 'tile' | 'jewel'
+  source?: number
+  x: number
+  z: number
+}
+export type MotionOnTable = { table: number; revision: number; seat: number; lift: Lift | null }
+export type TableSurface = { match: Match; revision: number; active: number; colors: string[] }

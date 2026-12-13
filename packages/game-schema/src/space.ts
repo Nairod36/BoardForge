@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
-export const hallSize = { x: 12, z: 8 }
-export const tableEdge = { x: 4.9, z: 3.25 }
+export const hallSize = { x: 18, z: 12 }
+export const tableEdge = { x: 6.7675, z: 4.375 }
 export const Walk = z.strictObject({
   x: z.number().min(-hallSize.x).max(hallSize.x),
   z: z.number().min(-hallSize.z).max(hallSize.z),
@@ -38,16 +38,16 @@ export type Desk = Point & { scale: number; xEdge: number; zEdge: number }
 export function desks(size: LayoutSize = 1): Desk[] {
   const coords =
     size === 1
-      ? [[0, 0, 1]]
+      ? [[0, 0, 1.45]]
       : size === 2
         ? [
-            [-6, 0, 0.84],
-            [6, 0, 0.84],
+            [-8.75, 0, 1.37],
+            [8.75, 0, 1.37],
           ]
         : [
-            [-6.25, -2.65, 0.71],
-            [6.25, -2.65, 0.71],
-            [0, 4.4, 0.71],
+            [-8.8, -3.2, 1.14],
+            [8.8, -3.2, 1.14],
+            [0, 6.35, 1.14],
           ]
   return coords.map(([x, z, scale]) => ({
     x,
@@ -62,10 +62,10 @@ export function insideDesk(p: Point, d: Desk) {
 }
 export function chair(d: Desk, n: number): Point {
   const side = n % 2 ? 1 : -1
-  if (n < 4) return { x: d.x + side * (d.xEdge + 0.12), z: d.z + (n < 2 ? 0.99 : -0.99) }
+  if (n < 4) return { x: d.x + side * (d.xEdge + 0.12), z: d.z + (n < 2 ? 1.08 : -1.1) }
   const pair = Math.floor((n - 4) / 2)
   return {
-    x: d.x + side * (0.66 + (pair % 3) * 1.31),
+    x: d.x + side * (1.08 + (pair % 3) * 1.9),
     z: d.z + (pair < 3 ? -1 : 1) * (d.zEdge + 0.1),
   }
 }

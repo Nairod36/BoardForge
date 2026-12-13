@@ -1,91 +1,95 @@
-import { useState, type CSSProperties } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import {
   BookOpen,
   History,
   LogOut,
   Link2,
-  Trophy,
   UsersRound,
-  Wind,
-  Check,
-  Home,
-  Star,
-  Heart,
+  ZoomIn,
+  ZoomOut,
+  Scan,
+  Armchair,
 } from 'lucide-react'
+import type { Play } from '@tableverse/renderer'
 import {
-  type GameState,
   type Match,
-  type Move,
-  type Title,
-  address,
+  type Lift,
   collection,
-  face,
-  homeCell,
-  insects,
-  flora,
-  routes,
   symbols,
-  units,
+  skies,
+  suits,
+  routes,
   winds,
+  face,
 } from '@tableverse/game-schema'
 import type { RoomView } from '@tableverse/networking'
-import { useEditor } from '@tableverse/editor'
 import { Button, Icon, Modal } from './controls'
-import { useRoom, leave, copyInvite, sendTable } from './Rooms'
+import { useRoom, leave, copyInvite } from './Rooms'
 import { inDiscord } from './DiscordActivity'
-import { Social, PlayerList } from './Social'
-import { Portrait } from './Portrait'
+import { Social } from './Social'
 import { ReturnToSalon } from './Salon'
 import { CoverArt } from './CoverArt'
-
-const hue = ['#68dafe', '#ffc363', '#ff91c7', '#69edb3', '#fb814b', '#acdeff']
-const hueStyle = (color: string) => ({ '--ink': color }) as CSSProperties
-const artist = (id: Title, c: number) =>
-  id === 'tides'
-    ? Math.floor(c / 10)
-    : id === 'masks'
-      ? 10 + Math.floor(c / 10)
-      : id === 'fireflies'
-        ? 12 + c
-        : 4 + Math.floor(c / 10)
-function PaintedCard({ id, c, coin = false }: { id: Title; c: number; coin?: boolean }) {
-  const pos = coin ? 5 : artist(id, c)
-  const label = coin ? 'Mise' : face(id, c).split(' ')[0]
-  const value = id === 'fireflies' ? '✦' : c % 10
-  return (
-    <span
-      className="play-card"
-      style={hueStyle(coin ? '#ffc76b' : hue[(id === 'fireflies' ? c : Math.floor(c / 10)) % 6])}
-    >
-      <b>{value}</b>
-      {pos === 12 && id === 'masks' ? (
-        <CoverArt bare id={id} />
-      ) : (
-        <i
-          style={{
-            backgroundPosition:
-              ((pos % 4) * 100) / 3 + '% ' + (Math.floor(pos / 4) * 100) / 3 + '%',
-          }}
-        />
-      )}
-      <strong>{label}</strong>
-    </span>
-  )
-}
 function prompt(m: Match) {
+  if (m.classic?.result) return 'Vérifiez les scores puis lancez la distribution suivante.'
+  if (m.classic?.pending) return 'Choisissez la couleur suivante.'
+  if (m.classic?.promote !== undefined) return 'Choisissez la pièce de promotion.'
+  if (m.classic?.chain !== undefined) return 'Continuez la rafle avec le même pion.'
+  if (
+    m.classic &&
+    m.choices.some((o) => o.label === 'Piocher') &&
+    ['eight', 'aurora'].includes(m.id)
+  )
+    return 'Aucune carte compatible. Touchez la pioche.'
+
   switch (m.id) {
+    case 'chess':
+      return m.classic?.check
+        ? 'Échec ! Protégez votre roi.'
+        : 'Déplacez une pièce sur une case éclairée.'
+    case 'go':
+      return 'Posez une pierre sur une intersection libre ou passez.'
+    case 'draughts':
+      return m.choices.some((o) => o.kind === 'push')
+        ? 'Prise obligatoire. Sautez le pion adverse.'
+        : 'Déplacez un pion en diagonale.'
+    case 'reversi':
+      return 'Posez votre disque sur une des cases éclairées.'
+    case 'four':
+      return 'Touchez une colonne ou glissez-y votre jeton.'
+    case 'noughts':
+      return 'Touchez une case pour y poser votre symbole.'
+    case 'eight':
+      return 'Suivez la valeur ou la couleur. Un huit ou un joker est libre.'
+    case 'aurora':
+      return 'Même ciel, même nombre ou somme de 14.'
+    case 'poker':
+      return 'Glissez les cartes à échanger au centre, puis validez.'
+    case 'blackjack':
+      return 'Touchez la pioche pour tirer ou gardez votre main.'
+    case 'battle':
+      return 'Touchez le paquet pour retourner votre carte.'
+    case 'rummy':
+      return m.classic?.drawn
+        ? 'Défaussez une carte au centre.'
+        : 'Piochez ou prenez la carte exposée.'
+    case 'president':
+      return m.table.length
+        ? 'Montez avec le même nombre de cartes ou passez.'
+        : 'Choisissez le nombre de cartes puis glissez une valeur.'
     case 'tides':
       return m.bids.includes(-1)
         ? 'Combien de plis allez-vous gagner ?'
         : m.table.length
           ? 'Fournissez la famille ' + symbols[Math.floor(m.table[0] / 10)] + ' si possible.'
-          : 'Ouvrez le pli avec une carte de votre choix.'
+          : 'Glissez votre carte au centre du tapis.'
     case 'masks':
-      return 'Choisissez une mise secrète. Les doublons s’annulent.'
+      return 'Glissez une mise au centre. Les doublons s’annulent.'
     case 'elixir':
-      return 'Distillez avant le premier doublon de famille.'
+      return 'Tirez une carte de la pioche ou distillez avant un doublon.'
     case 'fireflies':
-      return 'Gardez une carte, passez le reste ' + (m.round % 2 ? 'à gauche.' : 'à droite.')
+      return (
+        'Posez une carte au centre, passez le reste ' + (m.round % 2 ? 'à gauche.' : 'à droite.')
+      )
     case 'garden':
       return 'Choisissez un paysage puis une case. Les terrasses dorées doublent le gain.'
     case 'prism':
@@ -99,6 +103,18 @@ function prompt(m: Match) {
   }
 }
 function subScore(m: Match, i: number) {
+  if (m.classic) {
+    if (m.width) {
+      if (m.id === 'four') return i ? 'Jaune' : 'Rouge'
+      if (m.id === 'noughts') return i ? 'Cercle' : 'Croix'
+      const side = (m.id === 'chess' ? i === 0 : i === 1) ? 'Blancs' : 'Noirs'
+      return side + (m.id === 'go' ? ' · ' + m.tricks[i] + ' prise(s)' : '')
+    }
+    if (m.id === 'battle') return 'J' + (i + 1)
+    if (m.id === 'poker' && m.sets[i].length) return m.sets[i].map((v) => face(m.id, v)).join(' ')
+    if (m.id === 'blackjack' && m.classic.result) return m.tricks[i] + ' / 21'
+    return m.handSizes[i] + (m.handSizes[i] === 1 ? ' carte' : ' cartes')
+  }
   const f = m.figures.find((q) => q.owner === i)
   switch (m.id) {
     case 'tides':
@@ -119,488 +135,292 @@ function subScore(m: Match, i: number) {
       return m.figures.filter((q) => q.owner === i && q.hp > 0).length + ' unités'
   }
 }
-type Mode = { m: Match; s: GameState; me: number; choose: (o: Move) => void; can: boolean }
-function Cards({ m, s, me, choose, can }: Mode) {
-  const cards = m.hands[me] ?? []
-  const bidding = m.id === 'tides' && m.bids.includes(-1)
-  const mine = m.sealed[me]
-  const sum = m.table.reduce((n, c) => n + (c % 10), 0)
-  const visibleCards = m.table.length ? m.table : m.id === 'tides' ? m.history : []
-  return (
-    <section className="card-felt">
-      <div className="card-caption">
-        {m.id === 'tides' && (
-          <>
-            Atout · {symbols[m.wind]}{' '}
-            <span>
-              {bidding
-                ? 'Annonces'
-                : m.table.length
-                  ? 'Pli en cours'
-                  : m.history.length
-                    ? 'Dernier pli'
-                    : 'Premier pli'}
-            </span>
-          </>
-        )}
-        {m.id === 'elixir' && (
-          <>
-            Mélange · {sum + (m.table.length >= 4 ? 5 : 0)} pts {m.guard && <span>Protégé</span>}
-          </>
-        )}
-        {m.id === 'masks' && (
-          <>
-            Lot · {sum} pts <span>+4 par paire</span>
-          </>
-        )}
-        {m.id === 'fireflies' && (
-          <>
-            Récolte {Math.min(5, m.step + 1)} / 5 · {m.round % 2 ? '←' : '→'}
-          </>
-        )}
-      </div>
-      <div className="card-centre">
-        {m.id === 'fireflies' ? (
-          <div className="firefly-book">
-            {insects.map((name, i) => (
-              <div key={name}>
-                <PaintedCard id={m.id} c={i} />
-                <strong>× {m.sets[me]?.filter((x) => x === i).length ?? 0}</strong>
-                <small>
-                  {['6 par paire', '12 par trio', '1 · 3 · 6 · 10 · 15', '2 et majorité'][i]}
-                </small>
-              </div>
-            ))}
-          </div>
-        ) : visibleCards.length ? (
-          visibleCards.map((v, i) => (
-            <div key={m.round + '-' + i + '-' + v}>
-              <PaintedCard id={m.id} c={v} />
-              {m.id === 'tides' && m.table.length > 0 && (
-                <small>J{((m.lead + i) % s.players.length) + 1}</small>
-              )}
-            </div>
-          ))
-        ) : (
-          <div className="table-seal">
-            <CoverArt id={m.id} bare />
-            <span>
-              {s.winner !== null
-                ? 'Partie terminée'
-                : m.id === 'elixir'
-                  ? 'Pioche · ' + m.stock
-                  : 'Les annonces sont ouvertes'}
-            </span>
-          </div>
-        )}
-      </div>
-      <div className="reveal-row">
-        {m.id === 'masks' &&
-          m.history.length > 0 &&
-          'Mises révélées · ' + m.history.map((v, i) => 'J' + (i + 1) + ' / ' + v).join('   ')}
-        {mine >= 0 && (
-          <span>
-            <Check size={14} />
-            Votre choix · {m.id === 'masks' ? mine : face(m.id, mine)}
-          </span>
-        )}
-        {m.id === 'masks' && m.sets[me]?.length > 0 && (
-          <span>Vos lots · {m.sets[me].map((x) => face(m.id, x)).join(', ')}</span>
-        )}
-      </div>
-      <div className="hand-zone">
-        {me >= 0 && cards.length > 0 && <small>Votre main</small>}
-        <div className="hand-cards">
-          {cards.map((c, i) => {
-            const opt = m.choices.find((o) => o.card === c)
-            return (
-              <button
-                key={c + '-' + i}
-                className="card-choice"
-                aria-label={m.id === 'masks' ? 'Mise ' + c : face(m.id, c)}
-                disabled={!can || !opt}
-                data-legal={!!opt}
-                onClick={() => opt && choose(opt)}
-              >
-                <PaintedCard id={m.id} c={c} coin={m.id === 'masks'} />
-              </button>
-            )
-          })}
-        </div>
-        <div className="choice-bar">
-          {m.choices
-            .filter((o) => o.card === undefined)
-            .map((o) => (
-              <button
-                className="choice-action"
-                key={o.label}
-                disabled={!can}
-                onClick={() => choose(o)}
-              >
-                {o.label}
-                {o.detail && <small>{o.detail}</small>}
-              </button>
-            ))}
-        </div>
-      </div>
-    </section>
-  )
-}
-const pieces: Record<string, number[]> = { basalt: [0, 1, 2], armada: [4, 5], courier: [6] }
-function miniature(index: number) {
-  return (
-    <span
-      aria-hidden="true"
-      className="figurine"
-      style={{
-        backgroundPosition:
-          ((index % 4) * 100) / 3 + '% ' + (Math.floor(index / 4) * 100) / 3 + '%',
-      }}
-    />
-  )
-}
-function Terrain({ m, cell: i }: { m: Match; cell: number }) {
-  const tile = m.tiles[i]
-  if (m.id === 'garden')
-    return tile >= 0 ? (
-      miniature(8 + tile)
-    ) : [7, 10, 14, 21, 25, 28].includes(i) ? (
-      <span className="terrace">×2</span>
-    ) : null
-  if (m.id === 'prism') return tile >= 0 ? <span className="cut-gem" /> : null
-  const parcel = m.market.indexOf(i)
-  const port = [0, 1, 2, 3].find((n) => homeCell(n, m.width) === i)
-  if (m.id === 'courier' || m.id === 'armada') {
-    const air = m.id === 'armada'
-    if (port !== undefined && (!air || port < m.tokens.length) && parcel < 0)
-      return (
-        <span
-          className="port"
-          style={hueStyle(air ? ['#64d9fa', '#ff9477', '#c6a0ff', '#93e595'][port] : hue[port])}
-        >
-          <Home />
-          {air ? 'J' + (port + 1) : routes[port]}
-        </span>
-      )
-    if (parcel >= 0)
-      return (
-        <span className="parcel" style={hueStyle(air ? '#82ecff' : hue[parcel])}>
-          {miniature(air ? 7 : 15)}
-          {air ? '' : routes[parcel]}
-        </span>
-      )
-    if (tile === 1) return miniature(14)
-    if (tile === 2) return <Star className="gust" />
-  } else if (tile === 1) return miniature(12)
-  else if (tile === 2) return miniature(13)
-  else if (tile === 3) return <span className="shrine">{miniature(3)}</span>
-  return null
-}
-function MapTable({ s, m, me, choose, can }: Mode) {
-  const [slot, selectSlot] = useState(0)
-  const [selected, select] = useState<number>()
-  const unitsHere = m.figures.filter((f) => f.owner === me && f.hp > 0 && !f.spent)
-  const current =
-    unitsHere.find((f) => f.cell === selected) ??
-    unitsHere.find((f) => m.choices.some((o) => o.from === f.cell)) ??
-    unitsHere[0]
-  const roleNames = units[m.id as keyof typeof units]
-  const legals = m.choices.filter(
-    (o) =>
-      (o.from === undefined || o.from === current?.cell) &&
-      (o.slot === undefined || o.slot === slot),
-  )
-  const end = legals.find((o) => o.cell === undefined)
-  const war = m.id === 'armada' || m.id === 'basalt'
-  return (
-    <section className="map-area">
-      <div className="map-sheet" style={{ '--width': m.width } as CSSProperties}>
-        {m.tiles.map((tile, i) => {
-          const f = m.figures.find((q) => q.cell === i)
-          const owner = f?.owner ?? (m.id === 'prism' ? tile : m.owners[i])
-          const ink = s.players[owner]?.color
-          const option = legals.find((o) => o.cell === i)
-          const mine = f && unitsHere.includes(f)
-          const label =
-            address(i, m.width) +
-            ' · ' +
-            [
-              f ? roleNames[f.role] + ' J' + (f.owner + 1) + ' · ' + f.hp + ' ♥' : '',
-              option?.label,
-              option?.detail,
-            ]
-              .filter(Boolean)
-              .join(' ')
-          return (
-            <button
-              key={i}
-              type="button"
-              aria-label={label}
-              title={label}
-              style={hueStyle(ink ?? '#e4daff')}
-              className="terrain"
-              data-piece={!!f}
-              data-owner={!!ink}
-              data-selected={!!f && current === f && can}
-              data-legal={option ? (option.kind ?? 'step') : undefined}
-              data-last={m.lastCell === i}
-              data-won={m.winning.includes(i)}
-              disabled={!can || (!option && !mine)}
-              onClick={() => {
-                if (option) choose(option)
-                else if (mine) select(i)
-              }}
-            >
-              <Terrain m={m} cell={i} />
-              {f && (
-                <span
-                  className="unit-base"
-                  key={f.owner + '-' + f.role}
-                  data-spent={f.spent && f.owner === s.active}
-                >
-                  {miniature(pieces[m.id][f.role])}
-                  {m.tiles[i] === 3 && m.id === 'basalt' && <span className="held">✦</span>}
-                  {war && <b>{f.hp}♥</b>}
-                  {f.cargo >= 0 && (
-                    <i style={{ color: m.id === 'courier' ? hue[f.cargo] : '#9bf6ff' }}>◆</i>
-                  )}
-                </span>
-              )}
-              {option && (
-                <span className="cell-offer">
-                  {option.kind === 'remove'
-                    ? '−'
-                    : option.kind === 'push' || option.kind === 'heal'
-                      ? option.detail
-                      : m.id === 'garden'
-                        ? option.detail
-                        : option.label.includes('Souffle')
-                          ? '−1'
-                          : option.detail === 'Livrer +5'
-                            ? '+5'
-                            : '•'}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </div>
-      {war && me >= 0 && (
-        <div className="squad" aria-label="Mes unités">
-          {m.figures
-            .filter((f) => f.owner === me)
-            .map((f) => (
-              <button
-                key={f.role}
-                disabled={!can || !unitsHere.includes(f)}
-                aria-pressed={can && current === f}
-                onClick={() => select(f.cell)}
-              >
-                {miniature(pieces[m.id][f.role])}
-                <span>
-                  <b>{roleNames[f.role]}</b>
-                  <small>
-                    {!f.hp
-                      ? 'Retour au prochain tour'
-                      : f.spent && s.active === me
-                        ? 'A déjà agi'
-                        : m.id === 'basalt'
-                          ? ['5 cœurs', 'Portée 3', 'Soin +2'][f.role]
-                          : ['Réparation +2', 'Portée 3'][f.role]}
-                  </small>
-                </span>
-              </button>
-            ))}
-        </div>
-      )}
-      <div className="map-dock">
-        {m.id === 'garden' &&
-          m.market.map((type, i) => (
-            <button key={i} aria-pressed={slot === i} onClick={() => selectSlot(i)} disabled={!can}>
-              {miniature(8 + type)}
-              {flora[type]}
-            </button>
-          ))}
-        {m.id === 'prism' && <span>• Déposer　 − Retirer · {m.tokens[me] ?? 0} restants</span>}
-        {(m.id === 'armada' || m.id === 'courier') && (
-          <span>
-            <Wind /> {winds[m.wind]} {['→', '↓', '←', '↑'][m.wind]}
-          </span>
-        )}
-        {m.id === 'courier' && (
-          <span>
-            {current && current.cargo >= 0 ? '→ Port ' + routes[current.cargo] : 'Colis → port'} · ★{' '}
-            {m.tokens[me] ?? 0}
-          </span>
-        )}
-        {war && (
-          <>
-            {current && can && (
-              <span>
-                {roleNames[current.role]}
-                <Heart />
-                {current.hp}/{current.max}
-              </span>
-            )}
-            <span>
-              {2 - m.step} {m.step === 1 ? 'action' : 'actions'}
-            </span>
-          </>
-        )}
-        {end && (
-          <button disabled={!can} className="choice-action" onClick={() => choose(end)}>
-            {end.label}
-          </button>
-        )}
-      </div>
-    </section>
-  )
-}
-export function MatchTable({ view }: { view: RoomView }) {
-  const { game: s, seat: me } = view,
-    m = s.match!,
-    detail = collection[m.id]
-  const { room, retrying } = useRoom()
-  const [panel, show] = useState<'Règles' | 'Journal' | 'Participants'>()
-  const notice = useEditor((e) => e.notice)
-  const name = (i: number) => view.presence[i]?.name || s.players[i].name
-  const waiting = view.connected !== s.players.length
-  const won = s.winner !== null,
-    can = !won && !waiting && !retrying && me === s.active
-  const choose = (option: Move) => {
-    if (can && room?.connection.isOpen)
-      room.send('intent', {
-        revision: s.revision,
-        action: { type: 'choose', index: m.choices.indexOf(option) },
-      })
+
+export function usePlay(view: RoomView) {
+  const [mode, camera] = useState<Play['camera']>('table')
+  const last = useRef(0)
+  const retrying = useRoom((s) => s.retrying)
+  const game = view.game
+  const index = view.playingAt ?? 0
+  const can =
+    game.winner === null &&
+    view.connected === game.players.length &&
+    !retrying &&
+    view.seat === game.active
+  useEffect(() => {
+    camera('table')
+  }, [game.match?.id, index])
+  function preview(lift: Lift | null) {
+    const { room, view: current, previews } = useRoom.getState()
+    if (
+      !room?.connection.isOpen ||
+      !can ||
+      !current ||
+      current.playingAt !== view.playingAt ||
+      current.game.revision !== game.revision ||
+      !current.game.match
+    )
+      return
+    const next = { ...previews }
+    if (lift) next[index] = { seat: view.seat, table: index, revision: game.revision, lift }
+    else delete next[index]
+    useRoom.setState({ previews: next })
+    const now = performance.now()
+    if (!lift || now - last.current >= 70 || last.current === 0) {
+      room.send('preview', { lift, revision: game.revision })
+      last.current = lift ? now : 0
+    }
   }
-  const mode = { m, s, me, choose, can }
-  const toggle = () => show(undefined)
+  const play: Play | undefined = game.match
+    ? {
+        index,
+        seat: view.seat,
+        can,
+        camera: mode,
+        preview,
+        choose(move) {
+          const room = useRoom.getState().room
+          const choice = game.match!.choices.indexOf(move)
+          if (can && choice >= 0 && room?.connection.isOpen)
+            room.send('intent', {
+              revision: game.revision,
+              action: { type: 'choose', index: choice },
+            })
+        },
+      }
+    : undefined
+  return { play, camera }
+}
+function info(m: Match, seat: number) {
+  if (m.classic) {
+    if (m.classic.result) return m.classic.result
+    if (m.id === 'blackjack') {
+      const h = m.hands[seat] ?? []
+      const v = h.reduce((p, card) => p + (card % 13 === 12 ? 1 : Math.min(10, (card % 13) + 2)), 0)
+      return h.length
+        ? 'Main · ' + (v <= 11 && h.some((card) => card % 13 === 12) ? v + 10 : v)
+        : 'Banque'
+    }
+    if (m.id === 'poker') return m.step + ' / 3 échanges'
+    if (m.id === 'battle') return m.guard ? 'Bataille !' : m.stock + ' en pioche'
+    if (m.id === 'president') return ['', 'Simple', 'Paire', 'Brelan', 'Carré'][m.step]
+    if (m.id === 'eight' || m.id === 'aurora')
+      return m.classic.pending
+        ? 'Annonce'
+        : (m.classic.direction === 1 ? '↻ ' : '↺ ') + (m.id === 'eight' ? suits : skies)[m.wind]
+    if (m.id === 'go') return 'Komi 6,5' + (m.classic.passes ? ' · 1 passe' : '')
+    if (m.id === 'chess' && m.classic.check) return 'Échec'
+    return ''
+  }
+  const sum = m.table.reduce((n, c) => n + (c % 10), 0)
+  switch (m.id) {
+    case 'masks':
+      return (
+        'Lot · ' + sum + ' pts' + (m.history.length ? '　Mises · ' + m.history.join(' / ') : '')
+      )
+    case 'tides':
+      return (
+        'Atout · ' + symbols[m.wind] + (m.history.length && !m.table.length ? '　Dernier pli' : '')
+      )
+    case 'elixir':
+      return sum + (m.table.length >= 4 ? 5 : 0) + ' pts' + (m.guard ? ' · Protégé' : '')
+    case 'fireflies':
+      return (
+        'Choix ' +
+        Math.min(5, m.step + 1) +
+        ' / 5' +
+        (m.sealed[seat] >= 0 ? ' · ' + face(m.id, m.sealed[seat]) : '')
+      )
+    case 'courier':
+    case 'armada':
+      return 'Vent ' + winds[m.wind] + ' ' + ['→', '↓', '←', '↑'][m.wind]
+    case 'prism':
+      return '4 cristaux alignés'
+    case 'basalt':
+      return 2 - m.step + (m.step ? ' action' : ' actions')
+    case 'garden':
+      return 'Terrasse ×2'
+  }
+}
+export function TableTools({
+  view,
+  play,
+  camera,
+  members,
+}: {
+  view: RoomView
+  play: Play
+  camera: (mode: Play['camera']) => void
+  members: () => void
+}) {
+  const { game, seat } = view,
+    m = game.match!,
+    detail = collection[m.id]
+  const [panel, set] = useState<'Règles' | 'Journal'>()
+  const room = useRoom((s) => s.room)
+  const retrying = useRoom((s) => s.retrying)
+  const name = (i: number) => view.presence[i]?.name || game.players[i]?.name || 'Invité'
+  const won = game.winner !== null
+  const waiting = view.connected !== game.players.length
   const lead = won
-    ? (m.victors.length > 1 ? 'Égalité · ' : 'Victoire de ') + m.victors.map(name).join(' · ')
+    ? (m.victors.length > 1 ? 'Égalité · ' : 'Victoire · ') + m.victors.map(name).join(' · ')
     : retrying
       ? 'Reconnexion…'
       : waiting
-        ? 'En attente de joueurs · ' + view.connected + '/' + s.players.length
-        : can
+        ? 'En attente · ' + view.connected + '/' + game.players.length
+        : play.can
           ? 'À vous de jouer'
-          : name(s.active) + ' joue'
+          : name(game.active) + ' joue'
+  const close = play.camera === 'close',
+    overview = play.camera === 'room'
+  const event = game.events[0]
   return (
-    <main
-      className="edition online"
-      data-id={m.id}
-      style={{ '--light': detail.accent } as CSSProperties}
-    >
-      <div className="ed-horizon">
-        <CoverArt bare id={m.id} />
-      </div>
-      <header className="ed-head">
+    <>
+      <div className="felt-bar">
         <ReturnToSalon view={view} />
-        <div className="ed-title">
+        <div className="felt-title">
           <b>{detail.name}</b>
           <small>
-            Manche {m.round}
+            Table {play.index + 1} · Manche {m.round}
             {m.limit ? ' / ' + m.limit : ''}
           </small>
         </div>
-        <Social />
-        <Icon title="Participants" onClick={() => show('Participants')}>
+        <Social inline />
+        <Icon title="Participants" onClick={members}>
           <UsersRound />
         </Icon>
-        <Icon title="Journal" onClick={() => show('Journal')}>
+        <Icon title="Journal" onClick={() => set('Journal')}>
           <History />
         </Icon>
-        <Icon title="Règles" onClick={() => show('Règles')}>
+        <Icon title="Règles" onClick={() => set('Règles')}>
           <BookOpen />
         </Icon>
         <Icon title="Quitter la salle" onClick={leave}>
           <LogOut />
         </Icon>
-      </header>
-      <div className="score-line">
-        {s.players.map((p, i) => (
-          <div
-            key={i}
-            className="ed-player"
-            title={name(i) + ' · ' + subScore(m, i)}
-            style={hueStyle(p.color)}
-            data-turn={!won && s.active === i}
-            data-victor={m.victors.includes(i)}
-          >
-            {view.presence[i] && <Portrait person={view.presence[i]} />}
-            <div>
+      </div>
+      <div className="felt-view">
+        <Icon
+          title={close ? 'Voir les joueurs' : 'Voir de près'}
+          active={close}
+          onClick={() => camera(close ? 'table' : 'close')}
+        >
+          {close ? <ZoomOut /> : <ZoomIn />}
+        </Icon>
+        <Icon
+          title={overview ? 'Revenir à la table' : 'Voir tout le salon'}
+          active={overview}
+          onClick={() => camera(overview ? 'table' : 'room')}
+        >
+          {overview ? <Armchair /> : <Scan />}
+        </Icon>
+      </div>
+      {!overview && (
+        <div className="felt-scores">
+          {game.players.map((p, i) => (
+            <div
+              key={i}
+              style={{ color: p.color }}
+              data-active={won ? m.victors.includes(i) : i === game.active}
+            >
               <b>
-                J{i + 1} · {name(i)}
-                {me === i ? ' (vous)' : ''}
+                {name(i)}
+                {i === seat ? ' · vous' : ''}
+                {m.sealed[i] !== -1 ? ' ✓' : ''}
               </b>
-              <small>{subScore(m, i)}</small>
+              <span>
+                {m.id !== 'prism' &&
+                  (!m.classic ||
+                    ['poker', 'battle', 'blackjack', 'reversi'].includes(m.id) ||
+                    (won && ['go', 'rummy'].includes(m.id))) &&
+                  Number(p.points.toFixed(2)) + ' pts · '}
+                {subScore(m, i)}
+              </span>
             </div>
-            {m.sealed[i] !== -1 && <Check />}
-            {m.id !== 'prism' && <strong>{p.points}</strong>}
-          </div>
-        ))}
-      </div>
-      <div className="ed-call" role="status">
-        <strong>
-          {won && <Trophy />}
-          {lead}
-        </strong>
-        {!won && !waiting && <span>{prompt(m)}</span>}
-        {won && view.salon?.host === me && (
-          <Button
-            variant="default"
-            onClick={() => sendTable({ kind: 'return', revision: s.revision })}
-          >
-            Retour au salon
-          </Button>
-        )}
-        {waiting && !won && me >= 0 && !inDiscord && room && (
-          <Button onClick={() => copyInvite(room.roomId)}>
-            <Link2 />
-            Inviter
-          </Button>
-        )}
-        {waiting && !won && inDiscord && (
-          <span>Invitez un ami dans cette activité et sur la même table.</span>
-        )}
-      </div>
-      {m.width ? <MapTable key={s.revision} {...mode} /> : <Cards {...mode} />}
-      <footer className="action-stream" aria-live="polite">
-        {s.events[0] ? name(s.events[0].player) + ' · ' + s.events[0].message : detail.summary}
-      </footer>
-      {panel && (
-        <Modal title={panel} close={toggle}>
-          {panel === 'Participants' ? (
-            <PlayerList />
-          ) : panel === 'Règles' ? (
-            <div className="ed-rules">
-              <CoverArt id={m.id} />
-              <h3>{detail.name}</h3>
-              {detail.rules.map((r, i) => (
-                <p key={r}>
-                  <b>{i + 1}</b>
-                  {r}
-                </p>
-              ))}
-            </div>
-          ) : (
-            <div className="ed-rules">
-              {!s.events.length && <p>La partie vient de commencer.</p>}
-              {s.events.map((e) => (
-                <p key={e.revision}>
-                  <b>{e.revision}</b>
-                  {name(e.player)} · {e.message}
-                </p>
-              ))}
-            </div>
-          )}
-        </Modal>
-      )}
-      {notice && (
-        <div className="toast" role="status">
-          {notice}
+          ))}
         </div>
       )}
-    </main>
+      <div className="felt-status">
+        {overview ? (
+          <Button variant="default" onClick={() => camera('table')}>
+            Revenir à la table
+          </Button>
+        ) : (
+          <>
+            <div role="status">
+              <b>{lead}</b>
+              {!won && !waiting && <span>{info(m, seat)}</span>}
+            </div>
+            {play.can && <div className="felt-tip">{prompt(m)}</div>}
+            {waiting && !won && !inDiscord && room && seat >= 0 && (
+              <Button onClick={() => copyInvite(room.roomId)}>
+                <Link2 />
+                Inviter
+              </Button>
+            )}
+            {event && (
+              <small>
+                {name(event.player)} · {event.message}
+              </small>
+            )}
+            {play.can &&
+              m.choices.some((o) => o.card === undefined && o.cell === undefined) &&
+              m.id !== 'tides' && (
+                <div className="felt-extra">
+                  {m.choices
+                    .filter(
+                      (o) =>
+                        o.card === undefined &&
+                        o.cell === undefined &&
+                        o.label !== 'Piocher' &&
+                        o.label !== 'Retourner',
+                    )
+                    .map((o) => (
+                      <Button variant="default" key={o.label} onClick={() => play.choose(o)}>
+                        {o.label}
+                        {o.detail && ' · ' + o.detail}
+                      </Button>
+                    ))}
+                </div>
+              )}
+          </>
+        )}
+      </div>
+      {panel && (
+        <Modal title={panel} close={() => set(undefined)}>
+          <div className="ed-rules">
+            {panel === 'Règles' ? (
+              <>
+                <CoverArt id={m.id} />
+                <h3>{detail.name}</h3>
+                {!m.classic && (
+                  <p>
+                    {m.width
+                      ? 'Faites glisser une pièce sur une case éclairée ou sélectionnez-la puis touchez la case.'
+                      : 'Faites glisser une carte au centre du tapis ou sélectionnez-la puis touchez le centre.'}
+                  </p>
+                )}
+                {detail.rules.map((r, i) => (
+                  <p key={r}>
+                    <b>{i + 1}</b>
+                    {r}
+                  </p>
+                ))}
+              </>
+            ) : (
+              <>
+                {!event && <p>La partie vient de commencer.</p>}
+                {game.events.map((e) => (
+                  <p key={e.revision}>
+                    <b>{e.revision}</b>
+                    {name(e.player)} · {e.message}
+                  </p>
+                ))}
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }

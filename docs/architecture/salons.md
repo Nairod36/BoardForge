@@ -28,7 +28,9 @@ Le micro est coupé à l’entrée. Le canal vocal est réservé aux joueurs aya
 
 ## Plusieurs tables
 
-Un salon Colyseus conserve le placement dans la pièce et une session par partie. La première personne à une table peut lancer un jeu. Le serveur associe les connexions aux sièges de la partie et filtre les vues avec les mêmes règles que sur une table unique. Une personne en observation reçoit la projection publique. Le salon reçoit seulement les places, le jeu, le tour, le résultat et le numéro de révision avec le siège des actions publiques. Une action privée ne déclenche aucun geste dans le salon.
+Un salon Colyseus conserve le placement dans la pièce et une session par partie. La première personne à une table peut lancer un jeu. Le serveur associe les connexions aux sièges de la partie et filtre les vues avec les mêmes règles que sur une table unique. Une personne en observation reçoit la projection publique. Pour les jeux de la collection et les classiques, chaque table diffuse aussi sa surface publique à tout le salon, y compris aux autres tables et aux personnes qui arrivent en cours de partie. Seule la table du joueur superpose sa projection privée. La caméra se déplace dans la scène existante du salon.
+
+Le serveur vérifie le siège actif, la révision et les gestes possibles avant de relayer un déplacement temporaire. Il masque l’origine des cartes dans la main et filtre la pioche, les mains, les choix et les mises. Un geste expire au relâchement, au changement de révision ou après 1,5 seconde de silence. Seule une action de jeu validée modifie la partie.
 
 Les sauvegardes web contiennent les parties actives sous leur numéro de table et les empreintes des clés de reprise. Les votes, les déplacements, la diffusion audio et les fichiers partagés restent temporaires. Le serveur recalcule le trajet à chaque destination en évitant les rectangles occupés, puis avance toutes les 50 ms. Le client interpole les déplacements et les gestes.
 

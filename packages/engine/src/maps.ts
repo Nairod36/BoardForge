@@ -8,7 +8,7 @@ import {
   type GameState,
   type Figure,
 } from '@tableverse/game-schema'
-import { finish, range, shuffle, type Option } from './collection'
+import { finish, range, shuffle, type Option } from './editionHelpers'
 
 export function buildBoard(s: GameState, m: Match) {
   const id = m.id
