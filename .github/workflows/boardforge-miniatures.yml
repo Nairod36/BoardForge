@@ -29,3 +29,25 @@ jobs:
           git add models/BoardForge.blend packages/{asset-library,game-schema}/src/atelier.ts packages/renderer/src/atelier.json
           git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Regenerate the 120 editable miniatures with Blender 4.3.2"
           git push origin HEAD:refs/heads/codex/figurines-creatures
+  editor:
+    needs: blender
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/figurines-creatures
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm --filter @tableverse/web build
+      - run: pnpm exec playwright install chromium
+      - run: pnpm exec playwright test tests/editor.spec.ts -g 'find and place new miniatures|recolour Blender pieces|English studio' --reporter=line

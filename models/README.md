@@ -1,6 +1,6 @@
 # Atelier de miniatures
 
-Le fichier [BoardForge.blend](BoardForge.blend) contient 96 maillages originaux créés pour BoardForge, répartis dans quinze collections. La première matière de chaque objet correspond à sa couleur personnalisable. Les noms techniques restent disponibles dans la propriété Blender `boardforge_kind`.
+Le fichier [BoardForge.blend](BoardForge.blend) contient 120 maillages originaux créés pour BoardForge, répartis dans quinze collections. La première matière de chaque objet correspond à sa couleur personnalisable. Les noms techniques restent disponibles dans la propriété Blender `boardforge_kind`.
 
 Pour utiliser une figurine seule, choisir un nouveau modèle dans la bibliothèque, le sélectionner et cliquer sur « Exporter en GLB ». Dans Blender, importer le fichier au format glTF 2.0 et activer l’aperçu des matériaux. Le GLB contient la géométrie, les couleurs de sommets et l’échelle. Les coordonnées sur la table et les composants de jeu restent dans le projet JSON.
 
@@ -16,7 +16,13 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/atelier.py
 
 Le script triangule les formes partagées dans Blender et conserve les matrices de chaque partie dans le catalogue de rendu. La scène web assemble ces éléments en une géométrie par modèle. Le serveur de jeu utilise uniquement les identifiants du schéma. Le chargement des miniatures dans l’éditeur est différé selon la zone de défilement.
 
-La version livrée contient 50 220 triangles au total. Les tests contrôlent la correspondance des entrées du catalogue, le nombre de triangles, les couleurs personnalisables et la lecture du GLB exporté.
+La version livrée contient 74 744 triangles au total. Les tests contrôlent la correspondance des entrées du catalogue, le nombre de triangles, les couleurs personnalisables et la lecture du GLB exporté.
+
+## Figurines et créatures
+
+Dans **Objets**, les catégories **Figurines** et **Créatures** proposent respectivement 21 et 20 pièces. Les deux dernières rangées du fichier Blender regroupent les 24 ajouts ci-dessous. Dans le jeu, la couleur de chaque pièce se règle indépendamment et les détails conservent leurs couleurs.
+
+![Les douze figurines et les douze créatures sur leurs socles](aventuriers.png)
 
 ## Collections intégrées
 
