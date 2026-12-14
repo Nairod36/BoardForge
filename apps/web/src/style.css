@@ -2222,26 +2222,6 @@ main:has(.measure-ui) canvas {
 .seat[data-speaking='true'] .portrait {
   box-shadow: 0 0 0 3px #4aeeb8;
 }
-.animals {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
-}
-.animals button {
-  font-size: 12px;
-  padding: 6px 0 10px;
-  border-radius: 12px;
-  background: #282938;
-  border: 1px solid #3d3f53;
-}
-.animals button[aria-pressed='true'] {
-  background: #382f56;
-  border-color: #b6a1ff;
-}
-.animals span {
-  display: block;
-  font-size: 32px;
-}
 .online .invitation {
   padding-top: 10px;
 }

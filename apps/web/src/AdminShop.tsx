@@ -2,16 +2,15 @@ import { useEffect, useState } from 'react'
 import { Coins, Crown, Lock, LockOpen, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import {
   cosmeticCatalog,
-  defaultLook,
   type Grade,
-  type Profile,
   type ShopItem,
   type ShopSettings,
   type ProgressSettings,
   levelOf,
 } from '@tableverse/game-schema'
 import { Button } from './controls'
-import { Portrait } from './Portrait'
+import { CosmeticArt } from './CosmeticArt'
+import { tryOn, cosmeticName, labels } from './cosmetics'
 import { GradeBadge } from './Shop'
 import { call } from './adminApi'
 
@@ -45,12 +44,9 @@ async function run(flash: Flash, fn: () => Promise<unknown>, done: string, after
   }
 }
 export function CosmeticPreview({ value }: { value: string }) {
-  const [slot, option] = value.split(':')
-  const person: Pick<Profile, 'animal' | 'look'> =
-    slot === 'animal'
-      ? { animal: option as Profile['animal'] }
-      : { animal: 'fox', look: { ...defaultLook, [slot]: option } }
-  return <Portrait person={person} />
+  return (
+    <CosmeticArt person={tryOn({ name: '', animal: 'fox' }, value)} slot={value.split(':')[0]} />
+  )
 }
 
 // ——— Shop: opening, daily bonus and catalogue ———
@@ -298,6 +294,11 @@ function ItemForm({
           onChange={(e) => set({ description: e.target.value })}
         />
       </label>
+      {item.kind === 'cosmetic' && item.cosmeticKey && (
+        <div className="shop-visual">
+          <CosmeticPreview value={item.cosmeticKey} />
+        </div>
+      )}
       {item.kind === 'cosmetic' && (
         <label>
           Skin
@@ -309,7 +310,7 @@ function ItemForm({
             <option value="">— choisir —</option>
             {cosmeticCatalog.map((k) => (
               <option key={k} value={k}>
-                {k}
+                {cosmeticName(k)} · {k}
               </option>
             ))}
           </select>
@@ -597,6 +598,7 @@ export function GradesTab({ flash }: { flash: Flash }) {
 
 type SkinRow = { key: string; locked: boolean; gradeIds: string[]; owners: number }
 export function SkinsTab({ flash }: { flash: Flash }) {
+  const [category, setCategory] = useState('Tout')
   const skins = useLoad<SkinRow[]>('cosmetics')
   const grades = useLoad<GradeRow[]>('grades')
   const save = (row: SkinRow, patch: Partial<SkinRow>) => {
@@ -608,11 +610,23 @@ export function SkinsTab({ flash }: { flash: Flash }) {
       skins.load,
     )
   }
-  const slots = [...new Set((skins.data ?? []).map((s) => s.key.split(':')[0]))]
+  const visible = skins.data?.filter(
+    (s) => category === 'Tout' || s.locked === (category === 'Verrouillés'),
+  )
+  const slots = [...new Set(visible?.map((s) => s.key.split(':')[0]))]
   return (
     <>
       <header>
         <h1>Skins</h1>
+        <select
+          aria-label="Accès aux skins"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        >
+          {['Tout', 'Gratuits', 'Verrouillés'].map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
       </header>
       <p className="admin-note">
         Un skin libre est disponible pour tout le monde. Un skin verrouillé s’obtient en l’achetant
@@ -623,15 +637,15 @@ export function SkinsTab({ flash }: { flash: Flash }) {
       {skins.error && <p className="admin-error">{skins.error}</p>}
       {slots.map((slot) => (
         <div key={slot}>
-          <h2>{slot}</h2>
+          <h2>{labels[slot as keyof typeof labels] ?? slot}</h2>
           <div className="admin-skins">
-            {skins.data
+            {visible
               ?.filter((s) => s.key.startsWith(slot + ':'))
               .map((s) => (
                 <article key={s.key} className={s.locked ? 'locked' : ''}>
                   <CosmeticPreview value={s.key} />
                   <div>
-                    <strong>{s.key.split(':')[1]}</strong>
+                    <strong title={s.key}>{cosmeticName(s.key)}</strong>
                     <small>
                       {s.locked ? 'Verrouillé' : 'Libre'}
                       {s.owners ? ' · ' + s.owners + ' possesseur(s)' : ''}

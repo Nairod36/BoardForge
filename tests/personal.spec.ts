@@ -21,15 +21,15 @@ test('private club keeps its code and decor, only the account owner edits it', a
     await a.getByLabel('Mot de passe').fill(crypto.randomUUID())
     await a.getByText('Créer mon compte', { exact: true }).click()
     await a.getByLabel('Pseudo de jeu').fill('Nova')
-    await expect(a.locator('.animals button')).toHaveCount(10)
+    await expect(a.locator('[data-slot="animal"] button')).toHaveCount(12)
     await a.getByRole('button', { name: 'Garçon', exact: true }).click()
     await a.getByRole('button', { name: 'Fille', exact: true }).click()
     await a.getByRole('button', { name: 'Couleurs', exact: true }).click()
     await a.getByRole('button', { name: 'Peau #884426', exact: true }).click()
     await a.getByRole('button', { name: 'Cheveux #915ada', exact: true }).click()
     await a.getByText('Tenue', { exact: true }).click()
-    await a.locator('.looks').getByText('Astral').click()
-    await a.locator('.mirror canvas').waitFor()
+    await a.locator('[data-slot="style"]').getByText('Astral').click()
+    await a.locator('.fitting-stage canvas').waitFor()
     await a.getByLabel('Tourner à droite').click()
     await a.getByRole('dialog').screenshot({ path: 'test-results/suit.png' })
     await a.getByText('Appliquer', { exact: true }).click()
@@ -109,4 +109,33 @@ test('private club keeps its code and decor, only the account owner edits it', a
   } finally {
     await b.close()
   }
+})
+
+test('a guest can preview premium accessories, then save only the free selection', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/shop/locks', (route) =>
+    route.fulfill({ json: [{ key: 'hat:halo', gradeIds: [], pricePoints: 250 }] }),
+  )
+  await page.goto('/')
+  await page.locator('.wardrobe-link').click()
+  const editor = page.getByRole('dialog', { name: 'Mon avatar' })
+  const button = (name: string) => editor.getByRole('button', { name, exact: true })
+  await button('Manchot').click()
+  await button('Accessoires').click()
+  await button('Gratuits').click()
+  await expect(button('Auréole')).toHaveCount(0)
+  await button('Premium').click()
+  await expect(button('Casque audio')).toHaveCount(0)
+  await button('Auréole').click()
+  await expect(editor.locator('.fitting-stage')).toHaveAttribute('data-focus', 'head')
+  await expect(button('Appliquer')).toBeDisabled()
+  await button('Retirer').click()
+  await button('Tout').click()
+  await button('Casque audio').click()
+  await button('Appliquer').click()
+  await expect(editor).toHaveCount(0)
+  const profile = await page.evaluate(() => JSON.parse(localStorage.getItem('boardforge.avatar')!))
+  expect(profile).toMatchObject({ animal: 'penguin', look: { hat: 'headphones' } })
 })

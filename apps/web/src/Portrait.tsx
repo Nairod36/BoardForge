@@ -47,7 +47,7 @@ export function Portrait({ person }: { person: Pick<Profile, 'animal' | 'look'> 
                   strokeLinecap="round"
                 />
               )}
-              {point ? (
+              {animal === 'penguin' ? null : point ? (
                 <>
                   <path d="M5 17Q23 -2 24 7L23 32Z" fill={fur} />
                   <path d="M10 19L21 10L20 24Z" fill="#ffadb0" />
@@ -101,6 +101,10 @@ export function Portrait({ person }: { person: Pick<Profile, 'animal' | 'look'> 
       )}
       {[-1, 1].map((s) => (
         <g key={s} transform={'translate(32 0) scale(' + s + ' 1)'}>
+          {animal === 'penguin' && <ellipse cx="9" cy="35" rx="11" ry="14" fill="#fff2d7" />}
+          {animal === 'tiger' && (
+            <path d="M2 14L5 23L8 15ZM23 25L16 30L25 29ZM25 32L18 36L25 36Z" fill={ink} />
+          )}
           {animal === 'raccoon' && <path d="M1 33Q6 26 23 28L19 39Q10 45 1 37Z" fill="#373148" />}
           {animal === 'deer' && (
             <path
@@ -114,7 +118,7 @@ export function Portrait({ person }: { person: Pick<Profile, 'animal' | 'look'> 
           {animal === 'panda' && <ellipse cx="10" cy="34" rx="7" ry="8" fill={ink} />}
           {look.eyes === 'star' ? (
             <path d="M10 27L12 32L16 34L12 36L10 41L8 36L4 34L8 32Z" fill="#ffda77" stroke={ink} />
-          ) : look.eyes === 'happy' ? (
+          ) : look.eyes === 'happy' || (look.eyes === 'wink' && s === 1) ? (
             <path
               d="M6 35Q10 29 14 35"
               fill="none"
@@ -135,6 +139,7 @@ export function Portrait({ person }: { person: Pick<Profile, 'animal' | 'look'> 
               <circle cx="12" cy="36" r=".8" fill="white" />
             </>
           )}
+          {look.marking === 'diamonds' && <path d="M16 37L19 41L16 45L13 41Z" fill={look.accent} />}
           {look.marking === 'blush' && (
             <ellipse cx="16" cy="40" rx="4" ry="2.2" fill="#ff838d" opacity=".85" />
           )}
@@ -145,7 +150,7 @@ export function Portrait({ person }: { person: Pick<Profile, 'animal' | 'look'> 
           {look.marking === 'stripes' && (
             <path d="M22 31L17 33M22 35L17 37" stroke={ink} strokeWidth="2" />
           )}
-          {!human && (
+          {!human && animal !== 'penguin' && (
             <path
               d="M0 40Q3 45 6 41"
               stroke={ink}
@@ -154,19 +159,46 @@ export function Portrait({ person }: { person: Pick<Profile, 'animal' | 'look'> 
               strokeLinecap="round"
             />
           )}
-          {look.eyewear !== 'none' && (
-            <circle
-              cx="10.5"
-              cy="34"
-              r="8"
-              stroke={ink}
-              strokeWidth="2.5"
-              fill={look.eyewear === 'round' ? 'none' : ink}
-            />
+          {look.eyewear === 'goggles' ? (
+            <>
+              <circle cx="10" cy="34" r="8" fill="#234376" stroke={look.accent} strokeWidth="3" />
+              <path d="M7 34L11 30" stroke="#98efff" strokeWidth="2.5" strokeLinecap="round" />
+            </>
+          ) : (
+            (look.eyewear === 'round' || look.eyewear === 'shades') && (
+              <circle
+                cx="10.5"
+                cy="34"
+                r="8"
+                stroke={ink}
+                strokeWidth="2.5"
+                fill={look.eyewear === 'round' ? 'none' : ink}
+              />
+            )
           )}
         </g>
       ))}
-      {human ? (
+      {look.eyewear === 'visor' && (
+        <rect
+          x="10"
+          y="29"
+          width="44"
+          height="10"
+          rx="4"
+          stroke={ink}
+          strokeWidth="3"
+          fill={look.accent}
+        />
+      )}
+      {look.eyewear === 'monocle' && (
+        <g stroke="#ffc75f" fill="none">
+          <circle cx="42" cy="34" r="8" strokeWidth="2.5" />
+          <path d="M48 39L51 49" strokeDasharray="2 1" strokeWidth="2" />
+        </g>
+      )}
+      {animal === 'penguin' ? (
+        <path d="M26 39Q32 35 38 39L32 44Z" fill="#ffac31" />
+      ) : human ? (
         <path
           d="M27 44Q32 50 37 44"
           stroke={ink}
@@ -177,10 +209,27 @@ export function Portrait({ person }: { person: Pick<Profile, 'animal' | 'look'> 
       ) : (
         <ellipse cx="32" cy="38" rx="3.2" ry={animal === 'koala' ? 5 : 2.4} fill={ink} />
       )}
+      {look.hat === 'halo' && (
+        <ellipse cx="32" cy="7" rx="18" ry="4" stroke="#ffdc72" strokeWidth="3.5" fill="none" />
+      )}
+      {look.hat === 'beret' && (
+        <g transform="rotate(9 32 12)">
+          <ellipse cx="32" cy="17" rx="22" ry="6" fill={ink} />
+          <ellipse cx="30" cy="12" rx="25" ry="9" fill={look.hatColor} />
+          <path d="M42 10L46 14L42 18L38 14Z" fill={look.accent} />
+        </g>
+      )}
+      {look.hat === 'headphones' && (
+        <g stroke={look.hatColor} strokeWidth="4" fill={look.accent}>
+          <path d="M6 33C6 -1 58 -1 58 33" fill="none" />
+          <rect x="3" y="25" width="7" height="17" rx="3" />
+          <rect x="54" y="25" width="7" height="17" rx="3" />
+        </g>
+      )}
       {look.hat === 'crown' && (
         <path
           d="M18 18L14 4L25 11L32 1L39 11L50 4L46 18Z"
-          fill="#ffca54"
+          fill={look.hatColor}
           stroke="#ffea88"
           strokeWidth="2"
         />

@@ -1,17 +1,7 @@
 import { playerOnly } from './platform'
 import { LegalLinks } from './LegalLinks'
-import { Portrait } from './Portrait'
 import { useEffect, useState, type CSSProperties } from 'react'
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Shuffle,
-  RotateCcw,
-  LogOut,
-  Shirt,
-  Shield,
-} from 'lucide-react'
+import { Check, Eye, Coins, Shuffle, RotateCcw, LogOut, Shirt, Shield } from 'lucide-react'
 import {
   Profile,
   cosmetics,
@@ -24,77 +14,76 @@ import {
   naturalFur,
   wornCosmetics,
   type Look,
+  type ShopState,
 } from '@tableverse/game-schema'
-import { loadShop, lockOf, useShop } from './shopStore'
+import { loadShop, setShop, useShop } from './shopStore'
 import { ProgressCard } from './Progress'
 import './shop.css'
-import { AvatarPreview } from '@tableverse/renderer'
+import './wardrobe.css'
 import { useEditor } from '@tableverse/editor'
-import { Modal, Button, Icon } from './controls'
+import { Modal, Button } from './controls'
 import { leave, useRoom, updateProfile, saved, forget } from './Rooms'
 import { request } from './Projects'
 import { readIdentity, useIdentity, saveAppearance } from './identity'
 import { translate as t } from './i18n'
 
-const portraits = {
-  fox: 'Renard',
-  panda: 'Panda',
-  rabbit: 'Lapin',
-  cat: 'Chat',
-  bear: 'Ours',
-  koala: 'Koala',
-  raccoon: 'Raton',
-  deer: 'Faon',
-  boy: 'Garçon',
-  girl: 'Fille',
-}
-const labels = {
-  eyes: 'Yeux',
-  marking: 'Joues',
-  hat: 'Couvre-chef',
-  eyewear: 'Lunettes',
-  outfit: 'Haut',
-  neck: 'Accessoire',
-  shoes: 'Chaussures',
-  fur: 'Pelage',
-  skin: 'Peau',
-  hair: 'Cheveux',
-  iris: 'Iris',
-  top: 'Tissu',
-  accent: 'Détails',
-  hatColor: 'Couleur du chapeau',
-  pants: 'Pantalon',
-  sole: 'Couleur des chaussures',
-}
-const choices = {
-  round: 'Ronds',
-  happy: 'Joyeux',
-  sleepy: 'Endormis',
-  star: 'Étoiles',
-  blush: 'Rosées',
-  freckles: 'Taches de rousseur',
-  stripes: 'Rayures',
-  plain: 'Uni',
-  none: 'Aucun',
-  beanie: 'Bonnet',
-  cap: 'Casquette',
-  crown: 'Couronne',
-  wizard: 'Chapeau de mage',
-  flower: 'Fleur',
-  shades: 'Solaires',
-  visor: 'Visière',
-  sweater: 'Pull',
-  hoodie: 'Sweat à capuche',
-  varsity: 'Blouson',
-  royal: 'Cape royale',
-  sailor: 'Marinière',
-  scarf: 'Écharpe',
-  bow: 'Nœud papillon',
-  medal: 'Médaille',
-  sneakers: 'Baskets',
-  boots: 'Bottes',
-}
+import { access, labels, cosmeticName, tryOn, focusFor } from './cosmetics'
+import { CosmeticArt, Mirror } from './CosmeticArt'
 const ensembles: [string, Partial<Look>][] = [
+  [
+    'Jazz',
+    {
+      hat: 'beret',
+      outfit: 'tuxedo',
+      neck: 'tie',
+      eyewear: 'monocle',
+      top: '#27243a',
+      accent: '#eabe75',
+      hatColor: '#b22d58',
+      shoes: 'plain',
+      sole: '#32213e',
+    },
+  ],
+  [
+    'Studio',
+    {
+      hat: 'headphones',
+      outfit: 'hoodie',
+      eyes: 'wink',
+      shoes: 'hightops',
+      top: '#328172',
+      accent: '#ffe591',
+      hatColor: '#212844',
+      pants: '#32364b',
+    },
+  ],
+  [
+    'Éclipse',
+    {
+      outfit: 'orbit',
+      hat: 'halo',
+      marking: 'diamonds',
+      shoes: 'wings',
+      top: '#2b245f',
+      accent: '#72e0fa',
+      pants: '#423083',
+      sole: '#efdcff',
+    },
+  ],
+  [
+    'Aviateur',
+    {
+      hat: 'cap',
+      eyewear: 'goggles',
+      outfit: 'varsity',
+      neck: 'scarf',
+      shoes: 'boots',
+      top: '#653538',
+      accent: '#ffc454',
+      hatColor: '#884944',
+      sole: '#462535',
+    },
+  ],
   [
     'Explorateur',
     {
@@ -156,6 +145,7 @@ const ensembles: [string, Partial<Look>][] = [
     },
   ],
 ]
+const filters = ['Tout', 'Gratuits', 'Premium', 'Acquis'] as const
 const groups = ['Visage', 'Tenue', 'Accessoires', 'Couleurs']
 const slots: (keyof typeof cosmetics)[][] = [
   ['eyes', 'marking'],
@@ -176,24 +166,152 @@ const colors = [
 ]
 const random = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]
 
-export function PortraitEditor({ current, close }: { current: Profile; close: () => void }) {
+export function PortraitEditor({
+  current,
+  close,
+  initialKey,
+}: {
+  current: Profile
+  close: () => void
+  initialKey?: string
+}) {
+  const initial = initialKey ? tryOn(current, initialKey) : current
+  const initialSlot = initialKey?.split(':')[0] ?? 'animal'
   const { authenticated } = useIdentity()
   const [name, rename] = useState(current.name),
-    [animal, choose] = useState(current.animal)
-  const [look, wear] = useState<Look>(current.look ?? defaultLook)
-  const [tab, change] = useState(0),
-    [angle, turn] = useState(0.16)
+    [animal, choose] = useState(initial.animal)
+  const [look, wear] = useState<Look>(initial.look ?? defaultLook)
+  const [tab, change] = useState(
+    Math.max(
+      0,
+      slots.findIndex((list) => list.some((slot) => slot === initialSlot)),
+    ),
+  )
   const [busy, setBusy] = useState(false),
     [error, fail] = useState('')
-  const result = Profile.safeParse({ name, animal, look })
+  const profile = { name, animal, look }
+  const result = Profile.safeParse(profile)
   const store = useShop()
   useEffect(() => {
     void loadShop(authenticated)
   }, [authenticated])
-  // Locked cosmetics can be tried on; saving them requires the item or the grade.
-  const locked = (key: string) => !!lockOf(key, store)
-  const lockTitle = (key: string) =>
-    locked(key) ? t('À débloquer dans la boutique ou avec un grade') : undefined
+  const [filter, filterBy] = useState<(typeof filters)[number]>('Tout')
+  const [focus, setFocus] = useState<ReturnType<typeof focusFor>>(focusFor(initialSlot))
+  const [compare, setCompare] = useState(false)
+  const locked = (key: string) => access(key, store).blocked
+  const blocked = wornCosmetics(profile).filter(locked)
+  const first = blocked[0]
+  const offer = first ? access(first, store).offer : undefined
+  const points = store.state?.points ?? 0
+  const matches = (keys: string[]) => {
+    if (filter === 'Tout') return true
+    const entries = keys.map((k) => access(k, store))
+    if (filter === 'Gratuits') return entries.every((e) => !e.premium)
+    if (filter === 'Premium') return entries.some((e) => e.premium)
+    return entries.some((e) => e.owned || e.grade) && entries.every((e) => !e.blocked)
+  }
+  function select(next: Profile, slot: string) {
+    choose(next.animal)
+    wear(next.look ?? defaultLook)
+    setCompare(false)
+    setFocus(slot === 'style' ? 'full' : focusFor(slot))
+    fail('')
+  }
+  function clearLocked() {
+    let next: Profile = profile
+    for (const key of blocked) {
+      const slot = key.split(':')[0] as 'animal' | keyof typeof cosmetics
+      const options = slot === 'animal' ? avatars : cosmetics[slot]
+      const preferred = slot === 'animal' ? current.animal : (current.look ?? defaultLook)[slot]
+      const fallback = [preferred, ...options].find((o) => !locked(slot + ':' + o))
+      if (fallback) next = tryOn(next, slot + ':' + fallback)
+    }
+    select(next, 'animal')
+  }
+  async function unlock() {
+    if (
+      busy ||
+      !offer ||
+      !confirm(
+        t('Acheter') + ' « ' + t(offer.name) + ' » — ' + offer.pricePoints + ' ' + t('pts') + ' ?',
+      )
+    )
+      return
+    setBusy(true)
+    fail('')
+    try {
+      setShop(await request<ShopState>('shop/buy', { itemId: offer.id }))
+    } catch {
+      fail(t('Achat impossible pour le moment.'))
+      await loadShop(authenticated)
+    } finally {
+      setBusy(false)
+    }
+  }
+  function renderOptions(slot: 'animal' | keyof typeof cosmetics) {
+    const options = slot === 'animal' ? avatars : cosmetics[slot]
+    const keys = options.map((option) => slot + ':' + option).filter((key) => matches([key]))
+    if (!keys.length) return null
+    return (
+      <section className="rack" data-slot={slot} key={slot}>
+        <h3>{t(labels[slot])}</h3>
+        <div className="rack-grid">
+          {keys.map((key) => {
+            const { premium, price, owned, grade, blocked } = access(key, store)
+            const option = key.split(':')[1]
+            const selected = (slot === 'animal' ? animal : look[slot]) === option
+            const next = tryOn(profile, key)
+            const status = owned
+              ? t('Possédé')
+              : grade
+                ? t('Inclus')
+                : price === 0 && blocked
+                  ? t('À obtenir')
+                  : premium
+                    ? price
+                      ? price + ' ' + t('pts')
+                      : t('Réservé')
+                    : t('Gratuit')
+            const title = t(cosmeticName(key))
+            return (
+              <button
+                disabled={busy}
+                key={key}
+                className="sample"
+                data-premium={premium}
+                data-status={status}
+                aria-label={title}
+                aria-description={status}
+                aria-pressed={selected}
+                title={title + ' · ' + status}
+                onClick={() => select(next, slot)}
+              >
+                <CosmeticArt person={next} slot={slot} />
+                {title}
+                {selected && <Check />}
+              </button>
+            )
+          })}
+        </div>
+      </section>
+    )
+  }
+  const styles =
+    tab !== 1
+      ? []
+      : ensembles
+          .map(([title, values]) => {
+            const next = {
+              ...profile,
+              look: { ...defaultLook, fur: look.fur, skin: look.skin, hair: look.hair, ...values },
+            }
+            const keys = wornCosmetics(next).slice(1)
+            return { title, next, keys, premium: keys.some((k) => access(k, store).premium) }
+          })
+          .filter((style) => matches(style.keys))
+  const rows = [...(tab === 0 ? ['animal' as const] : []), ...slots[tab]]
+    .map(renderOptions)
+    .filter(Boolean)
   const tones = isHuman(animal) ? humanColors(animal, look) : undefined
   const palette = tones ? (['skin', 'hair', ...dyes] as const) : (['fur', ...dyes] as const)
   function shuffle() {
@@ -201,6 +319,9 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
       const open = list.filter((o) => !locked(slot + ':' + o))
       return random(open.length ? open : list)
     }
+    setCompare(false)
+    fail('')
+    setFocus('full')
     choose(free('animal', avatars))
     wear({
       ...defaultLook,
@@ -214,7 +335,7 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
     })
   }
   async function save() {
-    if (!result.success || busy) return
+    if (!result.success || busy || !store.loaded) return
     if (wornCosmetics(result.data).some(locked)) {
       fail(t('Certains éléments sont à débloquer dans la boutique ou avec un grade.'))
       return
@@ -251,133 +372,168 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
       }}
     >
       <div className="wardrobe">
-        <div className="mirror">
-          <AvatarPreview profile={{ animal, name, look }} angle={angle} />
-          <div className="mirror-controls">
-            <Icon title={t('Tourner à gauche')} onClick={() => turn(angle - 0.45)}>
-              <ChevronLeft />
-            </Icon>
-            <Button onClick={shuffle}>
-              <Shuffle />
-              {t('Au hasard')}
+        <div className="atelier-preview">
+          <Mirror profile={compare ? current : profile} focus={focus} onFocus={setFocus}>
+            <Button
+              title={t('Comparer')}
+              aria-label={t('Comparer')}
+              aria-pressed={compare}
+              onClick={() => setCompare(!compare)}
+            >
+              <Eye />
+              <span>{t(compare ? 'Revenir' : 'Comparer')}</span>
             </Button>
-            <Icon title={t('Tourner à droite')} onClick={() => turn(angle + 0.45)}>
-              <ChevronRight />
-            </Icon>
-          </div>
+            <Button
+              title={t('Au hasard')}
+              aria-label={t('Au hasard')}
+              onClick={shuffle}
+              disabled={!store.loaded || busy}
+            >
+              <Shuffle />
+              <span>{t('Au hasard')}</span>
+            </Button>
+          </Mirror>
+          {first && (
+            <div className="trial">
+              <strong role="status">
+                {t('Essai')} · {t(cosmeticName(first))}
+                {blocked.length > 1 ? ' +' + (blocked.length - 1) : ''}
+              </strong>
+              {offer ? (
+                <Button
+                  variant="outline"
+                  onClick={unlock}
+                  disabled={busy || points < (offer.pricePoints ?? 0)}
+                >
+                  {points < (offer.pricePoints ?? 0)
+                    ? t('Manque') + ' ' + ((offer.pricePoints ?? 0) - points)
+                    : offer.pricePoints
+                      ? t('Acheter') + ' ' + offer.pricePoints
+                      : t('Obtenir')}
+                  {!!offer.pricePoints && ' ' + t('pts')}
+                </Button>
+              ) : (
+                <span>{t(!authenticated ? 'Connexion requise' : 'Réservé')}</span>
+              )}
+              <button disabled={busy} onClick={clearLocked}>
+                {t(blocked.length > 1 ? 'Tout retirer' : 'Retirer')}
+              </button>
+            </div>
+          )}
         </div>
         <div className="customize">
-          <label>
-            {t('Pseudo de jeu')}
-            <input
-              maxLength={20}
-              value={name}
-              placeholder={t('Nom du siège')}
-              onChange={(e) => rename(e.target.value)}
-            />
-          </label>
-          <div className="subnav">
+          <div className="wardrobe-name">
+            <label>
+              {t('Pseudo de jeu')}
+              <input
+                maxLength={20}
+                value={name}
+                placeholder={t('Nom du siège')}
+                onChange={(e) => rename(e.target.value)}
+              />
+            </label>
+            {store.state && (
+              <strong>
+                <Coins />
+                {points.toLocaleString()} {t('pts')}
+              </strong>
+            )}
+          </div>
+          <div className="wardrobe-nav">
             {groups.map((g, i) => (
-              <button key={g} aria-pressed={i === tab} onClick={() => change(i)}>
+              <button
+                key={g}
+                aria-pressed={i === tab}
+                onClick={() => {
+                  change(i)
+                  setCompare(false)
+                  setFocus('full')
+                }}
+              >
                 {t(g)}
               </button>
             ))}
           </div>
-          {tab === 0 && (
-            <div className="animals">
-              {avatars.map((a) => (
-                <button
-                  key={a}
-                  className={locked('animal:' + a) ? 'cosmetic-lock' : undefined}
-                  title={lockTitle('animal:' + a)}
-                  aria-pressed={a === animal}
-                  onClick={() => {
-                    choose(a)
-                    wear({ ...look, fur: a === animal ? look.fur : undefined })
-                  }}
-                >
-                  <Portrait person={{ animal: a }} />
-                  {t(portraits[a])}
+          {tab !== 3 && (
+            <div className="wardrobe-filters">
+              {filters.map((f) => (
+                <button key={f} aria-pressed={filter === f} onClick={() => filterBy(f)}>
+                  {t(f)}
                 </button>
               ))}
             </div>
           )}
-          {tab === 1 && (
-            <fieldset className="looks">
-              <legend>{t('Styles complets')}</legend>
-              {ensembles.map(([title, v]) => (
-                <button
-                  key={title}
-                  onClick={() =>
-                    wear({ ...defaultLook, fur: look.fur, skin: look.skin, hair: look.hair, ...v })
-                  }
-                >
-                  <Portrait
-                    person={{
-                      animal,
-                      look: {
-                        ...defaultLook,
-                        fur: look.fur,
-                        skin: look.skin,
-                        hair: look.hair,
-                        ...v,
-                      },
-                    }}
-                  />
-                  {t(title)}
-                </button>
-              ))}
-            </fieldset>
-          )}
-          {slots[tab].map((slot) => (
-            <fieldset key={slot}>
-              <legend>{t(labels[slot])}</legend>
-              {cosmetics[slot].map((option) => (
-                <button
-                  key={option}
-                  className={locked(slot + ':' + option) ? 'cosmetic-lock' : undefined}
-                  title={lockTitle(slot + ':' + option)}
-                  aria-pressed={look[slot] === option}
-                  onClick={() => wear({ ...look, [slot]: option })}
-                >
-                  {t(slot === 'eyewear' && option === 'round' ? 'Rondes' : choices[option])}
-                </button>
-              ))}
-            </fieldset>
-          ))}
-          {tab === 3 &&
-            palette.map((key) => {
-              const swatches = key === 'skin' ? skinTones : key === 'hair' ? hairTones : colors
-              const selected =
-                key === 'skin' || key === 'hair'
-                  ? tones![key]
-                  : key === 'fur' && !isHuman(animal)
-                    ? (look.fur ?? naturalFur[animal])
-                    : look[key]
-              return (
-                <div key={key} className="dye-row">
-                  <span>{t(labels[key])}</span>
-                  {swatches.map((c) => (
+          <div className="racks" key={tab + filter}>
+            {tab === 1 && styles.length > 0 && (
+              <section className="rack" data-slot="style">
+                <h3>{t('Styles complets')}</h3>
+                <div className="rack-grid">
+                  {styles.map(({ title, next, premium, keys }) => (
                     <button
-                      key={c}
-                      type="button"
-                      style={{ '--dye': c } as CSSProperties}
-                      aria-label={t(labels[key]) + ' ' + c}
-                      aria-pressed={selected === c}
-                      onClick={() => wear({ ...look, [key]: c })}
+                      disabled={busy}
+                      key={title}
+                      className="sample"
+                      data-premium={premium}
+                      data-status={t(
+                        premium ? 'Premium' : keys.some(locked) ? 'À obtenir' : 'Gratuit',
+                      )}
+                      aria-label={t(title)}
+                      onClick={() => select(next, 'style')}
                     >
-                      {selected === c && <Check />}
+                      <CosmeticArt person={next} slot="style" />
+                      {t(title)}
                     </button>
                   ))}
-                  <input
-                    type="color"
-                    value={selected}
-                    aria-label={t(labels[key])}
-                    onChange={(e) => wear({ ...look, [key]: e.target.value })}
-                  />
                 </div>
-              )
-            })}
+              </section>
+            )}
+            {rows}
+            {tab !== 3 && !rows.length && !(tab === 1 && styles.length) && (
+              <div className="rack-empty">
+                {t('Aucun élément dans cette catégorie.')}{' '}
+                <button onClick={() => filterBy('Tout')}>{t('Tout afficher')}</button>
+              </div>
+            )}
+            {tab === 3 &&
+              palette.map((key) => {
+                const swatches = key === 'skin' ? skinTones : key === 'hair' ? hairTones : colors
+                const selected =
+                  key === 'skin' || key === 'hair'
+                    ? tones![key]
+                    : key === 'fur' && !isHuman(animal)
+                      ? (look.fur ?? naturalFur[animal])
+                      : look[key]
+                return (
+                  <div key={key} className="dye-row">
+                    <span>{t(labels[key])}</span>
+                    {swatches.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        style={{ '--dye': c } as CSSProperties}
+                        aria-label={t(labels[key]) + ' ' + c}
+                        aria-pressed={selected === c}
+                        onClick={() => {
+                          setCompare(false)
+                          wear({ ...look, [key]: c })
+                        }}
+                      >
+                        {selected === c && <Check />}
+                      </button>
+                    ))}
+                    <input
+                      type="color"
+                      value={selected}
+                      aria-label={t(labels[key])}
+                      onChange={(e) => {
+                        setCompare(false)
+                        wear({ ...look, [key]: e.target.value })
+                      }}
+                    />
+                  </div>
+                )
+              })}
+          </div>
           {error && <p role="alert">{error}</p>}
           <p>
             {t(
@@ -391,15 +547,19 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
       <div className="outfit-actions">
         <Button
           onClick={() => {
-            choose('fox')
-            wear(defaultLook)
-            turn(0.16)
+            select(current, 'animal')
+            rename(current.name)
+            filterBy('Tout')
           }}
         >
           <RotateCcw />
           {t('Réinitialiser')}
         </Button>
-        <Button variant="default" disabled={busy || !result.success} onClick={save}>
+        <Button
+          variant="default"
+          disabled={busy || !store.loaded || !!first || !result.success || compare}
+          onClick={save}
+        >
           <Check />
           {t('Appliquer')}
         </Button>

@@ -40,6 +40,19 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
         (await saveAvatar(a, { ...outfit, look: { ...outfit.look, hat: 'not-in-catalog' } }))
           .statusCode,
       ).toBe(400)
+      expect((await saveAvatar(a, { ...outfit, animal: 'tiger' })).statusCode).toBe(403)
+      expect(
+        (await saveAvatar(a, { ...outfit, look: { ...outfit.look, hat: 'halo' } })).statusCode,
+      ).toBe(403)
+      expect(
+        (
+          await saveAvatar(a, {
+            ...outfit,
+            animal: 'penguin',
+            look: { ...outfit.look, hat: 'headphones' },
+          })
+        ).statusCode,
+      ).toBe(200)
       expect((await saveAvatar(a, outfit)).statusCode).toBe(200)
       expect(await loadAvatar(a)).toEqual({ authenticated: true, profile: outfit })
       expect((await loadAvatar(b)).profile).not.toEqual(outfit)

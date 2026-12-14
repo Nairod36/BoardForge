@@ -29,7 +29,9 @@ Ouvrez **Modifier le salon** près de la liste des tables. Essayez les ambiances
 
 Si vous partez, un autre joueur peut animer la session. Vous gardez le contrôle du décor. Lorsque tout le monde quitte un salon personnel, la session se termine. Le propriétaire peut rouvrir le salon depuis son compte. Les parties et la discussion de la session terminée ne sont pas conservées.
 
-Dans **Mon avatar**, choisissez parmi huit animaux. L’onglet **Tenue** propose cinq styles complets que vous pouvez modifier pièce par pièce. La loupe du salon rapproche la caméra de votre avatar.
+Dans **Mon avatar**, choisissez parmi dix animaux et deux personnages humains. **Tenue** propose neuf styles complets que vous pouvez modifier pièce par pièce. Les filtres **Gratuits**, **Premium** et **Acquis** s’appliquent à chaque catégorie. Sélectionnez un accessoire pour le voir de près, faites pivoter le modèle et utilisez **Comparer** pour retrouver votre apparence enregistrée.
+
+L’essayage est gratuit. Si une pièce est verrouillée, retirez-la ou confirmez son acquisition en points avant de cliquer sur **Appliquer**. Une pièce incluse dans votre grade actif est utilisable directement. Dans la boutique, **Essayer** ouvre le même vestiaire sur votre personnage.
 
 ### Jouer à plusieurs tables
 
