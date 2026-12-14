@@ -31,7 +31,11 @@ test('player navigation, account, private room and no authoring routes', async (
   await expect(p.locator('html')).toHaveAttribute('lang', 'fr')
   await p.getByRole('combobox', { name: 'Langue' }).selectOption('en')
   await expect(p.getByText('Create a room', { exact: true })).toBeVisible()
-  await expect(p.locator('canvas')).toHaveCount(0)
+  // Rafale draws its cover in 2D. Opening a studio URL must not mount a 3D viewport.
+  const cover = p.getByRole('button', { name: /Rafale/ }).locator('.illustration canvas')
+  await expect(cover).toBeVisible()
+  expect(await cover.evaluate((el: HTMLCanvasElement) => !!el.getContext('2d'))).toBe(true)
+  await expect(p.locator('canvas')).toHaveCount(1)
   await expect(p.getByText(/Studio|My project|Atelier|Mon projet|^Social$/i)).toHaveCount(0)
   await capture(p, 'home')
   await p.getByRole('link', { name: 'Games', exact: true }).tap()
