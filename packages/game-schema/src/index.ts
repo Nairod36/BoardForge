@@ -1,3 +1,4 @@
+export * from './social'
 import {
   Campaign,
   isCampaign,

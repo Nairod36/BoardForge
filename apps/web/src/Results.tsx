@@ -16,6 +16,8 @@ import { leave, sendTable, useRoom } from './Rooms'
 import { inDiscord } from './DiscordActivity'
 import { translate as t } from './i18n'
 import './results.css'
+import { useIdentity } from './identity'
+import { ShareResult } from './ShareResult'
 
 function Laurels() {
   return (
@@ -57,6 +59,7 @@ function score(game: GameState, i: number) {
   return ''
 }
 export function Results({ game, view }: { game: GameState; view?: RoomView }) {
+  const logged = useIdentity((s) => s.authenticated)
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(true)
   const room = useRoom((s) => s.room),
@@ -254,6 +257,18 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
             ),
           )}
         </ul>
+        {logged && !inDiscord && view && !observing && (
+          <div className="share-footer">
+            <ShareResult
+              result={{
+                game: (view.metadata.name || label).slice(0, 80),
+                outcome: tied ? 'tie' : won ? 'victory' : 'defeat',
+                players: players.length,
+                turns: Math.max(0, game.turn - 1),
+              }}
+            />
+          </div>
+        )}
       </div>
       <div className="result-footer">
         {view && !observing && (
