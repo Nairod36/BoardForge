@@ -16,6 +16,28 @@ export const titles = [
   ...campaignIds,
 ] as const
 export type Title = (typeof titles)[number]
+export const teamNames = ['Azur', 'Corail', 'Or'] as const
+export type Team = (typeof teamNames)[number]
+export const supportsTeams = (id: Title, seats: number) =>
+  (seats === 4 || seats === 6) && seats <= collection[id].max && collection[id].category !== 'JDR'
+export function balancedTeams(teams: Team[], seats: number) {
+  const sides = new Set(teams)
+  return (
+    (seats === 4 || seats === 6) &&
+    teams.length === seats &&
+    sides.size >= 2 &&
+    [...sides].every((team) => teams.filter((t) => t === team).length === seats / sides.size)
+  )
+}
+export function allied(m: Match, i: number, j: number) {
+  return i === j || (!!m.teams?.[i] && m.teams[i] === m.teams[j])
+}
+export function teamWin(m: Match) {
+  return !!m.teams && m.victors.length > 0 && m.victors.every((i) => allied(m, i, m.victors[0]))
+}
+export function totals(m: Match, players: { points: number }[]) {
+  return players.map((_, i) => players.reduce((v, p, j) => v + (allied(m, i, j) ? p.points : 0), 0))
+}
 export type Edition = {
   name: string
   category: 'Cartes' | 'Plateau' | 'Wargame' | 'JDR'
@@ -169,6 +191,7 @@ export type Figure = {
 }
 export type Match = {
   id: Title
+  teams?: Team[]
   classic?: ClassicState
   mission?: Mission
   round: number

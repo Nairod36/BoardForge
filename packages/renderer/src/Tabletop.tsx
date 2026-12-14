@@ -8,6 +8,7 @@ import { Mini, Rest, Disc, Print, Card, Contact } from './FeltObjects'
 import { ClassicBoard, boardSize, cellOf, center, cellLabel } from './ClassicBoard'
 import {
   address,
+  allied,
   rail,
   seatAngles,
   collection,
@@ -220,6 +221,7 @@ function Deck({
       {m.handSizes.map((count, i) => {
         if (i === me || !count) return null
         const lane = rail(i, colors.length)
+        const ally = me >= 0 && allied(m, i, me)
         const taken = holding && i === active ? 1 : 0
         const visible = Math.min(7, count - taken)
         return (
@@ -229,10 +231,19 @@ function Deck({
             rotation-y={i % 2 ? Math.PI : 0}
           >
             {Array.from({ length: visible }, (_, k) => (
-              <group key={k} position={[center(k, visible, 0.094), 0.026 * k, 0]}>
+              <group
+                key={k}
+                position={[
+                  center(k, visible, ally ? Math.min(0.26, (lane.span - 0.6) / visible) : 0.094),
+                  0.026 * k,
+                  0,
+                ]}
+              >
                 <Card
                   id={id}
                   art={art}
+                  card={ally ? m.hands[i]?.[k] : undefined}
+                  bid={auction}
                   w={0.467}
                   tint={colors[i]}
                   angle={center(k, visible, -0.09)}

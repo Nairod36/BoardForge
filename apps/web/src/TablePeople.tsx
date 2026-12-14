@@ -89,6 +89,7 @@ export function TablePeople({ view, score }: { view: RoomView; score?: (i: numbe
           <div
             key={i}
             className="score-seat"
+            data-team={game.match?.teams?.[i]}
             data-exposed={game.match?.id === 'gale' && game.match.classic?.exposed === i}
             role="listitem"
             data-self={seat === i}
@@ -103,6 +104,7 @@ export function TablePeople({ view, score }: { view: RoomView; score?: (i: numbe
             {person && <Portrait person={person} />}
             <div>
               <b title={name}>
+                {game.match?.teams && <em>{game.match.teams[i]}</em>}
                 {seat === i ? (
                   <>
                     {t('Vous')}

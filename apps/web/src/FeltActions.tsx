@@ -1,9 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { Hand, Layers, Megaphone, Undo2, Zap } from 'lucide-react'
+import { Hand, Layers, Megaphone, Undo2, Zap, UsersRound, Send } from 'lucide-react'
 import type { Play } from '@tableverse/renderer'
 import type { RoomView } from '@tableverse/networking'
 import {
   type Match,
+  allied,
   face,
   galeRank,
   galeInk,
@@ -26,7 +27,7 @@ export function GaleSignal({ view, play }: { view: RoomView; play: Play }) {
   const early = play.can && m.choices.find((o) => o.label === 'Rafale !')
   const room = useRoom((s) => s.room)
   const name = target === undefined ? '' : view.presence[target]?.name || game.players[target].name
-  const counter = target !== undefined && !recover && seat >= 0
+  const counter = target !== undefined && !recover && seat >= 0 && !allied(m, seat, target)
   function signal() {
     if (
       target === undefined ||
@@ -210,6 +211,8 @@ function HandStrip({ m, play }: { m: Match; play: Play }) {
             </Button>
           ) : count ? (
             'Sélectionnez une carte'
+          ) : m.teams ? (
+            'Visible par votre équipe'
           ) : (
             'Main privée'
           )}
@@ -232,8 +235,81 @@ function HandStrip({ m, play }: { m: Match; play: Play }) {
   )
 }
 
-export function FeltActions({ m, play, revision }: { m: Match; play: Play; revision: number }) {
-  const [open, setOpen] = useState(false)
+type TeamHandsProps = { m: Match; play: Play; name: (i: number) => string }
+function TeamHands({ m, play, name }: TeamHandsProps) {
+  const room = useRoom((s) => s.room)
+  const [mark, select] = useState<{ owner: number; index: number }>()
+  const owner = mark?.owner
+  const suggestion = mark && cardText(m, m.hands[mark.owner][mark.index])
+  function signal() {
+    if (
+      !room?.connection.isOpen ||
+      owner === undefined ||
+      !mark ||
+      !suggestion ||
+      !allied(m, owner, play.seat)
+    )
+      return
+    const card = m.hands[owner][mark.index]
+    const label = m.id === 'masks' ? suggestion.label : face(m.id, card)
+    room.send(
+      'teamChat',
+      (owner === play.seat ? 'Je propose de jouer ' : name(owner) + ', je te suggère ') +
+        label +
+        '.',
+    )
+    select(undefined)
+  }
+  return (
+    <div className="felt-hand team-hands" aria-label="Mains de mon équipe" role="region">
+      {m.hands.map(
+        (hand, i) =>
+          allied(m, play.seat, i) && (
+            <div key={i} className="team-row">
+              <strong title={name(i)}>
+                {i === play.seat ? 'Vous' : name(i)} · {hand.length}
+              </strong>
+              <div className="felt-fan" role="group" aria-label={'Cartes de ' + name(i)}>
+                {hand.length === 0
+                  ? 'Main vide'
+                  : hand.map((card, k) => {
+                      const { label, ink, effect } = cardText(m, card)
+                      const active = owner === i && mark?.index === k
+                      return (
+                        <button
+                          type="button"
+                          key={k}
+                          aria-pressed={active}
+                          aria-label={'Signaler ' + (m.id === 'masks' ? label : face(m.id, card))}
+                          title={effect || label}
+                          style={{ '--card-ink': ink } as CSSProperties}
+                          onClick={() => select(active ? undefined : { owner: i, index: k })}
+                        >
+                          {label}
+                        </button>
+                      )
+                    })}
+              </div>
+            </div>
+          ),
+      )}
+      <div className="felt-help">
+        {suggestion ? (
+          <Button variant="default" onClick={signal}>
+            <Send size={14} /> Suggérer à l’équipe · {suggestion.label}
+          </Button>
+        ) : (
+          'Sélectionnez une carte pour la suggérer en privé.'
+        )}
+      </div>
+    </div>
+  )
+}
+export function FeltActions({ m, play, revision, name }: TeamHandsProps & { revision: number }) {
+  const [mode, setMode] = useState<'hand' | 'team'>()
+  const open = mode === 'hand'
+  const team = m.teams?.[play.seat]
+  const share = team && !m.width && m.handSizes.some((n) => n > 0)
   const hand = m.hands[play.seat]
   const hasHand = !!hand?.length && !m.width && !m.classic?.result
   const actions = play.can
@@ -245,14 +321,28 @@ export function FeltActions({ m, play, revision }: { m: Match; play: Play; revis
           o.label !== 'Rafale !',
       )
     : []
-  if (!hasHand && !actions.length) return null
+  if (!hasHand && !share && !actions.length) return null
   return (
     <>
       <div className="felt-extra">
         {hasHand && (
-          <Button aria-expanded={open} className="open-hand" onClick={() => setOpen(!open)}>
+          <Button
+            aria-expanded={open}
+            className="open-hand"
+            onClick={() => setMode(open ? undefined : 'hand')}
+          >
             <Hand aria-hidden="true" />
             Ma main · {hand.length}
+          </Button>
+        )}
+        {share && (
+          <Button
+            aria-expanded={mode === 'team'}
+            className="open-hand"
+            data-team={team}
+            onClick={() => setMode(mode === 'team' ? undefined : 'team')}
+          >
+            <UsersRound aria-hidden="true" /> Équipe · {team}
           </Button>
         )}
         {actions.map((o) => {
@@ -282,6 +372,7 @@ export function FeltActions({ m, play, revision }: { m: Match; play: Play; revis
           )
         })}
       </div>
+      {share && mode === 'team' && <TeamHands key={revision} m={m} play={play} name={name} />}
       {hasHand && open && <HandStrip key={revision} m={m} play={play} />}
     </>
   )

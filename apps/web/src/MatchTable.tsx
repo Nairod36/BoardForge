@@ -8,6 +8,8 @@ import { type Play, preset } from '@tableverse/renderer'
 import { CameraMenu } from './CameraMenu'
 import {
   type Match,
+  teamWin,
+  totals,
   isAdventure,
   type Lift,
   collection,
@@ -312,12 +314,15 @@ export function TableTools({
   const name = (i: number) => view.presence[i]?.name || game.players[i]?.name || 'Invité'
   const won = game.winner !== null
   const waiting = view.connected !== game.players.length
+  const scores = m.teams ? totals(m, game.players) : undefined
   const lead = m.mission?.outcome
     ? m.mission.outcome === 'won'
       ? 'Victoire collective'
       : 'Mission échouée'
     : won
-      ? (m.victors.length > 1 ? 'Égalité · ' : 'Victoire · ') + m.victors.map(name).join(' · ')
+      ? teamWin(m)
+        ? 'Victoire · équipe ' + m.teams![m.victors[0]]
+        : (m.victors.length > 1 ? 'Égalité · ' : 'Victoire · ') + m.victors.map(name).join(' · ')
       : retrying
         ? 'Reconnexion…'
         : waiting
@@ -364,7 +369,9 @@ export function TableTools({
                 (!m.classic ||
                   ['poker', 'battle', 'blackjack', 'reversi'].includes(m.id) ||
                   (won && ['go', 'rummy'].includes(m.id))) &&
-                Number(game.players[i].points.toFixed(2)) + ' pts · '}
+                (scores
+                  ? 'Équipe ' + Number(scores[i].toFixed(2))
+                  : Number(game.players[i].points.toFixed(2))) + ' pts · '}
               {subScore(m, i)}
             </>
           )}
@@ -419,6 +426,7 @@ export function TableTools({
             )}
             {!won && !m.mission && !waiting && !retrying && (
               <FeltActions
+                name={name}
                 key={play.index + '-' + m.id + '-' + seat}
                 m={m}
                 play={play}
@@ -435,6 +443,24 @@ export function TableTools({
               <>
                 <CoverArt id={m.id} />
                 <h3>{m.mission ? view.metadata.name : detail.name}</h3>
+                {m.teams && (
+                  <div className="team-rules">
+                    <strong>Jeu en équipe</strong>
+                    <p>
+                      {m.id === 'prism'
+                        ? 'Alignez quatre cristaux de votre équipe.'
+                        : ['eight', 'president', 'gale', 'aurora'].includes(m.id)
+                          ? 'La première main vide fait gagner toute son équipe.'
+                          : 'Les scores des équipiers s’additionnent. Le meilleur total remporte la partie.'}
+                      {m.id === 'gale' && ' Seul un adversaire peut faire un contre-Rafale.'}
+                      {detail.category === 'Wargame' &&
+                        ' Les unités alliées peuvent se soutenir et ne peuvent pas se cibler pour attaquer.'}
+                      {m.handSizes.some((n) => n > 0) &&
+                        ' Ouvrez Équipe pour consulter les mains et suggérer une carte. Chacun joue uniquement ses propres cartes.'}{' '}
+                      Le canal Équipe reste privé.
+                    </p>
+                  </div>
+                )}
                 {m.mission && <p>{m.mission.book.intro}</p>}
                 {!m.classic && (
                   <p>

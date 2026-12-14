@@ -191,21 +191,24 @@ export function Chat({
     return () => window.removeEventListener('keydown', keyboard)
   }, [floating])
   const player = view.seat >= 0
-  const [channel, setChannel] = useState<ChatChannel>(
-    player && !view.salon ? 'chat' : 'spectatorChat',
+  const team = view.game.match?.teams?.[view.seat]
+  const [selected, setChannel] = useState<ChatChannel>(
+    team ? 'teamChat' : player && !view.salon ? 'chat' : 'spectatorChat',
   )
-  const [drafts, setDrafts] = useState({ chat: '', spectatorChat: '' })
+  const channel = selected === 'teamChat' && !team ? 'spectatorChat' : selected
+  const [drafts, setDrafts] = useState({ chat: '', spectatorChat: '', teamChat: '' })
   const message = drafts[channel]
   const log = useRef<HTMLDivElement>(null)
-  const lines = view[channel]
+  const lines = view[channel] ?? []
   const last = lines.at(-1)?.serial ?? 0
   const [seen, setSeen] = useState(() => ({
+    teamChat: view.teamChat?.at(-1)?.serial ?? 0,
     chat: view.chat.at(-1)?.serial ?? 0,
     spectatorChat: view.spectatorChat.at(-1)?.serial ?? 0,
   }))
   const unread = (key: ChatChannel) =>
-    open && key === channel ? 0 : view[key].filter((line) => line.serial > seen[key]).length
-  const total = unread('chat') + unread('spectatorChat')
+    open && key === channel ? 0 : (view[key] ?? []).filter((line) => line.serial > seen[key]).length
+  const total = unread('chat') + unread('spectatorChat') + unread('teamChat')
   useEffect(() => {
     if (!open) return
     setSeen((previous) => ({ ...previous, [channel]: last }))
@@ -247,7 +250,9 @@ export function Chat({
           <MessageCircle />
           <span>
             {floating
-              ? t(channel === 'chat' ? 'Écrire aux joueurs…' : 'Écrire au salon…')
+              ? channel === 'teamChat'
+                ? 'Équipe · ' + team
+                : t(channel === 'chat' ? 'Écrire aux joueurs…' : 'Écrire au salon…')
               : t('Discussion')}
           </span>
           {floating && <kbd>↵</kbd>}
@@ -266,6 +271,12 @@ export function Chat({
             )}
           </h2>
           <div className="chat-channels" role="group" aria-label={t('Canal de discussion')}>
+            {team && (
+              <button aria-pressed={channel === 'teamChat'} onClick={() => setChannel('teamChat')}>
+                <LockKeyhole /> Équipe
+                {unread('teamChat') > 0 && <b className="unread">{unread('teamChat')}</b>}
+              </button>
+            )}
             {player && (
               <button aria-pressed={channel === 'chat'} onClick={() => setChannel('chat')}>
                 <LockKeyhole /> {t('Joueurs')}
@@ -281,9 +292,11 @@ export function Chat({
             </button>
           </div>
           <p className="chat-audience">
-            {channel === 'chat'
-              ? t('Seuls les joueurs peuvent lire et écrire ici.')
-              : t('Visible par les joueurs et les spectateurs.')}
+            {channel === 'teamChat'
+              ? 'Privé · équipe ' + team
+              : channel === 'chat'
+                ? t('Seuls les joueurs peuvent lire et écrire ici.')
+                : t('Visible par les joueurs et les spectateurs.')}
           </p>
           <div className="chat" role="log" ref={log} key={channel}>
             {!lines.length && <p>{t('Aucun message pour le moment.')}</p>}
@@ -318,7 +331,9 @@ export function Chat({
             <input
               autoFocus={!pinned}
               aria-label={t('Message…')}
-              placeholder={t('Message…')}
+              placeholder={
+                channel === 'teamChat' ? 'Équipe ' + team + ' uniquement…' : t('Message…')
+              }
               maxLength={400}
               value={message}
               onChange={(e) => setDrafts({ ...drafts, [channel]: e.target.value })}

@@ -1,4 +1,13 @@
-import { Campaign, isCampaign, titles, collection, type Match } from './collection'
+import {
+  Campaign,
+  isCampaign,
+  titles,
+  collection,
+  teamNames,
+  balancedTeams,
+  supportsTeams,
+  type Match,
+} from './collection'
 export * from './collection'
 export * from './tableLayout'
 export * from './avatar'
@@ -316,6 +325,7 @@ function duelLayout(entities: Entity[]) {
   )
 }
 
+export const TableTeams = z.array(z.enum(teamNames)).min(4).max(6)
 export const GameDefinition = z
   .object({
     schemaVersion: z.literal(1),
@@ -329,6 +339,7 @@ export const GameDefinition = z
       turns: z.boolean(),
       duel: z.literal(true).optional(),
       edition: z.enum(titles).optional(),
+      teams: TableTeams.optional(),
       campaign: Campaign.optional(),
       actions: z.int().min(1).max(10).optional(),
       gameMaster: z.boolean().optional(),
@@ -342,6 +353,13 @@ export const GameDefinition = z
   })
   .strict()
   .superRefine((d, ctx) => {
+    if (
+      d.settings.teams &&
+      (!d.settings.edition ||
+        !supportsTeams(d.settings.edition, d.players.length) ||
+        !balancedTeams(d.settings.teams, d.players.length))
+    )
+      ctx.addIssue({ code: 'custom', message: 'Ce jeu demande deux ou trois équipes équilibrées.' })
     if (
       isCampaign(d.settings.edition)
         ? d.settings.campaign?.mode !== d.settings.edition ||

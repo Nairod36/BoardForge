@@ -1,0 +1,189 @@
+[data-team='Azur'] {
+  --team-ink: #85d8ff;
+}
+[data-team='Corail'] {
+  --team-ink: #ffa390;
+}
+[data-team='Or'] {
+  --team-ink: #ffdc77;
+}
+.team-hint,
+.team-switch,
+.team-switch strong,
+.team-switch button,
+.team-members label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.team-hint {
+  font-size: 13px;
+  color: #cec7e7;
+}
+.team-switch {
+  flex-wrap: wrap;
+}
+.team-switch strong {
+  margin-right: auto;
+  color: #f3eeff;
+}
+.team-switch button,
+.team-members select {
+  background: #191725;
+  border: 1px solid #ffffff25;
+  border-radius: 10px;
+  color: #e7e0ff;
+  padding: 7px 11px;
+  font-size: 13px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.team-switch button[aria-pressed='true'] {
+  background: #513985;
+  border-color: #bf9fff;
+  color: #fff;
+}
+.team-switch button:hover,
+.team-members select:hover {
+  border-color: #c7b4ff;
+}
+.team-picker {
+  background: linear-gradient(125deg, #ffffff09, #8e70ff16);
+  border: 1px solid #cdbfff2b;
+  border-radius: 16px;
+  padding: 12px;
+  margin: 10px 0;
+}
+.team-members {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 12px;
+}
+.team-members:has(label:nth-child(6)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.team-members label {
+  background: #13131f9e;
+  border-left: 3px solid var(--team-ink);
+  padding: 4px 5px 4px 11px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.team-members span,
+.team-row strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+.team-members select {
+  color: var(--team-ink);
+  font-weight: 700;
+}
+.team-picker p[role='status'] {
+  font-size: 13px;
+  color: #c2eae6;
+  margin: 10px 0 0;
+}
+.team-picker p[data-ready='false'] {
+  color: #ffd398;
+}
+.team-rules {
+  border-left: 3px solid #ad8fff;
+  padding-left: 12px;
+  margin: 1em 0;
+}
+.score-seat[data-team] em,
+.result-dialog [data-team],
+.felt-status .felt-extra .btn[data-team] {
+  font-style: normal;
+  color: var(--team-ink);
+  font-weight: 750;
+}
+.felt-scores .score-seat[data-team] {
+  box-shadow: inset 0 -3px var(--team-ink);
+}
+.score-seat[data-team] em {
+  margin-right: 5px;
+  font-size: 11px;
+}
+.felt-hand.team-hands {
+  max-height: min(30dvh, 235px);
+  overflow: auto;
+}
+.team-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 0 4px;
+}
+.team-row strong {
+  flex: 0 0 20%;
+  text-align: left;
+  color: #e3defd;
+}
+.team-row .felt-fan {
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  min-height: 41px;
+}
+.team-row .felt-fan button {
+  min-width: 39px;
+  min-height: 36px;
+  padding: 3px 7px;
+}
+.team-row .felt-fan button:first-child {
+  margin-left: 0;
+}
+.felt-hand.team-hands .felt-help {
+  position: sticky;
+  bottom: 0;
+  padding: 4px;
+  background: #191827;
+}
+.chat-channels:has(button:nth-child(3)) {
+  flex-wrap: wrap;
+  padding-inline: 6px;
+}
+.chat-channels:has(button:nth-child(3)) button {
+  gap: 3px;
+  padding: 3px;
+}
+.chat-channels:has(button:nth-child(3)) button:first-child[aria-pressed='true'] {
+  background: #1a4543;
+  color: #acf8e9;
+  border-color: #80d1ca;
+}
+@media (max-width: 680px) {
+  .team-switch strong {
+    flex-basis: 100%;
+  }
+  .team-members:has(label:nth-child(6)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .team-members label {
+    display: grid;
+    gap: 2px;
+    padding: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .team-members select {
+    width: 100%;
+    padding: 4px;
+  }
+  .team-switch button {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  .salon-page.at-table .felt-status:has(.team-hands) {
+    width: calc(100% - 18px);
+    max-height: 55dvh;
+    overflow: auto;
+  }
+  .team-row strong {
+    flex-basis: 23%;
+  }
+}

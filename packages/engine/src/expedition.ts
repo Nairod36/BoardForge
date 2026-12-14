@@ -1,5 +1,7 @@
 import {
   address,
+  allied,
+  totals,
   abilities,
   cellDistance,
   isAdventure,
@@ -114,7 +116,7 @@ export function reach(m: Match, cell: number, speed: number) {
         (!actor ||
           actor.owner < 0 ||
           blocker.owner < 0 ||
-          (!party && actor.owner !== blocker.owner))
+          (!party && !allied(m, actor.owner, blocker.owner)))
       )
         continue
       const value = cost.get(i)! + (m.tiles[j] === 2 ? 2 : 1)
@@ -147,8 +149,13 @@ function control(m: Match, i: number) {
     if (f.hp > 0 && cellDistance(f.cell, i) <= 1)
       power[f.owner] += sheet(c.book, f).control + Number(c.traits[n].guard)
   })
-  const max = Math.max(...power)
-  return max > 0 && power.filter((x) => x === max).length === 1 ? power.indexOf(max) : -1
+  const sides = totals(
+    m,
+    power.map((points) => ({ points })),
+  )
+  const max = Math.max(...sides)
+  const leader = sides.findIndex((v, i) => v === max && power[i] > 0)
+  return leader >= 0 && sides.every((v, i) => v !== max || allied(m, i, leader)) ? leader : -1
 }
 function restoreCrystal(m: Match, source: number) {
   if (!m.market.includes(source)) m.market.push(source)
@@ -322,7 +329,8 @@ function resolveContracts(s: GameState, m: Match) {
     const done = army.some((f) =>
       k === 0
         ? c.book.bases.some(
-            (base, i) => i !== owner && i < s.players.length && cellDistance(f.cell, base) <= 2,
+            (base, i) =>
+              !allied(m, i, owner) && i < s.players.length && cellDistance(f.cell, base) <= 2,
           )
         : army.some(
             (g) =>
@@ -368,7 +376,7 @@ function endRound(s: GameState, m: Match) {
           damage(s, m, i, 1)
     }
     resolveContracts(s, m)
-    if (m.round === m.limit || s.players.some((p) => p.points >= b.goal)) {
+    if (m.round === m.limit || totals(m, s.players).some((v) => v >= b.goal)) {
       finish(s)
       c.phase = 'end'
       c.reason = b.ending
@@ -660,7 +668,7 @@ export function missionMoves(s: GameState, m: Match): Option[] {
   const pay = () => (party ? t.energy-- : m.tokens[a]--)
   const dormant = (g: Figure) => g.role === 5 && c.cleared.length < 3
   const foes = m.figures.filter(
-    (g) => g.hp && g.owner !== a && (!party || g.owner < 0) && !dormant(g),
+    (g) => g.hp && !allied(m, g.owner, a) && (!party || g.owner < 0) && !dormant(g),
   )
   const near = (g: Figure, r: number) =>
     cellDistance(g.cell, f.cell) <= r && clearLine(m, f.cell, g.cell)
@@ -737,7 +745,8 @@ export function missionMoves(s: GameState, m: Match): Option[] {
     action('Rempart', 'Protection des alliés proches · 1 ' + (party ? 'énergie' : 'PC'), () => {
       pay()
       m.figures.forEach((g, j) => {
-        if (g.hp && (party ? g.owner >= 0 : g.owner === a) && near(g, 2)) c.traits[j].guard = true
+        if (g.hp && (party ? g.owner >= 0 : allied(m, g.owner, a)) && near(g, 2))
+          c.traits[j].guard = true
       })
     })
   if (stats.ability === 'dash' && ready() && !t.boost && !c.moved)
@@ -754,7 +763,7 @@ export function missionMoves(s: GameState, m: Match): Option[] {
     action('Garde', '+1 sauvegarde' + (party ? '' : ' et contrôle'), () => {
       t.guard = true
     })
-  const allies = m.figures.filter((g) => g !== f && (party ? g.owner >= 0 : g.owner === a))
+  const allies = m.figures.filter((g) => g !== f && (party ? g.owner >= 0 : allied(m, g.owner, a)))
   for (const g of allies) {
     const j = m.figures.indexOf(g),
       name = sheet(b, g).name
