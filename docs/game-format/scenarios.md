@@ -25,6 +25,10 @@ Ces quatre jeux originaux utilisent les figurines de l’atelier et la table exi
 4. Dans **Récit**, écrivez les deux choix de chaque rencontre. Une approche alternative coûte une énergie pour lancer deux d20 et garder le meilleur. Son seuil augmente de un. Sans énergie, l’échec augmente la menace de deux. Chaque tentative manquée réduit le seuil suivant de deux. Les héros gagnent ensemble de l’expérience. À trois points, le héros actif choisit une amélioration.
 5. **Tester** fait jouer chaque rôle localement. Les flèches permettent de rejouer une décision dans la limite de l’historique. Pour jouer à plusieurs, utilisez **En ligne** ou, depuis une table du salon, **Choisir un jeu → Mon projet** sur le même appareil. Pour les jeux fournis, les catégories **Wargame** et **JDR** sont accessibles directement dans **Jeux intégrés**.
 
+## Recouper les témoignages
+
+Dans **Le Bal des faux visages**, les six invités partagent les mêmes signes distinctifs. Une couleur de masque, un motif de broche ou un parfum désigne trois personnes. Deux indices laissent un ou deux suspects possibles. Ouvrez le dossier pour comparer les signes et rayer des hypothèses sur votre écran. Ces marques disparaissent à la fermeture du dossier. Sur la scène, le groupe peut renoncer à accuser et retourner enquêter au prix d’une action. Les variantes enregistrées avec quatre suspects gardent leurs indices d’origine.
+
 ## Lire le plateau
 
 Les points turquoise marquent les destinations. Les cercles rouges signalent les adversaires à portée et les verts les alliés à soigner. Sélectionnez une figurine puis touchez une case, ou faites glisser la figurine active. Le menu de caméra permet de passer de la vue de groupe aux figurines. **Dossier** indique les positions, la progression, les pouvoirs, les indices et le détail des jets. **Actions** permet notamment de se reposer, d’employer son équipement ou de prendre un contrat. Les contrats coûtent un point de commandement et rapportent deux points en fin de manche si leur condition est remplie.

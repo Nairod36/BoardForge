@@ -217,6 +217,6 @@ export function scenario(mode: CampaignId): Campaign {
       : unit('Ronce vive', 'spider', 'fear', 5, 2, 1, 2, 5, 1, 2),
     boss: unit('Racine noire', 'golem', 'arc', 12, 2, 2, 4, 4, 3, 6),
     scenes: detective ? opera : forest,
-    suspects: ['Ariane', 'Clovis', 'Noor', 'Silas'],
+    suspects: ['Ariane', 'Clovis', 'Noor', 'Silas', ...(detective ? ['Isée', 'Valère'] : [])],
   })
 }
