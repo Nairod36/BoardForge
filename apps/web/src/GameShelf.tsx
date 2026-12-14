@@ -5,6 +5,7 @@ import { CoverArt } from './CoverArt'
 import {
   titles,
   isClassic,
+  supportsTeams,
   isCampaign,
   collection,
   type Title,
@@ -99,11 +100,15 @@ export function GameShelf({
   compact = false,
   voting = false,
   count = 1,
+  teams = false,
+  locked = false,
 }: {
   onPick: (value: Choice) => void
   compact?: boolean
   voting?: boolean
   count?: number
+  teams?: boolean
+  locked?: boolean
 }) {
   const authenticated = useIdentity((s) => s.authenticated)
   const [login, signIn] = useState(false)
@@ -209,6 +214,12 @@ export function GameShelf({
         : access.state === 'member'
           ? [choice('custom', savedDraft(access.account))]
           : []
+  const visible = teams
+    ? entries.filter((g) => {
+        const id = g.edition ?? g.definition?.settings.edition
+        return id && supportsTeams(id, count) && (g.edition || g.players === count)
+      })
+    : entries
   return (
     <>
       {!compact && (
@@ -296,13 +307,16 @@ export function GameShelf({
         <p role="status">{t(state)}</p>
       ) : (
         <div className="game-shelf">
-          {entries.map((g, index) => {
+          {teams && !visible.length && (
+            <p role="status">Aucun jeu compatible sur cette page. Essayez une autre catégorie.</p>
+          )}
+          {visible.map((g, index) => {
             const release = g.release
             const tile = (
               <button
                 className="game-tile"
                 key={g.id}
-                disabled={count > g.players}
+                disabled={locked || count > g.players}
                 onClick={() => onPick(g)}
                 title={g.summary}
               >

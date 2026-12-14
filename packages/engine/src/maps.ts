@@ -1,5 +1,7 @@
 import {
   address,
+  allied,
+  totals,
   flora,
   homeCell,
   routes,
@@ -82,7 +84,9 @@ function bonusGarden(s: GameState, m: Match) {
     )
       continue
     s.players.forEach((p, index) => {
-      if (group.filter((i) => m.owners[i] === index).length > group.length / 2) p.points += 2
+      if (m.teams && m.teams.indexOf(m.teams[index]) !== index) return
+      if (group.filter((i) => allied(m, m.owners[i], index)).length > group.length / 2)
+        p.points += 2
     })
   }
 }
@@ -137,13 +141,13 @@ function align(s: GameState, m: Match) {
     ]) {
       if ((i % w) + 3 * dx < 0 || (i % w) + 3 * dx >= w) continue
       const line = range(4).map((k) => i + k * (dx + w * dy))
-      if (line.every((j) => m.tiles[j] === m.tiles[i])) lines.push(line)
+      if (line.every((j) => allied(m, m.tiles[j], m.tiles[i]))) lines.push(line)
     }
   }
   if (lines.length) {
     m.winning = [...new Set(lines.flat())]
     const who = [...new Set(lines.map((l) => m.tiles[l[0]]))]
-    finish(s, who.includes(s.active) ? [s.active] : who)
+    finish(s, who.some((i) => allied(m, i, s.active)) ? [s.active] : who)
   } else if (!m.tiles.includes(-1)) finish(s, range(s.players.length))
   else advance(s, m)
 }
@@ -200,7 +204,7 @@ function advance(s: GameState, m: Match) {
       for (const f of m.figures) if (m.tiles[f.cell] === 3) s.players[f.owner].points += 2
     const target =
       m.id === 'courier' ? 15 : m.id === 'basalt' ? 12 : m.id === 'armada' ? 10 : Infinity
-    if (m.round === m.limit || s.players.some((p) => p.points >= target)) return finish(s)
+    if (m.round === m.limit || totals(m, s.players).some((v) => v >= target)) return finish(s)
     m.round++
     m.wind = (m.wind + 1) % 4
   }
@@ -319,7 +323,7 @@ function manoeuvres(s: GameState, m: Match) {
       if (target.hp <= 0) continue
       const cell = target.cell,
         d = distance(from, cell, w)
-      if (target.owner === a) {
+      if (allied(m, target.owner, a)) {
         if (
           target.hp < target.max &&
           (id === 'basalt' ? f.role === 2 && target !== f && d === 1 : f.role === 0 && f === target)

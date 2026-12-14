@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   GameAction,
+  TableTeams,
   titles,
   type GameDefinition,
   type GameState,
@@ -15,7 +16,7 @@ export const Rematch = z.strictObject({ revision: z.int().nonnegative(), ready: 
 export type Series = { round: number; wins: number[] }
 export const spectatorLimit = 8
 export const chatLimit = 40
-export type ChatChannel = 'chat' | 'spectatorChat'
+export type ChatChannel = 'chat' | 'spectatorChat' | 'teamChat'
 export const Chat = z.string().trim().min(1).max(400)
 export const Hold = z.strictObject({
   id: z.string().min(1).max(64),
@@ -47,16 +48,25 @@ export const SalonName = z
   .regex(/^[^\p{C}]*$/u)
 export const tableLimit = 16
 export const tableBytes = 256000
+const Formation = z.strictObject({
+  teams: TableTeams,
+  members: z
+    .array(z.string().regex(/^[a-f0-9]{16}$/))
+    .min(4)
+    .max(6),
+})
 export const TableRequest = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('again'), revision: z.int().nonnegative() }),
   z.strictObject({ kind: z.literal('return'), revision: z.int().nonnegative() }),
   z.strictObject({
     kind: z.literal('project'),
+    formation: Formation.optional(),
     revision: z.int().nonnegative(),
     definition: z.unknown(),
   }),
   z.strictObject({
     kind: z.literal('release'),
+    formation: Formation.optional(),
     revision: z.int().nonnegative(),
     versionId: z.string().uuid(),
   }),
@@ -95,7 +105,7 @@ export type TableStatus = {
   turn?: number
   round?: number
   winner?: number | null
-  last?: { name: string; players: number }
+  last?: { name: string; players: number; teams?: boolean }
 }
 export const TableVisit = z.strictObject({
   table: z.int().min(0).max(2),
@@ -206,7 +216,7 @@ export type RoomView = {
   salon?: Salon & {
     canDecorate?: boolean
     host: number | null
-    last?: { name: string; players: number }
+    last?: { name: string; players: number; teams?: boolean }
   }
   seat: number
   connected: number
@@ -222,6 +232,7 @@ export type RoomView = {
   seatKey?: string
   chat: Line[] // Player-only. Always empty for spectators.
   spectatorChat: Line[]
+  teamChat: Line[]
   locks: Record<string, number>
   versionId?: string
 }

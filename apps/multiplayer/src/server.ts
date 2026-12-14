@@ -39,6 +39,8 @@ import {
 } from '@tableverse/networking'
 import {
   Decor,
+  teamWin,
+  type Team,
   chair,
   gameChair,
   seatAngles,
@@ -52,6 +54,7 @@ import { act, project, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
 
 function seriesWin(game: GameState, index: number) {
+  if (game.match?.teams) return Number(teamWin(game.match) && game.match.victors.includes(index))
   const outcome = game.match?.mission?.outcome
   return Number(
     outcome ? outcome === 'won' : index === game.winner && (game.match?.victors.length ?? 0) < 2,
@@ -279,7 +282,15 @@ class Session {
           watchers,
           host: players[0] ?? null,
           capacity: tableLimit,
-          ...(last ? { last: { name: last.metadata.name, players: last.players.length } } : {}),
+          ...(last
+            ? {
+                last: {
+                  name: last.metadata.name,
+                  players: last.players.length,
+                  ...(last.settings.teams ? { teams: true } : {}),
+                },
+              }
+            : {}),
         }
       const playing = game.online.map(global).filter((n): n is number => n !== undefined)
       const state = game.data.game
@@ -515,6 +526,20 @@ class Session {
     this.sync(true)
     this.refreshMedia()
   }
+  private formation(req: TableRequest, players: number[], previous?: Team[]) {
+    if (req.kind === 'return') return
+    const formation = req.kind === 'again' ? undefined : req.formation
+    if (
+      formation &&
+      (formation.members.length !== players.length ||
+        players.some((seat, i) => this.profiles[seat]?.peer !== formation.members[i]))
+    )
+      throw Error('Les joueurs ont changé. Reformez les équipes.')
+    const teams = req.kind === 'again' ? previous : formation?.teams
+    if (teams && teams.length !== players.length)
+      throw Error('Reformez les équipes pour ce nombre de joueurs.')
+    return teams
+  }
   private async startGame(c: Client, req: TableRequest) {
     const seat = this.seats.get(c.sessionId)!
     const index = this.station.get(seat)
@@ -550,7 +575,12 @@ class Session {
       return
     if (this.services.gate.state) return c.send('rejected', updating)
     const players = this.group(index)
-    const setup = prepareTable(raw, false, req.revision + 1)
+    const setup = prepareTable(
+      raw,
+      false,
+      req.revision + 1,
+      this.formation(req, players, last?.definition.settings.teams),
+    )
     if (players.length > setup.game.players.length)
       return c.send('rejected', 'Trop de joueurs à cette table.')
     const saved: Checkpoint = {
@@ -641,7 +671,8 @@ class Session {
   private views = new Map<string, GameState>()
   private patches = new Set<string>()
   private lastEmote = new Map<string, number>()
-  private chats: Record<ChatChannel, Line[]> = { chat: [], spectatorChat: [] }
+  private teamChats = new Map<Team, Line[]>()
+  private chats: Record<Exclude<ChatChannel, 'teamChat'>, Line[]> = { chat: [], spectatorChat: [] }
   private profiles: Record<number, Presence> = {}
   private audioCounts = new Map<string, { time: number; n: number }>()
   private locks = new Map<string, { seat: number; until: number }>()
@@ -821,13 +852,18 @@ class Session {
       this.lastEmote.set(id, now)
       this.broadcast('emote', { seat, kind: emote.data })
     })
-    for (const channel of ['chat', 'spectatorChat'] as const) {
+    for (const channel of ['chat', 'spectatorChat', 'teamChat'] as const) {
       this.onMessage(channel, (client, raw) => {
         const seat = this.seats.get(client.sessionId)
         if (seat === undefined || (channel === 'chat' && seat < 0) || !this.rate(client)) return
         const text = Chat.safeParse(raw)
         if (!text.success) return
-        const history = this.chats[channel]
+        const teams = this.data.game.match?.teams
+        const team = teams?.[seat]
+        if (channel === 'teamChat' && !team) return
+        const history =
+          channel === 'teamChat' ? (this.teamChats.get(team!) ?? []) : this.chats[channel]
+        if (channel === 'teamChat') this.teamChats.set(team!, history)
         const serial = (history.at(-1)?.serial ?? 0) + 1
         const line = {
           seat,
@@ -841,7 +877,11 @@ class Session {
         if (history.length > chatLimit) history.shift()
         for (const recipient of this.clients) {
           const viewer = this.seats.get(recipient.sessionId)
-          if (viewer !== undefined && (channel === 'spectatorChat' || viewer >= 0))
+          if (
+            viewer !== undefined &&
+            (channel === 'spectatorChat' || viewer >= 0) &&
+            (channel !== 'teamChat' || teams?.[viewer] === team)
+          )
             recipient.send(channel, line)
         }
       })
@@ -1096,7 +1136,10 @@ class Session {
       return
     }
     try {
-      const next = { ...this.data, ...prepareTable(definition, false, game.revision + 1) }
+      const next = {
+        ...this.data,
+        ...prepareTable(definition, false, game.revision + 1, definition.settings.teams),
+      }
       this.save(next)
       this.data = next
     } catch {
@@ -1207,8 +1250,13 @@ class Session {
       )
         return reject('La table a changé.')
       if (!waiting && this.services.gate.state) return reject(updating)
-      const setup = prepareTable(raw, waiting, req.revision + 1)
       const players = this.online
+      const setup = prepareTable(
+        raw,
+        waiting,
+        req.revision + 1,
+        this.formation(req, players, this.last?.definition.settings.teams),
+      )
       if (players.length > setup.game.players.length)
         return reject('Trop de joueurs à table pour ce jeu.')
       // Compact only at a game boundary, never give an absent player's hand to a newcomer.
@@ -1221,6 +1269,7 @@ class Session {
         keys: players.map((i) => this.data.keys[i]),
       }
       this.save(next)
+      this.teamChats.clear()
       this.last = waiting
         ? { definition: this.data.definition, versionId: this.data.versionId }
         : undefined
@@ -1448,6 +1497,7 @@ class Session {
                         last: {
                           name: this.last.definition.metadata.name,
                           players: this.last.definition.players.length,
+                          ...(this.last.definition.settings.teams ? { teams: true } : {}),
                         },
                       }
                     : {}),
@@ -1468,6 +1518,9 @@ class Session {
           spectators: this.seats.size - connected,
           chat: seat >= 0 ? this.chats.chat : [],
           spectatorChat: this.chats.spectatorChat,
+          teamChat: filtered.match?.teams?.[seat]
+            ? (this.teamChats.get(filtered.match.teams[seat]) ?? [])
+            : [],
           locks: this.locksFor(seat),
           versionId,
           ...(joining === client && token ? { seatKey: token } : {}),

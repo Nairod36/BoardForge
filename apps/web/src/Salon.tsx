@@ -9,7 +9,8 @@ import { MediaCenter, MediaButton } from './MediaCenter'
 import { inDiscord } from './DiscordActivity'
 import './club.css'
 import { useState } from 'react'
-import type { Decor } from '@tableverse/game-schema'
+import { TablePicker } from './TablePicker'
+import type { Decor, Team } from '@tableverse/game-schema'
 import { useEditor } from '@tableverse/editor'
 import { type RoomView, spectatorLimit } from '@tableverse/networking'
 import {
@@ -135,22 +136,26 @@ export function Salon({ view }: { view: RoomView }) {
     .filter((g) => count(g.id) > 0 && g.players >= group.length)
     .sort((a, b) => count(b.id) - count(a.id))
   const next = picks[0]
-  const again = last && last.players >= group.length
+  const again = last && (last.teams ? last.players === group.length : last.players >= group.length)
   const offer = again && (!next || count('again') >= count(next.id)) ? 'again' : next?.id
   const propose = (choice: string | null, ready: boolean) => {
     room?.send('vote', { revision: view.game.revision, choice, ready })
     choose(false)
   }
-  function launch(choice: Choice) {
+  function launch(choice: Choice, teams?: Team[]) {
     if (paused) return
     if (!host) return propose(choice.id, true)
     const revision = view.game.revision
+    const formation = teams
+      ? { teams, members: group.map((i) => view.presence[i].peer!) }
+      : undefined
     if (
       sendTable(
         choice.versionId
-          ? { kind: 'release', revision, versionId: choice.versionId }
+          ? { kind: 'release', revision, versionId: choice.versionId, formation }
           : {
               kind: 'project',
+              formation,
               revision,
               definition: choice.edition
                 ? edition(choice.edition, Math.max(2, group.length))
@@ -160,6 +165,19 @@ export function Salon({ view }: { view: RoomView }) {
     )
       choose(false)
   }
+  const replay = again && (
+    <Button
+      className="again"
+      variant="outline"
+      onClick={() =>
+        host ? sendTable({ kind: 'again', revision: view.game.revision }) : propose('again', true)
+      }
+    >
+      <RotateCcw />
+      {t('Rejouer')} · {last?.name}
+      {last?.teams && ' · en équipe'}
+    </Button>
+  )
   return (
     <div
       className={'salon-page online' + (immersive ? ' immersive' : '') + (play ? ' at-table' : '')}
@@ -343,7 +361,10 @@ export function Salon({ view }: { view: RoomView }) {
                       {host
                         ? t(offer === 'again' ? 'Rejouer' : 'Lancer')
                         : t(mine?.choice === offer ? 'Voté' : 'Voter')}{' '}
-                      · {offer === 'again' ? last?.name : t(next.name)}
+                      ·{' '}
+                      {offer === 'again'
+                        ? last?.name + (last?.teams ? ' · en équipe' : '')
+                        : t(next.name)}
                       {count(offer) > 0 && ' · ' + count(offer)}
                     </button>
                   ) : retrying ? (
@@ -422,7 +443,11 @@ export function Salon({ view }: { view: RoomView }) {
               <Eye />
             </Icon>
           ) : (
-            <Chat floating key={String(!!play) + '-' + view.seat} view={view} />
+            <Chat
+              floating
+              key={String(!!play) + '-' + view.seat + '-' + view.game.match?.teams?.[view.seat]}
+              view={view}
+            />
           )}
           {members && (
             <Modal
@@ -458,21 +483,20 @@ export function Salon({ view }: { view: RoomView }) {
             )}
           </p>
           <div className="pick-table">
-            {again && (
-              <Button
-                className="again"
-                variant="outline"
-                onClick={() =>
-                  host
-                    ? sendTable({ kind: 'again', revision: view.game.revision })
-                    : propose('again', true)
-                }
+            {host ? (
+              <TablePicker
+                key={group.map((i) => view.presence[i]?.peer ?? i).join('-')}
+                players={group.map((i) => view.presence[i]?.name || view.game.players[i].name)}
+                launch={launch}
               >
-                <RotateCcw />
-                {t('Rejouer')} · {last?.name}
-              </Button>
+                {replay}
+              </TablePicker>
+            ) : (
+              <>
+                {replay}
+                <GameShelf voting count={group.length} onPick={launch} />
+              </>
             )}
-            <GameShelf voting={!host} count={group.length} onPick={launch} />
           </div>
         </Modal>
       )}

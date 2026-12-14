@@ -80,7 +80,8 @@ export function start(raw: GameDefinition, seed = raw.settings.seed): GameState 
       for (const p of recipients) p.hand.push(c.Deck.cards.shift()!)
     }
   }
-  if (d.settings.edition) dealEdition(state, d.settings.edition, d.settings.campaign)
+  if (d.settings.edition)
+    dealEdition(state, d.settings.edition, d.settings.campaign, d.settings.teams)
   if (d.settings.duel) dealDuel(state)
   return state
 }

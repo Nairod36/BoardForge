@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Check, Crown, DoorOpen, House, RotateCcw, Trophy, X } from 'lucide-react'
 import { useEditor } from '@tableverse/editor'
-import { collection, face, galeInk, galeSuit, type GameState } from '@tableverse/game-schema'
+import {
+  teamWin,
+  totals,
+  collection,
+  face,
+  galeInk,
+  galeSuit,
+  type GameState,
+} from '@tableverse/game-schema'
 import type { RoomView } from '@tableverse/networking'
 import { Portrait } from './Portrait'
 import { leave, sendTable, useRoom } from './Rooms'
@@ -60,12 +68,13 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
     result = view?.result
   const party = m?.mission?.outcome
   const winners = (m?.victors.length ? m.victors : [game.winner!]).filter((i) => i >= 0)
-  const tied = !party && winners.length > 1,
+  const teamVictory = m && teamWin(m)
+  const tied = !party && !teamVictory && winners.length > 1,
     first = winners[0] ?? 0
   const profile = (i: number) => result?.players[i] ?? view?.presence[i]
   const name = (i: number) => profile(i)?.name || t(players[i].name)
   const observing = me !== undefined && me < 0
-  const won = party ? party === 'won' : me === first
+  const won = party ? party === 'won' : me !== undefined && winners.includes(me)
   const invited = result?.ready.length ?? 0
   const requested = me !== undefined && !!result?.ready.includes(me)
   const full = !view || view.connected === players.length
@@ -80,7 +89,9 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
         tied
           ? 'Égalité !'
           : won
-            ? 'Victoire !'
+            ? teamVictory
+              ? 'Victoire en équipe !'
+              : 'Victoire !'
             : observing || !view
               ? 'Partie terminée'
               : 'Belle partie !',
@@ -167,7 +178,7 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
                 className="result-winner"
                 style={{ backgroundColor: tied ? '#53428b' : players[first].color }}
               >
-                {party || tied || !view ? (
+                {party || teamVictory || tied || !view ? (
                   <Trophy />
                 ) : (
                   <Portrait person={profile(first) ?? { animal: 'fox' }} />
@@ -180,6 +191,10 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
           <p>
             {party ? (
               m?.mission?.reason
+            ) : teamVictory ? (
+              <>
+                Équipe {m.teams![first]} · {winners.map(name).join(' et ')}
+              </>
             ) : tied ? (
               winners.map(name).join(' · ')
             ) : won ? (
@@ -197,6 +212,13 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
             <span>
               {game.turn - 1} {t('coups joués')}
             </span>
+            {m.teams &&
+              !['prism', 'gale', 'eight', 'president', 'aurora'].includes(m.id) &&
+              [...new Set(m.teams)].map((team) => (
+                <span data-team={team} key={team}>
+                  {team} · {Number(totals(m, players)[m.teams!.indexOf(team)].toFixed(2))} pts
+                </span>
+              ))}
             {last !== undefined && (
               <span>
                 {t('Dernière carte')}{' '}
@@ -212,7 +234,10 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
                 <span className="result-face" style={{ background: players[i].color }}>
                   {profile(i) ? <Portrait person={profile(i)!} /> : i + 1}
                 </span>
-                <strong>{name(i)}</strong>
+                <strong>
+                  {m?.teams && <em data-team={m.teams[i]}>{m.teams[i]} · </em>}
+                  {name(i)}
+                </strong>
                 {i === me && <small>{t('Vous')}</small>}
                 {winners.includes(i) && <Crown aria-label={t('Vainqueur')} />}
                 <span className="result-score">{score(game, i)}</span>

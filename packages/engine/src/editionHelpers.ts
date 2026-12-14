@@ -1,4 +1,5 @@
 import type { GameState, Match, Move } from '@tableverse/game-schema'
+import { allied, totals } from '@tableverse/game-schema'
 export type Option = Move & { apply: () => string }
 export const range = (count: number) => Array.from({ length: count }, (_, i) => i)
 export function shuffle(s: GameState, values: number[]) {
@@ -10,9 +11,19 @@ export function shuffle(s: GameState, values: number[]) {
   return values
 }
 export function finish(s: GameState, winners?: number[]) {
-  const high = Math.max(...s.players.map((p) => p.points))
-  const top = winners ?? range(s.players.length).filter((i) => s.players[i].points === high)
-  s.match!.victors = top
+  const m = s.match!
+  const scores = totals(m, s.players)
+  const high = Math.max(...scores)
+  const top = winners ?? range(s.players.length).filter((i) => scores[i] === high)
+  // Keep the finisher first so the recap can show their last card.
+  m.victors = m.teams
+    ? [
+        ...new Set([
+          ...top,
+          ...range(s.players.length).filter((i) => top.some((j) => allied(m, i, j))),
+        ]),
+      ]
+    : top
   s.winner = top[0]
 }
 

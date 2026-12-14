@@ -353,11 +353,16 @@ export async function connect(params: Join, attempt = ++generation) {
     useRoom.setState({ bubbles })
   }
   room.onMessage('emote', react)
-  for (const channel of ['chat', 'spectatorChat'] as const) {
+  for (const channel of ['chat', 'spectatorChat', 'teamChat'] as const) {
     room.onMessage(channel, (line: Line) => {
       const v = useRoom.getState().view
       if (!active() || !v || (v.seat < 0 && channel === 'chat')) return
-      useRoom.setState({ view: { ...v, [channel]: [...v[channel].slice(1 - chatLimit), line] } })
+      if (channel === 'teamChat' && !v.game.match?.teams?.[v.seat]) return
+      useRoom.setState({
+        view: { ...v, [channel]: [...(v[channel] ?? []).slice(1 - chatLimit), line] },
+      })
+      // Tactical messages stay in the private channel, never on public avatars.
+      if (channel === 'teamChat') return
       // Only live, server-delivered messages get bubbles. Never replay chat history on join.
       if (v.presence[line.seat]) {
         const bubble = { text: line.text, id: channel + line.serial, private: channel === 'chat' }

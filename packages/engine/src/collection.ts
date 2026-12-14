@@ -1,6 +1,6 @@
 import { prepare, missionMoves, redactMission } from './expedition'
 import type { Campaign } from '@tableverse/game-schema'
-import { isClassic } from '@tableverse/game-schema'
+import { isClassic, allied, totals } from '@tableverse/game-schema'
 import { setupBoard, classicBoardMoves } from './classicBoard'
 import { setupCards, classicCardMoves } from './classicCards'
 import { type GameState, type Title, type Match, face } from '@tableverse/game-schema'
@@ -32,10 +32,11 @@ function dealRound(s: GameState, m: Match) {
   for (const hand of m.hands)
     hand.splice(0, hand.length, ...m.deck.splice(0, 5).sort((a, b) => a - b))
 }
-export function dealEdition(s: GameState, id: Title, book?: Campaign) {
+export function dealEdition(s: GameState, id: Title, book?: Campaign, teams?: Match['teams']) {
   const all = s.players.map(() => 0)
   const m: Match = {
     id,
+    ...(teams ? { teams } : {}),
     round: 1,
     limit: 3,
     lead: 0,
@@ -229,7 +230,7 @@ function cardMoves(s: GameState, m: Match): Option[] {
     m.table = []
     next()
     if (s.active === 0) {
-      if (s.players.some((p) => p.points >= 30)) finish(s)
+      if (totals(m, s.players).some((v) => v >= 30)) finish(s)
       else m.round++
     }
   }
@@ -317,6 +318,6 @@ export function filterEdition(result: GameState, viewer: number) {
   m.stock = m.deck.length
   m.deck = []
   m.handSizes = m.hands.map((h) => h.length)
-  m.hands = m.hands.map((h, i) => (i === viewer ? h : []))
+  m.hands = m.hands.map((h, i) => (viewer >= 0 && allied(m, i, viewer) ? h : []))
   m.sealed = m.sealed.map((v, i) => (i === viewer ? v : v < 0 ? -1 : -2))
 }

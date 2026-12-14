@@ -1,5 +1,6 @@
 import {
   face,
+  allied,
   galeRank,
   galeColors,
   galeSuit,
@@ -19,6 +20,7 @@ export function reactGale(prev: GameState, actor: number, choice: 'counter' | 'r
     !prev.players[actor] ||
     target === undefined ||
     prev.match.hands[target]?.length !== 1 ||
+    (choice === 'counter' && allied(prev.match, target, actor)) ||
     (choice === 'recover') !== (actor === target)
   )
     throw Error('Cette réaction est indisponible.')
