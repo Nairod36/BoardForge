@@ -10,6 +10,7 @@ import {
 } from '@tableverse/game-schema'
 import { z } from 'zod'
 import { isAdmin } from './admin'
+import { forbiddenCosmetics } from './shop'
 
 const profile = z
   .object({ alias: z.string().trim().min(2).max(32), bio: z.string().trim().max(240) })
@@ -126,6 +127,8 @@ export function community(
         if (!id) return rep.code(401).send()
         const profile = Profile.safeParse(req.body)
         if (!profile.success || !profile.data.look) return rep.code(400).send()
+        const forbidden = await forbiddenCosmetics(id, profile.data)
+        if (forbidden.length) return rep.code(403).send({ forbidden })
         await db.user.update({ where: { id }, data: { avatar: profile.data } })
         return { authenticated: true, profile: profile.data }
       })

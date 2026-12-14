@@ -29,6 +29,8 @@ export type FeedItem = {
   author: Person
   /** The author is a site administrator. */
   admin?: boolean
+  /** The author's active grade, if any. */
+  grade?: { name: string; color: string }
   body: string
   friendsOnly: boolean
   createdAt: string

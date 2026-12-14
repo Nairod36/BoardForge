@@ -16,6 +16,7 @@ import {
 export * from './collection'
 export * from './tableLayout'
 export * from './avatar'
+export * from './shop'
 import { atelierKinds } from './atelier'
 export { atelierKinds } from './atelier'
 import { z } from 'zod'

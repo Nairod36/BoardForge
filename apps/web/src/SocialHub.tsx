@@ -33,6 +33,7 @@ import {
   ChevronLeft,
   ShieldCheck,
 } from 'lucide-react'
+import { GradeBadge } from './Shop'
 import type {
   Contacts,
   Person,
@@ -477,7 +478,7 @@ function Comments({ id }: { id: string }) {
                     <ShieldCheck /> Admin
                   </span>
                 )}{' '}
-                <time>{stamp(m.createdAt)}</time>
+                {m.grade && <GradeBadge grade={m.grade} />} <time>{stamp(m.createdAt)}</time>
                 <p dir="auto">{m.body}</p>
               </div>
               <More type="post" person={m.author} id={m.id} own={m.author.id === data.me.id} />
@@ -560,6 +561,12 @@ function Story({ item }: { item: FeedItem }) {
             <span className="hub-admin">
               <ShieldCheck /> Admin
             </span>
+          </>
+        )}
+        {item.grade && (
+          <>
+            {' · '}
+            <GradeBadge grade={item.grade} />
           </>
         )}
       </time>

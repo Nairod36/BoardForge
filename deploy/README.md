@@ -114,3 +114,12 @@ docker compose -p boardforge --env-file /opt/boardforge/production.env --env-fil
 ```
 
 `ADMIN_USER_IDS` (identifiants séparés par des virgules) reste disponible comme accès de secours. Un administrateur est aussi modérateur.
+
+## Boutique, grades et points
+
+Tout se gère depuis `/#/admin` : onglets Boutique, Grades et Skins, et fiche de chaque joueur (clic sur son nom) pour créditer ou débiter des points, attribuer un grade et offrir des skins. La boutique est fermée par défaut ; les administrateurs la voient en aperçu sur `/#/shop`.
+
+- Chaque mouvement de points est journalisé (`PointsEntry`) avec son motif et l’administrateur à l’origine.
+- Un skin verrouillé (`LockedCosmetic`) ne peut être enregistré sur un compte que s’il est possédé, inclus dans le grade actif du joueur, ou porté par un administrateur. Les invités sans compte ne sont pas contrôlés dans les salles.
+- Les packs de points en argent réel sont prêts dans le catalogue mais restent « Bientôt » : aucun prestataire de paiement n’est branché (`paymentsEnabled()` dans `apps/api/src/shop.ts`).
+- Les points gagnés en jouant ne sont pas encore crédités : les sièges des salles ne sont pas reliés aux comptes. Le bonus quotidien fonctionne déjà.

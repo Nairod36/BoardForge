@@ -3,6 +3,7 @@ import { database as db, type Prisma } from '@tableverse/database'
 import { Profile } from '@tableverse/game-schema'
 import { SocialAction } from '@tableverse/game-schema'
 import { z } from 'zod'
+import { gradeBadge } from './shop'
 
 const projection = { socialId: true, alias: true, avatar: true } as const
 type PublicUser = { socialId: string; alias: string | null; avatar: unknown }
@@ -191,7 +192,14 @@ export function social(
           take: 13,
           select: {
             id: true,
-            author: { select: { ...projection, role: true } },
+            author: {
+              select: {
+                ...projection,
+                role: true,
+                gradeExpires: true,
+                grade: { select: { name: true, color: true } },
+              },
+            },
             body: true,
             createdAt: true,
             result: true,
@@ -224,6 +232,7 @@ export function social(
               ...post,
               author: person(author),
               ...(author.role === 'admin' ? { admin: true } : {}),
+              ...(gradeBadge(author) ? { grade: gradeBadge(author) } : {}),
               likes: _count.likes,
               liked: !!likes.length,
               replies: _count.comments,

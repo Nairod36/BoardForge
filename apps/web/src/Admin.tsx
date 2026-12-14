@@ -12,10 +12,16 @@ import {
   ShieldOff,
   Trash2,
   Users,
+  ShoppingBag,
+  Crown,
+  Shirt,
 } from 'lucide-react'
 import { Button } from './controls'
 import { Logo } from './Logo'
 import { AppVersion } from './Version'
+import { call } from './adminApi'
+import { GradesTab, ShopTab, SkinsTab, UserPanel } from './AdminShop'
+import { GradeBadge } from './Shop'
 import './admin.css'
 
 type Stats = Record<
@@ -34,6 +40,8 @@ type Stats = Record<
 type Person = { id: string; name: string; alias: string | null }
 type User = Person & {
   display: string
+  points: number
+  grade: { name: string; color: string } | null
   email: string
   role: string
   createdAt: string
@@ -65,29 +73,8 @@ type Reports = {
     message: { id: string; body: string; sender: Person } | null
   }[]
 }
-type Tab = 'overview' | 'users' | 'releases' | 'reports'
+type Tab = 'overview' | 'users' | 'releases' | 'reports' | 'shop' | 'grades' | 'skins'
 
-async function call<T>(route: string, body?: unknown): Promise<T> {
-  const response = await fetch('/api/admin/' + route, {
-    credentials: 'same-origin',
-    ...(body === undefined
-      ? {}
-      : {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        }),
-  })
-  if (!response.ok)
-    throw Error(
-      response.status === 409
-        ? 'Action impossible sur ce compte.'
-        : response.status === 403
-          ? 'Accès refusé.'
-          : 'Erreur serveur (' + response.status + ').',
-    )
-  return response.json()
-}
 const who = (p: Person) => p.alias || p.name
 const date = (value: string) =>
   new Date(value).toLocaleString(undefined, {
@@ -132,6 +119,9 @@ export function AdminPage() {
     ['users', 'Utilisateurs', Users],
     ['releases', 'Jeux publiés', Gamepad2],
     ['reports', 'Signalements', Flag],
+    ['shop', 'Boutique', ShoppingBag],
+    ['grades', 'Grades', Crown],
+    ['skins', 'Skins', Shirt],
   ]
   return (
     <div className="admin-page">
@@ -159,6 +149,9 @@ export function AdminPage() {
         {tab === 'users' && <UsersTab flash={flash} />}
         {tab === 'releases' && <ReleasesTab flash={flash} />}
         {tab === 'reports' && <ReportsTab flash={flash} />}
+        {tab === 'shop' && <ShopTab flash={flash} />}
+        {tab === 'grades' && <GradesTab flash={flash} />}
+        {tab === 'skins' && <SkinsTab flash={flash} />}
       </main>
       {notice && (
         <div role="status" className="toast">
@@ -259,6 +252,7 @@ function usePaged<T>(route: string, key: string) {
 
 function UsersTab({ flash }: { flash: (t: string) => void }) {
   const { items, error, load, search } = usePaged<User>('users', 'users')
+  const [open, setOpen] = useState<User>()
   const act = async (fn: () => Promise<unknown>, done: string) => {
     try {
       await fn()
@@ -281,6 +275,7 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
             <th>Nom</th>
             <th>E-mail</th>
             <th>Rôle</th>
+            <th>Points</th>
             <th>Projets</th>
             <th>Jeux</th>
             <th>Sessions</th>
@@ -292,13 +287,17 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
           {items.map((u) => (
             <tr key={u.id}>
               <td>
-                <strong>{u.display}</strong>
+                <button className="admin-link" onClick={() => setOpen(u)}>
+                  <strong>{u.display}</strong>
+                </button>
                 {u.display !== u.name && <small>{u.name}</small>}
               </td>
               <td>{u.email}</td>
               <td>
-                <span className={'admin-role is-' + u.role}>{u.role}</span>
+                <span className={'admin-role is-' + u.role}>{u.role}</span>{' '}
+                {u.grade && <GradeBadge grade={u.grade} />}
               </td>
+              <td>{u.points.toLocaleString()}</td>
               <td>{u._count.projects}</td>
               <td>{u._count.releases}</td>
               <td>{u._count.sessions}</td>
@@ -367,6 +366,17 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
           ))}
         </tbody>
       </table>
+      {open && (
+        <UserPanel
+          id={open.id}
+          display={open.display}
+          flash={flash}
+          close={() => {
+            setOpen(undefined)
+            void load()
+          }}
+        />
+      )}
     </>
   )
 }

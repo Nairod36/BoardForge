@@ -1,0 +1,165 @@
+.shop-page {
+  display: grid;
+  gap: 18px;
+  padding: 28px 0 12px;
+  user-select: text;
+}
+.shop-page h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 30px;
+  font-weight: 650;
+}
+.shop-page h1 svg {
+  width: 26px;
+  height: 26px;
+  color: var(--violet);
+}
+.shop-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.shop-head p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+.shop-wallet {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.shop-wallet strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 99px;
+  background: #2b2342;
+  border: 1px solid #4b3a7a;
+  color: #f5d77a;
+  font-size: 16px;
+}
+.shop-wallet svg,
+.shop-section h2 svg,
+.shop-preview svg,
+.shop-card .btn svg {
+  width: 16px;
+  height: 16px;
+}
+.shop-preview,
+.shop-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #2b2342;
+  border: 1px solid #4b3a7a;
+  color: #d8ccff;
+}
+.shop-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 12px;
+  font-size: 18px;
+}
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+}
+.shop-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto auto;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #232036, #1b1a26);
+  border: 1px solid #36304f;
+}
+.shop-card h3 {
+  margin: 4px 0 0;
+  font-size: 15px;
+}
+.shop-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.shop-card small {
+  color: var(--muted);
+}
+.shop-card .btn {
+  justify-content: center;
+  gap: 6px;
+}
+.shop-visual {
+  display: grid;
+  place-items: center;
+  height: 110px;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 30%, #3a2f5c, #1d1a2b 75%);
+}
+.shop-visual .mini-face {
+  width: 88px;
+  height: 88px;
+}
+.shop-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #f5d77a;
+  font-size: 24px;
+  font-weight: 700;
+}
+.shop-coins svg {
+  width: 24px;
+  height: 24px;
+}
+.grade-badge {
+  --grade: #8759f4;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--grade) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--grade) 60%, transparent);
+  color: color-mix(in srgb, var(--grade) 70%, white);
+  font-size: 11px;
+  font-weight: 650;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.grade-badge svg {
+  width: 12px;
+  height: 12px;
+}
+.shop-visual .grade-badge {
+  font-size: 18px;
+  padding: 6px 16px 6px 12px;
+}
+.shop-visual .grade-badge svg {
+  width: 20px;
+  height: 20px;
+}
+.cosmetic-lock {
+  position: relative;
+}
+.cosmetic-lock::after {
+  content: '🔒';
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 10px;
+}
+.shop-page > .btn {
+  justify-self: start;
+}

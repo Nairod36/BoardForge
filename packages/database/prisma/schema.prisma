@@ -29,6 +29,13 @@ model User {
   reports Report[]
   socialId String @unique @default(dbgenerated("gen_random_uuid()::text"))
   role String @default("user")
+  points Int @default(0)
+  gradeId String?
+  grade Grade? @relation(fields:[gradeId],references:[id],onDelete:SetNull)
+  gradeExpires DateTime?
+  dailyClaimedAt DateTime?
+  pointsLog PointsEntry[]
+  cosmetics OwnedCosmetic[]
   requestsOut Friendship[] @relation("sent")
   requestsIn Friendship[] @relation("received")
   blocking SocialBlock[] @relation("blocker")
@@ -38,6 +45,7 @@ model User {
   posts SocialPost[]
   reactions SocialLike[]
   flags SocialReport[]
+  @@index([gradeId])
 }
 model Session {
   id String @id
@@ -237,4 +245,69 @@ model SocialReport {
   @@unique([reporterId,messageId])
   @@index([postId])
   @@index([messageId])
+}
+
+model Grade {
+  id String @id
+  name String
+  color String @default("#8759f4")
+  rank Int @default(0)
+  bonusPercent Int @default(0)
+  dailyBonus Int @default(0)
+  createdAt DateTime @default(now())
+  users User[]
+  items ShopItem[]
+}
+
+model PointsEntry {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  delta Int
+  balance Int
+  reason String
+  note String @default("")
+  actorId String?
+  createdAt DateTime @default(now())
+  @@index([userId,createdAt])
+}
+
+model LockedCosmetic {
+  key String @id
+  gradeIds String[] @default([])
+  createdAt DateTime @default(now())
+}
+
+model OwnedCosmetic {
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  key String
+  source String
+  createdAt DateTime @default(now())
+  @@id([userId,key])
+}
+
+model ShopItem {
+  id String @id @default(uuid())
+  kind String
+  name String
+  description String @default("")
+  pricePoints Int?
+  priceCents Int?
+  currency String @default("EUR")
+  gradeId String?
+  grade Grade? @relation(fields:[gradeId],references:[id],onDelete:Cascade)
+  durationDays Int?
+  cosmeticKey String?
+  points Int?
+  active Boolean @default(false)
+  sort Int @default(0)
+  createdAt DateTime @default(now())
+  @@index([active,sort])
+}
+
+model Setting {
+  key String @id
+  value Json
+  updatedAt DateTime @default(now()) @updatedAt
 }

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { database } from '@tableverse/database'
 import { Profile } from '@tableverse/game-schema'
 import { avatarFor } from './community'
+import { forbiddenCosmetics } from './shop'
 
 const token = z.string().regex(/^[a-f0-9]{48}$/)
 const action = z.discriminatedUnion('kind', [
@@ -68,6 +69,8 @@ export function activityProfile(
     }
     if (access.get(data.token) !== grant) return rep.code(401).send()
     if (data.kind === 'read') return avatarFor(current.userId)
+    const forbidden = await forbiddenCosmetics(current.userId, data.profile)
+    if (forbidden.length) return rep.code(403).send({ forbidden })
     await database.user.update({ where: { id: current.userId }, data: { avatar: data.profile } })
     return { authenticated: true, profile: data.profile }
   })

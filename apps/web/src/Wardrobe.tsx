@@ -22,8 +22,11 @@ import {
   skinTones,
   defaultLook,
   naturalFur,
+  wornCosmetics,
   type Look,
 } from '@tableverse/game-schema'
+import { loadShop, lockOf, useShop } from './shopStore'
+import './shop.css'
 import { AvatarPreview } from '@tableverse/renderer'
 import { useEditor } from '@tableverse/editor'
 import { Modal, Button, Icon } from './controls'
@@ -182,14 +185,26 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
   const [busy, setBusy] = useState(false),
     [error, fail] = useState('')
   const result = Profile.safeParse({ name, animal, look })
+  const store = useShop()
+  useEffect(() => {
+    void loadShop(authenticated)
+  }, [authenticated])
+  // Locked cosmetics can be tried on; saving them requires the item or the grade.
+  const locked = (key: string) => !!lockOf(key, store)
+  const lockTitle = (key: string) =>
+    locked(key) ? t('À débloquer dans la boutique ou avec un grade') : undefined
   const tones = isHuman(animal) ? humanColors(animal, look) : undefined
   const palette = tones ? (['skin', 'hair', ...dyes] as const) : (['fur', ...dyes] as const)
   function shuffle() {
-    choose(random(avatars))
+    const free = <T extends string>(slot: string, list: readonly T[]) => {
+      const open = list.filter((o) => !locked(slot + ':' + o))
+      return random(open.length ? open : list)
+    }
+    choose(free('animal', avatars))
     wear({
       ...defaultLook,
       ...Object.fromEntries(
-        Object.entries(cosmetics).map(([key, values]) => [key, random<string>(values)]),
+        Object.entries(cosmetics).map(([key, values]) => [key, free<string>(key, values)]),
       ),
       top: random(colors),
       accent: random(colors),
@@ -199,6 +214,10 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
   }
   async function save() {
     if (!result.success || busy) return
+    if (wornCosmetics(result.data).some(locked)) {
+      fail(t('Certains éléments sont à débloquer dans la boutique ou avec un grade.'))
+      return
+    }
     setBusy(true)
     try {
       await saveAppearance(result.data)
@@ -213,8 +232,12 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
           ),
         )
       close()
-    } catch {
-      fail(t('Enregistrement impossible. Vérifiez votre connexion et votre session.'))
+    } catch (e) {
+      fail(
+        (e as Error).message.includes('403')
+          ? t('Certains éléments sont à débloquer dans la boutique ou avec un grade.')
+          : t('Enregistrement impossible. Vérifiez votre connexion et votre session.'),
+      )
     } finally {
       setBusy(false)
     }
@@ -264,6 +287,8 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
               {avatars.map((a) => (
                 <button
                   key={a}
+                  className={locked('animal:' + a) ? 'cosmetic-lock' : undefined}
+                  title={lockTitle('animal:' + a)}
                   aria-pressed={a === animal}
                   onClick={() => {
                     choose(a)
@@ -309,6 +334,8 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
               {cosmetics[slot].map((option) => (
                 <button
                   key={option}
+                  className={locked(slot + ':' + option) ? 'cosmetic-lock' : undefined}
+                  title={lockTitle(slot + ':' + option)}
                   aria-pressed={look[slot] === option}
                   onClick={() => wear({ ...look, [slot]: option })}
                 >
