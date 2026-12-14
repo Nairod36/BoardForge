@@ -1,3 +1,4 @@
+import { value as tune } from '@tableverse/game-schema'
 import { address, type GameState, type Match } from '@tableverse/game-schema'
 import { range, finish, type Option } from './editionHelpers'
 import { chessMoves, chessStart } from './chess'
@@ -32,10 +33,11 @@ function ray(i: number, x: number, y: number, w: number, total: number) {
   return j >= 0 && j < total && j % w === (i % w) + x ? j : -1
 }
 function alignment(m: Match, a: number) {
-  const k = m.id === 'four' ? 4 : 3
+  const k = tune(m, 'line', m.id === 'four' ? 4 : 3)
   for (let i = 0; i < m.tiles.length; i++)
     if (m.tiles[i] === a) {
       for (const [dx, dy] of line) {
+        if (dx && dy && !tune(m, 'diagonal', 1)) continue
         const cells = range(k).map((n) => ray(i, n * dx, n * dy, m.width, m.tiles.length))
         if (cells.every((j) => m.tiles[j] === a)) return cells
       }
@@ -93,7 +95,17 @@ function reversi(s: GameState, m: Match): Option[] {
         label: 'Retourner ' + run.length,
         apply() {
           for (const i of [...run, cell]) t[i] = a
-          s.players.forEach((p, i) => (p.points = t.filter((v) => v === i).length))
+          s.players.forEach(
+            (p, i) =>
+              (p.points =
+                (m.rulePoints?.[i] ?? 0) +
+                t.filter((v) => v === i).length +
+                tune(m, 'corners', 0) * [0, 7, 56, 63].filter((j) => t[j] === i).length),
+          )
+          if (tune(m, 'target', 0) && t.filter((v) => v === a).length >= tune(m, 'target', 0)) {
+            finish(s, [a])
+            return 'Objectif de disques atteint'
+          }
           if (t.some((_, i) => flips(t, 1 - a, i).length)) s.active = 1 - a
           else if (!t.some((_, i) => flips(t, a, i).length)) finish(s)
           return (
@@ -122,8 +134,8 @@ function group(t: number[], start: number) {
     }
   return { members, border }
 }
-export function goScore(tiles: number[]) {
-  const score = [0, 6.5],
+export function goScore(tiles: number[], komi = 6.5) {
+  const score = [0, komi],
     counted = new Set<number>()
   for (const [i, v] of tiles.entries()) {
     if (v !== -1) {
@@ -176,9 +188,9 @@ function go(s: GameState, m: Match): Option[] {
     label: 'Passer',
     apply() {
       s.active = 1 - a
-      if (++c.passes! < 2) return 'Passe'
-      const score = goScore(m.tiles)
-      s.players.forEach((p, i) => (p.points = score[i]))
+      if (++c.passes! < tune(m, 'passes', 2)) return 'Passe'
+      const score = goScore(m.tiles, tune(m, 'komi', 6.5))
+      s.players.forEach((p, i) => (p.points = score[i] + (m.rulePoints?.[i] ?? 0)))
       finish(s)
       return 'Surface · ' + score.join(' – ')
     },
@@ -202,7 +214,7 @@ function draughtsSteps(m: Match, a: number, forced?: number) {
         }
       }
   })
-  return jumps.length ? jumps : single
+  return jumps.length ? (tune(m, 'forced', 1) ? jumps : [...jumps, ...single]) : single
 }
 function draughts(s: GameState, m: Match): Option[] {
   const a = s.active,
@@ -222,7 +234,12 @@ function draughts(s: GameState, m: Match): Option[] {
       const move = address(from, 8) + ' → ' + address(cell, 8)
       c.quiet = man || capture !== undefined ? 0 : c.quiet! + 1
       if (!c.quiet) c.positions = []
-      if (capture !== undefined && !crown && draughtsSteps(m, a, cell).length) {
+      if (
+        tune(m, 'chain', 1) &&
+        capture !== undefined &&
+        !crown &&
+        draughtsSteps(m, a, cell).length
+      ) {
         c.chain = cell
         return move + ' · continuez la rafle'
       }
@@ -231,7 +248,11 @@ function draughts(s: GameState, m: Match): Option[] {
       const key = [s.active, ...t].join(',')
       c.positions!.push(key)
       if (!draughtsSteps(m, s.active).length) finish(s, [a])
-      else if (c.quiet >= 80 || c.positions!.filter((p) => p === key).length >= 3) finish(s, [0, 1])
+      else if (
+        c.quiet >= tune(m, 'quiet', 80) ||
+        c.positions!.filter((p) => p === key).length >= tune(m, 'repeat', 3)
+      )
+        finish(s, [0, 1])
       return move + (crown ? ' · dame' : '')
     },
   }))

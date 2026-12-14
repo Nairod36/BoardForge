@@ -1,23 +1,38 @@
-import { campaignIds, collection } from '@tableverse/game-schema'
-import { edition } from '@tableverse/asset-library'
+import { useState } from 'react'
+import { titles, campaignIds, collection, isCampaign } from '@tableverse/game-schema'
+import { duel, edition } from '@tableverse/asset-library'
 import { useEditor } from '@tableverse/editor'
 import { CoverArt } from './CoverArt'
 import './campaign.css'
 
 export function CampaignTemplates({ close }: { close: () => void }) {
+  const [filter, set] = useState('JDR & Wargames')
+  const list =
+    filter === 'JDR & Wargames'
+      ? campaignIds
+      : titles.filter((id) => !isCampaign(id) && collection[id].category === filter)
   return (
     <section className="quest-templates">
-      <h3>JDR & Wargames</h3>
+      <h3>Créer une variante</h3>
+      <nav className="model-tabs">
+        {['JDR & Wargames', 'Cartes', 'Plateau', 'Wargame'].map((label) => (
+          <button key={label} aria-pressed={filter === label} onClick={() => set(label)}>
+            {label === 'Wargame' ? 'Escarmouches' : label}
+          </button>
+        ))}
+      </nav>
       <p>
-        Créez une variante à partir d’un scénario jouable pour 2 à 4 joueurs. Vous pouvez annuler
-        l’ouverture du modèle.
+        Ouvrez une copie, réglez les mécaniques puis testez à la table. Le modèle original reste
+        disponible.
       </p>
       <div>
-        {campaignIds.map((id) => (
+        {list.map((id) => (
           <button
             key={id}
             onClick={() => {
-              useEditor.getState().load(edition(id, 2))
+              const doc = edition(id, 2)
+              if (!isCampaign(id)) doc.settings.variant = { values: {}, rules: [], guide: '' }
+              useEditor.getState().load(doc)
               close()
             }}
           >
@@ -30,6 +45,20 @@ export function CampaignTemplates({ close }: { close: () => void }) {
             </span>
           </button>
         ))}
+        {filter === 'Cartes' && (
+          <button
+            onClick={() => {
+              const doc = duel()
+              doc.settings.variant = { values: {}, rules: [], guide: '' }
+              useEditor.getState().load(doc)
+              close()
+            }}
+          >
+            <span style={{ padding: '12px' }}>
+              <small>Cartes · 2 joueurs</small>Duel des remparts
+            </span>
+          </button>
+        )}
       </div>
     </section>
   )

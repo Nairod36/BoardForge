@@ -1,0 +1,277 @@
+.model-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.quest-templates .model-tabs button,
+.variant-side nav button,
+.variant-angles button,
+.variant-moves button {
+  font-size: 13px;
+  padding: 8px 11px;
+  color: #ddd7ef;
+  background: #242137;
+  border: 1px solid #48445d;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.quest-templates .model-tabs button[aria-pressed='true'],
+.variant-side nav button[aria-pressed='true'],
+.variant-angles button[aria-pressed='true'],
+.variant-moves button:hover {
+  color: #fff;
+  background: #513883;
+  border-color: #ac8aff;
+}
+.variant-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(375px, 34%, 518px);
+  min-height: 0;
+  flex: 1;
+}
+.variant-preview {
+  position: relative;
+  isolation: isolate;
+  min-height: 0;
+  min-width: 0;
+  background: #151421;
+}
+.variant-scene {
+  position: absolute;
+  inset: 0;
+}
+.variant-angles,
+.variant-scores {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  left: 10px;
+  right: 10px;
+}
+.variant-angles {
+  top: 13px;
+  pointer-events: none;
+}
+.variant-angles button {
+  pointer-events: auto;
+}
+.variant-scores {
+  bottom: 13px;
+  pointer-events: none;
+}
+.variant-scores span {
+  background: #100f20e8;
+  max-width: 230px;
+  padding: 5px 8px;
+  font-size: 12px;
+  border-radius: 8px;
+  border-bottom: 3px solid;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.variant-scores span[data-active='true'] {
+  outline: 2px solid white;
+}
+.variant-side {
+  min-width: 0;
+  overflow: auto;
+  background: #1c1b2b;
+  border-left: 1px solid var(--rim);
+  padding: 0 20px 24px;
+  scrollbar-width: thin;
+}
+.variant-side nav {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #1c1b2b;
+  padding: 17px 0;
+  border-bottom: 1px solid var(--rim);
+  margin-bottom: 14px;
+}
+.variant-side nav button {
+  flex: 1;
+}
+.variant-side :is(h2, h3) {
+  margin: 17px 0 10px;
+}
+.variant-side h2 {
+  font-size: 22px;
+  letter-spacing: -0.6px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.variant-side label,
+.variant-rule label,
+.variant-knobs label,
+.variant-team label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ddd8ed;
+  display: grid;
+  align-content: end;
+  gap: 6px;
+  min-width: 0;
+  margin: 12px 0;
+}
+.variant-side p,
+.variant-triggers p,
+.variant-summary,
+.variant-team p {
+  font-size: 13px;
+  line-height: 1.52;
+  color: var(--mist, #c7bfd9);
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.variant-side small {
+  color: #b5accd;
+}
+.variant-side :is(input, select, textarea),
+.variant-knobs :is(input, select),
+.variant-rule :is(input, select),
+.variant-team select {
+  background: #121120;
+  border: 1px solid #403d55;
+  padding: 9px;
+  color: #f4f0ff;
+  width: 100%;
+  min-width: 0;
+  border-radius: 9px;
+  min-height: 38px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.variant-side textarea {
+  resize: vertical;
+}
+.variant-side :is(input, select, textarea):focus-visible {
+  outline: 2px solid #b599ff;
+}
+.variant-side input[type='color'] {
+  padding: 1px;
+  width: 37px;
+  flex: none;
+}
+.variant-members,
+.variant-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.variant-members > div,
+.variant-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.variant-head :is(h3, strong) {
+  flex: 1;
+}
+.variant-fields label {
+  margin: 0;
+}
+.variant-fields label[data-edited='true'] {
+  color: #8ce6d6;
+}
+.variant-fields label[data-edited='true'] :is(input, select) {
+  border-color: #49a393;
+}
+.variant-rule {
+  border: 1px solid #51436d;
+  border-radius: 14px;
+  padding: 12px;
+  background: #262238;
+  margin: 14px 0;
+}
+.variant-rule p {
+  font-size: 12px;
+  color: #becaff;
+}
+.variant-moves,
+.variant-reactions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 15px 0;
+}
+.variant-moves {
+  max-height: 54dvh;
+  overflow: auto;
+  padding: 3px;
+}
+.variant-moves button {
+  display: grid;
+  gap: 3px;
+}
+.variant-side .variant-reactions button {
+  background: #754123;
+}
+.variant-summary {
+  background: #332b4e;
+  border-radius: 12px;
+  padding: 12px;
+}
+.variant-summary:empty {
+  display: none;
+}
+@media (max-width: 810px) {
+  .variant-body {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(170px, 40%) minmax(0, 1fr);
+  }
+  .variant-editor header {
+    padding: 6px;
+    gap: 3px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .variant-editor header > * {
+    flex-shrink: 0;
+  }
+  .variant-editor header .btn {
+    height: 32px;
+    min-width: 30px;
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+  .variant-editor header strong {
+    font-size: 13px;
+  }
+  .variant-side {
+    padding: 0 12px 16px;
+  }
+  .variant-side nav {
+    padding: 9px 0;
+    gap: 4px;
+  }
+  .variant-side nav button {
+    padding: 7px 5px;
+    font-size: 12px;
+  }
+  .variant-scores {
+    display: none;
+  }
+  .variant-angles {
+    top: 5px;
+    justify-content: flex-end;
+  }
+  .variant-angles button {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+}
+@media (max-height: 510px) and (min-width: 610px) {
+  .variant-body {
+    grid-template-columns: 1fr minmax(305px, 46%);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}

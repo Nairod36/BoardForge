@@ -67,6 +67,7 @@ type Options = {
   decor?: unknown
   instance?: string
   definition?: unknown
+  useProjectTeams?: boolean
   open?: boolean
   spectate?: boolean
   token?: string
@@ -735,7 +736,12 @@ class Session {
                 },
               }
             : {}),
-          ...prepareTable(raw, waiting),
+          ...prepareTable(
+            raw,
+            waiting,
+            0,
+            !versionId && options.useProjectTeams === true ? 'preset' : undefined,
+          ),
           keys: [],
           open: options.open === true,
           versionId,

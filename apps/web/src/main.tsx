@@ -1,3 +1,4 @@
+import { VariantWorkshop } from './VariantWorkshop'
 import { TablePeople } from './TablePeople'
 import { CampaignWorkshop } from './CampaignWorkshop'
 import { CampaignTemplates } from './CampaignTemplates'
@@ -215,6 +216,13 @@ function App() {
 function Studio() {
   const campaign = useEditor((s) => s.doc.settings.campaign?.mode)
   const remote = useRoom((s) => !!s.view)
+  const template = useEditor(
+    (s) =>
+      s.doc.settings.edition ??
+      (s.doc.settings.duel && s.doc.settings.variant ? 'duel' : undefined),
+  )
+  if (!remote && !campaign && template)
+    return <VariantWorkshop key={template} id={template} download={exportJSON} />
   return campaign && !remote ? (
     <CampaignWorkshop key={campaign} download={exportJSON} />
   ) : (
@@ -500,7 +508,7 @@ function BaseStudio() {
               />
               <Button onClick={() => pop('campaigns')}>
                 <Gamepad2 />
-                JDR & Wargames
+                Modèles de jeux · JDR & Wargames
               </Button>
               <Button onClick={create}>
                 <FilePlus />
@@ -1174,7 +1182,7 @@ function BaseStudio() {
         </div>
       )}
       {popup === 'campaigns' && (
-        <Modal title="JDR & Wargames" close={close}>
+        <Modal title="Modèles de jeux" close={close}>
           <CampaignTemplates close={close} />
         </Modal>
       )}

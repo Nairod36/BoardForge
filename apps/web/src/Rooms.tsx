@@ -163,6 +163,7 @@ export function leave() {
   if (room?.connection.isOpen) void room.leave()
 }
 export type Join = {
+  useProjectTeams?: boolean
   personal?: boolean
   decor?: Decor
   instance?: string
@@ -230,6 +231,7 @@ export async function connect(params: Join, attempt = ++generation) {
       patches: true,
       profile,
       open: params.open,
+      useProjectTeams: params.useProjectTeams,
       salon: params.salon,
       decor: params.decor,
       ...(params.versionId
@@ -544,9 +546,12 @@ export function RoomDialog({
   presetDuel?: boolean
 }) {
   const [dueling, setDueling] = useState(presetDuel)
+  const sides = useEditor((s) => s.doc.settings.teams)
+  const [useSides, setUseSides] = useState(false)
   const [code, set] = useState(new URLSearchParams(location.search).get('room') ?? ''),
     [busy, setBusy] = useState(false),
     [error, fail] = useState('')
+  const hasSides = !!sides && !dueling && !versionId && !code
   const [open, setOpen] = useState(false),
     [list, setList] = useState<RoomListing[]>([]),
     [unavailable, setUnavailable] = useState(false)
@@ -612,6 +617,12 @@ export function RoomDialog({
           {translate('Brisez le bouclier adverse, puis réduisez les points de vie à zéro.')}
         </p>
       )}
+      {hasSides && (
+        <label>
+          Jouer en équipes · {sides.join(' / ')} · Les équipiers voient les mains de leur camp.
+          <Toggle label="Équipes du projet" value={useSides} onChange={setUseSides} />
+        </label>
+      )}
       {listed && (
         <label>
           {translate('Répertorier publiquement')}
@@ -624,6 +635,7 @@ export function RoomDialog({
         onClick={() =>
           join({
             open,
+            useProjectTeams: hasSides && useSides,
             versionId,
             ...(dueling
               ? { salon: 'Duel des remparts', definition: duel() }

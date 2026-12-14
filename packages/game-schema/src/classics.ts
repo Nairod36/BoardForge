@@ -67,6 +67,7 @@ export type ClassicState = {
   stockTurn?: number
   result?: string
   debt?: number
+  sender?: number
   called?: boolean
   /** Seat that just went down to one card without calling. Zero is a valid seat. */
   exposed?: number
@@ -201,8 +202,8 @@ export const classics: Record<Classic, Edition> = {
     '#52dfc0',
     'Cumulez les +2, jouez un Abri et guettez les oublis pour lancer un contre-Rafale.',
     'Six cartes par joueur. Glissez sur le tapis une carte de même couleur, de même nombre ou de même action. La Boussole se joue sur toute couleur et permet de choisir la suivante.',
-    'Un +2 déclenche une rafale. Le joueur suivant peut ajouter un autre +2, quelle que soit sa couleur, annuler le cumul avec un Abri et rejouer, ou piocher la totalité et perdre son tour.',
-    'Demi-tour inverse le sens. Barrage fait sauter le prochain joueur. Éclair permet de rejouer. Un Abri joué hors rafale suit les règles de couleur ou de symbole et termine le tour.',
+    'Un +2 déclenche une rafale. Le joueur suivant peut ajouter un autre +2, quelle que soit sa couleur, renvoyer tout le cumul au dernier expéditeur avec un Abri en inversant le sens, ou piocher la totalité et perdre son tour.',
+    'Demi-tour inverse le sens. Barrage fait sauter le prochain joueur. Éclair permet de rejouer. Un renvoi peut être contré par un autre Abri ou un +2. Sur un Abri final, le destinataire pioche et la partie se termine. Un Abri joué hors rafale suit les règles de couleur ou de symbole et termine le tour.',
     'Si rien ne passe, piochez une fois. Jouez si possible, sinon passez. Avec deux cartes en main, annoncez « Rafale ! » avant de poser l’avant-dernière. La première main vide gagne.',
     'En cas d’oubli, tout adversaire peut lancer « Contre-Rafale ! » pour faire piocher deux cartes au joueur distrait, même hors de son tour. Celui-ci peut encore dire « Rafale ! » en premier pour se sauver.',
     'La première réaction compte. Si personne ne réagit avant la prochaine carte jouée, pioche ou passe, l’oubli est pardonné. Choisir la couleur d’une Boussole laisse le contre ouvert. Le contre ne change ni le tour ni les +2 en cours.',

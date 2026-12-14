@@ -1,7 +1,13 @@
 import { randomBytes, createHash } from 'node:crypto'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { database as db } from '@tableverse/database'
-import { GameDefinition, Profile, defaultLook } from '@tableverse/game-schema'
+import {
+  GameDefinition,
+  Profile,
+  defaultLook,
+  titles,
+  supportsTeams,
+} from '@tableverse/game-schema'
 import { z } from 'zod'
 
 const profile = z
@@ -29,6 +35,7 @@ const filter = z.object({
   q: z.string().trim().max(100).default(''),
   tab: z.enum(['public', 'mine', 'favorites', 'reports']).default('public'),
   catalog: z.literal('1').optional(),
+  teamSize: z.enum(['4', '6']).optional(),
   sort: z.enum(['popular', 'new']).default('new'),
   page: z.coerce.number().int().min(0).max(500).default(0),
 })
@@ -162,9 +169,28 @@ export function community(
           id = await owner(req)
         if (tab !== 'public' && !id) return rep.code(401).send()
         if (tab === 'reports' && !moderator(id)) return rep.code(403).send()
+        const size = Number(query.data.teamSize)
+        const compatible = titles.filter((id) => supportsTeams(id, size))
         const releases = await db.release.findMany({
           where: {
             hidden: false,
+            // Filter before pagination without sending a creator's project source to the browser.
+            ...(size
+              ? {
+                  AND: [
+                    {
+                      OR: [
+                        { catalogEdition: { in: compatible } },
+                        ...compatible.map((edition) => ({
+                          catalogEdition: null,
+                          players: size,
+                          definition: { path: ['settings', 'edition'], equals: edition },
+                        })),
+                      ],
+                    },
+                  ],
+                }
+              : {}),
             ...(query.data.catalog ? { catalogEdition: { not: null } } : {}),
             ...(tab === 'mine'
               ? { ownerId: id }

@@ -1,3 +1,4 @@
+import { VariantSummary } from './VariantRules'
 import { playerOnly } from './platform'
 import { FeltActions, GaleSignal } from './FeltActions'
 import { goScore, matched, pokerHand, twentyOne } from '@tableverse/engine'
@@ -10,6 +11,7 @@ import { CameraMenu } from './CameraMenu'
 import {
   type Match,
   teamWin,
+  value,
   totals,
   isAdventure,
   type Lift,
@@ -51,8 +53,8 @@ function prompt(m: Match) {
         ? 'Échec ! Protégez votre roi.'
         : 'Déplacez une pièce sur une case éclairée.'
     case 'go':
-      return m.classic?.passes
-        ? 'Une deuxième passe termine la partie.'
+      return (m.classic?.passes ?? 0) + 1 >= value(m, 'passes', 2)
+        ? 'La prochaine passe termine la partie.'
         : 'Posez une pierre sur une intersection libre ou passez.'
     case 'draughts':
       return m.choices.some((o) => o.kind === 'push')
@@ -67,7 +69,14 @@ function prompt(m: Match) {
     case 'gale': {
       if (m.choices.some((o) => o.label === 'Rafale !'))
         return 'Annoncez « Rafale ! » avant votre avant-dernière carte.'
-      if (m.classic?.debt) return 'Répondez avec un +2 ou un Abri, ou encaissez la rafale.'
+      if (m.classic?.debt)
+        return (
+          (value(m, 'reflect', 1)
+            ? 'Abri renvoie +' + m.classic.debt + ' au dernier expéditeur'
+            : 'Abri annule le cumul') +
+          (value(m, 'stack', 1) ? ' · +2 cumule' : '') +
+          ' · ou encaissez.'
+        )
       if (m.classic?.called) return 'Dernière carte annoncée. Jouez une carte.'
       if (m.classic?.exposed !== undefined) return 'Le prochain coup ferme le contre.'
       return 'Même couleur, même signe ou Boussole.'
@@ -75,11 +84,13 @@ function prompt(m: Match) {
     case 'eight':
       return 'Suivez la valeur ou la couleur. Un huit ou un joker est libre.'
     case 'aurora':
-      return 'Même ciel, même nombre ou somme de 14.'
+      return value(m, 'eclipse', 1)
+        ? 'Même ciel, même nombre ou somme de 14.'
+        : 'Même ciel ou même nombre.'
     case 'poker':
-      return m.step === 3
+      return m.step === value(m, 'changes', 3)
         ? 'Échanges terminés. Validez votre main.'
-        : 'Échangez jusqu’à trois cartes, puis validez.'
+        : 'Échangez jusqu’à ' + value(m, 'changes', 3) + ' cartes, puis validez.'
     case 'blackjack':
       return m.choices.length === 1
         ? 'Vous avez 21 ! Confirmez votre main.'
@@ -237,7 +248,13 @@ function info(m: Match, seat: number) {
     const hand = m.hands[seat]
     if (m.id === 'blackjack') return hand?.length ? 'Main · ' + twentyOne(hand) + ' / 21' : 'Banque'
     if (m.id === 'poker')
-      return (hand?.length === 5 ? pokerHand(hand) + ' · ' : '') + m.step + ' / 3 échanges'
+      return (
+        (hand?.length === 5 ? pokerHand(hand) + ' · ' : '') +
+        m.step +
+        ' / ' +
+        value(m, 'changes', 3) +
+        ' échanges'
+      )
     if (m.id === 'rummy' && hand?.length === 7) return matched(hand) + ' / 7 cartes combinées'
     if (m.id === 'battle') return m.guard ? 'Bataille !' : m.stock + ' en pioche'
     if (m.id === 'gale') {
@@ -256,8 +273,8 @@ function info(m: Match, seat: number) {
         ? 'Annonce'
         : (m.classic.direction === 1 ? '↻ ' : '↺ ') + (m.id === 'eight' ? suits : skies)[m.wind]
     if (m.id === 'go') {
-      if (!m.classic.passes) return 'Komi 6,5'
-      const [black, white] = goScore(m.tiles)
+      if (!m.classic.passes) return 'Komi ' + value(m, 'komi', 6.5).toLocaleString('fr-FR')
+      const [black, white] = goScore(m.tiles, value(m, 'komi', 6.5))
       return 'Si passe · Noir ' + black + ' / Blanc ' + white.toLocaleString('fr-FR')
     }
     if (m.id === 'reversi' && m.choices.length)
@@ -276,12 +293,18 @@ function info(m: Match, seat: number) {
         'Atout · ' + symbols[m.wind] + (m.history.length && !m.table.length ? '　Dernier pli' : '')
       )
     case 'elixir':
-      return sum + (m.table.length >= 4 ? 5 : 0) + ' pts' + (m.guard ? ' · Protégé' : '')
+      return (
+        sum +
+        (m.table.length >= 4 ? value(m, 'bonus', 5) : 0) +
+        ' pts' +
+        (m.guard ? ' · Protégé' : '')
+      )
     case 'fireflies':
       return (
         'Choix ' +
-        Math.min(5, m.step + 1) +
-        ' / 5' +
+        Math.min(value(m, 'hand', 5), m.step + 1) +
+        ' / ' +
+        value(m, 'hand', 5) +
         (m.sealed[seat] >= 0 ? ' · ' + face(m.id, m.sealed[seat]) : '')
       )
     case 'courier':
@@ -338,7 +361,7 @@ export function TableTools({
       <div className="felt-bar">
         <ReturnToSalon view={view} />
         <div className="felt-title">
-          <b>{m.mission ? view.metadata.name : detail.name}</b>
+          <b>{m.mission || m.variant ? view.metadata.name : detail.name}</b>
           <small>
             Table {play.index + 1} · Manche {m.round}
             {m.limit ? ' / ' + m.limit : ''}
@@ -367,7 +390,8 @@ export function TableTools({
             <>
               {!(m.mission && isAdventure(m.mission.book.mode)) &&
                 m.id !== 'prism' &&
-                (!m.classic ||
+                (!!m.variant?.rules.length ||
+                  !m.classic ||
                   ['poker', 'battle', 'blackjack', 'reversi'].includes(m.id) ||
                   (won && ['go', 'rummy'].includes(m.id))) &&
                 (scores
@@ -443,7 +467,7 @@ export function TableTools({
             {panel === 'Règles' ? (
               <>
                 <CoverArt id={m.id} />
-                <h3>{m.mission ? view.metadata.name : detail.name}</h3>
+                <h3>{m.mission || m.variant ? view.metadata.name : detail.name}</h3>
                 {m.teams && (
                   <div className="team-rules">
                     <strong>Jeu en équipe</strong>
@@ -469,6 +493,13 @@ export function TableTools({
                       ? 'Faites glisser une pièce sur une case éclairée ou sélectionnez-la puis touchez la case.'
                       : 'Faites glisser une carte au centre du tapis ou sélectionnez-la puis touchez le centre.'}
                   </p>
+                )}
+                {m.variant && (
+                  <>
+                    <h3>Règles de cette variante</h3>
+                    <VariantSummary settings={m.variant} id={m.id} />
+                    <p>Les réglages de la variante priment sur les règles du modèle ci-dessous.</p>
+                  </>
                 )}
                 {detail.rules.map((r, i) => (
                   <p key={r}>

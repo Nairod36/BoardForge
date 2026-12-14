@@ -1,3 +1,5 @@
+import { applyExtras } from './extraRules'
+import { value as optionValue } from '@tableverse/game-schema'
 import { prepare, missionMoves, redactMission } from './expedition'
 import type { Campaign } from '@tableverse/game-schema'
 import { isClassic, allied, totals } from '@tableverse/game-schema'
@@ -30,15 +32,26 @@ function dealRound(s: GameState, m: Match) {
       range(36).map((i) => i % 4),
     )
   for (const hand of m.hands)
-    hand.splice(0, hand.length, ...m.deck.splice(0, 5).sort((a, b) => a - b))
+    hand.splice(
+      0,
+      hand.length,
+      ...m.deck.splice(0, optionValue(m, 'hand', 5)).sort((a, b) => a - b),
+    )
 }
-export function dealEdition(s: GameState, id: Title, book?: Campaign, teams?: Match['teams']) {
+export function dealEdition(
+  s: GameState,
+  id: Title,
+  book?: Campaign,
+  teams?: Match['teams'],
+  variant?: Match['variant'],
+) {
   const all = s.players.map(() => 0)
   const m: Match = {
     id,
     ...(teams ? { teams } : {}),
+    ...(variant ? { variant } : {}),
     round: 1,
-    limit: 3,
+    limit: variant?.values.rounds ?? 3,
     lead: 0,
     step: 0,
     table: [],
@@ -46,7 +59,7 @@ export function dealEdition(s: GameState, id: Title, book?: Campaign, teams?: Ma
     bids: all.map(() => -1),
     tricks: all.slice(),
     sets: all.map(() => []),
-    tokens: all.map(() => 2),
+    tokens: all.map(() => variant?.values.tokens ?? 2),
     guard: false,
     hands: all.map(() => []),
     handSizes: [],
@@ -103,11 +116,11 @@ function draftPoints(m: Match, seat: number) {
   const majority =
     lights > 0 && m.sets.every((set, i) => i === seat || lights > set.filter((c) => c === 3).length)
   return (
-    Math.floor(moons / 2) * 6 +
-    Math.floor(stars / 3) * 12 +
+    Math.floor(moons / 2) * optionValue(m, 'pair', 6) +
+    Math.floor(stars / 3) * optionValue(m, 'triple', 12) +
     (flowers * (flowers + 1)) / 2 +
-    lights * 2 +
-    (majority ? 3 : 0)
+    lights * optionValue(m, 'light', 2) +
+    (majority ? optionValue(m, 'majority', 3) : 0)
   )
 }
 function cardMoves(s: GameState, m: Match): Option[] {
@@ -125,7 +138,7 @@ function cardMoves(s: GameState, m: Match): Option[] {
   }
   if (m.id === 'tides') {
     if (m.bids[a] < 0)
-      return range(6).map((v) => ({
+      return range(optionValue(m, 'hand', 5) + 1).map((v) => ({
         label: v + ' pli' + (v > 1 ? 's' : ''),
         apply() {
           m.bids[a] = v
@@ -134,7 +147,7 @@ function cardMoves(s: GameState, m: Match): Option[] {
         },
       }))
     const suit = Math.floor(m.table[0] / 10)
-    const follows = hand.some((c) => Math.floor(c / 10) === suit)
+    const follows = optionValue(m, 'follow', 1) && hand.some((c) => Math.floor(c / 10) === suit)
     return hand.flatMap((card, i) =>
       follows && Math.floor(card / 10) !== suit
         ? []
@@ -163,7 +176,8 @@ function cardMoves(s: GameState, m: Match): Option[] {
                 if (!hand.length) {
                   s.players.forEach((player, j) => {
                     const missed = Math.abs(m.bids[j] - m.tricks[j])
-                    player.points += m.tricks[j] + (missed === 0 ? 5 : -missed)
+                    player.points +=
+                      m.tricks[j] + (missed === 0 ? optionValue(m, 'exact', 5) : -missed)
                   })
                   roundEnd()
                 }
@@ -185,7 +199,10 @@ function cardMoves(s: GameState, m: Match): Option[] {
         m.sealed.fill(-1)
         if (m.id === 'masks') {
           const best = Math.max(
-            ...m.history.filter((c) => m.history.indexOf(c) === m.history.lastIndexOf(c)),
+            ...m.history.filter(
+              (c) =>
+                !optionValue(m, 'unique', 1) || m.history.indexOf(c) === m.history.lastIndexOf(c),
+            ),
           )
           const who = m.history.indexOf(best)
           let reward = 0
@@ -194,7 +211,7 @@ function cardMoves(s: GameState, m: Match): Option[] {
               const pairs = m.sets[who].filter(
                 (v) => Math.floor(v / 10) === Math.floor(c / 10),
               ).length
-              reward += (c % 10) + (pairs % 2 ? 4 : 0)
+              reward += (c % 10) + (pairs % 2 ? optionValue(m, 'pair', 4) : 0)
               m.sets[who].push(c)
             }
             s.players[who].points += reward
@@ -230,11 +247,13 @@ function cardMoves(s: GameState, m: Match): Option[] {
     m.table = []
     next()
     if (s.active === 0) {
-      if (totals(m, s.players).some((v) => v >= 30)) finish(s)
+      if (totals(m, s.players).some((v) => v >= optionValue(m, 'target', 30))) finish(s)
       else m.round++
     }
   }
-  const total = m.table.reduce((sum, c) => sum + (c % 10), 0) + (m.table.length >= 4 ? 5 : 0)
+  const total =
+    m.table.reduce((sum, c) => sum + (c % 10), 0) +
+    (m.table.length >= 4 ? optionValue(m, 'bonus', 5) : 0)
   if (m.table.length < 6)
     options.push({
       label: 'Piocher',
@@ -295,7 +314,7 @@ export function playEdition(prev: GameState, actor: number, index: number) {
   const option = legal(s, s.match!)[index]
   if (!option) throw Error('Choix impossible')
   if (option.cell !== undefined) s.match!.lastCell = option.cell
-  const message = option.apply()
+  const message = option.apply() + applyExtras(prev, s, option)
   s.turn++
   s.events = [
     { player: actor, revision: ++s.revision, type: 'choose' as const, message, trace: [] },

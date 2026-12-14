@@ -5,6 +5,7 @@ import type { RoomView } from '@tableverse/networking'
 import {
   type Match,
   allied,
+  value,
   face,
   galeRank,
   galeInk,
@@ -75,7 +76,7 @@ export function GaleSignal({ view, play }: { view: RoomView; play: Play }) {
             {recover
               ? 'Annoncez avant le contre'
               : counter
-                ? 'Une carte · contre +2'
+                ? 'Une carte · contre +' + value(m, 'counter', 2)
                 : 'Une carte sans annonce'}
           </div>
         </div>
@@ -115,12 +116,16 @@ function cardText(m: Match, card: number) {
         ? 'Même couleur ou même nombre'
         : [
             'Ajoute deux cartes au cumul',
-            'Inverse le sens du jeu',
-            'Saute le prochain joueur',
+            value(m, 'reverse', 1) ? 'Inverse le sens du jeu' : 'Fin du tour',
+            value(m, 'barrier', 1) ? 'Saute le prochain joueur' : 'Fin du tour',
             m.classic?.debt
-              ? 'Annule le cumul et vous fait rejouer'
+              ? value(m, 'reflect', 1)
+                ? 'Renvoie le cumul de +' +
+                  m.classic.debt +
+                  ' au dernier expéditeur et inverse le sens'
+                : 'Annule le cumul et vous fait rejouer'
               : 'Abri sans cumul · fin du tour',
-            'Permet de rejouer',
+            value(m, 'extra', 1) ? 'Permet de rejouer' : 'Fin du tour',
             'Choisissez la prochaine couleur',
           ][rank - 5]
     return {
@@ -140,8 +145,9 @@ function cardText(m: Match, card: number) {
   if (m.id === 'aurora' && m.table.length) {
     const top = m.table[0]
     if (card >= 52) effect = 'Choisissez le ciel'
-    else if (top < 52 && top % 13 === card % 13) effect = 'Le voisin pioche une carte'
-    else if (top < 52 && (top % 13) + (card % 13) === 12)
+    else if (top < 52 && top % 13 === card % 13)
+      effect = 'Pioche du voisin · ' + value(m, 'draw', 1)
+    else if (value(m, 'eclipse', 1) && top < 52 && (top % 13) + (card % 13) === 12)
       effect = 'Éclipse · changez de sens et rejouez'
   }
   if (m.id === 'eight') {
@@ -150,9 +156,9 @@ function cardText(m: Match, card: number) {
       effect =
         (
           {
-            0: 'Le suivant pioche deux cartes et passe',
-            9: 'Saute le prochain joueur',
-            12: 'Inverse le sens',
+            0: value(m, 'draw', 2) ? 'Le suivant pioche ' + value(m, 'draw', 2) + ' et passe' : '',
+            9: value(m, 'barrier', 1) ? 'Saute le prochain joueur' : 'Fin du tour',
+            12: value(m, 'reverse', 1) ? 'Inverse le sens' : '',
           } as Record<number, string>
         )[card % 13] ?? ''
   }
@@ -348,7 +354,10 @@ export function FeltActions({ m, play, revision, name }: TeamHandsProps & { revi
         {actions.map((o) => {
           const draw = o.label === 'Piocher',
             flip = o.label === 'Retourner'
-          const pass = m.id === 'go' && o.label === 'Passer' && !!m.classic?.passes
+          const pass =
+            m.id === 'go' &&
+            o.label === 'Passer' &&
+            (m.classic?.passes ?? 0) + 1 >= value(m, 'passes', 2)
           return (
             <Button
               key={o.label}

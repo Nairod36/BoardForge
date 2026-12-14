@@ -40,13 +40,20 @@ function emptyTable(): GameDefinition {
   }
 }
 
-export function prepareTable(raw: unknown, waiting: boolean, revision = 0, teams?: Team[]) {
+export function prepareTable(
+  raw: unknown,
+  waiting: boolean,
+  revision = 0,
+  teams?: Team[] | 'preset',
+) {
   if (!waiting && (!raw || Buffer.byteLength(JSON.stringify(raw)) > tableBytes))
     throw Error('Projet invalide')
   const definition = waiting ? emptyTable() : parseProject(raw)
   // Team visibility is a table choice. A shared project cannot turn it on silently.
-  delete definition.settings.teams
-  if (teams) definition.settings.teams = teams
+  if (teams !== 'preset') {
+    delete definition.settings.teams
+    if (teams) definition.settings.teams = teams
+  }
   const game = start(definition, randomInt(1, 2147483647))
   // Revisions never repeat within a room, including across different games.
   game.revision = revision

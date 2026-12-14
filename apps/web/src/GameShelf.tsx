@@ -167,6 +167,7 @@ export function GameShelf({
                 page: String(page),
                 sort,
                 ...(voting ? { catalog: '1' } : {}),
+                ...(teams ? { teamSize: String(count) } : {}),
               }),
           )
           if (live) {
@@ -183,7 +184,7 @@ export function GameShelf({
       live = false
       clearTimeout(timer)
     }
-  }, [tab, q, page, sort, tick, voting, authenticated])
+  }, [tab, q, page, sort, tick, voting, authenticated, teams, count])
   const [category, filter] = useState('Tous')
   const entries: Choice[] = compact
     ? games.filter((g) => ['gale', 'aurora', 'chess', 'four'].includes(g.id))
@@ -217,6 +218,7 @@ export function GameShelf({
           : []
   const visible = teams
     ? entries.filter((g) => {
+        if (g.release && !g.edition) return g.players === count
         const id = g.edition ?? g.definition?.settings.edition
         return id && supportsTeams(id, count) && (g.edition || g.players === count)
       })

@@ -1,3 +1,4 @@
+import { value as tune } from '@tableverse/game-schema'
 import {
   galeSuit,
   galeRank,
@@ -18,10 +19,19 @@ const sorted = (h: number[]) => h.sort((a, b) => a - b)
 export function setupCards(s: GameState, m: Match) {
   const id = m.id,
     n = s.players.length
-  m.limit = id === 'blackjack' ? 5 : id === 'poker' ? 3 : id === 'rummy' ? 60 : 0
+  m.limit =
+    id === 'rummy'
+      ? tune(m, 'turns', 60)
+      : tune(m, 'rounds', id === 'blackjack' ? 5 : id === 'poker' ? 3 : 0)
   m.deck = shuffle(
     s,
-    range(id === 'gale' ? 68 : ['blackjack', 'poker', 'rummy'].includes(id) ? 52 : 54),
+    range(
+      id === 'gale'
+        ? 68
+        : ['blackjack', 'poker', 'rummy'].includes(id) || !tune(m, 'jokers', 1)
+          ? 52
+          : 54,
+    ),
   )
   m.step = 0
   m.lead = 0
@@ -43,7 +53,7 @@ export function setupCards(s: GameState, m: Match) {
     for (const hand of m.hands) hand.sort((a, b) => value(a) - value(b))
     return
   }
-  const count = id === 'gale' ? 6 : id === 'blackjack' ? 2 : id === 'poker' ? 5 : 7
+  const count = tune(m, 'hand', id === 'gale' ? 6 : id === 'blackjack' ? 2 : id === 'poker' ? 5 : 7)
   m.hands = m.hands.map(() => sorted(m.deck.splice(0, count)))
   if (id === 'poker') return
   if (id === 'blackjack') {
@@ -84,7 +94,7 @@ function shedding(s: GameState, m: Match): Option[] {
     const r = rank(card),
       wild = card >= 52 || (!sky && r === 6)
     const equal = rank(top) === r
-    const eclipse = sky && top < 52 && !equal && rank(top) + r === 12
+    const eclipse = sky && tune(m, 'eclipse', 1) && top < 52 && !equal && rank(top) + r === 12
     if (!wild && !equal && !eclipse && suit(card) !== m.wind) return []
     const label = face(m.id, card)
     return [
@@ -105,15 +115,14 @@ function shedding(s: GameState, m: Match): Option[] {
             c.pending = true
             return label + ' · annoncez la couleur'
           }
-          if (eclipse || (!sky && r === 12)) c.direction! *= -1
+          if (eclipse || (!sky && r === 12 && tune(m, 'reverse', 1))) c.direction! *= -1
           if (eclipse) return label + ' · éclipse, rejouez'
           const neighbor = next()
           s.active = neighbor
-          if (sky && equal) take(s, m, neighbor)
-          if (!sky && (r === 0 || r === 9)) {
+          if (sky && equal) for (let k = 0; k < tune(m, 'draw', 1); k++) take(s, m, neighbor)
+          if (!sky && ((r === 0 && tune(m, 'draw', 2)) || (r === 9 && tune(m, 'barrier', 1)))) {
             if (r === 0) {
-              take(s, m, neighbor)
-              take(s, m, neighbor)
+              for (let k = 0; k < tune(m, 'draw', 2); k++) take(s, m, neighbor)
             }
             s.active = (neighbor + c.direction! + n) % n
           }
@@ -175,7 +184,7 @@ function president(s: GameState, m: Match): Option[] {
     ]
   })
   if (!m.table.length) {
-    const max = Math.max(...h.map(size))
+    const max = Math.min(tune(m, 'group', 4), Math.max(...h.map(size)))
     for (let count = 1; count <= max; count++)
       if (count !== m.step)
         options.push({
@@ -219,10 +228,10 @@ function battle(s: GameState, m: Match): Option[] {
           const high = Math.max(...m.table.map(rank))
           const winners = m.market.filter((_, i) => rank(m.table[i]) === high)
           m.step = 0
-          if (winners.length > 1 && m.deck.length >= winners.length) {
+          if (tune(m, 'duels', 1) && winners.length > 1 && m.deck.length >= winners.length) {
             m.guard = true
             m.market = winners
-            if (m.deck.length >= 2 * winners.length) {
+            if (tune(m, 'hidden', 1) && m.deck.length >= 2 * winners.length) {
               m.deck.splice(0, winners.length)
               m.lead += winners.length
             }
@@ -261,7 +270,7 @@ function blackjack(s: GameState, m: Match): Option[] {
       return ''
     }
     m.table.push(m.deck.shift()!)
-    while (twentyOne(m.table) < 17) m.table.push(m.deck.pop()!)
+    while (m.deck.length && twentyOne(m.table) < tune(m, 'dealer', 17)) m.table.push(m.deck.pop()!)
     const bank = twentyOne(m.table),
       natural = bank === 21 && m.table.length === 2
     m.hands.forEach((hand, i) => {
@@ -275,9 +284,9 @@ function blackjack(s: GameState, m: Match): Option[] {
               ? 1
               : 0
             : bj
-              ? 3
+              ? tune(m, 'natural', 3)
               : bank > 21 || v > bank
-                ? 2
+                ? tune(m, 'reward', 2)
                 : v === bank
                   ? 1
                   : 0
@@ -355,7 +364,7 @@ function poker(s: GameState, m: Match): Option[] {
   const a = s.active,
     c = m.classic!
   const options: Option[] =
-    m.market.length >= 3
+    m.market.length >= tune(m, 'changes', 3)
       ? []
       : m.hands[a].flatMap((card, i) =>
           m.market.includes(card)
@@ -386,7 +395,7 @@ function poker(s: GameState, m: Match): Option[] {
       const scores = m.hands.map((h) => pokerScore(h).score)
       const best = Math.max(...scores)
       const winners = range(scores.length).filter((i) => scores[i] === best)
-      for (const i of winners) s.players[i].points++
+      for (const i of winners) s.players[i].points += tune(m, 'reward', 1)
       m.sets = m.hands.map((h) => h.slice())
       m.table = m.hands[winners[0]].slice()
       c.result = pokerHand(m.table) + ' · ' + winners.map((i) => 'J' + (i + 1)).join(', ')
@@ -445,8 +454,8 @@ function rummy(s: GameState, m: Match): Option[] {
       c.waste!.push(...m.table)
       m.table = m.hands[a].splice(i, 1)
       c.drawn = false
-      if (matched(m.hands[a]) === 7 || m.round === 60) {
-        s.players.forEach((p, i) => (p.points = matched(m.hands[i])))
+      if (matched(m.hands[a]) >= tune(m, 'meld', 7) || m.round >= m.limit) {
+        s.players.forEach((p, i) => (p.points = matched(m.hands[i]) + (m.rulePoints?.[i] ?? 0)))
         finish(s)
       } else {
         m.round++

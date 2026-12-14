@@ -1,3 +1,4 @@
+import type { Variant } from './variant'
 import { classics, classicIds, isClassic, standardFace, type ClassicState } from './classics'
 export * from './classics'
 import { campaignIds, campaigns, type Mission } from './campaign'
@@ -192,6 +193,8 @@ export type Figure = {
 export type Match = {
   id: Title
   teams?: Team[]
+  variant?: Variant
+  rulePoints?: number[]
   classic?: ClassicState
   mission?: Mission
   round: number

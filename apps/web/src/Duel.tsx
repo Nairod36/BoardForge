@@ -1,3 +1,4 @@
+import { VariantSummary } from './VariantRules'
 import { Heart, Shield, Swords, Trophy, Users, Play, Link2 } from 'lucide-react'
 import type { GameState } from '@tableverse/game-schema'
 import { duel } from '@tableverse/asset-library'
@@ -103,7 +104,7 @@ export function DuelControls({ game: s }: { game: GameState }) {
               onClick={() => send({ type: 'duel', choice: 'guard' })}
             >
               <Shield />
-              {t('Recharger')} · {charges}/2
+              {t('Recharger')} · {charges}/{s.duelVariant?.values.recharges ?? 2}
             </Button>
           </div>
         )
@@ -112,7 +113,7 @@ export function DuelControls({ game: s }: { game: GameState }) {
         <small>
           {charges
             ? t('Il faut une carte plus forte que votre bouclier.')
-            : t('Vous avez utilisé vos deux recharges.')}
+            : t('Aucune recharge disponible.')}
         </small>
       )}
     </div>
@@ -160,20 +161,28 @@ export function DuelPanel({ game: s }: { game: GameState }) {
         {view && <PlayerList />}
         <div className="duel-rules">
           <h3>{t('Comment jouer')}</h3>
+          {s.duelVariant && <VariantSummary id="duel" settings={s.duelVariant} />}
           <p>
             {t(
               'Attaquez le bouclier horizontal. Même si le coup le brise, la vie reste intacte. À zéro PV, la partie est perdue.',
             )}
           </p>
           <p>
-            {t(
-              'Deux fois par manche, vous pouvez remplacer votre bouclier par votre carte d’attaque si elle est plus forte.',
-            )}
+            {s.duelVariant?.values.recharges !== undefined
+              ? 'Vous pouvez remplacer votre bouclier par une carte plus forte s’il vous reste une recharge.'
+              : t(
+                  'Deux fois par manche, vous pouvez remplacer votre bouclier par votre carte d’attaque si elle est plus forte.',
+                )}
           </p>
           <p>
-            {t(
-              'Chaque action donne une nouvelle carte et passe la main. Les figures valent 10, les as 11.',
-            )}
+            {s.duelVariant
+              ? 'Après chaque action, piochez puis passez la main. Figures · ' +
+                (s.duelVariant.values.face ?? 10) +
+                ' · As · ' +
+                (s.duelVariant.values.ace ?? 11)
+              : t(
+                  'Chaque action donne une nouvelle carte et passe la main. Les figures valent 10, les as 11.',
+                )}
           </p>
           {!!s.events.length && <h3>{t('Derniers coups')}</h3>}
           {s.events.slice(0, 6).map((e) => (
