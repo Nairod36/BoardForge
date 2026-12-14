@@ -1,3 +1,4 @@
+import { Mechanics } from './Mechanics'
 import { VariantWorkshop } from './VariantWorkshop'
 import { TablePeople } from './TablePeople'
 import { CampaignWorkshop } from './CampaignWorkshop'
@@ -416,7 +417,7 @@ function BaseStudio() {
     activePiece?.components.Unit &&
     activePiece.components.Ownership === me &&
     (!remote || (!retrying && remote.connected === display.players.length))
-      ? options(board, entities, activePiece)
+      ? options(board, entities, activePiece, display.runtime)
       : undefined
   function participant(view: NonNullable<typeof remote>, i: number) {
     const person = view.presence[i]
@@ -646,6 +647,7 @@ function BaseStudio() {
             {translate(status)}
           </div>
         )}
+        {!game && <Mechanics />}
         {!game && (
           <Button
             title={translate('Éditeur de règles')}

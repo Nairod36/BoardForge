@@ -1,7 +1,13 @@
 import { useRef, useState } from 'react'
 import { Copy, Plus, Trash2, Upload, ChevronLeft, ChevronRight } from 'lucide-react'
 import { deckFile, pack, packs, type Pack } from '@tableverse/asset-library'
-import { maxCards, type Entity, type Card, type GameState } from '@tableverse/game-schema'
+import {
+  cardPowers,
+  maxCards,
+  type Entity,
+  type Card,
+  type GameState,
+} from '@tableverse/game-schema'
 import { useEditor } from '@tableverse/editor'
 import { translate as t } from './i18n'
 import { Icon, Section, Button, NumberBox, Name, Toggle } from './controls'
@@ -320,8 +326,16 @@ export function CardRack({ cards, can, gold }: { cards: Card[]; can: boolean; go
         <button
           key={index}
           className="hand-card"
-          title={t('Jouer') + ' · ' + card.name}
-          disabled={!can || (gold !== undefined && card.cost > gold)}
+          title={
+            card.ability
+              ? card.name + ' · ' + cardPowers[card.ability.kind]
+              : t('Jouer') + ' · ' + card.name
+          }
+          disabled={
+            !can ||
+            ['counter', 'retaliate', 'shield'].includes(card.ability?.kind ?? '') ||
+            (gold !== undefined && card.cost > gold)
+          }
           aria-label={[
             t('Jouer'),
             card.name,
@@ -340,7 +354,11 @@ export function CardRack({ cards, can, gold }: { cards: Card[]; can: boolean; go
             <span className="card-face" style={{ color: ink[card.family ?? ''] ?? '#302747' }}>
               <b>{card.name}</b>
               <strong>{card.rank ?? '★'}</strong>
-              <i>{card.family ?? '✦'}</i>
+              <i>
+                {card.ability && card.ability.kind !== 'none'
+                  ? cardPowers[card.ability.kind]
+                  : (card.family ?? '✦')}
+              </i>
             </span>
           ) : (
             <span className="card-face effect-card" data-effect={card.effect}>

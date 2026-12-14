@@ -7,11 +7,10 @@ import {
   allied,
   value,
   face,
-  galeRank,
+  galeFace,
   galeInk,
   galeMarks,
   galeSuit,
-  galeSymbols,
   skyInk,
 } from '@tableverse/game-schema'
 import { useRoom } from './Rooms'
@@ -109,20 +108,23 @@ export function GaleSignal({ view, play }: { view: RoomView; play: Play }) {
 
 function cardText(m: Match, card: number) {
   if (m.id === 'gale') {
-    const rank = galeRank(card),
+    const { rank, symbol, amount } = galeFace(card, m.variant),
       suit = galeSuit(card)
     const effect =
       rank < 5
-        ? 'Même couleur ou même nombre'
+        ? ['Même couleur ou même symbole', 'Même couleur', 'Même symbole', 'Pose libre'][
+            value(m, 'matching', 0)
+          ]
         : [
-            'Ajoute deux cartes au cumul',
+            'Ajoute ' + amount + ' au cumul',
             value(m, 'reverse', 1) ? 'Inverse le sens du jeu' : 'Fin du tour',
             value(m, 'barrier', 1) ? 'Saute le prochain joueur' : 'Fin du tour',
             m.classic?.debt
               ? value(m, 'reflect', 1)
                 ? 'Renvoie le cumul de +' +
-                  m.classic.debt +
-                  ' au dernier expéditeur et inverse le sens'
+                  Math.min(250, m.classic.debt * value(m, 'multiplier', 1)) +
+                  ' au dernier expéditeur' +
+                  (value(m, 'flip', 1) ? ' et inverse le sens' : '')
                 : 'Annule le cumul et vous fait rejouer'
               : 'Abri sans cumul · fin du tour',
             value(m, 'extra', 1) ? 'Permet de rejouer' : 'Fin du tour',
@@ -130,11 +132,11 @@ function cardText(m: Match, card: number) {
           ][rank - 5]
     return {
       ink: galeInk[suit] ?? '#d8b3ff',
-      label: (galeMarks[suit] ?? '✧') + ' ' + galeSymbols[rank],
+      label: (galeMarks[suit] ?? '✧') + ' ' + symbol,
       effect,
     }
   }
-  const label = m.id === 'masks' ? 'Mise ' + card : face(m.id, card)
+  const label = m.id === 'masks' ? 'Mise ' + card : face(m.id, card, m.variant)
   const ink =
     m.id === 'aurora'
       ? skyInk[Math.floor(card / 13)]
@@ -197,7 +199,9 @@ function HandStrip({ m, play }: { m: Match; play: Play }) {
               aria-pressed={held === i}
               data-playable={ok}
               data-turn={play.can}
-              aria-label={(m.id === 'masks' ? label : face(m.id, card)) + (ok ? ' · jouable' : '')}
+              aria-label={
+                (m.id === 'masks' ? label : face(m.id, card, m.variant)) + (ok ? ' · jouable' : '')
+              }
               title={effect || label}
               style={{ '--card-ink': ink } as CSSProperties}
               onClick={() => select(held === i ? undefined : i)}
@@ -228,11 +232,11 @@ function HandStrip({ m, play }: { m: Match; play: Play }) {
           <div>
             {play.can && !move
               ? 'Carte indisponible'
-              : cardText(m, selected).effect || face(m.id, selected)}
+              : cardText(m, selected).effect || face(m.id, selected, m.variant)}
           </div>
           {move && (
             <Button variant="default" onClick={() => play.choose(move)}>
-              {action} · {m.id === 'masks' ? selected : face(m.id, selected)}
+              {action} · {m.id === 'masks' ? selected : face(m.id, selected, m.variant)}
             </Button>
           )}
         </div>
@@ -257,7 +261,7 @@ function TeamHands({ m, play, name }: TeamHandsProps) {
     )
       return
     const card = m.hands[owner][mark.index]
-    const label = m.id === 'masks' ? suggestion.label : face(m.id, card)
+    const label = m.id === 'masks' ? suggestion.label : face(m.id, card, m.variant)
     room.send(
       'teamChat',
       (owner === play.seat ? 'Je propose de jouer ' : name(owner) + ', je te suggère ') +
@@ -286,7 +290,9 @@ function TeamHands({ m, play, name }: TeamHandsProps) {
                           type="button"
                           key={k}
                           aria-pressed={active}
-                          aria-label={'Signaler ' + (m.id === 'masks' ? label : face(m.id, card))}
+                          aria-label={
+                            'Signaler ' + (m.id === 'masks' ? label : face(m.id, card, m.variant))
+                          }
                           title={effect || label}
                           style={{ '--card-ink': ink } as CSSProperties}
                           onClick={() => select(active ? undefined : { owner: i, index: k })}

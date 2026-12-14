@@ -218,3 +218,21 @@ export const classics: Record<Classic, Edition> = {
     'Deux nombres différents dont la somme vaut 14 forment une éclipse, même entre ciels différents. Le sens change et vous rejouez. Un même nombre sur un autre ciel fait piocher une carte au voisin. Sans lien, piochez puis jouez ou passez. La première main vide gagne.',
   ),
 }
+
+export function galeFace(card: number, v?: import('./variant').Variant) {
+  const slot = galeRank(card)
+  const custom = v?.specials?.find((c) => c.slot === slot)
+  const rank = custom
+    ? { plain: 0, penalty: 5, reverse: 6, skip: 7, shield: 8, again: 9, wild: 10 }[custom.kind]
+    : slot
+  const amount = custom?.amount ?? v?.values.burden ?? 2
+  const symbol = custom?.name ?? (rank === 5 ? '+' + amount : galeSymbols[rank])
+  return {
+    slot,
+    rank,
+    amount,
+    symbol,
+    custom: !!custom,
+    label: (card < 64 ? galeColors[galeSuit(card)] + ' ' : '') + symbol,
+  }
+}

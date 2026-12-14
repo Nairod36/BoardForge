@@ -1,3 +1,17 @@
+import { isCampaign } from './campaign'
+import { specialCard, chessPiece, comboSchema, patternsSchema } from './mechanics'
+export const goSizes = [5, 7, 9, 13, 19]
+export const pokerNames = [
+  'Hauteur',
+  'Paire',
+  'Deux paires',
+  'Brelan',
+  'Suite',
+  'Couleur',
+  'Full',
+  'Carré',
+  'Quinte flush',
+]
 import { z } from 'zod'
 import type { Title } from './collection'
 
@@ -38,6 +52,10 @@ const adventure = {
 }
 export const knobs: Record<Title | 'duel', Record<string, Field>> = {
   gale: {
+    burden: num('Cartes par rafale', 2, 1, 12),
+    multiplier: num('Multiplicateur du renvoi', 1, 1, 4),
+    flip: flag('Inverser le sens au renvoi'),
+    matching: choice('Condition de pose', 0, 'Couleur ou symbole', 'Couleur', 'Symbole', 'Libre'),
     hand: hand(6, 10),
     reflect: choice('Abri sous une rafale', 1, 'Annuler et rejouer', 'Renvoyer le cumul'),
     stack: flag('Cumuler les +2'),
@@ -113,6 +131,15 @@ export const knobs: Record<Title | 'duel', Record<string, Field>> = {
     quiet: num('Demi-coups sans progression', 80, 4, 200),
   },
   go: {
+    size: choice('Dimensions', 2, ...goSizes.map((n) => n + ' × ' + n)),
+    scoring: choice('Décompte', 0, 'Surface', 'Territoire et captures', 'Pierres seules'),
+    capture: choice(
+      'Capture',
+      0,
+      'Retirer le groupe',
+      'Interdire la prise',
+      'Première prise gagnante',
+    ),
     komi: num('Komi des blancs', 6.5, 0, 20, 0.5),
     passes: num('Passes consécutives pour compter', 2, 1, 4),
   },
@@ -204,11 +231,28 @@ export const ExtraRule = z.strictObject({
   amount: z.int().min(1).max(50),
   every: z.int().min(1).max(100),
   minPoints: z.int().min(0).max(999),
-  cell: z.int().min(-1).max(80),
+  cell: z.int().min(-1).max(360),
   card: z.int().min(-1).max(67),
 })
 export type ExtraRule = z.infer<typeof ExtraRule>
 export const Variant = z.strictObject({
+  movement: z
+    .array(z.strictObject({ role: z.int().min(0).max(4), pattern: patternsSchema }))
+    .max(5)
+    .refine((x) => new Set(x.map((t) => t.role)).size === x.length)
+    .optional(),
+  specials: z
+    .array(specialCard)
+    .max(10)
+    .refine((a) => new Set(a.map((x) => x.slot)).size === a.length)
+    .optional(),
+  piece: chessPiece.optional(),
+  combos: z.array(comboSchema).max(12).optional(),
+  ranking: z
+    .array(z.int().min(0).max(8))
+    .length(9)
+    .refine((a) => new Set(a).size === 9)
+    .optional(),
   values: z.record(z.string().regex(/^[a-zA-Z]{1,18}$/), z.number().finite()),
   rules: z.array(ExtraRule).max(16),
   guide: z.string().max(1800),
@@ -296,6 +340,25 @@ export function cardIds(id: Title | 'duel') {
 }
 export function validVariant(id: Title | 'duel', v: Variant) {
   return (
+    (!v.movement ||
+      v.movement.every(
+        (x) =>
+          x.role <
+          ((
+            {
+              basalt: 3,
+              armada: 2,
+              courier: 1,
+              briar: 5,
+              masque: 5,
+              citadels: 5,
+              rift: 5,
+            } as Record<string, number>
+          )[id] ?? 0),
+      )) &&
+    (!v.specials || id === 'gale') &&
+    (!v.piece || id === 'chess') &&
+    ((!v.combos && !v.ranking) || id === 'poker') &&
     Object.entries(v.values).every(([key, val]) => {
       const f = knobs[id][key]
       return !!f && val >= f.min && val <= f.max && Number.isInteger(val / (f.step ?? 1))
@@ -307,7 +370,8 @@ export function validVariant(id: Title | 'duel', v: Variant) {
         (!['win', 'reverse', 'again'].includes(r.effect) || r.target === 'actor') &&
         (r.card === -1 || (r.event === 'card' && cardIds(id).includes(r.card))) &&
         (r.cell === -1 ||
-          (['drop', 'move', 'push', 'heal'].includes(r.event) && r.cell < cellCount(id))),
+          (['drop', 'move', 'push', 'heal'].includes(r.event) &&
+            r.cell < (id === 'go' ? goSizes[v.values.size ?? 2] ** 2 : cellCount(id)))),
     )
   )
 }
@@ -323,4 +387,30 @@ export function describeRule(r: ExtraRule) {
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+export function mechanicOptions(d: { settings: { edition?: Title; duel?: boolean } }) {
+  const id = d.settings.edition,
+    free = !id && !d.settings.duel
+  const draw = free || ['gale', 'eight', 'aurora'].includes(id ?? '')
+  const area = free || isCampaign(id) || id === 'armada' || id === 'basalt'
+  const active = enabledEvents(id ?? 'duel')
+  const events = ['action', 'end', 'learn', 'skill', 'dialogue']
+  if (['citadels', 'rift', 'basalt', 'armada'].includes(id ?? '')) events.push('reply')
+  if (free) events.push('move', 'pulse', 'play', 'draw', 'claim', 'phase', 'roll', 'reply')
+  if (id) {
+    for (const e of active) events.push(e === 'push' ? 'pulse' : e === 'card' ? 'play' : e)
+    if (id === 'gale') events.push('reply')
+  } else if (!free) events.push('pulse')
+  const effects = ['score', 'gain', 'counter', 'xp', 'win', 'defeat']
+  if (draw) effects.push('draw', 'reverse')
+  if (!id) effects.push('heal')
+  const stats = ['turn', 'points', 'xp', 'gold', 'counter']
+  if (free) stats.push('units', 'phase', 'roll', 'cell')
+  if (!id) stats.push('health', 'enemyHealth')
+  if (id === 'gale') stats.push('debt')
+  if (id && active.some((e) => ['move', 'drop', 'push', 'heal'].includes(e))) stats.push('cell')
+  if (area && !free) stats.push('units')
+  if (free || active.includes('card')) stats.push('cards')
+  return { events, effects, stats, area, draw, free }
 }

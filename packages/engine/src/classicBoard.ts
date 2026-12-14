@@ -1,3 +1,4 @@
+import { goSizes } from '@tableverse/game-schema'
 import { value as tune } from '@tableverse/game-schema'
 import { address, type GameState, type Match } from '@tableverse/game-schema'
 import { range, finish, type Option } from './editionHelpers'
@@ -5,7 +6,14 @@ import { chessMoves, chessStart } from './chess'
 
 export function setupBoard(s: GameState, m: Match) {
   const w = (
-    { go: 9, chess: 8, draughts: 8, reversi: 8, four: 7, noughts: 3 } as Record<string, number>
+    {
+      go: goSizes[tune(m, 'size', 2)],
+      chess: 8,
+      draughts: 8,
+      reversi: 8,
+      four: 7,
+      noughts: 3,
+    } as Record<string, number>
   )[m.id]
   if (!w) return false
   m.width = w
@@ -121,10 +129,22 @@ function reversi(s: GameState, m: Match): Option[] {
   })
 }
 
-const near = range(81).map((i) =>
-  [i - 9, i + 9, i % 9 ? i - 1 : -1, i % 9 !== 8 ? i + 1 : -1].filter((j) => j >= 0 && j < 81),
-)
+const neighbors = new Map<number, number[][]>()
+function adjacentCells(n: number) {
+  const w = Math.sqrt(n)
+  let links = neighbors.get(w)
+  if (!links) {
+    links = range(n).map((i) =>
+      [i - w, i + w, i % w ? i - 1 : -1, i % w !== w - 1 ? i + 1 : -1].filter(
+        (j) => j >= 0 && j < n,
+      ),
+    )
+    if (goSizes.includes(w)) neighbors.set(w, links)
+  }
+  return links
+}
 function group(t: number[], start: number) {
+  const near = adjacentCells(t.length)
   const members = new Set([start]),
     border = new Set<number>()
   for (const i of members)
@@ -134,15 +154,15 @@ function group(t: number[], start: number) {
     }
   return { members, border }
 }
-export function goScore(tiles: number[], komi = 6.5) {
-  const score = [0, komi],
+export function goScore(tiles: number[], komi = 6.5, mode = 0, captured: number[] = [0, 0]) {
+  const score = mode === 1 ? [captured[0], komi + captured[1]] : [0, komi],
     counted = new Set<number>()
   for (const [i, v] of tiles.entries()) {
     if (v !== -1) {
-      score[v]++
+      if (mode !== 1) score[v]++
       continue
     }
-    if (counted.has(i)) continue
+    if (mode === 2 || counted.has(i)) continue
     const { members, border } = group(tiles, i)
     for (const j of members) counted.add(j)
     if (border.size === 1) score[[...border][0]] += members.size
@@ -152,6 +172,8 @@ export function goScore(tiles: number[], komi = 6.5) {
 function go(s: GameState, m: Match): Option[] {
   const c = m.classic!,
     a = s.active
+  const near = adjacentCells(m.tiles.length),
+    capture = tune(m, 'capture', 0)
   const seen = new Set(c.positions)
   const result: Option[] = []
   m.tiles.forEach((value, cell) => {
@@ -168,19 +190,21 @@ function go(s: GameState, m: Match): Option[] {
             captures++
           }
       }
+    if (captures && capture === 1) return
     const key = next.join('')
     if (!group(next, cell).border.has(-1) || seen.has(key)) return
     result.push({
       cell,
-      label: address(cell, 9),
+      label: address(cell, m.width),
       kind: 'drop',
       apply() {
         c.positions!.push(key)
         c.passes = 0
         m.tiles = next
         m.tricks[a] += captures
+        if (captures && capture === 2) finish(s, [a])
         s.active = 1 - a
-        return address(cell, 9) + (captures ? ' · ' + captures + ' prise(s)' : '')
+        return address(cell, m.width) + (captures ? ' · ' + captures + ' prise(s)' : '')
       },
     })
   })
@@ -189,10 +213,10 @@ function go(s: GameState, m: Match): Option[] {
     apply() {
       s.active = 1 - a
       if (++c.passes! < tune(m, 'passes', 2)) return 'Passe'
-      const score = goScore(m.tiles, tune(m, 'komi', 6.5))
+      const score = goScore(m.tiles, tune(m, 'komi', 6.5), tune(m, 'scoring', 0), m.tricks)
       s.players.forEach((p, i) => (p.points = score[i] + (m.rulePoints?.[i] ?? 0)))
       finish(s)
-      return 'Surface · ' + score.join(' – ')
+      return 'Décompte · ' + score.join(' – ')
     },
   })
   return result

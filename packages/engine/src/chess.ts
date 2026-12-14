@@ -1,3 +1,4 @@
+import { offsets, type ChessPiece } from '@tableverse/game-schema'
 import { value as tune } from '@tableverse/game-schema'
 import { chessNames, type GameState, type Match } from '@tableverse/game-schema'
 import { finish, type Option } from './editionHelpers'
@@ -25,7 +26,19 @@ function offset(i: number, x: number, y: number) {
     rank = (i >> 3) + y
   return file >= 0 && file < 8 && rank >= 0 && rank < 8 ? rank * 8 + file : -1
 }
-function attacked(t: number[], i: number, side: number) {
+function captureOffsets(piece: ChessPiece) {
+  return piece.capture === 'none'
+    ? []
+    : piece.capture === 'orthogonal'
+      ? line
+      : piece.capture === 'diagonal'
+        ? diagonal
+        : offsets(piece.pattern)
+}
+function attacked(t: number[], i: number, side: number, custom?: ChessPiece) {
+  if (custom)
+    for (const [x, y] of captureOffsets(custom))
+      if (t[offset(i, -x * side, -y * side)] === -7 * side) return true
   for (const [x, y] of leaps) if (t[offset(i, x, y)] === -2 * side) return true
   for (const [x, y] of adjacent) {
     const straight = x * y === 0
@@ -46,7 +59,7 @@ function attacked(t: number[], i: number, side: number) {
   return false
 }
 type Step = { from: number; cell: number; next: number[]; rook?: number; taken: boolean }
-function moves(t: number[], side: number, castle: number, ep?: number) {
+function moves(t: number[], side: number, castle: number, ep?: number, custom?: ChessPiece) {
   const result: Step[] = []
   const king = t.indexOf(side * 6)
   for (let from = 0; from < 64; from++) {
@@ -62,8 +75,19 @@ function moves(t: number[], side: number, castle: number, ep?: number) {
         next[rook] = 0
         next[(from + cell) / 2] = side * 4
       }
-      if (!attacked(next, piece === 6 ? cell : king, side))
+      if (!attacked(next, piece === 6 ? cell : king, side, custom))
         result.push({ from, cell, next, rook, taken: !!t[capture] })
+    }
+    if (piece === 7 && custom) {
+      for (const [dx, dy] of offsets(custom.pattern)) {
+        const cell = offset(from, dx * side, dy * side)
+        if (t[cell] === 0) add(cell)
+      }
+      for (const [dx, dy] of captureOffsets(custom)) {
+        const cell = offset(from, dx * side, dy * side)
+        if (t[cell] * side < 0) add(cell)
+      }
+      continue
     }
     if (piece === 1) {
       const ahead = offset(from, 0, -side)
@@ -79,12 +103,12 @@ function moves(t: number[], side: number, castle: number, ep?: number) {
       }
       continue
     }
-    if (piece === 6 && from === (side === 1 ? 60 : 4) && !attacked(t, from, side)) {
+    if (piece === 6 && from === (side === 1 ? 60 : 4) && !attacked(t, from, side, custom)) {
       for (const dir of [-1, 1]) {
         const rook = from + (dir === 1 ? 3 : -4)
         if (!(castle & castleBit(rook)) || t[rook] !== side * 4) continue
         if (t[from + dir] || t[from + 2 * dir] || (dir === -1 && t[from - 3])) continue
-        if (!attacked(t, from + dir, side)) add(from + dir * 2, from + dir * 2, rook)
+        if (!attacked(t, from + dir, side, custom)) add(from + dir * 2, from + dir * 2, rook)
       }
     }
     const directions = piece === 2 ? leaps : piece === 3 ? diagonal : piece === 4 ? line : adjacent
@@ -121,7 +145,7 @@ function key(m: Match, seat: number) {
   return [seat, m.classic!.castle, m.classic!.ep, ...m.tiles].join(',')
 }
 export function chessStart(m: Match) {
-  const row = [4, 2, 3, 5, 6, 3, 2, 4]
+  const row = [4, 2, 3, 5, 6, 3, 2, 4].map((v) => (v === Number(m.variant?.piece?.replace) ? 7 : v))
   m.tiles = [
     ...row.map((v) => -v),
     ...Array(8).fill(-1),
@@ -136,12 +160,14 @@ export function chessMoves(s: GameState, m: Match): Option[] {
   const a = s.active,
     side = a === 0 ? 1 : -1,
     c = m.classic!
+  const custom = m.variant?.piece
+  const name = (role: number) => (role === 7 ? custom!.name : chessNames[role])
   function end() {
     s.active = 1 - a
     const enemy = -side
-    const options = moves(m.tiles, enemy, c.castle!, c.ep)
+    const options = moves(m.tiles, enemy, c.castle!, c.ep, custom)
     if (c.ep !== undefined && !options.some((o) => o.cell === c.ep && o.taken)) delete c.ep
-    c.check = attacked(m.tiles, m.tiles.indexOf(6 * enemy), enemy)
+    c.check = attacked(m.tiles, m.tiles.indexOf(6 * enemy), enemy, custom)
     const position = key(m, s.active)
     c.positions!.push(position)
     if (!options.length && c.check) {
@@ -162,19 +188,21 @@ export function chessMoves(s: GameState, m: Match): Option[] {
   }
   const promotion = c.promote
   if (promotion !== undefined)
-    return [5, 4, 3, 2].map((role) => ({
-      label: chessNames[role],
-      apply() {
-        m.tiles[promotion] = side * role
-        delete c.promote
-        return 'Promotion · ' + chessNames[role] + end()
-      },
-    }))
-  return moves(m.tiles, side, c.castle!, c.ep).map(({ from, cell, rook, next, taken }) => {
+    return [5, 4, 3, 2]
+      .map((v) => (v === Number(custom?.replace) ? 7 : v))
+      .map((role) => ({
+        label: name(role),
+        apply() {
+          m.tiles[promotion] = side * role
+          delete c.promote
+          return 'Promotion · ' + name(role) + end()
+        },
+      }))
+  return moves(m.tiles, side, c.castle!, c.ep, custom).map(({ from, cell, rook, next, taken }) => {
     const p = Math.abs(m.tiles[from])
     const label =
       rook === undefined
-        ? chessNames[p] + ' ' + square(from) + (taken ? ' × ' : ' → ') + square(cell)
+        ? name(p) + ' ' + square(from) + (taken ? ' × ' : ' → ') + square(cell)
         : cell > from
           ? 'Petit roque'
           : 'Grand roque'

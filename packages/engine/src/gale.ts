@@ -1,5 +1,5 @@
 import {
-  face,
+  galeFace,
   allied,
   value,
   galeRank,
@@ -62,6 +62,8 @@ export function galeMoves(s: GameState, m: Match): Option[] {
   const debt = c.debt ?? 0
   const announce = value(m, 'counter', 2) > 0
   const reflect = !!value(m, 'reflect', 1)
+  const reflected = Math.min(250, debt * value(m, 'multiplier', 1))
+  const condition = value(m, 'matching', 0)
   if (c.pending)
     return galeColors.map((label, i) => ({
       label,
@@ -74,13 +76,15 @@ export function galeMoves(s: GameState, m: Match): Option[] {
     }))
   const options: Option[] = []
   for (const [i, card] of h.entries()) {
-    const rank = galeRank(card),
+    const { slot, rank, amount, label } = galeFace(card, m.variant),
       color = galeSuit(card)
     const valid = debt
       ? (rank === 5 && value(m, 'stack', 1)) || rank === 8
-      : rank === 10 || color === m.wind || rank === galeRank(m.table[0])
+      : rank === 10 ||
+        condition === 3 ||
+        (condition !== 2 && color === m.wind) ||
+        (condition !== 1 && slot === galeRank(m.table[0]))
     if (!valid) continue
-    const label = face(m.id, card)
     options.push({
       card,
       label,
@@ -100,7 +104,7 @@ export function galeMoves(s: GameState, m: Match): Option[] {
           if (rank === 8 && debt && reflect) {
             const sender = c.sender ?? after(-1)
             let drawn = 0
-            while (drawn < debt && take(s, m, sender)) drawn++
+            while (drawn < reflected && take(s, m, sender)) drawn++
             message += ' · renvoi +' + drawn + ' à J' + (sender + 1)
           }
           c.debt = 0
@@ -114,7 +118,7 @@ export function galeMoves(s: GameState, m: Match): Option[] {
         }
         m.wind = color
         if (rank === 5) {
-          c.debt = debt + 2
+          c.debt = Math.min(250, debt + amount)
           c.sender = a
         }
         if (rank === 6 && value(m, 'reverse', 1)) c.direction! *= -1
@@ -122,9 +126,10 @@ export function galeMoves(s: GameState, m: Match): Option[] {
           if (reflect) {
             const sender = c.sender ?? after(-1)
             c.sender = a
-            c.direction! *= -1
+            c.debt = reflected
+            if (value(m, 'flip', 1)) c.direction! *= -1
             s.active = sender
-            return message + ' · renvoi +' + debt + ' à J' + (sender + 1)
+            return message + ' · renvoi +' + reflected + ' à J' + (sender + 1)
           }
           delete c.sender
           c.debt = 0

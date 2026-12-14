@@ -1,4 +1,6 @@
-import { useState, useRef } from 'react'
+import { MechanicActions } from './MechanicActions'
+import { Mechanics } from './Mechanics'
+import { useState, useRef, useMemo } from 'react'
 import {
   ArrowLeft,
   Play,
@@ -45,7 +47,7 @@ function Preview({
 }) {
   const { send } = useEditor()
   const [lens, steer] = useState(() => preset('table'))
-  const seat = state.active
+  const seat = state.runtime?.pending?.seat ?? state.active
   const game = project(state, seat),
     m = game.match
   const online = game.players.map((_, i) => i)
@@ -115,12 +117,14 @@ function Preview({
 }
 function TestPanel({ game }: { game: GameState }) {
   const { send, doc } = useEditor()
-  const a = game.active
-  const m = project(game, a).match
+  const a = game.runtime?.pending?.seat ?? game.active
+  const projected = project(game, a)
+  const m = projected.match
   const target = m?.classic?.exposed
   return (
     <section className="variant-test">
       <h2>{doc.metadata.name}</h2>
+      <MechanicActions game={projected} seat={a} board={doc.board} />
       <p>
         Test local · {game.players[a].name} · Coup {game.turn}
       </p>
@@ -130,7 +134,7 @@ function TestPanel({ game }: { game: GameState }) {
             i !== a &&
             h.length > 0 && (
               <p key={i}>
-                {game.players[i].name} · {h.map((c) => face(m.id, c)).join(', ')}
+                {game.players[i].name} · {h.map((c) => face(m.id, c, m.variant)).join(', ')}
               </p>
             ),
         )}
@@ -220,7 +224,7 @@ export function VariantWorkshop({
   const source = id === 'duel' ? undefined : collection[id]
   const v = doc.settings.variant
   const meta = doc.metadata
-  const preview = game ?? start(doc)
+  const preview = useMemo(() => game ?? start(doc), [game, doc])
   return (
     <div className="atlas variant-editor">
       <header>
@@ -297,6 +301,7 @@ export function VariantWorkshop({
                 </Button>
               </>
             )}
+            <Mechanics />
             <Button variant="default" onClick={() => play(true)}>
               <Play /> Tester
             </Button>

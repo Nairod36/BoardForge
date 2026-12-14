@@ -78,7 +78,7 @@ export const Preview = z.strictObject({
   lift: z
     .strictObject({
       kind: z.enum(['card', 'deck', 'unit', 'tile', 'jewel']),
-      source: z.int().min(0).max(80).optional(),
+      source: z.int().min(0).max(360).optional(),
       x: z.number().min(-3.9).max(3.9),
       z: z.number().min(-2.1).max(2.1),
     })

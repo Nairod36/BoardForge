@@ -1,3 +1,5 @@
+import { MechanicActions } from './MechanicActions'
+import { Mechanics } from './Mechanics'
 import { Knobs, Triggers, TeamSettings } from './VariantRules'
 import { useRef, useState } from 'react'
 import { useEditor } from '@tableverse/editor'
@@ -478,6 +480,7 @@ export function CampaignWorkshop({
                 </Button>
               </>
             )}
+            <Mechanics />
             <Button variant="default" onClick={() => play(true)}>
               <Play />
               Tester
@@ -527,6 +530,11 @@ export function CampaignWorkshop({
           {m && game ? (
             <>
               <h3>Test local · J{game.active + 1}</h3>
+              <MechanicActions
+                game={project(game, game.runtime?.pending?.seat ?? game.active)}
+                seat={game.runtime?.pending?.seat ?? game.active}
+                board={doc.board}
+              />
               <MissionActions
                 key={game.active + m.mission!.phase}
                 m={m}

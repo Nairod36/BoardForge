@@ -155,7 +155,7 @@ function Deck({
           rotation-y={yaw}
           position={[center(i, exposed.length, width + 0.047), 0.035, secret ? 0.19 : 0]}
         >
-          <Card art={art} card={c} tint={hue} id={id} w={width} />
+          <Card variant={m.variant} art={art} card={c} tint={hue} id={id} w={width} />
           {id === 'tides' && m.table.length > 0 && (
             <Print
               w={0.36}
@@ -240,6 +240,7 @@ function Deck({
                 ]}
               >
                 <Card
+                  variant={m.variant}
                   id={id}
                   art={art}
                   card={ally ? m.hands[i]?.[k] : undefined}
@@ -262,6 +263,7 @@ function Deck({
               position={[center(i, colors.length, 0.71), 0.02, -0.64]}
             >
               <Card
+                variant={m.variant}
                 id={id}
                 art={art}
                 w={0.34}
@@ -283,6 +285,7 @@ function Deck({
             rotation={[0.136, yaw, 0, 'YXZ']}
           >
             <Card
+              variant={m.variant}
               art={art}
               id={id}
               card={card}
@@ -299,6 +302,7 @@ function Deck({
       {motion && (holding || motion.kind === 'deck') && (
         <Rest at={motion} y={0.39} animate={animate}>
           <Card
+            variant={m.variant}
             angle={yaw}
             id={id}
             art={art}

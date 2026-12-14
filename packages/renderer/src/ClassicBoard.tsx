@@ -15,10 +15,15 @@ export const cellOf = (i: number, n: number) => ({
   x: center(i % n, n, boardSize / n),
   z: center(Math.floor(i / n), n, boardSize / n),
 })
-const models: Kind[] = ['footman', 'footman', 'horse', 'bishop', 'rook', 'queen', 'king']
+const models: Kind[] = ['footman', 'footman', 'horse', 'bishop', 'rook', 'queen', 'king', 'wizard']
 export function cellLabel(m: Match, i: number) {
   if (m.id === 'chess')
-    return (chessNames[Math.abs(m.tiles[i])] + ' ' + 'abcdefgh'[i % 8] + (8 - (i >> 3))).trim()
+    return (
+      (chessNames[Math.abs(m.tiles[i])] ?? m.variant?.piece?.name ?? '') +
+      ' ' +
+      'abcdefgh'[i % 8] +
+      (8 - (i >> 3))
+    ).trim()
   return address(i, m.width)
 }
 function Inlay({ id, n }: { id: Match['id']; n: number }) {
@@ -43,9 +48,14 @@ function Inlay({ id, n }: { id: Match['id']; n: number }) {
         c.fillRect(i - 2, 56, 4, end - 112)
         c.fillRect(56, i - 2, end - 112, 4)
       }
-      for (const i of [20, 24, 40, 56, 60]) {
+      const edge = n >= 13 ? 3 : n >= 7 ? 2 : 1
+      const stars = [edge, n - edge - 1, ...(n === 19 ? [9] : [])]
+      for (const i of new Set([
+        Math.floor((n * n) / 2),
+        ...stars.flatMap((x) => stars.map((y) => y * n + x)),
+      ])) {
         c.beginPath()
-        c.arc(((i % 9) + 0.5) * 112, (((i / 9) | 0) + 0.5) * 112, 10, 0, Math.PI * 2)
+        c.arc(((i % n) + 0.5) * 112, (((i / n) | 0) + 0.5) * 112, 10, 0, Math.PI * 2)
         c.fill()
       }
     } else {

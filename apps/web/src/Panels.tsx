@@ -1,3 +1,4 @@
+import { MechanicActions } from './MechanicActions'
 import { DuelPanel } from './Duel'
 import { PlayerList } from './Social'
 import { Face, rackFor } from './Cards'
@@ -43,7 +44,7 @@ import {
   Coins,
   RotateCcw,
 } from 'lucide-react'
-import { kinds, type Entity, type Kind } from '@tableverse/game-schema'
+import { phaseAllows, kinds, type Entity, type Kind } from '@tableverse/game-schema'
 import { assets } from '@tableverse/asset-library'
 import { useEditor } from '@tableverse/editor'
 
@@ -258,11 +259,19 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
   const doc = preview ?? original
   const { view: remote, retrying } = useRoom()
   if (!game) return null
-  const s = online ? game : project(game, game.active)
-  if (s.duel) return <DuelPanel game={s} />
+  const responder = game.runtime?.pending?.seat
+  const s = online ? game : project(game, responder ?? game.active)
+  if (s.duel)
+    return (
+      <>
+        <MechanicActions game={s} seat={viewer ?? s.active} board={remote?.board ?? doc.board} />
+        <DuelPanel game={s} />
+      </>
+    )
   const description = (remote?.metadata ?? doc.metadata).description
   const me = viewer ?? s.active
   const can =
+    !s.runtime?.pending &&
     me >= 0 &&
     !retrying &&
     (!remote || remote.connected === s.players.length) &&
@@ -281,6 +290,12 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
       <div className="scroll">
         <Invitation />
         {online && <PlayerList />}
+        <MechanicActions
+          game={s}
+          board={remote?.board ?? doc.board}
+          seat={viewer ?? responder ?? me}
+          disabled={retrying || (!!remote && remote.connected !== s.players.length)}
+        />
         {tactical ? (
           <Squad
             game={s}
@@ -337,7 +352,11 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                   </Button>
                 </label>
               )}
-              <Button variant="default" disabled={!can} onClick={() => send({ type: 'end' })}>
+              <Button
+                variant="default"
+                disabled={!can || s.runtime?.menu?.canEnd === false}
+                onClick={() => send({ type: 'end' })}
+              >
                 {translate('Terminer le tour')} <ArrowRight />
               </Button>
               {!online && (
@@ -392,6 +411,10 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                           !can ||
                           e.locked ||
                           Deck?.cards.length === 0 ||
+                          !phaseAllows(
+                            s.runtime,
+                            Dice ? 'roll' : Deck ? 'draw' : Card ? 'flip' : 'claim',
+                          ) ||
                           (!!Dice && hasPath && s.used.includes('roll'))
                         }
                         onClick={() => {
@@ -421,7 +444,12 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                       </Button>
                       {Deck && !s.blockedActions?.includes('deal') && (
                         <Button
-                          disabled={!can || e.locked || Deck.cards.length < s.players.length}
+                          disabled={
+                            !can ||
+                            !phaseAllows(s.runtime, 'deal') ||
+                            e.locked ||
+                            Deck.cards.length < s.players.length
+                          }
                           onClick={() => send({ type: 'deal', id: e.id })}
                         >
                           {translate('Distribuer à tous')}
@@ -429,7 +457,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                       )}
                       {Deck && (
                         <Button
-                          disabled={!can || e.locked}
+                          disabled={!can || !phaseAllows(s.runtime, 'shuffle') || e.locked}
                           onClick={() => send({ type: 'shuffle', id: e.id })}
                         >
                           {translate('Mélanger')}
@@ -458,7 +486,12 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                   <div className="row hand-card" key={index}>
                     <Button
                       key={index}
-                      disabled={!can || card.cost > s.players[me].gold}
+                      disabled={
+                        !can ||
+                        !phaseAllows(s.runtime, 'play') ||
+                        card.cost > s.players[me].gold ||
+                        ['counter', 'shield', 'retaliate'].includes(card.ability?.kind ?? '')
+                      }
                       variant="outline"
                       onClick={() => send({ type: 'play', index })}
                     >
@@ -478,7 +511,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
                     {!s.blockedActions?.includes('discard') && (
                       <Icon
                         title={translate('Défausser')}
-                        disabled={!can}
+                        disabled={!can || !phaseAllows(s.runtime, 'discard')}
                         onClick={() => send({ type: 'discard', index })}
                       >
                         <Minus />

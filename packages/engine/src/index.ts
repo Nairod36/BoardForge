@@ -1,3 +1,13 @@
+import {
+  advanceWorkshop,
+  checkStage,
+  configureCard,
+  context,
+  prepareRuntime,
+  projectRuntime,
+  useCraft,
+} from './mechanics'
+export { skillChoices } from './mechanics'
 import { dealEdition, playEdition, filterEdition } from './collection'
 import { reactGale } from './gale'
 export { matched, pokerHand, twentyOne } from './classicCards'
@@ -89,6 +99,7 @@ export function start(raw: GameDefinition, seed = raw.settings.seed): GameState 
       d.settings.variant,
     )
   if (d.settings.duel) dealDuel(state, d.settings.variant)
+  if (d.settings.workshop) prepareRuntime(state, d.settings.workshop)
   return state
 }
 
@@ -99,6 +110,19 @@ export function onBoard(board: GameDefinition['board'], [x, y, z]: [number, numb
 
 export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor = prev.active) {
   const a = GameAction.parse(raw)
+  const w = d.settings.workshop
+  if (a.type === 'craft' && (!w || !prev.runtime)) throw Error('Mécanique indisponible')
+  if (!w || !prev.runtime) return base(d, prev, a, actor)
+  if (!Number.isInteger(actor) || !prev.players[actor]) throw Error('Siège invalide')
+  checkStage(prev, w, a, actor)
+  const result = a.type === 'craft' ? useCraft(d, prev, actor, a) : base(d, prev, a, actor)
+  const move =
+    (w.laws.length || w.riposte) && a.type === 'choose'
+      ? project(prev, actor).match?.choices[a.index]
+      : undefined
+  return advanceWorkshop(d, prev, result, actor, a, context(a, prev, actor, move))
+}
+function base(d: GameDefinition, prev: GameState, a: GameAction, actor: number): GameState {
   if (a.type === 'gale') {
     if (d.settings.edition !== 'gale') throw Error('Réaction réservée à Rafale')
     return reactGale(prev, actor, a.choice)
@@ -210,10 +234,10 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
     if (!card || card.cost > p.gold) throw Error('Carte indisponible ou ressources insuffisantes')
     p.gold -= card.cost
     p.hand.splice(a.index, 1)
-    if (card.effect === 'damage') enemy.health -= card.power
+    if (!d.settings.workshop && card.effect === 'damage') enemy.health -= card.power
     if (card.effect === 'heal') p.health += card.power
     if (card.effect === 'gain') p.gold += card.power
-    if (card.effect === 'none') {
+    if (card.effect === 'none' || card.ability) {
       const top = s.played?.[0]
       if (
         top?.family &&
@@ -222,6 +246,8 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
         (!card.rank || top.rank !== card.rank)
       )
         matches = 0
+      if (d.settings.workshop) configureCard(s, actor, card, matches, d.settings.workshop)
+      if (card.ability?.kind === 'wild') matches = 1
       const { name, family, rank } = card
       s.played = [
         { player: actor, name, ...(family ? { family } : {}), ...(rank ? { rank } : {}) },
@@ -235,6 +261,8 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
         }
       }
     }
+    if (d.settings.workshop && !card.ability && card.effect !== 'none')
+      configureCard(s, actor, card, matches, d.settings.workshop)
     message = 'Joue ' + card.name + (card.effect === 'none' ? '' : ' · ' + card.power)
   } else if (
     a.type === 'claim' &&
@@ -401,6 +429,7 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
 export function project(s: GameState, viewer: number): GameState {
   const result = structuredClone(s)
   if (result.match) filterEdition(result, viewer)
+  projectRuntime(result, viewer)
   result.seed = 0
   result.players.forEach((p, i) => {
     if (i !== viewer) p.hand = []

@@ -1070,8 +1070,13 @@ class Session {
       )
         return client.send('rejected', updating)
       const lock = 'id' in action ? this.locks.get(action.id) : undefined
-      const targetLock = action.type === 'pulse' ? this.locks.get(action.target) : undefined
-      if ([lock, targetLock].some((l) => l && l.seat !== seat && l.until > Date.now())) {
+      const targetLock =
+        (action.type === 'pulse' || action.type === 'craft') && action.target
+          ? this.locks.get(action.target)
+          : undefined
+      const skillLock =
+        action.type === 'craft' && action.source ? this.locks.get(action.source) : undefined
+      if ([lock, targetLock, skillLock].some((l) => l && l.seat !== seat && l.until > Date.now())) {
         client.send('rejected', 'Objet déjà manipulé')
         return
       }

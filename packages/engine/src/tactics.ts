@@ -1,3 +1,4 @@
+import { offsets, phaseAllows, type Runtime } from '@tableverse/game-schema'
 import type { Board, Entity, Vec } from '@tableverse/game-schema'
 import { cell, nearest, obstructed, gridDistance as distance } from '@tableverse/shared'
 
@@ -20,7 +21,7 @@ export function controller(board: Board, entities: Entity[], marker: Entity) {
   if (owners.size === 1) return [...owners][0]
 }
 // The client uses the same bounded flood fill as the server. Only pass visible entities.
-export function options(b: Board, pieces: Entity[], e: Entity) {
+export function options(b: Board, pieces: Entity[], e: Entity, runtime?: Runtime) {
   const points: Vec[] = [],
     targets: Entity[] = []
   const unit = e.components.Unit
@@ -47,7 +48,17 @@ export function options(b: Board, pieces: Entity[], e: Entity) {
     )
       targets.push(other)
   }
-  if (e.components.Draggable) {
+  if (!phaseAllows(runtime, 'pulse')) targets.length = 0
+  if (e.components.Draggable && phaseAllows(runtime, 'move')) {
+    if (unit.pattern) {
+      for (const [dx, dy] of offsets(unit.pattern)) {
+        const x = start.i + dx,
+          y = start.j + dy
+        if (x >= 0 && x < b.cols && y >= 0 && y < b.rows && !seen.has(x + y * b.cols))
+          points.push(cell(b, x, y))
+      }
+      return { points, targets }
+    }
     const queue = [{ i: start.i, j: start.j, depth: 0 }]
     for (let k = 0; k < queue.length; k++) {
       const cur = queue[k]
