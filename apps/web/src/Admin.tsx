@@ -13,6 +13,7 @@ import {
   Trash2,
   Users,
   ShoppingBag,
+  Star,
   Crown,
   Shirt,
 } from 'lucide-react'
@@ -20,7 +21,7 @@ import { Button } from './controls'
 import { Logo } from './Logo'
 import { AppVersion } from './Version'
 import { call } from './adminApi'
-import { GradesTab, ShopTab, SkinsTab, UserPanel } from './AdminShop'
+import { GradesTab, ProgressTab, ShopTab, SkinsTab, UserPanel } from './AdminShop'
 import { GradeBadge } from './Shop'
 import './admin.css'
 
@@ -41,6 +42,7 @@ type Person = { id: string; name: string; alias: string | null }
 type User = Person & {
   display: string
   points: number
+  level: number
   grade: { name: string; color: string } | null
   email: string
   role: string
@@ -73,7 +75,7 @@ type Reports = {
     message: { id: string; body: string; sender: Person } | null
   }[]
 }
-type Tab = 'overview' | 'users' | 'releases' | 'reports' | 'shop' | 'grades' | 'skins'
+type Tab = 'overview' | 'users' | 'releases' | 'reports' | 'progress' | 'shop' | 'grades' | 'skins'
 
 const who = (p: Person) => p.alias || p.name
 const date = (value: string) =>
@@ -119,6 +121,7 @@ export function AdminPage() {
     ['users', 'Utilisateurs', Users],
     ['releases', 'Jeux publiés', Gamepad2],
     ['reports', 'Signalements', Flag],
+    ['progress', 'Progression', Star],
     ['shop', 'Boutique', ShoppingBag],
     ['grades', 'Grades', Crown],
     ['skins', 'Skins', Shirt],
@@ -149,6 +152,7 @@ export function AdminPage() {
         {tab === 'users' && <UsersTab flash={flash} />}
         {tab === 'releases' && <ReleasesTab flash={flash} />}
         {tab === 'reports' && <ReportsTab flash={flash} />}
+        {tab === 'progress' && <ProgressTab flash={flash} />}
         {tab === 'shop' && <ShopTab flash={flash} />}
         {tab === 'grades' && <GradesTab flash={flash} />}
         {tab === 'skins' && <SkinsTab flash={flash} />}
@@ -275,6 +279,7 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
             <th>Nom</th>
             <th>E-mail</th>
             <th>Rôle</th>
+            <th>Niv.</th>
             <th>Points</th>
             <th>Projets</th>
             <th>Jeux</th>
@@ -296,6 +301,9 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
               <td>
                 <span className={'admin-role is-' + u.role}>{u.role}</span>{' '}
                 {u.grade && <GradeBadge grade={u.grade} />}
+              </td>
+              <td>
+                <span className="admin-level">{u.level}</span>
               </td>
               <td>{u.points.toLocaleString()}</td>
               <td>{u._count.projects}</td>

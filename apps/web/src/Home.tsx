@@ -3,6 +3,7 @@ import { edition } from '@tableverse/asset-library'
 import { LegalLinks } from './LegalLinks'
 import { AppVersion } from './Version'
 import { ShopPage } from './Shop'
+import { ProgressPage } from './Progress'
 import { loadShop, useShop } from './shopStore'
 import { Customize, sizes, template } from './Club'
 import type { Decor } from '@tableverse/game-schema'
@@ -214,6 +215,7 @@ export function Home({ games }: { games: boolean }) {
   const { pathname } = useLocation()
   const social = !playerOnly && pathname === '/social'
   const shopPage = !playerOnly && pathname === '/shop'
+  const progressPage = !playerOnly && pathname === '/progress'
   const shop = useShop((s) => s.state)
   const showShop = !!shop && (shop.enabled || shop.preview)
   const notice = useEditor((e) => e.notice)
@@ -293,7 +295,10 @@ export function Home({ games }: { games: boolean }) {
             <Logo />
           </Link>
           <nav>
-            <Link to="/" aria-current={!games && !social && !shopPage ? 'page' : undefined}>
+            <Link
+              to="/"
+              aria-current={!games && !social && !shopPage && !progressPage ? 'page' : undefined}
+            >
               <UsersRound />
               {t('Salons')}
             </Link>
@@ -358,6 +363,8 @@ export function Home({ games }: { games: boolean }) {
           <SocialHub logged={authenticated} login={() => show('account')} />
         ) : shopPage ? (
           <ShopPage login={() => show('account')} />
+        ) : progressPage ? (
+          <ProgressPage login={() => show('account')} />
         ) : games ? (
           <section className="all-games">
             <h1>{t('Choisir un jeu')}</h1>

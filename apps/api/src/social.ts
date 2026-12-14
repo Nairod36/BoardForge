@@ -4,6 +4,7 @@ import { Profile } from '@tableverse/game-schema'
 import { SocialAction } from '@tableverse/game-schema'
 import { z } from 'zod'
 import { gradeBadge } from './shop'
+import { levelOf } from '@tableverse/game-schema'
 
 const projection = { socialId: true, alias: true, avatar: true } as const
 type PublicUser = { socialId: string; alias: string | null; avatar: unknown }
@@ -196,6 +197,7 @@ export function social(
               select: {
                 ...projection,
                 role: true,
+                xp: true,
                 gradeExpires: true,
                 grade: { select: { name: true, color: true } },
               },
@@ -231,6 +233,7 @@ export function social(
             return {
               ...post,
               author: person(author),
+              level: levelOf(author.xp).level,
               ...(author.role === 'admin' ? { admin: true } : {}),
               ...(gradeBadge(author) ? { grade: gradeBadge(author) } : {}),
               likes: _count.likes,

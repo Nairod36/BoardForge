@@ -26,6 +26,7 @@ import {
   type Look,
 } from '@tableverse/game-schema'
 import { loadShop, lockOf, useShop } from './shopStore'
+import { ProgressCard } from './Progress'
 import './shop.css'
 import { AvatarPreview } from '@tableverse/renderer'
 import { useEditor } from '@tableverse/editor'
@@ -541,6 +542,7 @@ export function MemberDialog({
               <Shirt />
               {t('Mon avatar')}
             </Button>
+            <ProgressCard close={close} />
             <AdminLink />
           </>
         ) : (

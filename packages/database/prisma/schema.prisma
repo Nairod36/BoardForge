@@ -36,6 +36,10 @@ model User {
   dailyClaimedAt DateTime?
   pointsLog PointsEntry[]
   cosmetics OwnedCosmetic[]
+  xp Int @default(0)
+  progress GameProgress[]
+  plays PlayRecord[]
+  tickets PlayTicket[]
   requestsOut Friendship[] @relation("sent")
   requestsIn Friendship[] @relation("received")
   blocking SocialBlock[] @relation("blocker")
@@ -310,4 +314,39 @@ model Setting {
   key String @id
   value Json
   updatedAt DateTime @default(now()) @updatedAt
+}
+
+model GameProgress {
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  gameKey String
+  name String
+  xp Int @default(0)
+  played Int @default(0)
+  won Int @default(0)
+  updatedAt DateTime @default(now())
+  @@id([userId,gameKey])
+  @@index([gameKey,xp])
+}
+
+model PlayRecord {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  gameKey String
+  won Boolean
+  players Int
+  xp Int
+  points Int
+  rewarded Boolean
+  createdAt DateTime @default(now())
+  @@index([userId,createdAt])
+}
+
+model PlayTicket {
+  hash String @id
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  expires DateTime
+  @@index([expires])
 }

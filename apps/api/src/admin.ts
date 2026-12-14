@@ -4,6 +4,8 @@ import { z } from 'zod'
 import { deleteAccountModels } from './models'
 import { Profile } from '@tableverse/game-schema'
 import { adminShop } from './adminShop'
+import { adminProgress } from './progress'
+import { levelOf } from '@tableverse/game-schema'
 import { gradeBadge } from './shop'
 
 // Administrators come from the database role. ADMIN_USER_IDS is a recovery path for operators.
@@ -45,6 +47,7 @@ export function admin(
       })
       const me = (req: FastifyRequest) => (req as FastifyRequest & { adminId: string }).adminId
       adminShop(api, me)
+      adminProgress(api)
 
       api.get('/me', async (req) => {
         const id = await owner(req)
@@ -119,6 +122,7 @@ export function admin(
               avatar: true,
               role: true,
               points: true,
+              xp: true,
               gradeExpires: true,
               grade: { select: { name: true, color: true } },
               createdAt: true,
@@ -134,6 +138,7 @@ export function admin(
           users: users.map(({ avatar, grade, gradeExpires, ...user }) => ({
             ...user,
             grade: gradeBadge({ grade, gradeExpires }) ?? null,
+            level: levelOf(user.xp).level,
             display: user.alias || Profile.safeParse(avatar).data?.name || user.name,
           })),
         }

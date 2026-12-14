@@ -1,0 +1,144 @@
+.level-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #1f3b37;
+  border: 1px solid #2f6d62;
+  color: #8ff0d6;
+  font-size: 11px;
+  font-weight: 650;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.level-bar {
+  display: grid;
+  gap: 6px;
+}
+.level-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.level-head small {
+  color: var(--muted);
+}
+.level-bar.big strong {
+  font-size: 22px;
+}
+.level-track {
+  height: 8px;
+  border-radius: 99px;
+  background: #2a2840;
+  overflow: hidden;
+}
+.level-bar.big .level-track {
+  height: 12px;
+}
+.level-track.small {
+  height: 5px;
+  margin: 4px 0;
+}
+.level-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #36d1a6, #8759f4);
+}
+.progress-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #211e32;
+  border: 1px solid #3a3256;
+}
+.progress-card > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--violet);
+  font-weight: 600;
+}
+.progress-card > a svg {
+  width: 14px;
+  height: 14px;
+}
+.game-levels {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.game-levels.wide {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.game-levels li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.game-levels.wide li {
+  padding: 12px;
+  border-radius: 12px;
+  background: #211e32;
+  border: 1px solid #3a3256;
+}
+.game-levels small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.game-level {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #8759f4, #36d1a6);
+  color: #fff;
+  font-weight: 800;
+}
+.progress-page {
+  display: grid;
+  gap: 16px;
+  padding: 28px 0 12px;
+  user-select: text;
+}
+.progress-page h1,
+.progress-page h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.progress-page h1 {
+  font-size: 30px;
+}
+.progress-page h1 svg,
+.progress-page h2 svg {
+  width: 22px;
+  height: 22px;
+  color: var(--violet);
+}
+.progress-page > .btn {
+  justify-self: start;
+}
+.progress-hero {
+  display: grid;
+  gap: 10px;
+  max-width: 640px;
+  padding: 18px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #262139, #1c1a28);
+  border: 1px solid #3a3256;
+}
+.progress-hero p {
+  margin: 0;
+}
+.progress-hero small {
+  color: var(--muted);
+}

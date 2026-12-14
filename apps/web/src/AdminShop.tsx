@@ -7,6 +7,8 @@ import {
   type Profile,
   type ShopItem,
   type ShopSettings,
+  type ProgressSettings,
+  levelOf,
 } from '@tableverse/game-schema'
 import { Button } from './controls'
 import { Portrait } from './Portrait'
@@ -680,6 +682,8 @@ type Detail = {
   email: string
   role: string
   points: number
+  xp: number
+  progress: { gameKey: string; name: string; xp: number; played: number; won: number }[]
   gradeId: string | null
   gradeExpires: string | null
   activeGrade: boolean
@@ -833,6 +837,20 @@ export function UserPanel({
               </form>
             </section>
             <section>
+              <h3>
+                Niveau {levelOf(u.xp).level} <small>{u.xp.toLocaleString()} XP</small>
+              </h3>
+              <div className="admin-owned">
+                {u.progress.map((g) => (
+                  <span key={g.gameKey} title={g.played + ' parties · ' + g.won + ' victoires'}>
+                    <span className="admin-level">{levelOf(g.xp).level}</span>
+                    {g.name}
+                  </span>
+                ))}
+                {!u.progress.length && <small>Aucune partie récompensée.</small>}
+              </div>
+            </section>
+            <section>
               <h3>Skins possédés ({u.cosmetics.length})</h3>
               <div className="admin-owned">
                 {u.cosmetics.map((c) => (
@@ -914,5 +932,144 @@ export function UserPanel({
         )}
       </aside>
     </div>
+  )
+}
+
+// ——— Progression: rewards and leaderboards ———
+
+type Board = {
+  rows: {
+    id: string
+    name: string
+    alias: string | null
+    xp: number
+    level: number
+    played?: number
+    won?: number
+  }[]
+  games: { gameKey: string; name: string; players: number; played: number }[]
+}
+const settingFields: [keyof ProgressSettings, string][] = [
+  ['playXp', 'XP par partie terminée'],
+  ['winXp', 'XP en plus par victoire'],
+  ['playPoints', 'Points par partie terminée'],
+  ['winPoints', 'Points en plus par victoire'],
+  ['dailyGames', 'Parties récompensées max. par jour'],
+  ['minPlayers', 'Joueurs connectés minimum'],
+]
+export function ProgressTab({ flash }: { flash: Flash }) {
+  const settings = useLoad<ProgressSettings>('progress/settings')
+  const [game, setGame] = useState('')
+  const board = useLoad<Board>(
+    'progress/leaderboard' + (game ? '?game=' + encodeURIComponent(game) : ''),
+  )
+  const [form, setForm] = useState<ProgressSettings>()
+  useEffect(() => {
+    if (settings.data) setForm(settings.data)
+  }, [settings.data])
+  return (
+    <>
+      <header>
+        <h1>Progression</h1>
+      </header>
+      <p className="admin-note">
+        Chaque compte a un niveau global et un niveau par jeu, gagnés à la fin des parties en ligne.
+        Seuls les jeux publiés (catalogue ou communauté publique) comptent, avec un nombre minimum
+        de joueurs connectés, pour éviter les parties jouées seul. Les points gagnés profitent du
+        bonus de grade. Un niveau coûte 100 XP, puis 50 XP de plus à chaque niveau.
+      </p>
+      {settings.error && <p className="admin-error">{settings.error}</p>}
+      {form && (
+        <form
+          className="admin-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void run(
+              flash,
+              () => call('progress/settings', form),
+              'Réglages enregistrés.',
+              settings.load,
+            )
+          }}
+        >
+          <label className="admin-check wide">
+            <input
+              type="checkbox"
+              checked={form.enabled}
+              onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+            />
+            Récompenser les parties (XP, niveaux et points)
+          </label>
+          {settingFields.map(([key, label]) => (
+            <label key={key}>
+              {label}
+              <input
+                type="number"
+                min={key === 'minPlayers' ? 1 : 0}
+                value={form[key] as number}
+                onChange={(e) =>
+                  setForm({ ...form, [key]: Math.max(0, Math.round(Number(e.target.value) || 0)) })
+                }
+              />
+            </label>
+          ))}
+          <div className="admin-actions wide">
+            <Button type="submit" variant="default">
+              <Save /> Enregistrer
+            </Button>
+          </div>
+        </form>
+      )}
+      <header>
+        <h2>Classement</h2>
+        <select value={game} onChange={(e) => setGame(e.target.value)}>
+          <option value="">Niveau global</option>
+          {board.data?.games.map((g) => (
+            <option key={g.gameKey} value={g.gameKey}>
+              {g.name} ({g.played} parties)
+            </option>
+          ))}
+        </select>
+      </header>
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Joueur</th>
+            <th>Niveau</th>
+            <th>XP</th>
+            {game && (
+              <>
+                <th>Parties</th>
+                <th>Victoires</th>
+              </>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {board.data?.rows.length === 0 && (
+            <tr>
+              <td colSpan={6}>Personne n’a encore gagné d’expérience.</td>
+            </tr>
+          )}
+          {board.data?.rows.map((r, i) => (
+            <tr key={r.id}>
+              <td>{i + 1}</td>
+              <td>{r.alias || r.name}</td>
+              <td>
+                <span className="admin-level">{r.level}</span>
+              </td>
+              <td>{r.xp.toLocaleString()}</td>
+              {game && (
+                <>
+                  <td>{r.played}</td>
+                  <td>{r.won}</td>
+                </>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   )
 }

@@ -52,6 +52,7 @@ import {
 } from '@tableverse/game-schema'
 import { act, project, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
+import { accounts, claimAccount, recordPlay } from './accounts'
 
 function seriesWin(game: GameState, index: number) {
   if (game.match?.teams) return Number(teamWin(game.match) && game.match.victors.includes(index))
@@ -72,6 +73,8 @@ type Options = {
   spectate?: boolean
   token?: string
   resume?: string
+  /** Single-use ticket from /api/play-ticket. Links this connection to an account for rewards. */
+  account?: string
   patches?: boolean
   profile?: unknown
   seats?: number
@@ -112,13 +115,15 @@ class TableRoom extends Room {
     this.onMessage('*', (c, type, body) => this.root.receive(c, String(type), body))
     this.clock.setInterval(() => this.root.tick(), 50)
   }
-  onJoin(c: Client, opts: Options) {
+  async onJoin(c: Client, opts: Options) {
     if (this.instance && opts.instance !== this.instance)
       throw new ServerError(403, 'Instance différente')
-    return this.root.onJoin(c, opts)
+    await this.root.onJoin(c, opts)
+    await claimAccount(c.sessionId, opts.account)
   }
   onLeave(c: Client) {
     this.root?.onLeave(c)
+    accounts.delete(c.sessionId)
   }
   onDispose() {
     this.root?.onDispose()
@@ -1110,15 +1115,37 @@ class Session {
       if (boundary) {
         this.ready.clear()
         this.finalists = {}
-        if (finished)
+        if (finished) {
           for (const i of this.online) {
             const { name, animal, look } = this.profiles[i]
             this.finalists[i] = { name, animal, look }
           }
+          void this.reward(game)
+        }
       }
       this.sync(boundary)
       this.sendLocks()
     })
+  }
+  // Each signed-in player at this table gets XP and points once per finished game.
+  // The database decides eligibility: published game, enough players, daily cap.
+  private async reward(game: GameState) {
+    const versionId = this.data.versionId
+    if (!versionId) return
+    const players = new Set(this.online.filter((seat) => seat >= 0)).size
+    const done = new Set<string>()
+    for (const client of this.clients) {
+      const seat = this.seats.get(client.sessionId),
+        userId = accounts.get(client.sessionId)
+      if (seat === undefined || seat < 0 || !userId || done.has(userId)) continue
+      done.add(userId)
+      try {
+        const reward = await recordPlay(userId, versionId, seriesWin(game, seat) === 1, players)
+        if (reward) client.send('reward', reward)
+      } catch (e) {
+        console.error('BoardForge · récompense de partie', (e as Error).message)
+      }
+    }
   }
   private rematch(c: Client, body: unknown) {
     const seat = this.seats.get(c.sessionId)

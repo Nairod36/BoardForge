@@ -476,3 +476,34 @@
   width: 13px;
   height: 13px;
 }
+
+.admin-level {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #8759f4, #36d1a6);
+  color: #fff;
+  font-weight: 800;
+  font-size: 12px;
+}
+.admin-page main header select {
+  min-width: 220px;
+}
+.admin-page .admin-form label.admin-check {
+  display: flex;
+  justify-content: flex-start;
+  grid-template-columns: none;
+}
+.admin-page input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.admin-form label input:not([type='checkbox']),
+.admin-form label select {
+  width: 100%;
+}

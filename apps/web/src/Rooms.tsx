@@ -1,3 +1,5 @@
+import { onReward, playTicket } from './progressStore'
+import type { PlayReward } from '@tableverse/game-schema'
 import { playerOnly, nativeInvite } from './platform'
 import type { Decor } from '@tableverse/game-schema'
 import { request } from './Projects'
@@ -192,7 +194,9 @@ export async function connect(params: Join, attempt = ++generation) {
   )
   const tokenForSeat =
     params.token ?? (home ? saved().find((s) => s.id === home.id)?.token : undefined)
+  const account = await playTicket(authenticated)
   const opts = {
+    account,
     patches: true,
     profile,
     token: tokenForSeat,
@@ -228,6 +232,7 @@ export async function connect(params: Join, attempt = ++generation) {
     }
   } else
     room = await client.create('table', {
+      account,
       patches: true,
       profile,
       open: params.open,
@@ -278,6 +283,9 @@ export async function connect(params: Join, attempt = ++generation) {
   })
   room.onMessage('rejected', (s: string) => {
     if (active()) useEditor.getState().notify(s)
+  })
+  room.onMessage('reward', (reward: PlayReward) => {
+    if (active()) useEditor.getState().notify(onReward(reward))
   })
   room.onMessage('view', ({ seatKey, ...view }: RoomView) => {
     if (!active()) return

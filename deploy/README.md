@@ -122,4 +122,13 @@ Tout se gère depuis `/#/admin` : onglets Boutique, Grades et Skins, et fiche de
 - Chaque mouvement de points est journalisé (`PointsEntry`) avec son motif et l’administrateur à l’origine.
 - Un skin verrouillé (`LockedCosmetic`) ne peut être enregistré sur un compte que s’il est possédé, inclus dans le grade actif du joueur, ou porté par un administrateur. Les invités sans compte ne sont pas contrôlés dans les salles.
 - Les packs de points en argent réel sont prêts dans le catalogue mais restent « Bientôt » : aucun prestataire de paiement n’est branché (`paymentsEnabled()` dans `apps/api/src/shop.ts`).
-- Les points gagnés en jouant ne sont pas encore crédités : les sièges des salles ne sont pas reliés aux comptes. Le bonus quotidien fonctionne déjà.
+- Les points et l’expérience gagnés en jouant sont décrits ci-dessous.
+
+## Niveaux et récompenses de partie
+
+Chaque compte a un niveau global (`User.xp`) et un niveau par jeu (`GameProgress`). Un niveau coûte 100 XP, puis 50 XP de plus à chaque niveau. Les gains se règlent dans l’onglet Progression de l’admin, qui affiche aussi les classements.
+
+- À la connexion à une salle, un joueur connecté à son compte demande un ticket à usage unique (`/api/play-ticket`, valable deux minutes). Le serveur de jeu l’échange via la fonction SQL `claim_play_ticket` : son rôle `room_reader` ne lit toujours pas les comptes.
+- À la fin d’une partie, le serveur appelle `record_play` pour chaque compte assis. La base vérifie que le jeu est publié publiquement, qu’assez de joueurs sont connectés et que la limite quotidienne n’est pas atteinte, puis crédite XP, niveau du jeu et points (avec le bonus de grade) en une transaction.
+- Les brouillons, jeux non listés et parties en solo ne rapportent rien, pour éviter qu’un jeu fabriqué pour se terminer en un coup serve à accumuler des points.
+- Les joueurs de l’activité Discord et de l’application mobile ne sont pas encore reliés à leur compte et ne gagnent rien pour l’instant.

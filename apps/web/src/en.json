@@ -2173,5 +2173,20 @@
   "Boutique": "Shop",
   "Grades": "Ranks",
   "Skins": "Skins",
-  "Points": "Points"
+  "Points": "Points",
+  "Niveau du compte": "Account level",
+  "Niveau": "Level",
+  "niveau": "level",
+  "parties": "games",
+  "victoires": "wins",
+  "Ma progression": "My progress",
+  "Connectez-vous pour gagner de l’expérience en jouant.": "Sign in to earn experience by playing.",
+  "Chaque partie en ligne terminée rapporte": "Every finished online game earns",
+  "en cas de victoire": "for a win",
+  "Parties récompensées aujourd’hui :": "Rewarded games today:",
+  "Les récompenses de partie sont suspendues pour le moment.": "Game rewards are paused for now.",
+  "Seuls les jeux publiés comptent, avec au moins deux joueurs connectés. Pensez à être connecté à votre compte avant de rejoindre la table.": "Only published games count, with at least two connected players. Sign in to your account before joining the table.",
+  "Niveau par jeu": "Level per game",
+  "Terminez une partie en ligne pour débloquer votre premier niveau de jeu.": "Finish an online game to unlock your first game level.",
+  "Limite de parties récompensées atteinte pour aujourd’hui.": "Daily limit of rewarded games reached."
 }

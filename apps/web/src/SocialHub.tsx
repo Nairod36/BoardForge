@@ -34,6 +34,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { GradeBadge } from './Shop'
+import { LevelBadge } from './Progress'
 import type {
   Contacts,
   Person,
@@ -478,7 +479,9 @@ function Comments({ id }: { id: string }) {
                     <ShieldCheck /> Admin
                   </span>
                 )}{' '}
-                {m.grade && <GradeBadge grade={m.grade} />} <time>{stamp(m.createdAt)}</time>
+                {m.grade && <GradeBadge grade={m.grade} />}{' '}
+                {m.level !== undefined && <LevelBadge level={m.level} />}{' '}
+                <time>{stamp(m.createdAt)}</time>
                 <p dir="auto">{m.body}</p>
               </div>
               <More type="post" person={m.author} id={m.id} own={m.author.id === data.me.id} />
@@ -543,6 +546,11 @@ function Story({ item }: { item: FeedItem }) {
         <More person={author} own={own} id={item.id} type="post" />
       </header>
       <time>
+        {item.level !== undefined && (
+          <>
+            <LevelBadge level={item.level} />{' '}
+          </>
+        )}
         {stamp(item.createdAt)} ·{' '}
         {item.friendsOnly ? (
           <>

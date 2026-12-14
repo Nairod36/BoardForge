@@ -139,6 +139,11 @@ export function adminShop(api: FastifyInstance, me: (req: FastifyRequest) => str
         email: true,
         role: true,
         points: true,
+        xp: true,
+        progress: {
+          orderBy: { xp: 'desc' },
+          select: { gameKey: true, name: true, xp: true, played: true, won: true },
+        },
         gradeId: true,
         gradeExpires: true,
         grade: { select: { id: true, name: true, color: true } },
