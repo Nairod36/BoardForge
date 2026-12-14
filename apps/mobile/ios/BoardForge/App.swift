@@ -84,7 +84,26 @@ final class GameController: UIViewController, WKNavigationDelegate, WKUIDelegate
         spinner.stopAnimating()
         game.isHidden = !ok
         retry.isHidden = ok
+        #if targetEnvironment(simulator)
+        if ok { verifyHome(20) }
+        #endif
     }
+
+    #if targetEnvironment(simulator)
+    private func verifyHome(_ remaining: Int) {
+        game.evaluateJavaScript("document.querySelectorAll('.community .welcome button').length >= 2") {
+            [weak self] result, _ in
+            if result as? Bool == true {
+                let marker = FileManager.default.temporaryDirectory.appendingPathComponent("boardforge-home-ready")
+                try? Data().write(to: marker)
+            } else if remaining > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    self?.verifyHome(remaining - 1)
+                }
+            }
+        }
+    }
+    #endif
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         webView.evaluateJavaScript("document.getElementById('root')?.dataset.loaded === '1'") {

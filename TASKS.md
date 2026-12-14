@@ -1,5 +1,15 @@
 # Suivi de livraison
 
+## Applications mobiles
+
+- [x] Compiler séparément le joueur mobile et exclure l’atelier, les projets et la navigation sociale du site.
+- [x] Tester les parcours tactiles, l’invitation, les salons, le jeu multijoueur, la rotation et la suppression de compte.
+- [x] Produire un APK de test vérifié et valider l’Android App Bundle.
+- [x] Compiler pour appareil iPhone et simulateur avec Xcode 26 et produire les artefacts depuis GitHub sur main.
+- [x] Préparer les textes, visuels, aperçus et instructions des deux boutiques.
+- [ ] Valider le partage natif, la modération et le vocal sur appareils physiques.
+- [ ] Renseigner les secrets de distribution de l’éditeur et effectuer les tests internes Play et TestFlight.
+
 ## Validé
 
 - [x] Ajouter les avatars Garçon et Fille aux huit animaux, avec portraits, tenues et couleurs de peau et de cheveux

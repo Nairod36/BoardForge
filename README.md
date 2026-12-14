@@ -2,6 +2,10 @@
 
 BoardForge réunit des joueurs autour de tables virtuelles en 3D. L’accueil en ligne ouvre les salons. L’atelier en ligne nécessite un compte. L’édition autonome permet de créer et de tester des jeux sans serveur.
 
+## Android et iPhone
+
+Les applications donnent accès aux salons et aux parties avec le même compte que le site. Les outils de création restent sur le Web. Voir la [compilation mobile](apps/mobile/README.md), le [dossier pour les boutiques](apps/mobile/store/README.md) et les [compilations GitHub](https://github.com/Nairod36/BoardForge/actions/workflows/mobile.yml).
+
 ## Jouer ensemble
 
 1. Cliquez sur **Se connecter** pour créer ou retrouver votre compte. Ouvrez **Mon avatar** pour changer de tête, de tenue, de couleurs et d’accessoires. Après **Appliquer**, le même avatar vous suit dans les autres salons et sur vos autres appareils. En mode invité, la tenue reste sur ce navigateur.

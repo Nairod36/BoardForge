@@ -51,6 +51,7 @@ test('player navigation, account, private room and no authoring routes', async (
   const code = await p.locator('.copy-code code').innerText()
   await expect(p.locator('.name-tag[data-avatar=girl]')).toBeVisible()
   if (process.env.CAPTURE_STORE) {
+    await expect(p.getByText('Avatar enregistré sur votre compte.')).toHaveCount(0)
     await p.locator('.copy-code code').evaluate((el) => (el.textContent = '••••••'))
     await capture(p, 'salon')
   } else await p.screenshot({ path: 'apps/mobile/build/salon.png' })

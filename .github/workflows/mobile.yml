@@ -43,7 +43,16 @@ jobs:
           pnpm db:deploy
           pnpm exec playwright install --with-deps chromium
       - run: pnpm typecheck && pnpm mobile:client
-      - run: pnpm mobile:test
+      - name: Exercise both touch layouts and capture store previews
+        run: |
+          CAPTURE_STORE=android ROOM_DIRECTORY="$RUNNER_TEMP/rooms-android" pnpm mobile:test
+          CAPTURE_STORE=iphone ROOM_DIRECTORY="$RUNNER_TEMP/rooms-iphone" pnpm mobile:test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-captures
+          retention-days: 2
+          if-no-files-found: error
+          path: apps/mobile/build/captures
       - uses: actions/upload-artifact@v4
         with:
           name: mobile-client
@@ -128,3 +137,42 @@ jobs:
           path: |
             apps/mobile/build/ios/*-simulator.zip
             apps/mobile/build/ios/*.ipa
+
+      - name: Verify the bundled player launches on iPhone
+        run: bash apps/mobile/ios/smoke.sh
+
+  stores:
+    needs: [android, iphone]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: mobile-client
+          path: apps/mobile/build
+      - uses: actions/download-artifact@v5
+        with:
+          name: mobile-captures
+          path: apps/mobile/build/captures
+      - uses: actions/download-artifact@v5
+        with:
+          name: BoardForge-Android-${{ github.run_number }}
+          path: apps/mobile/build/android
+      - uses: actions/download-artifact@v5
+        with:
+          name: BoardForge-iPhone-${{ github.run_number }}
+          path: apps/mobile/build/ios
+      - run: |
+          python3 apps/mobile/tools/store.py "$BUILD_NUMBER"
+          unzip -q "apps/mobile/build/BoardForge-Stores-$BUILD_NUMBER.zip" -d "$RUNNER_TEMP/kit"
+          cd "$RUNNER_TEMP/kit/BoardForge"
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoardForge-Stores-${{ github.run_number }}
+          path: ${{ runner.temp }}/kit/BoardForge/
+          compression-level: 1
+          if-no-files-found: error
