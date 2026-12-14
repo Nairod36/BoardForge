@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import type { DiscordSDK } from '@discord/embedded-app-sdk'
 import { Gamepad2, RefreshCcw } from 'lucide-react'
 import { connect, useRoom } from './Rooms'
+import { LanguagePicker } from './LanguagePicker'
 import { Logo } from './Logo'
 import { Button } from './controls'
 import { translate as t } from './i18n'
@@ -76,6 +77,7 @@ export function DiscordActivity() {
   return (
     <div className="community activity-join">
       <Logo />
+      <LanguagePicker />
       <Gamepad2 />
       <h1>{t('Club Discord')}</h1>
       <p>

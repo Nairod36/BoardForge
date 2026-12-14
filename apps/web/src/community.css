@@ -937,7 +937,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .community-bar .brand strong,
-  .account-area > .btn-icon,
   .live-label {
     display: none;
   }

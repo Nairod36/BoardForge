@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useEditor } from '@tableverse/editor'
 import { Plus, Trash2, Copy, RotateCcw } from 'lucide-react'
 import {
@@ -35,20 +36,25 @@ export function VariantSummary({ id, settings }: { id: Template; settings: Varia
     <div className="variant-summary">
       {settings.specials?.map((c) => (
         <p key={c.slot}>
-          {galeSymbols[c.slot]} devient {c.name} · {galePowers[c.kind]}
+          {translate(galeSymbols[c.slot])} {translate('devient')} {c.name} ·{' '}
+          {translate(galePowers[c.kind])}
           {c.kind === 'penalty' ? ' · +' + c.amount : ''}
         </p>
       ))}
       {settings.ranking && (
         <p>
-          De la plus faible à la plus forte ·{' '}
-          {settings.ranking.map((i) => pokerNames[i]).join(' → ')}
+          {translate('De la plus faible à la plus forte ·')}{' '}
+          {settings.ranking.map((i) => translate(pokerNames[i])).join(' → ')}
         </p>
       )}
-      {settings.piece && <p>Nouvelle pièce · {settings.piece.name}</p>}
+      {settings.piece && (
+        <p>
+          {translate('Nouvelle pièce ·')} {settings.piece.name}
+        </p>
+      )}
       {settings.combos?.map((c, i) => (
         <p key={i}>
-          {c.name} · priorité {c.priority}
+          {c.name} {translate('· priorité')} {c.priority}
         </p>
       ))}
       {settings.guide && <p>{settings.guide}</p>}
@@ -57,7 +63,8 @@ export function VariantSummary({ id, settings }: { id: Template; settings: Varia
         return (
           field && (
             <div key={key}>
-              {field.label} · <strong>{field.options?.[n] ?? n}</strong>
+              {translate(field.label)} ·{' '}
+              <strong>{field.options ? translate(field.options[n]) : n}</strong>
             </div>
           )
         )
@@ -76,9 +83,9 @@ export function TeamSettings({ id }: { id: Title }) {
   return (
     <section className="variant-team">
       <label>
-        Formation
+        {translate('Formation')}
         <select
-          aria-label="Formation"
+          aria-label={translate('Formation')}
           value={sides ? new Set(sides).size : 0}
           onChange={(e) => {
             const count = +e.target.value
@@ -88,15 +95,17 @@ export function TeamSettings({ id }: { id: Title }) {
             })
           }}
         >
-          <option value={0}>Chacun pour soi</option>
-          <option value={2}>{n === 4 ? '2 contre 2' : '3 contre 3'}</option>
-          {n === 6 && <option value={3}>3 duos</option>}
+          <option value={0}>{translate('Chacun pour soi')}</option>
+          <option value={2}>{n === 4 ? translate('2 contre 2') : translate('3 contre 3')}</option>
+          {n === 6 && <option value={3}>{translate('3 duos')}</option>}
         </select>
       </label>
       {sides && (
         <p>
-          {sides.map((t, i) => 'J' + (i + 1) + ' · ' + t).join(' / ')}. Les équipiers partagent
-          leurs mains et leurs victoires. En salon, l’hôte confirme les équipes.
+          {sides.map((t, i) => 'J' + (i + 1) + ' · ' + t).join(' / ')}
+          {translate(
+            '. Les équipiers partagent leurs mains et leurs victoires. En salon, l’hôte confirme les équipes.',
+          )}
         </p>
       )}
     </section>
@@ -110,8 +119,11 @@ export function Knobs({ id }: { id: Template }) {
   return (
     <div className="variant-knobs">
       <div className="variant-head">
-        <h3>Règles du modèle</h3>
-        <Icon title="Rétablir les paramètres" onClick={() => editRule((v) => (v.values = {}))}>
+        <h3>{translate('Règles du modèle')}</h3>
+        <Icon
+          title={translate('Rétablir les paramètres')}
+          onClick={() => editRule((v) => (v.values = {}))}
+        >
           <RotateCcw />
         </Icon>
       </div>
@@ -125,22 +137,22 @@ export function Knobs({ id }: { id: Template }) {
             })
           return (
             <label key={key} data-edited={field.initial !== n}>
-              {field.label}
+              {translate(field.label)}
               {field.options ? (
                 <select
                   value={n}
-                  aria-label={field.label}
+                  aria-label={translate(field.label)}
                   onChange={(e) => change(+e.target.value)}
                 >
                   {field.options.map((o, i) => (
                     <option key={i} value={i}>
-                      {o}
+                      {translate(o)}
                     </option>
                   ))}
                 </select>
               ) : (
                 <NumberBox
-                  label={field.label}
+                  label={translate(field.label)}
                   min={field.min}
                   max={field.max}
                   step={field.step}
@@ -161,10 +173,13 @@ export function Triggers({ id }: { id: Template }) {
   const rules = settings?.rules ?? []
   return (
     <div className="variant-triggers">
-      <h3>Règles supplémentaires · {rules.length}/16</h3>
+      <h3>
+        {translate('Règles supplémentaires ·')} {rules.length}/16
+      </h3>
       <p>
-        Chaque règle s’applique après un coup valide, dans l’ordre de la liste. Une victoire du jeu
-        de base reste prioritaire.
+        {translate(
+          'Chaque règle s’applique après un coup valide, dans l’ordre de la liste. Une victoire du jeu de base reste prioritaire.',
+        )}
       </p>
       {rules.map((r, i) => {
         const update = (patch: Partial<ExtraRule>) =>
@@ -172,16 +187,18 @@ export function Triggers({ id }: { id: Template }) {
         return (
           <section className="variant-rule" key={i}>
             <div className="variant-head">
-              <strong>Règle {i + 1}</strong>
+              <strong>
+                {translate('Règle')} {i + 1}
+              </strong>
               <Icon
-                title="Dupliquer la règle"
+                title={translate('Dupliquer la règle')}
                 disabled={rules.length === 16}
                 onClick={() => editRule((v) => v.rules.splice(i + 1, 0, { ...r }))}
               >
                 <Copy />
               </Icon>
               <Icon
-                title="Supprimer la règle"
+                title={translate('Supprimer la règle')}
                 onClick={() => editRule((v) => v.rules.splice(i, 1))}
               >
                 <Trash2 />
@@ -189,9 +206,9 @@ export function Triggers({ id }: { id: Template }) {
             </div>
             <div className="variant-fields">
               <label>
-                Déclencheur
+                {translate('Déclencheur')}
                 <select
-                  aria-label="Déclencheur"
+                  aria-label={translate('Déclencheur')}
                   value={r.event}
                   onChange={(e) =>
                     update({ event: e.target.value as ExtraRule['event'], cell: -1, card: -1 })
@@ -199,19 +216,20 @@ export function Triggers({ id }: { id: Template }) {
                 >
                   {enabledEvents(id).map((k) => (
                     <option value={k} key={k}>
-                      {events[k]}
+                      {translate(events[k])}
                     </option>
                   ))}
                 </select>
               </label>
               {r.event === 'card' && (
                 <label>
-                  Carte
+                  {translate('Carte')}
                   <select value={r.card} onChange={(e) => update({ card: +e.target.value })}>
-                    <option value={-1}>Toutes</option>
+                    <option value={-1}>{translate('Toutes')}</option>
                     {cardIds(id).map((c) => (
                       <option value={c} key={c}>
-                        {id !== 'duel' && face(id, c, settings)} · n°{c + 1}
+                        {id !== 'duel' && face(id, c, settings)} {translate('· n°')}
+                        {c + 1}
                       </option>
                     ))}
                   </select>
@@ -219,14 +237,14 @@ export function Triggers({ id }: { id: Template }) {
               )}
               {['drop', 'move', 'push', 'heal'].includes(r.event) && (
                 <label>
-                  Case d’arrivée
+                  {translate('Case d’arrivée')}
                   <select value={r.cell} onChange={(e) => update({ cell: +e.target.value })}>
-                    <option value={-1}>Toutes</option>
+                    <option value={-1}>{translate('Toutes')}</option>
                     {Array.from(
                       { length: id === 'go' ? goSizes[size] ** 2 : cellCount(id) },
                       (_, c) => (
                         <option key={c} value={c}>
-                          Case {c + 1}
+                          {translate('Case')} {c + 1}
                         </option>
                       ),
                     )}
@@ -234,9 +252,9 @@ export function Triggers({ id }: { id: Template }) {
                 </label>
               )}
               <label>
-                Fréquence · toutes les N fois
+                {translate('Fréquence · toutes les N fois')}
                 <NumberBox
-                  label="Fréquence"
+                  label={translate('Fréquence')}
                   min={1}
                   max={100}
                   step={1}
@@ -245,9 +263,9 @@ export function Triggers({ id }: { id: Template }) {
                 />
               </label>
               <label>
-                Points requis
+                {translate('Points requis')}
                 <NumberBox
-                  label="Points requis"
+                  label={translate('Points requis')}
                   min={0}
                   max={999}
                   step={1}
@@ -256,9 +274,9 @@ export function Triggers({ id }: { id: Template }) {
                 />
               </label>
               <label>
-                Effet
+                {translate('Effet')}
                 <select
-                  aria-label="Effet"
+                  aria-label={translate('Effet')}
                   value={r.effect}
                   onChange={(e) =>
                     update({ effect: e.target.value as ExtraRule['effect'], target: 'actor' })
@@ -266,7 +284,7 @@ export function Triggers({ id }: { id: Template }) {
                 >
                   {enabledEffects(id).map((k) => (
                     <option value={k} key={k}>
-                      {goals[k]}
+                      {translate(goals[k])}
                     </option>
                   ))}
                 </select>
@@ -274,23 +292,23 @@ export function Triggers({ id }: { id: Template }) {
               {['points', 'lose', 'draw'].includes(r.effect) && (
                 <>
                   <label>
-                    Cible
+                    {translate('Cible')}
                     <select
-                      aria-label="Cible"
+                      aria-label={translate('Cible')}
                       value={r.target}
                       onChange={(e) => update({ target: e.target.value as ExtraRule['target'] })}
                     >
                       {Object.entries(audiences).map(([k, n]) => (
                         <option value={k} key={k}>
-                          {n}
+                          {translate(n)}
                         </option>
                       ))}
                     </select>
                   </label>
                   <label>
-                    Quantité
+                    {translate('Quantité')}
                     <NumberBox
-                      label="Quantité"
+                      label={translate('Quantité')}
                       min={1}
                       max={50}
                       step={1}
@@ -310,7 +328,7 @@ export function Triggers({ id }: { id: Template }) {
         disabled={rules.length >= 16}
         onClick={() => editRule((v) => v.rules.push({ ...initialRule }))}
       >
-        <Plus /> Ajouter une règle
+        <Plus /> {translate('Ajouter une règle')}
       </Button>
     </div>
   )

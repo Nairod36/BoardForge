@@ -560,7 +560,7 @@ export function Inspector({
                 Phases
                 <input
                   disabled={!!doc.settings.workshop?.steps.length}
-                  title="Réglez les actions dans Mécaniques → Phases"
+                  title={translate('Réglez les actions dans Mécaniques → Phases')}
                   key={doc.settings.phases?.join(',')}
                   placeholder={translate('Pioche, Action')}
                   defaultValue={doc.settings.phases?.join(', ')}

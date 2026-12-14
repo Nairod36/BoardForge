@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useState, type ReactNode } from 'react'
 import { Shuffle, UsersRound } from 'lucide-react'
 import { balancedTeams, teamNames, type Team } from '@tableverse/game-schema'
@@ -34,25 +35,25 @@ export function TablePicker({
   return (
     <>
       {n === 4 || n === 6 ? (
-        <section className="team-picker" aria-label="Mode de jeu">
+        <section className="team-picker" aria-label={translate('Mode de jeu')}>
           <div className="team-switch">
             <strong>
-              <UsersRound size={17} /> Mode de jeu
+              <UsersRound size={17} /> {translate('Mode de jeu')}
             </strong>
             <button aria-pressed={!count} onClick={() => form(0)}>
-              Chacun pour soi
+              {translate('Chacun pour soi')}
             </button>
             <button aria-pressed={count === 2} onClick={() => form(2)}>
-              {n === 4 ? '2 contre 2' : '3 contre 3'}
+              {n === 4 ? translate('2 contre 2') : translate('3 contre 3')}
             </button>
             {n === 6 && (
               <button aria-pressed={count === 3} onClick={() => form(3)}>
-                3 duos
+                {translate('3 duos')}
               </button>
             )}
             {!!count && (
               <button type="button" onClick={shuffle}>
-                <Shuffle size={15} /> Mélanger
+                <Shuffle size={15} /> {translate('Mélanger')}
               </button>
             )}
           </div>
@@ -80,7 +81,9 @@ export function TablePicker({
               </div>
               <p role="status" data-ready={ready}>
                 {ready
-                  ? 'Victoire commune, mains partagées et discussion privée entre équipiers. Choisissez un jeu compatible.'
+                  ? translate(
+                      'Victoire commune, mains partagées et discussion privée entre équipiers. Choisissez un jeu compatible.',
+                    )
                   : 'Placez ' + n / count + ' joueurs dans chaque équipe pour lancer la partie.'}
               </p>
             </>
@@ -88,7 +91,8 @@ export function TablePicker({
         </section>
       ) : (
         <p className="team-hint">
-          <UsersRound size={16} /> À 4 ou 6 joueurs, vous pouvez aussi former des équipes.
+          <UsersRound size={16} />{' '}
+          {translate('À 4 ou 6 joueurs, vous pouvez aussi former des équipes.')}
         </p>
       )}
       {!count && children}

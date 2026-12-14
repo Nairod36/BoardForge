@@ -287,10 +287,10 @@ export function GameShelf({
       {tab === 1 && error && <p role="alert">{error}</p>}
       {login && <MemberDialog close={finishLogin} dress={finishLogin} />}
       {!compact && tab === 0 && (
-        <nav className="ed-filters" aria-label="Types de jeux">
+        <nav className="ed-filters" aria-label={t('Types de jeux')}>
           {['Tous', 'Classiques', 'Cartes', 'Plateau', 'Wargame', 'JDR'].map((label) => (
             <button key={label} aria-pressed={category === label} onClick={() => filter(label)}>
-              {label}
+              {t(label)}
             </button>
           ))}
         </nav>
@@ -311,21 +311,26 @@ export function GameShelf({
       ) : (
         <div className="game-shelf">
           {teams && !visible.length && (
-            <p role="status">Aucun jeu compatible sur cette page. Essayez une autre catégorie.</p>
+            <p role="status">
+              {t('Aucun jeu compatible sur cette page. Essayez une autre catégorie.')}
+            </p>
           )}
           {visible.map((g, index) => {
             const release = g.release
+            const original = g.id !== 'custom' && (!release || !!release.catalogEdition)
+            const name = original ? t(g.name) : g.name
+            const summary = original ? t(g.summary) : g.summary
             const tile = (
               <button
                 className="game-tile"
                 key={g.id}
                 disabled={locked || count > g.players}
                 onClick={() => onPick(g)}
-                title={g.summary}
+                title={summary}
               >
                 {g.edition ? <CoverArt id={g.edition} /> : <Cover id={g.id} />}
                 <span className="tile-details">
-                  <b>{t(g.name)}</b>
+                  <b>{name}</b>
                   <small>
                     <UsersRound />
                     {g.edition && g.players > 2 ? '2–' : ''}
@@ -333,7 +338,7 @@ export function GameShelf({
                     {g.edition && ' · ' + collection[g.edition].minutes + ' min'}
                     {count > g.players && ' · ' + t('Trop de joueurs')}
                   </small>
-                  {!compact && <p>{t(g.summary)}</p>}
+                  {!compact && <p>{summary}</p>}
                   <ArrowUpRight />
                 </span>
               </button>
@@ -359,7 +364,7 @@ export function GameShelf({
                   <button
                     type="button"
                     className="gem-vote"
-                    aria-label={gemTitle + ' · ' + g.name}
+                    aria-label={gemTitle + ' · ' + name}
                     title={gemTitle}
                     aria-pressed={release.gemmed}
                     disabled={!!pending || release.mine}

@@ -45,7 +45,7 @@ final class GameController: UIViewController, WKNavigationDelegate, WKUIDelegate
         game.allowsLinkPreview = false
 
         retry.configuration = .filled()
-        retry.configuration?.title = "Connexion indisponible · Réessayer"
+        retry.configuration?.title = NSLocalizedString("Connection unavailable · Try again", comment: "Offline retry button")
         retry.configuration?.baseBackgroundColor = .systemPurple
         retry.addTarget(self, action: #selector(start), for: .touchUpInside)
         for item in [game!, retry, spinner] as [UIView] {

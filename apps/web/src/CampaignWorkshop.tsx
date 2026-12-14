@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { MechanicActions } from './MechanicActions'
 import { Mechanics } from './Mechanics'
 import { Knobs, Triggers, TeamSettings } from './VariantRules'
@@ -152,19 +153,19 @@ function Cast({ b, update }: { b: Campaign; update: Update }) {
   return (
     <>
       <Select
-        label={party ? 'Héros et adversaires' : 'Unité'}
+        label={party ? translate('Héros et adversaires') : translate('Unité')}
         value={index}
         options={names}
         change={select}
       />
       <Profile unit={a} party={party} />
       <TextField
-        label="Nom de la figurine"
+        label={translate('Nom de la figurine')}
         value={a.name}
         change={(v) => update((c) => (actor(c).name = v))}
       />
       <Select
-        label="Modèle 3D"
+        label={translate('Modèle 3D')}
         value={models.indexOf(a.model)}
         options={models.map((k) => assets[k][0])}
         change={(v) => update((c) => (actor(c).model = models[v]))}
@@ -178,8 +179,9 @@ function Cast({ b, update }: { b: Campaign; update: Update }) {
         />
       ) : (
         <p>
-          Les adversaires se déplacent et attaquent automatiquement. Entrave ralentit la cible après
-          une blessure.
+          {translate(
+            'Les adversaires se déplacent et attaquent automatiquement. Entrave ralentit la cible après une blessure.',
+          )}
         </p>
       )}
       <div className="atlas-fields">
@@ -204,9 +206,9 @@ function Cast({ b, update }: { b: Campaign; update: Update }) {
           ))}
       </div>
       <p>
-        Une sauvegarde de 3 réussit sur 3 ou plus au d6.{' '}
+        {translate('Une sauvegarde de 3 réussit sur 3 ou plus au d6.')}{' '}
         {party
-          ? 'Les talents s’ajoutent aux tests au d20.'
+          ? translate('Les talents s’ajoutent aux tests au d20.')
           : squads(b.roster, b.budget).length + ' escouades possibles dans ce budget.'}
       </p>
     </>
@@ -231,7 +233,7 @@ function Scenes({ b, update }: { b: Campaign; update: Update }) {
   return (
     <>
       <Select
-        label="Rencontre"
+        label={translate('Rencontre')}
         options={b.scenes.map((v, k) => address(b.sites[k], 9) + ' · ' + v.name)}
         value={index}
         change={set}
@@ -247,7 +249,7 @@ function Scenes({ b, update }: { b: Campaign; update: Update }) {
       />
       {field('alternative', 'Autre approche')}
       <Select
-        label="Talent alternatif"
+        label={translate('Talent alternatif')}
         options={skillNames}
         value={s.other}
         change={(v) => update((c) => (c.scenes[index].other = v))}
@@ -256,12 +258,12 @@ function Scenes({ b, update }: { b: Campaign; update: Update }) {
         <Num
           min={5}
           max={22}
-          label="Difficulté"
+          label={translate('Difficulté')}
           value={s.dc}
           change={(v) => update((c) => (c.scenes[index].dc = v))}
         />
         <Select
-          label="Butin"
+          label={translate('Butin')}
           options={prizes}
           value={s.prize}
           change={(v) => update((c) => (c.scenes[index].prize = v))}
@@ -269,7 +271,7 @@ function Scenes({ b, update }: { b: Campaign; update: Update }) {
       </div>
       {field('success', 'Réussite du premier choix', 160)}
       <Select
-        label="Butin alternatif"
+        label={translate('Butin alternatif')}
         options={prizes}
         value={s.alternatePrize}
         change={(v) => update((c) => (c.scenes[index].alternatePrize = v))}
@@ -278,7 +280,11 @@ function Scenes({ b, update }: { b: Campaign; update: Update }) {
       {b.mode === 'masque' && (
         <>
           <h3>Suspects</h3>
-          <p>Le serveur tire le coupable au sort. Chaque rencontre révèle un signe distinctif.</p>
+          <p>
+            {translate(
+              'Le serveur tire le coupable au sort. Chaque rencontre révèle un signe distinctif.',
+            )}
+          </p>
           {b.suspects.map((name, k) => (
             <TextField
               key={k}
@@ -380,10 +386,15 @@ function MapGrid({
             onClick={() => (m ? o && choose(o) : paint(i))}
           >
             {kind && <img src={thumbnail(kind, tint)} draggable={false} alt="" />}
-            {base >= 0 && !f && <strong style={{ color: color[base] }}>J{base + 1}</strong>}
+            {base >= 0 && !f && (
+              <strong style={{ color: color[base] }}>
+                {translate('J')}
+                {base + 1}
+              </strong>
+            )}
             {o && !kind && <strong>●</strong>}
             {site >= 0 && !f && <em>{site + 1}</em>}
-            <small>{f ? f.hp + ' PV' : spot}</small>
+            <small>{f ? f.hp + ' ' + translate('PV') : spot}</small>
           </button>
         )
       })}
@@ -424,23 +435,29 @@ export function CampaignWorkshop({
     <main className="atlas">
       <header>
         {hosted && (
-          <a href="/#/" aria-label="Retour aux salons">
+          <a href="/#/" aria-label={translate('Retour aux salons')}>
             <ArrowLeft size={18} />
           </a>
         )}
-        <strong>Atelier · {collection[b.mode].category}</strong>
+        <strong>
+          {translate('Atelier ·')} {collection[b.mode].category}
+        </strong>
         {!game ? (
           <>
-            <Icon title="Nouveau projet" onClick={() => show('new')}>
+            <Icon title={translate('Nouveau projet')} onClick={() => show('new')}>
               <Plus />
             </Icon>
-            <Icon title="Annuler" disabled={!past.length} onClick={() => undo()}>
+            <Icon title={translate('Annuler')} disabled={!past.length} onClick={() => undo()}>
               <Undo2 />
             </Icon>
-            <Icon title="Rétablir" disabled={!future.length} onClick={() => undo(true)}>
+            <Icon
+              title={translate('Rétablir')}
+              disabled={!future.length}
+              onClick={() => undo(true)}
+            >
               <Redo2 />
             </Icon>
-            <Icon title="Importer un projet" onClick={() => file.current?.click()}>
+            <Icon title={translate('Importer un projet')} onClick={() => file.current?.click()}>
               <Upload />
             </Icon>
             <input
@@ -459,16 +476,16 @@ export function CampaignWorkshop({
                   }
               }}
             />
-            <Icon title="Exporter le projet" onClick={() => download(meta.name, doc)}>
+            <Icon title={translate('Exporter le projet')} onClick={() => download(meta.name, doc)}>
               <Download />
             </Icon>
             {hosted && (
               <>
                 <Button onClick={() => show('projects')}>
                   <Folder />
-                  Mes projets
+                  {translate('Mes projets')}
                 </Button>
-                <Button onClick={() => show('gallery')}>Publier</Button>
+                <Button onClick={() => show('gallery')}>{translate('Publier')}</Button>
                 <Button
                   onClick={() => {
                     setVersion(undefined)
@@ -476,33 +493,33 @@ export function CampaignWorkshop({
                   }}
                 >
                   <UsersRound />
-                  En ligne
+                  {translate('En ligne')}
                 </Button>
               </>
             )}
             <Mechanics />
             <Button variant="default" onClick={() => play(true)}>
               <Play />
-              Tester
+              {translate('Tester')}
             </Button>
           </>
         ) : (
           <>
             <Icon
-              title="Coup précédent"
+              title={translate('Coup précédent')}
               disabled={!timeline?.cursor}
               onClick={() => seek(timeline!.cursor - 1)}
             >
               <Undo2 />
             </Icon>
             <Icon
-              title="Coup suivant"
+              title={translate('Coup suivant')}
               disabled={!timeline || timeline.cursor === timeline.actions.length}
               onClick={() => seek(timeline!.cursor + 1)}
             >
               <Redo2 />
             </Icon>
-            <Button onClick={() => play(false)}>Quitter le test</Button>
+            <Button onClick={() => play(false)}>{translate('Quitter le test')}</Button>
           </>
         )}
       </header>
@@ -512,8 +529,14 @@ export function CampaignWorkshop({
             <h2>{meta.name}</h2>
             <small>
               {m && game
-                ? 'Joueur ' + (game.active + 1) + ' · ' + objective(m)
-                : doc.players.length + ' joueurs · ' + b.rounds + ' manches · ' + status}
+                ? translate('Joueur') + ' ' + (game.active + 1) + ' · ' + objective(m)
+                : doc.players.length +
+                  ' ' +
+                  translate('joueurs ·') +
+                  ' ' +
+                  b.rounds +
+                  ' manches · ' +
+                  status}
             </small>
           </div>
           <MapGrid {...{ b, m, brush, update, choose }} />
@@ -529,7 +552,10 @@ export function CampaignWorkshop({
         <aside>
           {m && game ? (
             <>
-              <h3>Test local · J{game.active + 1}</h3>
+              <h3>
+                {translate('Test local · J')}
+                {game.active + 1}
+              </h3>
               <MechanicActions
                 game={project(game, game.runtime?.pending?.seat ?? game.active)}
                 seat={game.runtime?.pending?.seat ?? game.active}
@@ -542,8 +568,9 @@ export function CampaignWorkshop({
                 can={game.winner === null}
               />
               <p>
-                Jouez tous les rôles à tour de rôle. Les cases éclairées indiquent les choix
-                possibles.
+                {translate(
+                  'Jouez tous les rôles à tour de rôle. Les cases éclairées indiquent les choix possibles.',
+                )}
               </p>
               {game.events[0] && <b>{game.events[0].message}</b>}
               {m.mission!.log.map((line, i) => (
@@ -559,13 +586,13 @@ export function CampaignWorkshop({
                     key={name}
                     onClick={() => select(name)}
                   >
-                    {name}
+                    {translate(name)}
                   </Button>
                 ))}
               </nav>
               {tab === 'Carte' ? (
                 <>
-                  <h3>Peindre le terrain</h3>
+                  <h3>{translate('Peindre le terrain')}</h3>
                   <div className="atlas-brushes">
                     {brushes.slice(0, 6).map((name, i) => (
                       <button
@@ -590,7 +617,7 @@ export function CampaignWorkshop({
                     ][brush] ??
                       'Choisissez une plaine libre. Conservez un chemin entre les objectifs.'}
                   </p>
-                  <h3>Déplacer les repères</h3>
+                  <h3>{translate('Déplacer les repères')}</h3>
                   <div className="atlas-brushes">
                     {brushes.slice(6).map((name, k) => (
                       <button key={k} aria-pressed={brush === k + 6} onClick={() => paint(k + 6)}>
@@ -599,9 +626,11 @@ export function CampaignWorkshop({
                     ))}
                   </div>
                   <p>
-                    Les départs J3 et J4 servent pour les groupes plus nombreux.{' '}
+                    {translate('Les départs J3 et J4 servent pour les groupes plus nombreux.')}{' '}
                     {party
-                      ? 'Recliquez sur un adversaire avec son outil pour le retirer. Six adversaires au maximum.'
+                      ? translate(
+                          'Recliquez sur un adversaire avec son outil pour le retirer. Six adversaires au maximum.',
+                        )
                       : ''}
                   </p>
                 </>
@@ -609,7 +638,7 @@ export function CampaignWorkshop({
                 <>
                   <CoverArt id={b.mode} />
                   <TextField
-                    label="Nom du projet"
+                    label={translate('Nom du projet')}
                     max={70}
                     value={meta.name}
                     change={(v) => edit('Nom', (d) => (d.metadata.name = v))}
@@ -622,7 +651,7 @@ export function CampaignWorkshop({
                   />
                   <div className="atlas-fields">
                     <Select
-                      label="Joueurs"
+                      label={translate('Joueurs')}
                       options={['2', '3', '4']}
                       value={doc.players.length - 2}
                       change={(i) =>
@@ -635,7 +664,7 @@ export function CampaignWorkshop({
                     <Num
                       min={3}
                       max={20}
-                      label="Manches"
+                      label={translate('Manches')}
                       value={b.rounds}
                       change={(v) => update((c) => (c.rounds = v))}
                     />
@@ -645,9 +674,9 @@ export function CampaignWorkshop({
                       label={
                         party
                           ? b.mode === 'briar'
-                            ? 'Menace maximale'
-                            : 'Soupçon maximal'
-                          : 'Points de victoire'
+                            ? translate('Menace maximale')
+                            : translate('Soupçon maximal')
+                          : translate('Points de victoire')
                       }
                       value={b.goal}
                       change={(v) => update((c) => (c.goal = v))}
@@ -655,7 +684,7 @@ export function CampaignWorkshop({
                     <Num
                       min={1}
                       max={6}
-                      label={party ? 'Énergie' : 'Commandement'}
+                      label={party ? translate('Énergie') : translate('Commandement')}
                       value={b.energy}
                       change={(v) => update((c) => (c.energy = v))}
                     />
@@ -663,7 +692,7 @@ export function CampaignWorkshop({
                       <Num
                         min={1}
                         max={3}
-                        label="Actions par héros"
+                        label={translate('Actions par héros')}
                         value={b.actions}
                         change={(v) => update((c) => (c.actions = v))}
                       />
@@ -685,7 +714,9 @@ export function CampaignWorkshop({
                         checked={b.contracts}
                         onChange={(e) => update((c) => (c.contracts = e.target.checked))}
                       />{' '}
-                      Contrats tactiques · 1 PC pour viser 2 points supplémentaires par manche
+                      {translate(
+                        'Contrats tactiques · 1 PC pour viser 2 points supplémentaires par manche',
+                      )}
                     </label>
                   )}
                   {party && (
@@ -696,19 +727,20 @@ export function CampaignWorkshop({
                           checked={b.director}
                           onChange={(e) => update((c) => (c.director = e.target.checked))}
                         />{' '}
-                        J1 mène le récit et joue son héros
+                        {translate('J1 mène le récit et joue son héros')}
                       </label>
                       {b.director && (
                         <>
                           <TextField
-                            label="Notes du meneur"
+                            label={translate('Notes du meneur')}
                             max={400}
                             value={b.notes}
                             change={(v) => update((c) => (c.notes = v))}
                           />
                           <p>
-                            Seul J1 lit ces notes en partie. Elles figurent dans le fichier du
-                            projet.
+                            {translate(
+                              'Seul J1 lit ces notes en partie. Elles figurent dans le fichier du projet.',
+                            )}
                           </p>
                         </>
                       )}
@@ -721,7 +753,7 @@ export function CampaignWorkshop({
                     change={(v) => update((c) => (c.intro = v))}
                   />
                   <TextField
-                    label="Épilogue de victoire"
+                    label={translate('Épilogue de victoire')}
                     max={240}
                     value={b.ending}
                     change={(v) => update((c) => (c.ending = v))}
@@ -743,9 +775,9 @@ export function CampaignWorkshop({
         </aside>
       </div>
       {dialog === 'new' && (
-        <Modal title="Nouveau projet" close={close}>
+        <Modal title={translate('Nouveau projet')} close={close}>
           <CampaignTemplates close={close} />
-          <Button onClick={() => load(blank())}>Créer un plateau libre</Button>
+          <Button onClick={() => load(blank())}>{translate('Créer un plateau libre')}</Button>
         </Modal>
       )}
       {dialog === 'projects' && <Projects close={close} />}

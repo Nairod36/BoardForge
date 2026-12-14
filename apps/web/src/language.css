@@ -1,0 +1,87 @@
+label.language-picker {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  min-width: 44px;
+  padding: 0 9px;
+  background: #242332;
+  color: #eeeafc;
+  font-size: 12px;
+  font-weight: 650;
+  border: 1px solid #424054;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.language-picker:is(:hover, :focus-within) {
+  background: #322d46;
+  border-color: #bba1ff;
+}
+.language-picker:focus-within {
+  outline: 2px solid #bba1ff;
+  outline-offset: 2px;
+}
+label.language-picker svg.lucide {
+  height: 17px;
+  width: 17px;
+  color: #cfbaff;
+}
+label.language-picker svg.lucide:last-of-type {
+  height: 13px;
+  width: 13px;
+}
+label.language-picker > select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+.seat-preferences {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.seat-preferences .room-account {
+  flex: 1;
+  min-width: 0;
+}
+.seat-preferences .language-picker,
+.player-app .language-picker {
+  min-height: 44px;
+}
+@media (max-width: 1000px) {
+  .community-bar label.language-picker {
+    min-height: 44px;
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .community-bar label.language-picker svg:last-of-type {
+    display: none;
+  }
+  .community-bar .account-area {
+    gap: 7px;
+    min-width: 0;
+  }
+  .community-bar .account-area > .btn-text {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .community-bar .wardrobe-link {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 384px) {
+  .community-bar .wrap .brand strong {
+    display: none;
+  }
+}

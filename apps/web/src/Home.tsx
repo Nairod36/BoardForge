@@ -15,8 +15,8 @@ import {
   DoorOpen,
   Eye,
   Gamepad2,
-  MessagesSquare,
   Globe2,
+  MessagesSquare,
   History,
   House,
   KeyRound,
@@ -33,7 +33,8 @@ import {
 import { useEditor } from '@tableverse/editor'
 import { SalonName, spectatorLimit, type RoomListing } from '@tableverse/networking'
 import { type Profile } from '@tableverse/game-schema'
-import { changeLanguage, locale, translate as t } from './i18n'
+import { LanguagePicker } from './LanguagePicker'
+import { translate as t } from './i18n'
 import { readIdentity, useIdentity } from './identity'
 import { connect, directory, forget, saved, type Join } from './Rooms'
 import { MemberDialog, PortraitEditor } from './Wardrobe'
@@ -244,7 +245,7 @@ export function Home({ games }: { games: boolean }) {
   function create(choice?: Choice) {
     setSeats(2)
     fail('')
-    rename(choice?.name ?? '')
+    rename(choice?.edition && !choice.release ? t(choice.name) : (choice?.name ?? ''))
     pick(choice)
     list(false)
     show('new')
@@ -278,7 +279,7 @@ export function Home({ games }: { games: boolean }) {
     <div className="community">
       <header className="community-bar">
         <div className="wrap">
-          <Link to="/">
+          <Link to="/" aria-label="BoardForge">
             <Logo />
           </Link>
           <nav>
@@ -309,9 +310,7 @@ export function Home({ games }: { games: boolean }) {
             )}
           </nav>
           <div className="account-area">
-            <Icon title={locale === 'fr' ? 'English' : 'Français'} onClick={changeLanguage}>
-              <Globe2 />
-            </Icon>
+            <LanguagePicker />
             <button
               className="wardrobe-link"
               onClick={() => show('avatar')}
@@ -484,11 +483,11 @@ export function Home({ games }: { games: boolean }) {
             </label>
             {game?.edition && (
               <label>
-                Places à remplir pour commencer
+                {t('Places à remplir pour commencer')}
                 <select value={seats} onChange={(e) => setSeats(+e.target.value)}>
                   {Array.from({ length: game.players - 1 }, (_, i) => (
                     <option key={i} value={i + 2}>
-                      {i + 2} joueurs
+                      {i + 2} {t('joueurs')}
                     </option>
                   ))}
                 </select>
@@ -516,7 +515,7 @@ export function Home({ games }: { games: boolean }) {
               {game
                 ? t('Jeu') +
                   ' · ' +
-                  game.name +
+                  (game.edition && !game.release ? t(game.name) : game.name) +
                   ' · ' +
                   (game.edition ? seats : game.players) +
                   ' ' +

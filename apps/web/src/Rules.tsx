@@ -1,4 +1,4 @@
-import { translate } from './i18n'
+import { translate, locale } from './i18n'
 import { useMemo, useState } from 'react'
 import { ReactFlow, Background, Controls, type Node, applyNodeChanges } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -9,49 +9,49 @@ import { triggers, effects, type RuleNode, type Graph } from '@tableverse/game-s
 import { WandSparkles, X, Workflow, Plus, Trash2, Undo2, Redo2 } from 'lucide-react'
 import { Button, Icon, NumberBox } from './controls'
 
-const titles = { event: translate('Événement'), condition: 'Condition', effect: 'Action' }
+const titles = { event: 'Événement', condition: 'Condition', effect: 'Action' }
 const labels: Record<string, string> = {
-  reject: translate('Refuser cette action'),
-  stock: translate('Cartes à piocher'),
-  cardUsed: translate('Carte jouée ou piochée'),
-  matches: translate('Carte compatible'),
-  repeated: translate('Action déjà faite'),
-  pulse: translate('Impulsion lancée'),
-  control: translate('Relais contrôlés'),
-  rivals: translate('Unités adverses'),
+  reject: 'Refuser cette action',
+  stock: 'Cartes à piocher',
+  cardUsed: 'Carte jouée ou piochée',
+  matches: 'Carte compatible',
+  repeated: 'Action déjà faite',
+  pulse: 'Impulsion lancée',
+  control: 'Relais contrôlés',
+  rivals: 'Unités adverses',
   phase: 'Phase',
-  discard: translate('Carte défaussée'),
-  deal: translate('Distribution'),
-  reveal: translate('Révélation'),
-  set: translate('Affecter une variable'),
-  multiply: translate('Multiplier une variable'),
-  nextPhase: translate('Phase suivante'),
-  drawCard: translate('Piocher une carte'),
-  handSize: translate('Cartes en main'),
-  turn: translate('Tour'),
-  move: translate('Objet déplacé'),
-  roll: translate('Dé lancé'),
-  flip: translate('Carte retournée'),
-  shuffle: translate('Paquet mélangé'),
-  draw: translate('Carte piochée'),
-  play: translate('Carte jouée'),
-  end: translate('Fin du tour'),
-  claim: translate('Conquête'),
-  add: translate('Ajouter à la variable'),
-  score: translate('Ajouter des points'),
-  gain: translate('Gagner des ressources'),
-  damage: translate('Infliger des dégâts'),
-  heal: translate('Soigner'),
-  advance: translate('Avancer sur le parcours'),
-  win: translate('Déclarer la victoire'),
-  message: translate('Afficher un message'),
-  constant: translate('Constante'),
-  die: translate('Résultat du dé'),
-  health: translate('Vie'),
-  enemyHealth: translate('Vie adverse'),
-  gold: translate('Ressources'),
-  progress: translate('Progression'),
-  territories: translate('Territoires'),
+  discard: 'Carte défaussée',
+  deal: 'Distribution',
+  reveal: 'Révélation',
+  set: 'Affecter une variable',
+  multiply: 'Multiplier une variable',
+  nextPhase: 'Phase suivante',
+  drawCard: 'Piocher une carte',
+  handSize: 'Cartes en main',
+  turn: 'Tour',
+  move: 'Objet déplacé',
+  roll: 'Dé lancé',
+  flip: 'Carte retournée',
+  shuffle: 'Paquet mélangé',
+  draw: 'Carte piochée',
+  play: 'Carte jouée',
+  end: 'Fin du tour',
+  claim: 'Conquête',
+  add: 'Ajouter à la variable',
+  score: 'Ajouter des points',
+  gain: 'Gagner des ressources',
+  damage: 'Infliger des dégâts',
+  heal: 'Soigner',
+  advance: 'Avancer sur le parcours',
+  win: 'Déclarer la victoire',
+  message: 'Afficher un message',
+  constant: 'Constante',
+  die: 'Résultat du dé',
+  health: 'Vie',
+  enemyHealth: 'Vie adverse',
+  gold: 'Ressources',
+  progress: 'Progression',
+  territories: 'Territoires',
   points: 'Points',
   variable: 'Variable',
 }
@@ -89,10 +89,10 @@ export function Rules({ close }: { close: () => void }) {
       g.nodes.map((n) => {
         const label =
           n.kind === 'event'
-            ? labels[n.trigger]
+            ? translate(labels[n.trigger])
             : n.kind === 'condition'
-              ? labels[n.source] + ' ' + n.op + ' ' + n.value
-              : labels[n.effect]
+              ? translate(labels[n.source]) + ' ' + n.op + ' ' + n.value
+              : translate(labels[n.effect])
         return {
           id: n.id,
           type: n.kind === 'event' ? 'input' : 'default',
@@ -102,14 +102,14 @@ export function Rules({ close }: { close: () => void }) {
           data: {
             label: (
               <>
-                <small>{titles[n.kind]}</small>
+                <small>{translate(titles[n.kind])}</small>
                 {label}
               </>
             ),
           },
         }
       }),
-    [g, selected],
+    [g, selected, locale],
   )
   function update(f: (g: Graph) => void) {
     edit(translate('Règles'), (d) => f(d.rules))
@@ -146,7 +146,7 @@ export function Rules({ close }: { close: () => void }) {
         >
           {list.map((s) => (
             <option key={s} value={s}>
-              {labels[s] ?? s}
+              {translate(labels[s] ?? s)}
             </option>
           ))}
         </select>
@@ -257,7 +257,7 @@ export function Rules({ close }: { close: () => void }) {
         {(Object.keys(titles) as RuleNode['kind'][]).map((k) => (
           <Button key={k} variant="outline" onClick={() => add(k)}>
             <Plus />
-            {titles[k]}
+            {translate(titles[k])}
           </Button>
         ))}
         <p>
@@ -268,7 +268,7 @@ export function Rules({ close }: { close: () => void }) {
         {current && (
           <div className="stack" key={current.id}>
             <hr />
-            <h3>{titles[current.kind]}</h3>
+            <h3>{translate(titles[current.kind])}</h3>
             {current.kind === 'event' && choice('trigger', translate('Déclencheur'), triggers)}
             {current.kind === 'condition' &&
               choice('op', translate('Comparaison'), ['>=', '>', '=', '<', '<='])}

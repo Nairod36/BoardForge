@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useState } from 'react'
 import { useEditor } from '@tableverse/editor'
 import { skillChoices } from '@tableverse/engine'
@@ -21,7 +22,7 @@ export function MechanicMenu(props: Props) {
   if (!r || seat < 0 || game.winner !== null || (!r.menu && !r.pending)) return null
   return (
     <>
-      <Icon title="Talents et dialogues" active={open} onClick={() => set(!open)}>
+      <Icon title={translate('Talents et dialogues')} active={open} onClick={() => set(!open)}>
         {open ? <X /> : <Sparkles />}
       </Icon>
       {(open || r.pending) && (
@@ -51,18 +52,20 @@ export function MechanicActions({ game: s, seat, board, disabled }: Props) {
     if (hit.kind === 'riposte')
       return (
         <div className="mk-live" role="status">
-          <strong>Riposte · {s.players[hit.seat].name}</strong>
+          <strong>
+            {translate('Riposte ·')} {s.players[hit.seat].name}
+          </strong>
           {hit.seat === seat ? (
             <>
               <button className="mk-primary" disabled={disabled} onClick={() => run('reply', 0)}>
-                Riposter · {hit.value} dégâts
+                {translate('Riposter ·')} {hit.value} {translate('dégâts')}
               </button>
               <button disabled={disabled} onClick={() => run('reply', -1)}>
-                Laisser passer
+                {translate('Laisser passer')}
               </button>
             </>
           ) : (
-            <small>En attente de la riposte…</small>
+            <small>{translate('En attente de la riposte…')}</small>
           )}
         </div>
       )
@@ -70,12 +73,13 @@ export function MechanicActions({ game: s, seat, board, disabled }: Props) {
       <div className="mk-live" role="status">
         <strong>
           {s.players[hit.seat].name} · {hit.value}{' '}
-          {hit.kind === 'draw' ? 'cartes à piocher' : 'dégâts'}
+          {hit.kind === 'draw' ? translate('cartes à piocher') : translate('dégâts')}
         </strong>
         {seat === hit.seat ? (
           <>
             <small>
-              Réagissez à l’action de {s.players[hit.source].name} avant de reprendre le tour.
+              {translate('Réagissez à l’action de')} {s.players[hit.source].name}{' '}
+              {translate('avant de reprendre le tour.')}
             </small>
             {p.hand.map(
               (c, i) =>
@@ -87,18 +91,18 @@ export function MechanicActions({ game: s, seat, board, disabled }: Props) {
                     disabled={disabled || p.gold < c.cost}
                     onClick={() => run('reply', i)}
                   >
-                    {c.name} · {cardPowers[c.ability.kind]}{' '}
+                    {c.name} · {translate(cardPowers[c.ability.kind])}{' '}
                     {c.ability.kind === 'counter' ? '×' + c.ability.amount : ''}
-                    {c.cost ? ' · ' + c.cost + ' or' : ''}
+                    {c.cost ? ' · ' + c.cost + ' ' + translate('or') : ''}
                   </button>
                 ),
             )}
             <button disabled={disabled} onClick={() => run('reply', -1)}>
-              Encaisser
+              {translate('Encaisser')}
             </button>
           </>
         ) : (
-          <small>En attente de sa réponse…</small>
+          <small>{translate('En attente de sa réponse…')}</small>
         )}
       </div>
     )
@@ -114,9 +118,15 @@ export function MechanicActions({ game: s, seat, board, disabled }: Props) {
       <div className="mk-stats">
         <strong>{role?.name ?? p.name}</strong>
         <span>{j.xp} XP</span>
-        <span>{p.gold} or</span>
+        <span>
+          {p.gold} {translate('or')}
+        </span>
         <span>{p.points} pts</span>
-        {!!j.counter && <span>Compteur · {j.counter}</span>}
+        {!!j.counter && (
+          <span>
+            {translate('Compteur ·')} {j.counter}
+          </span>
+        )}
       </div>
       {phase && (
         <div>
@@ -125,22 +135,23 @@ export function MechanicActions({ game: s, seat, board, disabled }: Props) {
           </strong>
           <small>
             {limit
-              ? 'Limite atteinte'
-              : phase.allow.map((a) => phaseActions[a]).join(' · ') || 'Aucune action prévue'}
+              ? translate('Limite atteinte')
+              : phase.allow.map((a) => translate(phaseActions[a])).join(' · ') ||
+                translate('Aucune action prévue')}
           </small>
           {s.entities.some((e) => e.components.Unit) && s.phase < s.phases.length - 1 && (
             <button disabled={disabled} onClick={() => send({ type: 'phase' })}>
-              Phase suivante
+              {translate('Phase suivante')}
             </button>
           )}
         </div>
       )}
       {roles.length > 0 && !role && (
         <div>
-          <strong>Choisir ma classe</strong>
+          <strong>{translate('Choisir ma classe')}</strong>
           {roles.map((x, i) => (
             <button disabled={disabled} key={x.id} onClick={() => run('role', i)}>
-              {x.name} · +{x.xp} XP · +{x.gold} or
+              {x.name} · +{x.xp} XP · +{x.gold} {translate('or')}
             </button>
           ))}
         </div>
@@ -156,7 +167,7 @@ export function MechanicActions({ game: s, seat, board, disabled }: Props) {
               onClick={() => run('dialogue', i)}
             >
               {x.title}
-              {!allowed.includes(i) ? ' · condition non remplie' : ''}
+              {!allowed.includes(i) ? ' ' + translate('· condition non remplie') : ''}
             </button>
           ))}
         </div>
@@ -182,11 +193,16 @@ export function MechanicActions({ game: s, seat, board, disabled }: Props) {
           <details key={x.id} open={learned || undefined}>
             <summary>
               {x.name} ·{' '}
-              {learned ? (cooldown ? cooldown + ' tour(s)' : x.cost + ' or') : x.xp + ' XP'}
+              {learned
+                ? cooldown
+                  ? cooldown + ' ' + translate('tour(s)')
+                  : x.cost + ' ' + translate('or')
+                : x.xp + ' XP'}
             </summary>
             <small>
-              {skillTypes[x.effect]} · {x.power}{' '}
-              {area ? ' · portée ' + x.range + ' · rayon ' + x.radius : ''} · {x.turns} tour(s)
+              {translate(skillTypes[x.effect])} · {x.power}{' '}
+              {area ? ' · portée ' + x.range + ' · rayon ' + x.radius : ''} · {x.turns}{' '}
+              {translate('tour(s)')}
             </small>
             {!learned ? (
               <button
@@ -197,7 +213,7 @@ export function MechanicActions({ game: s, seat, board, disabled }: Props) {
               </button>
             ) : !area ? (
               <button disabled={off} onClick={() => run('skill', i)}>
-                Utiliser {x.name}
+                {translate('Utiliser')} {x.name}
               </button>
             ) : choices.length ? (
               <div>
@@ -206,12 +222,16 @@ export function MechanicActions({ game: s, seat, board, disabled }: Props) {
                     key={c.source + '-' + c.target}
                     onClick={() => run('skill', i, c.source, c.target)}
                   >
-                    {c.label} · {c.area.length} cible(s)
+                    {c.label} · {c.area.length} {translate('cible(s)')}
                   </button>
                 ))}
               </div>
             ) : (
-              <p>{off ? 'Indisponible ce tour' : 'Activez une figurine à portée de la cible.'}</p>
+              <p>
+                {off
+                  ? translate('Indisponible ce tour')
+                  : translate('Activez une figurine à portée de la cible.')}
+              </p>
             )}
           </details>
         )

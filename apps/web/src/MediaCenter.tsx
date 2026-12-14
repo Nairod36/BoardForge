@@ -280,13 +280,13 @@ export function MediaCenter({
       {showing && seated && !controls && !big && (
         <button className="cinema-join" onClick={open}>
           <Maximize2 />
-          {link && !allowed ? 'Options de la télé' : label}
+          {link && !allowed ? t('Options de la télé') : label}
         </button>
       )}
       {!atTable && showing && link && !allowed && !controls && !seated && (
         <div className="cinema-mounted tv-link" ref={setPanel}>
           <button className="tv-invite" onClick={() => toggle(true)}>
-            <Play /> {state.kind === 'youtube' ? 'YouTube' : 'Vidéo'}
+            <Play /> {state.kind === 'youtube' ? 'YouTube' : t('Vidéo')}
             {external && ' ↗'}
           </button>
         </div>
@@ -307,12 +307,12 @@ export function MediaCenter({
           {big && (
             <div className="cinema-actions">
               {native && (
-                <Button onClick={listen}>{muted ? 'Activer le son' : 'Couper le son'}</Button>
+                <Button onClick={listen}>{muted ? t('Activer le son') : t('Couper le son')}</Button>
               )}
               {native && document.fullscreenEnabled && (
-                <Button onClick={expand}>Plein écran</Button>
+                <Button onClick={expand}>{t('Plein écran')}</Button>
               )}
-              <Button onClick={() => focus(false)}>Retour au salon</Button>
+              <Button onClick={() => focus(false)}>{t('Retour au salon')}</Button>
             </div>
           )}
           {youtube ? (
@@ -344,37 +344,45 @@ export function MediaCenter({
                 <Music2 />
                 <div className="now-media">
                   <b>{state ? t(state.label) : t('Aucune diffusion')}</b>
-                  {state && <small>Proposé par {state.by}</small>}
+                  {state && (
+                    <small>
+                      {t('Proposé par')} {state.by}
+                    </small>
+                  )}
                 </div>
                 {state && <small>{t(state.playing ? 'En lecture' : 'En pause')}</small>}
               </section>
               {showing && (
                 <div className="cinema-info">
                   <div className="tv-heading">
-                    <Tv /> Ma télé <small>Réglages personnels</small>
+                    <Tv /> {t('Ma télé')} <small>{t('Réglages personnels')}</small>
                   </div>
                   {link && !allowed ? (
                     <>
                       <span>
                         {external
-                          ? 'Discord ouvre les liens dans un onglet synchronisé. Vous pouvez vous déplacer librement.'
-                          : 'Le lecteur se connectera à ' +
+                          ? t(
+                              'Discord ouvre les liens dans un onglet synchronisé. Vous pouvez vous déplacer librement.',
+                            )
+                          : t('Le lecteur se connectera à') +
+                            ' ' +
                             (state.kind === 'youtube' ? 'YouTube' : state.label) +
                             ' pour afficher la vidéo dans le salon.'}
                       </span>
                       <Button variant="default" onClick={startLink}>
                         <Play />
-                        {external ? 'Regarder dans le navigateur' : 'Afficher sur la télé'}
+                        {external ? t('Regarder dans le navigateur') : t('Afficher sur la télé')}
                       </Button>
                     </>
                   ) : youtube ? (
                     <>
                       <span>
-                        Activez le son dans le lecteur YouTube. Gardez le lecteur visible pour
-                        écouter.
+                        {t(
+                          'Activez le son dans le lecteur YouTube. Gardez le lecteur visible pour écouter.',
+                        )}
                       </span>
                       <Button variant="outline" onClick={() => accept(undefined)}>
-                        Fermer YouTube pour moi
+                        {t('Fermer YouTube pour moi')}
                       </Button>
                     </>
                   ) : (
@@ -386,7 +394,7 @@ export function MediaCenter({
                           onClick={() => display(!picture)}
                         >
                           <TvMinimal />
-                          {picture ? 'Masquer l’image' : 'Afficher l’image'}
+                          {picture ? t('Masquer l’image') : t('Afficher l’image')}
                         </Button>
                         <Button variant="outline" aria-pressed={!muted} onClick={listen}>
                           {muted ? <VolumeX /> : <Volume2 />}
@@ -414,20 +422,20 @@ export function MediaCenter({
                               checked={nearby}
                               onChange={(e) => attenuate(e.target.checked)}
                             />
-                            Baisser le son avec la distance
+                            {t('Baisser le son avec la distance')}
                           </label>
                           <small>
                             {nearby
                               ? gain === 0
-                                ? 'Hors de portée de la télé.'
-                                : 'Le son suit votre position.'
-                              : 'Volume constant dans tout le salon.'}
+                                ? t('Hors de portée de la télé.')
+                                : t('Le son suit votre position.')
+                              : t('Volume constant dans tout le salon.')}
                           </small>
                         </>
                       )}
                       {direct && (
                         <Button variant="outline" onClick={() => accept(undefined)}>
-                          Fermer ce lien pour moi
+                          {t('Fermer ce lien pour moi')}
                         </Button>
                       )}
                     </>
@@ -438,7 +446,7 @@ export function MediaCenter({
                         <Maximize2 />
                         {label}
                       </Button>
-                      {!seated && <small>Pour agrandir la vidéo</small>}
+                      {!seated && <small>{t('Pour agrandir la vidéo')}</small>}
                     </div>
                   )}
                 </div>
@@ -483,7 +491,7 @@ export function MediaCenter({
                 <div className="queue-heading">
                   <ListMusic aria-hidden="true" />
                   <strong aria-live="polite">
-                    File d’attente · {queue.length}/{queueLimit}
+                    {t('File d’attente ·')} {queue.length}/{queueLimit}
                   </strong>
                   {owner && queue.length > 0 && (
                     <Button
@@ -491,12 +499,12 @@ export function MediaCenter({
                       onClick={() => media('next', { current: state?.id ?? null })}
                     >
                       <SkipForward />
-                      {state ? 'Suivant' : 'Lancer'}
+                      {state ? t('Suivant') : t('Lancer')}
                     </Button>
                   )}
                 </div>
                 {queue.length > 0 ? (
-                  <ol aria-label="Propositions du salon">
+                  <ol aria-label={t('Propositions du salon')}>
                     {queue.map((item, i) => (
                       <li key={item.id}>
                         <span>{i + 1}</span>
@@ -512,8 +520,8 @@ export function MediaCenter({
                           <Button
                             variant="ghost"
                             size="icon"
-                            title="Retirer de la file"
-                            aria-label={'Retirer ' + item.label + ' de la file'}
+                            title={t('Retirer de la file')}
+                            aria-label={t('Retirer') + ' ' + item.label + ' de la file'}
                             onClick={() => media('remove', { id: item.id })}
                           >
                             <Trash2 />
@@ -525,18 +533,18 @@ export function MediaCenter({
                 ) : (
                   <small>
                     {state
-                      ? 'Ajoutez le prochain titre.'
-                      : 'Le premier titre démarre dès son ajout.'}
+                      ? t('Ajoutez le prochain titre.')
+                      : t('Le premier titre démarre dès son ajout.')}
                   </small>
                 )}
                 {queue.length > 0 && (
                   <small>
                     {!state
-                      ? 'La file est en attente du lancement par l’hôte.'
+                      ? t('La file est en attente du lancement par l’hôte.')
                       : link
-                        ? 'Pour enchaîner automatiquement, l’hôte doit ouvrir le lecteur.'
-                        : 'Lecture dans l’ordre des ajouts.'}{' '}
-                    Seul l’hôte peut retirer un titre.
+                        ? t('Pour enchaîner automatiquement, l’hôte doit ouvrir le lecteur.')
+                        : t('Lecture dans l’ordre des ajouts.')}{' '}
+                    {t('Seul l’hôte peut retirer un titre.')}
                   </small>
                 )}
               </div>
@@ -559,13 +567,15 @@ export function MediaCenter({
                     fail('')
                   }}
                 >
-                  <label htmlFor="film-url">Proposer une vidéo ou de la musique</label>
+                  <label htmlFor="film-url">{t('Proposer une vidéo ou de la musique')}</label>
                   <div className="row">
                     <input
                       id="film-url"
-                      aria-label="Lien vidéo"
+                      aria-label={t('Lien vidéo')}
                       placeholder={
-                        owner ? 'YouTube ou lien HTTPS MP4 / WebM' : 'YouTube ou YouTube Music'
+                        owner
+                          ? t('YouTube ou lien HTTPS MP4 / WebM')
+                          : t('YouTube ou YouTube Music')
                       }
                       type="url"
                       required
@@ -574,22 +584,23 @@ export function MediaCenter({
                       onChange={(e) => typeUrl(e.target.value)}
                     />
                     <button className="btn btn-primary btn-text" type="submit">
-                      {queued ? 'Ajouter' : 'Projeter'}
+                      {queued ? t('Ajouter') : t('Projeter')}
                     </button>
                   </div>
                   {parseScreenLink(url)?.kind === 'youtube' && (
                     <input
                       type="text"
-                      aria-label="Titre de la proposition"
-                      placeholder="Titre de la vidéo ou du morceau (facultatif)"
+                      aria-label={t('Titre de la proposition')}
+                      placeholder={t('Titre de la vidéo ou du morceau (facultatif)')}
                       maxLength={80}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                     />
                   )}
                   <small>
-                    Le lien est partagé avec le salon. Choisissez une vidéo publique qui autorise la
-                    lecture intégrée.
+                    {t(
+                      'Le lien est partagé avec le salon. Choisissez une vidéo publique qui autorise la lecture intégrée.',
+                    )}
                     {inDiscord && ' Sur Discord, les liens se regardent dans le navigateur.'}
                   </small>
                 </form>
@@ -614,8 +625,11 @@ export function MediaCenter({
               </div>
               <label className="upload-media">
                 <Upload />
-                {owner && screen ? t('Partager un fichier') : 'Proposer un fichier audio'}
-                <small>{screen && owner ? 'MP4 · WebM · ' : ''}MP3 · OGG · M4A · 32 Mo max</small>
+                {owner && screen ? t('Partager un fichier') : t('Proposer un fichier audio')}
+                <small>
+                  {screen && owner ? 'MP4 · WebM · ' : ''}
+                  {t('MP3 · OGG · M4A · 32 Mo max')}
+                </small>
                 <input
                   type="file"
                   accept={formats.filter(accepts).join(',')}
@@ -631,11 +645,12 @@ export function MediaCenter({
                 />
               </label>
               <small>
-                Le fichier et son nom sont partagés avec le salon. Le fichier est supprimé à la fin
-                de sa diffusion ou lors de son retrait.
+                {t(
+                  'Le fichier et son nom sont partagés avec le salon. Le fichier est supprimé à la fin de sa diffusion ou lors de son retrait.',
+                )}
               </small>
               {queue.length >= queueLimit && (
-                <p role="alert">La file est pleine. Attendez qu’une place se libère.</p>
+                <p role="alert">{t('La file est pleine. Attendez qu’une place se libère.')}</p>
               )}
               {error && <p role="alert">{error}</p>}
             </div>

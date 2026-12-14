@@ -7,7 +7,7 @@ import { Salon } from './Salon'
 import { Results } from './Results'
 import { leave, MaintenanceNotice, useRoom } from './Rooms'
 import { Button, Modal } from './controls'
-import { translate as t } from './i18n'
+import { translate as t, useLocale } from './i18n'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
 import './community.css'
@@ -15,6 +15,7 @@ import './immersive.css'
 import './player.css'
 
 function Player() {
+  useLocale()
   const view = useRoom((s) => s.view)
   const [offline, setOffline] = useState(!navigator.onLine)
   const [confirm, ask] = useState(false)
@@ -35,7 +36,7 @@ function Player() {
     // Android Back closes one layer at a time. Never silently leave a live game.
     const back = () => {
       const close = document.querySelectorAll<HTMLButtonElement>(
-        '.shade .dialog > h2 button, dialog[open] button[aria-label="Fermer"]',
+        '.shade .dialog > h2 button, dialog[open] button[aria-label="' + t('Fermer') + '"]',
       )
       if (close.length) {
         close[close.length - 1].click()

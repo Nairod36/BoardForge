@@ -289,11 +289,6 @@
 .player-app .welcome .night-sky {
   inset: 0;
 }
-.player-app .account-area > .btn-icon {
-  display: flex;
-  min-width: 32px;
-  width: 32px;
-}
 .player-app .account-area > .btn-text {
   max-width: min(109px, 25vw);
 }

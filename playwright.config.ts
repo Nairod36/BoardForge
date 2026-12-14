@@ -1,12 +1,19 @@
 import { defineConfig } from '@playwright/test'
 const localTls = process.env.BOARDFORGE_TLS_TEST === '1'
+const baseURL = localTls ? 'https://127.0.0.1:8443' : 'http://127.0.0.1:4173'
 export default defineConfig({
   testDir: 'tests',
   testMatch: '**/*.spec.ts',
   workers: 1,
   timeout: 60000,
   use: {
-    baseURL: localTls ? 'https://127.0.0.1:8443' : 'http://127.0.0.1:4173',
+    baseURL,
+    // Existing interaction scenarios exercise the French interface. New visitor tests
+    // start with empty storage and verify the default independently.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: baseURL, localStorage: [{ name: 'tableverse.locale', value: 'fr' }] }],
+    },
     ignoreHTTPSErrors: localTls,
     viewport: { width: 1440, height: 900 },
     acceptDownloads: true,

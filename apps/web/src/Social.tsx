@@ -1,3 +1,4 @@
+import { LanguagePicker } from './LanguagePicker'
 import { RoomAccount } from './RoomAccount'
 import { inDiscord } from './DiscordActivity'
 import { Portrait } from './Portrait'
@@ -38,7 +39,10 @@ export function PlayerList() {
   const groups = view.seat < 0 ? [watchers, players] : [players, watchers]
   return (
     <div className="seats">
-      <RoomAccount />
+      <div className="seat-preferences">
+        <RoomAccount />
+        <LanguagePicker />
+      </div>
       {groups.map((group) => (
         <div className="seat-group" key={group === players ? 'players' : 'watchers'}>
           <div className="seat-heading">
@@ -251,7 +255,7 @@ export function Chat({
           <span>
             {floating
               ? channel === 'teamChat'
-                ? 'Équipe · ' + team
+                ? t('Équipe ·') + ' ' + team
                 : t(channel === 'chat' ? 'Écrire aux joueurs…' : 'Écrire au salon…')
               : t('Discussion')}
           </span>
@@ -273,7 +277,7 @@ export function Chat({
           <div className="chat-channels" role="group" aria-label={t('Canal de discussion')}>
             {team && (
               <button aria-pressed={channel === 'teamChat'} onClick={() => setChannel('teamChat')}>
-                <LockKeyhole /> Équipe
+                <LockKeyhole /> {t('Équipe')}
                 {unread('teamChat') > 0 && <b className="unread">{unread('teamChat')}</b>}
               </button>
             )}
@@ -332,7 +336,7 @@ export function Chat({
               autoFocus={!pinned}
               aria-label={t('Message…')}
               placeholder={
-                channel === 'teamChat' ? 'Équipe ' + team + ' uniquement…' : t('Message…')
+                channel === 'teamChat' ? t('Équipe') + ' ' + team + ' uniquement…' : t('Message…')
               }
               maxLength={400}
               value={message}
@@ -420,14 +424,16 @@ export function Social({ inline = false }: { inline?: boolean }) {
           </div>
         ))}
       {inDiscord && mode === 'listen' && (pair || error) ? (
-        <Modal title="Micro de proximité" close={closePair}>
+        <Modal title={t('Micro de proximité')} close={closePair}>
           <p>
-            Discord ne donne pas accès au micro dans cette activité. Ouvrez le micro BoardForge dans
-            votre navigateur et autorisez-le. Gardez cet onglet ouvert pendant la partie.
+            {t(
+              'Discord ne donne pas accès au micro dans cette activité. Ouvrez le micro BoardForge dans votre navigateur et autorisez-le. Gardez cet onglet ouvert pendant la partie.',
+            )}
           </p>
           <p>
-            Coupez votre micro Discord pour éviter l’écho. Vous pouvez ensuite couper le micro
-            BoardForge ici ou dans le navigateur. Le son des autres joueurs reste dans le salon.
+            {t(
+              'Coupez votre micro Discord pour éviter l’écho. Vous pouvez ensuite couper le micro BoardForge ici ou dans le navigateur. Le son des autres joueurs reste dans le salon.',
+            )}
           </p>
           <Button
             variant="default"
@@ -437,9 +443,9 @@ export function Social({ inline = false }: { inline?: boolean }) {
             }}
           >
             <Mic />
-            Ouvrir le micro BoardForge
+            {t('Ouvrir le micro BoardForge')}
           </Button>
-          <Button onClick={closePair}>Rester en écoute</Button>
+          <Button onClick={closePair}>{t('Rester en écoute')}</Button>
         </Modal>
       ) : (
         error && (

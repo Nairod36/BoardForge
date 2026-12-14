@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { lazy, Suspense, useState } from 'react'
 import { Boxes } from 'lucide-react'
 import { Button } from './controls'
@@ -10,15 +11,15 @@ export function Mechanics() {
     <>
       <Button
         className="mk-trigger"
-        title="Mécaniques"
-        aria-label="Mécaniques"
+        title={translate('Mécaniques')}
+        aria-label={translate('Mécaniques')}
         onClick={() => show(true)}
       >
         <Boxes />
-        <span>Mécaniques</span>
+        <span>{translate('Mécaniques')}</span>
       </Button>
       {open && (
-        <Suspense fallback={<span role="status">Ouverture…</span>}>
+        <Suspense fallback={<span role="status">{translate('Ouverture…')}</span>}>
           <Workbench close={() => show(false)} />
         </Suspense>
       )}

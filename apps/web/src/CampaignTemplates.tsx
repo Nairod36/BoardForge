@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useState } from 'react'
 import { titles, campaignIds, collection, isCampaign } from '@tableverse/game-schema'
 import { duel, edition } from '@tableverse/asset-library'
@@ -13,17 +14,18 @@ export function CampaignTemplates({ close }: { close: () => void }) {
       : titles.filter((id) => !isCampaign(id) && collection[id].category === filter)
   return (
     <section className="quest-templates">
-      <h3>Créer une variante</h3>
+      <h3>{translate('Créer une variante')}</h3>
       <nav className="model-tabs">
         {['JDR & Wargames', 'Cartes', 'Plateau', 'Wargame'].map((label) => (
           <button key={label} aria-pressed={filter === label} onClick={() => set(label)}>
-            {label === 'Wargame' ? 'Escarmouches' : label}
+            {label === 'Wargame' ? translate('Escarmouches') : translate(label)}
           </button>
         ))}
       </nav>
       <p>
-        Ouvrez une copie, réglez les mécaniques puis testez à la table. Le modèle original reste
-        disponible.
+        {translate(
+          'Ouvrez une copie, réglez les mécaniques puis testez à la table. Le modèle original reste disponible.',
+        )}
       </p>
       <div>
         {list.map((id) => (
@@ -41,7 +43,7 @@ export function CampaignTemplates({ close }: { close: () => void }) {
               <small style={{ color: collection[id].accent }}>
                 {collection[id].category} · {collection[id].minutes} min
               </small>
-              {collection[id].name}
+              {translate(collection[id].name)}
             </span>
           </button>
         ))}
@@ -55,7 +57,8 @@ export function CampaignTemplates({ close }: { close: () => void }) {
             }}
           >
             <span style={{ padding: '12px' }}>
-              <small>Cartes · 2 joueurs</small>Duel des remparts
+              <small>{translate('Cartes · 2 joueurs')}</small>
+              {translate('Duel des remparts')}
             </span>
           </button>
         )}

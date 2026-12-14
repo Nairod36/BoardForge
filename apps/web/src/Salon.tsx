@@ -176,7 +176,7 @@ export function Salon({ view }: { view: RoomView }) {
     >
       <RotateCcw />
       {t('Rejouer')} · {last?.name}
-      {last?.teams && ' · en équipe'}
+      {last?.teams && ' ' + t('· en équipe')}
     </Button>
   )
   return (
@@ -366,7 +366,7 @@ export function Salon({ view }: { view: RoomView }) {
                         : t(mine?.choice === offer ? 'Voté' : 'Voter')}{' '}
                       ·{' '}
                       {offer === 'again'
-                        ? last?.name + (last?.teams ? ' · en équipe' : '')
+                        ? last?.name + (last?.teams ? ' ' + t('· en équipe') : '')
                         : t(next.name)}
                       {count(offer) > 0 && ' · ' + count(offer)}
                     </button>

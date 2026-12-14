@@ -1,0 +1,78 @@
+import { test, expect } from '@playwright/test'
+import { edition } from '../packages/asset-library/src'
+import { openStudio, storedDraft } from './studio'
+
+test.use({ storageState: { cookies: [], origins: [] }, locale: 'fr-FR' })
+
+test('English on first visit, including narrow screens, with a persistent French preference', async ({
+  page,
+}, info) => {
+  test.setTimeout(180000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#/games')
+  const html = page.locator('html')
+  await expect(html).toHaveAttribute('lang', 'en')
+  const control = page.getByRole('combobox', { name: 'Language', exact: true })
+  await expect(control).toHaveValue('en')
+  await expect(page.getByText('Chess', { exact: true })).toBeVisible()
+  for (const width of [320, 390, 768, 820, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(control).toBeInViewport({ ratio: 1 })
+    const box = await control.boundingBox()
+    expect(box!.width).toBeGreaterThanOrEqual(44)
+    expect(
+      await control.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el
+      }),
+    ).toBe(true)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Classics', exact: true }).click()
+  await control.selectOption('fr')
+  await expect(html).toHaveAttribute('lang', 'fr')
+  await expect(page.getByRole('button', { name: 'Classiques', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByText('Échecs', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(html).toHaveAttribute('lang', 'fr')
+  await page.getByRole('combobox', { name: 'Langue', exact: true }).selectOption('en')
+  await page.reload()
+  await expect(control).toHaveValue('en')
+  await page.screenshot({ path: info.outputPath('english.png') })
+})
+
+test('blocked language storage does not prevent changing language', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const method of ['getItem', 'setItem'] as const) {
+      const previous = Storage.prototype[method]
+      Object.defineProperty(Storage.prototype, method, {
+        value: function (this: Storage, ...args: string[]) {
+          if (args[0] === 'tableverse.locale') throw new DOMException('Blocked', 'SecurityError')
+          return Reflect.apply(previous, this, args)
+        },
+      })
+    }
+  })
+  await page.goto('/#/social')
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('fr')
+  await expect(page.getByRole('link', { name: 'Salons', exact: true })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Langue' }).selectOption('en')
+  await expect(page.getByRole('link', { name: 'Rooms', exact: true })).toBeVisible()
+})
+
+test('English studio labels preserve creator text', async ({ page }) => {
+  const d = edition('go', 2)
+  d.metadata.name = 'Les Îles du Vent'
+  await openStudio(page, d)
+  await page.getByRole('button', { name: 'Mechanics', exact: true }).click()
+  const panel = page.getByRole('dialog', { name: 'Mechanics' })
+  await panel.getByText('Go board', { exact: true }).click()
+  await panel.getByLabel('Scoring', { exact: true }).selectOption({ label: 'Stones only' })
+  await expect
+    .poll(async () => JSON.parse((await storedDraft(page))!).settings.variant?.values.scoring)
+    .toBe(2)
+  expect(JSON.parse((await storedDraft(page))!).metadata.name).toBe('Les Îles du Vent')
+})

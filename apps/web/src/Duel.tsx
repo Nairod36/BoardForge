@@ -169,7 +169,9 @@ export function DuelPanel({ game: s }: { game: GameState }) {
           </p>
           <p>
             {s.duelVariant?.values.recharges !== undefined
-              ? 'Vous pouvez remplacer votre bouclier par une carte plus forte s’il vous reste une recharge.'
+              ? t(
+                  'Vous pouvez remplacer votre bouclier par une carte plus forte s’il vous reste une recharge.',
+                )
               : t(
                   'Deux fois par manche, vous pouvez remplacer votre bouclier par votre carte d’attaque si elle est plus forte.',
                 )}

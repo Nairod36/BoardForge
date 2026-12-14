@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import { Client, type Room } from 'colyseus.js'
 import type { NowPlaying } from '@tableverse/networking'
@@ -59,10 +60,11 @@ export function Companion({ ticket }: { ticket: string }) {
         </header>
         {kind === 'mic' ? (
           <>
-            <h1>{live ? 'Micro actif' : 'Micro de proximité'}</h1>
+            <h1>{live ? translate('Micro actif') : translate('Micro de proximité')}</h1>
             <p>
-              Coupez votre micro dans Discord pour éviter l’écho. Gardez cet onglet ouvert et
-              retournez dans le salon. Les autres voix sont diffusées dans l’activité.
+              {translate(
+                'Coupez votre micro dans Discord pour éviter l’écho. Gardez cet onglet ouvert et retournez dans le salon. Les autres voix sont diffusées dans l’activité.',
+              )}
             </p>
             <Button
               variant="default"
@@ -79,14 +81,18 @@ export function Companion({ ticket }: { ticket: string }) {
               }}
             >
               {live ? <MicOff /> : <Mic />}
-              {pending ? 'Autorisation en cours…' : live ? 'Couper le micro' : 'Activer mon micro'}
+              {pending
+                ? translate('Autorisation en cours…')
+                : live
+                  ? translate('Couper le micro')
+                  : translate('Activer mon micro')}
             </Button>
             {error && <p role="alert">{error}</p>}
           </>
         ) : kind === 'tv' ? (
           <>
             <h1>
-              <MonitorPlay /> La séance du salon
+              <MonitorPlay /> {translate('La séance du salon')}
             </h1>
             {state && (
               <ConsentPlayer
@@ -98,19 +104,22 @@ export function Companion({ ticket }: { ticket: string }) {
               />
             )}
             <Button variant="outline" onClick={() => void socket.current?.leave()}>
-              Terminer pour moi
+              {translate('Terminer pour moi')}
             </Button>
           </>
         ) : kind ? (
           <>
-            <h1>{kind === 'closed' ? 'Connexion terminée' : 'Lien indisponible'}</h1>
+            <h1>
+              {kind === 'closed' ? translate('Connexion terminée') : translate('Lien indisponible')}
+            </h1>
             <p>
-              Revenez dans l’activité Discord pour ouvrir un nouveau lien. Vous pouvez fermer cet
-              onglet.
+              {translate(
+                'Revenez dans l’activité Discord pour ouvrir un nouveau lien. Vous pouvez fermer cet onglet.',
+              )}
             </p>
           </>
         ) : (
-          <p>Connexion à votre salon…</p>
+          <p>{translate('Connexion à votre salon…')}</p>
         )}
       </section>
     </main>

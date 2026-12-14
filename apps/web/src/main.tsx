@@ -20,7 +20,7 @@ import { emotes, ReactionFeed } from './Emotes'
 import { useVoice } from './voice'
 import { Ruler, Table2 } from 'lucide-react'
 import type { Measure } from '@tableverse/shared'
-import { translate, locale, changeLanguage } from './i18n'
+import { translate, locale, changeLanguage, useLocale } from './i18n'
 import { project, options } from '@tableverse/engine'
 import { Start, demos } from './Start'
 import { Gamepad2, WandSparkles, Settings2, Sparkles } from 'lucide-react'
@@ -99,12 +99,12 @@ import './community.css'
 import './immersive.css'
 
 const tools = [
-  ['select', translate('Sélection · Q'), MousePointer2],
-  ['move', translate('Déplacement · W'), Move],
-  ['rotate', translate('Rotation · E'), Rotate3D],
-  ['scale', translate('Échelle · R'), Scaling],
-  ['path', translate('Tracer un parcours · P'), Route],
-  ['paint', translate('Peindre le terrain · B'), Paintbrush],
+  ['select', 'Sélection · Q', MousePointer2],
+  ['move', 'Déplacement · W', Move],
+  ['rotate', 'Rotation · E', Rotate3D],
+  ['scale', 'Échelle · R', Scaling],
+  ['path', 'Tracer un parcours · P', Route],
+  ['paint', 'Peindre le terrain · B', Paintbrush],
 ] as const
 const keys = ['q', 'w', 'e', 'r', 'p', 'b']
 function exportJSON(name: string, data: unknown) {
@@ -178,6 +178,7 @@ function PublicGame({ duel }: { duel: boolean }) {
   )
 }
 function App() {
+  useLocale()
   const path = useLocation().pathname
   const remote = useRoom((s) => s.view)
   const game = useEditor((s) => s.game)
@@ -509,7 +510,7 @@ function BaseStudio() {
               />
               <Button onClick={() => pop('campaigns')}>
                 <Gamepad2 />
-                Modèles de jeux · JDR & Wargames
+                {translate('Modèles de jeux · JDR & Wargames')}
               </Button>
               <Button onClick={create}>
                 <FilePlus />
@@ -549,8 +550,8 @@ function BaseStudio() {
               </Button>
               <Button
                 onClick={() => {
-                  save()
-                  if (useEditor.getState().status === 'Enregistré') changeLanguage()
+                  close()
+                  changeLanguage()
                 }}
               >
                 <Globe />
@@ -941,7 +942,12 @@ function BaseStudio() {
               </>
             ) : (
               tools.map(([v, title, I]) => (
-                <Icon key={v} active={tool === v} title={title} onClick={() => actTool(v)}>
+                <Icon
+                  key={v}
+                  active={tool === v}
+                  title={translate(title)}
+                  onClick={() => actTool(v)}
+                >
                   <I />
                 </Icon>
               ))
@@ -1184,7 +1190,7 @@ function BaseStudio() {
         </div>
       )}
       {popup === 'campaigns' && (
-        <Modal title="Modèles de jeux" close={close}>
+        <Modal title={translate('Modèles de jeux')} close={close}>
           <CampaignTemplates close={close} />
         </Modal>
       )}

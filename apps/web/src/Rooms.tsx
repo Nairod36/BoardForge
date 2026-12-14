@@ -619,8 +619,9 @@ export function RoomDialog({
       )}
       {hasSides && (
         <label>
-          Jouer en équipes · {sides.join(' / ')} · Les équipiers voient les mains de leur camp.
-          <Toggle label="Équipes du projet" value={useSides} onChange={setUseSides} />
+          {translate('Jouer en équipes ·')} {sides.join(' / ')}{' '}
+          {translate('· Les équipiers voient les mains de leur camp.')}
+          <Toggle label={translate('Équipes du projet')} value={useSides} onChange={setUseSides} />
         </label>
       )}
       {listed && (
