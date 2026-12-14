@@ -1,0 +1,288 @@
+import { useEffect, useState, type CSSProperties } from 'react'
+import { Hand, Layers, Megaphone, Undo2, Zap } from 'lucide-react'
+import type { Play } from '@tableverse/renderer'
+import type { RoomView } from '@tableverse/networking'
+import {
+  type Match,
+  face,
+  galeRank,
+  galeInk,
+  galeMarks,
+  galeSuit,
+  galeSymbols,
+  skyInk,
+} from '@tableverse/game-schema'
+import { useRoom } from './Rooms'
+import { Button } from './controls'
+import './feltActions.css'
+
+// Available even while watching the table from the room. Never grant control
+// of a hand, the deck or a colour picker to an out-of-turn player.
+export function GaleSignal({ view, play }: { view: RoomView; play: Play }) {
+  const { game, seat } = view
+  const m = game.match!
+  const target = m.classic?.exposed
+  const recover = target === seat
+  const early = play.can && m.choices.find((o) => o.label === 'Rafale !')
+  const room = useRoom((s) => s.room)
+  const name = target === undefined ? '' : view.presence[target]?.name || game.players[target].name
+  const counter = target !== undefined && !recover && seat >= 0
+  function signal() {
+    if (
+      target === undefined ||
+      seat < 0 ||
+      !room?.connection.isOpen ||
+      useRoom.getState().view !== view
+    )
+      return
+    room.send('intent', {
+      revision: game.revision,
+      action: { type: 'gale', choice: recover ? 'recover' : 'counter' },
+    })
+  }
+  useEffect(() => {
+    if (!counter && !recover && !early) return
+    function key(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.isComposing ||
+        document.querySelector('[role="dialog"],dialog[open]') ||
+        (e.target instanceof HTMLElement &&
+          e.target.closest('input,textarea,select,[contenteditable]'))
+      )
+        return
+      const k = e.key.toLowerCase()
+      if ((k === 'c' && counter) || (k === 'r' && recover)) signal()
+      else if (k === 'r' && early) play.choose(early)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  if (target === undefined && !early) return null
+  return (
+    <div className="gale-signal" data-exposed={target !== undefined}>
+      {target !== undefined && (
+        <div className="gale-warning" role="status" aria-live="assertive">
+          <strong>{recover ? 'Dernière carte !' : name}</strong>
+          <div>
+            {recover
+              ? 'Annoncez avant le contre'
+              : counter
+                ? 'Une carte · contre +2'
+                : 'Une carte sans annonce'}
+          </div>
+        </div>
+      )}
+      {counter && (
+        <Button
+          className="gale-challenge"
+          aria-keyshortcuts="C"
+          aria-label="Contre-Rafale !"
+          onClick={signal}
+        >
+          <Zap aria-hidden="true" />
+          Contre-Rafale !<kbd>C</kbd>
+        </Button>
+      )}
+      {(recover || early) && (
+        <Button
+          className="gale-shout"
+          aria-keyshortcuts="R"
+          aria-label="Rafale !"
+          onClick={() => (early ? play.choose(early) : signal())}
+        >
+          <Megaphone aria-hidden="true" />
+          Rafale !<kbd>R</kbd>
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function cardText(m: Match, card: number) {
+  if (m.id === 'gale') {
+    const rank = galeRank(card),
+      suit = galeSuit(card)
+    const effect =
+      rank < 5
+        ? 'Même couleur ou même nombre'
+        : [
+            'Ajoute deux cartes au cumul',
+            'Inverse le sens du jeu',
+            'Saute le prochain joueur',
+            m.classic?.debt
+              ? 'Annule le cumul et vous fait rejouer'
+              : 'Abri sans cumul · fin du tour',
+            'Permet de rejouer',
+            'Choisissez la prochaine couleur',
+          ][rank - 5]
+    return {
+      ink: galeInk[suit] ?? '#d8b3ff',
+      label: (galeMarks[suit] ?? '✧') + ' ' + galeSymbols[rank],
+      effect,
+    }
+  }
+  const label = m.id === 'masks' ? 'Mise ' + card : face(m.id, card)
+  const ink =
+    m.id === 'aurora'
+      ? skyInk[Math.floor(card / 13)]
+      : m.classic && /[♥♦]/.test(label)
+        ? '#ff9c94'
+        : undefined
+  let effect = ''
+  if (m.id === 'aurora' && m.table.length) {
+    const top = m.table[0]
+    if (card >= 52) effect = 'Choisissez le ciel'
+    else if (top < 52 && top % 13 === card % 13) effect = 'Le voisin pioche une carte'
+    else if (top < 52 && (top % 13) + (card % 13) === 12)
+      effect = 'Éclipse · changez de sens et rejouez'
+  }
+  if (m.id === 'eight') {
+    if (card >= 52 || card % 13 === 6) effect = 'Choisissez la couleur'
+    else
+      effect =
+        (
+          {
+            0: 'Le suivant pioche deux cartes et passe',
+            9: 'Saute le prochain joueur',
+            12: 'Inverse le sens',
+          } as Record<number, string>
+        )[card % 13] ?? ''
+  }
+  return { ink, label, effect }
+}
+
+function HandStrip({ m, play }: { m: Match; play: Play }) {
+  const hand = m.hands[play.seat]
+  const [held, select] = useState<number>()
+  const [onlyLegal, filter] = useState(false)
+  const legal = new Set(
+    play.can ? m.choices.map((o) => o.card).filter((card) => card !== undefined) : [],
+  )
+  const count = hand.filter((card) => legal.has(card)).length
+  const selected = held === undefined ? undefined : hand[held]
+  const move = play.can && selected !== undefined && m.choices.find((o) => o.card === selected)
+  const action =
+    m.id === 'poker'
+      ? 'Échanger'
+      : m.id === 'rummy'
+        ? 'Défausser'
+        : m.id === 'masks'
+          ? 'Miser'
+          : 'Jouer'
+  return (
+    <div className="felt-hand">
+      <div className="felt-fan" role="group" aria-label="Mes cartes">
+        {hand.map((card, i) => {
+          const ok = legal.has(card)
+          if (onlyLegal && !ok) return null
+          const { ink, label, effect } = cardText(m, card)
+          return (
+            <button
+              type="button"
+              key={i}
+              aria-pressed={held === i}
+              data-playable={ok}
+              data-turn={play.can}
+              aria-label={(m.id === 'masks' ? label : face(m.id, card)) + (ok ? ' · jouable' : '')}
+              title={effect || label}
+              style={{ '--card-ink': ink } as CSSProperties}
+              onClick={() => select(held === i ? undefined : i)}
+            >
+              {label}
+            </button>
+          )
+        })}
+      </div>
+      {selected === undefined ? (
+        <div className="felt-help">
+          {count && count < hand.length ? (
+            <Button variant="outline" aria-pressed={onlyLegal} onClick={() => filter(!onlyLegal)}>
+              {onlyLegal
+                ? 'Toute la main'
+                : count + (count === 1 ? ' carte jouable' : ' cartes jouables')}
+            </Button>
+          ) : count ? (
+            'Sélectionnez une carte'
+          ) : (
+            'Main privée'
+          )}
+        </div>
+      ) : (
+        <div className="felt-help" role="status">
+          <div>
+            {play.can && !move
+              ? 'Carte indisponible'
+              : cardText(m, selected).effect || face(m.id, selected)}
+          </div>
+          {move && (
+            <Button variant="default" onClick={() => play.choose(move)}>
+              {action} · {m.id === 'masks' ? selected : face(m.id, selected)}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function FeltActions({ m, play, revision }: { m: Match; play: Play; revision: number }) {
+  const [open, setOpen] = useState(false)
+  const hand = m.hands[play.seat]
+  const hasHand = !!hand?.length && !m.width && !m.classic?.result
+  const actions = play.can
+    ? m.choices.filter(
+        (o) =>
+          o.card === undefined &&
+          o.cell === undefined &&
+          m.id !== 'tides' &&
+          o.label !== 'Rafale !',
+      )
+    : []
+  if (!hasHand && !actions.length) return null
+  return (
+    <>
+      <div className="felt-extra">
+        {hasHand && (
+          <Button aria-expanded={open} className="open-hand" onClick={() => setOpen(!open)}>
+            <Hand aria-hidden="true" />
+            Ma main · {hand.length}
+          </Button>
+        )}
+        {actions.map((o) => {
+          const draw = o.label === 'Piocher',
+            flip = o.label === 'Retourner'
+          const pass = m.id === 'go' && o.label === 'Passer' && !!m.classic?.passes
+          return (
+            <Button
+              key={o.label}
+              variant="default"
+              data-gale={m.id === 'gale' ? o.label : undefined}
+              aria-label={draw ? 'Piocher une carte' : flip ? 'Retourner la carte' : undefined}
+              data-action={
+                draw || flip
+                  ? 'draw'
+                  : pass || o.label.startsWith('Encaisser +')
+                    ? 'warning'
+                    : undefined
+              }
+              onClick={() => play.choose(o)}
+            >
+              {draw && <Layers aria-hidden="true" />}
+              {flip && <Undo2 aria-hidden="true" />}
+              {pass ? 'Passer et compter' : o.label}
+              {o.detail && ' · ' + o.detail}
+            </Button>
+          )
+        })}
+      </div>
+      {hasHand && open && <HandStrip key={revision} m={m} play={play} />}
+    </>
+  )
+}

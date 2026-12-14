@@ -1,3 +1,5 @@
+import { FeltActions, GaleSignal } from './FeltActions'
+import { goScore, matched, pokerHand, twentyOne } from '@tableverse/engine'
 import { TablePeople } from './TablePeople'
 import { MissionActions, objective, instruction } from './CampaignPanel'
 import { useState, useRef, useEffect } from 'react'
@@ -29,6 +31,8 @@ function prompt(m: Match) {
   if (m.mission) return instruction(m)
   if (m.classic?.result) return 'Vérifiez les scores puis lancez la distribution suivante.'
   if (m.classic?.pending) return 'Choisissez la couleur suivante.'
+  if (!m.width && m.choices.length === 1 && m.choices[0].label === 'Passer')
+    return 'Aucune carte compatible. Passez la main.'
   if (m.classic?.promote !== undefined) return 'Choisissez la pièce de promotion.'
   if (m.classic?.chain !== undefined) return 'Continuez la rafle avec le même pion.'
   if (
@@ -44,7 +48,9 @@ function prompt(m: Match) {
         ? 'Échec ! Protégez votre roi.'
         : 'Déplacez une pièce sur une case éclairée.'
     case 'go':
-      return 'Posez une pierre sur une intersection libre ou passez.'
+      return m.classic?.passes
+        ? 'Une deuxième passe termine la partie.'
+        : 'Posez une pierre sur une intersection libre ou passez.'
     case 'draughts':
       return m.choices.some((o) => o.kind === 'push')
         ? 'Prise obligatoire. Sautez le pion adverse.'
@@ -60,7 +66,7 @@ function prompt(m: Match) {
         return 'Annoncez « Rafale ! » avant votre avant-dernière carte.'
       if (m.classic?.debt) return 'Répondez avec un +2 ou un Abri, ou encaissez la rafale.'
       if (m.classic?.called) return 'Dernière carte annoncée. Jouez une carte.'
-      if (m.choices[0]?.label === 'Passer') return 'Aucune carte compatible. Passez la main.'
+      if (m.classic?.exposed !== undefined) return 'Le prochain coup ferme le contre.'
       return 'Même couleur, même signe ou Boussole.'
     }
     case 'eight':
@@ -68,9 +74,13 @@ function prompt(m: Match) {
     case 'aurora':
       return 'Même ciel, même nombre ou somme de 14.'
     case 'poker':
-      return 'Glissez les cartes à échanger au centre, puis validez.'
+      return m.step === 3
+        ? 'Échanges terminés. Validez votre main.'
+        : 'Échangez jusqu’à trois cartes, puis validez.'
     case 'blackjack':
-      return 'Touchez la pioche pour tirer ou gardez votre main.'
+      return m.choices.length === 1
+        ? 'Vous avez 21 ! Confirmez votre main.'
+        : 'Tirez une carte ou gardez votre main.'
     case 'battle':
       return 'Touchez le paquet pour retourner votre carte.'
     case 'rummy':
@@ -133,6 +143,7 @@ function subScore(m: Match, i: number) {
     if (m.id === 'battle') return 'J' + (i + 1)
     if (m.id === 'poker' && m.sets[i].length) return m.sets[i].map((v) => face(m.id, v)).join(' ')
     if (m.id === 'blackjack' && m.classic.result) return m.tricks[i] + ' / 21'
+    if (m.id === 'gale' && m.classic.exposed === i) return '1 carte !'
     if (m.id === 'gale' && m.classic.called && i === m.lead) return 'Rafale !'
     return m.handSizes[i] + (m.handSizes[i] === 1 ? ' carte' : ' cartes')
   }
@@ -220,14 +231,11 @@ function info(m: Match, seat: number) {
   if (m.mission) return objective(m)
   if (m.classic) {
     if (m.classic.result) return m.classic.result
-    if (m.id === 'blackjack') {
-      const h = m.hands[seat] ?? []
-      const v = h.reduce((p, card) => p + (card % 13 === 12 ? 1 : Math.min(10, (card % 13) + 2)), 0)
-      return h.length
-        ? 'Main · ' + (v <= 11 && h.some((card) => card % 13 === 12) ? v + 10 : v)
-        : 'Banque'
-    }
-    if (m.id === 'poker') return m.step + ' / 3 échanges'
+    const hand = m.hands[seat]
+    if (m.id === 'blackjack') return hand?.length ? 'Main · ' + twentyOne(hand) + ' / 21' : 'Banque'
+    if (m.id === 'poker')
+      return (hand?.length === 5 ? pokerHand(hand) + ' · ' : '') + m.step + ' / 3 échanges'
+    if (m.id === 'rummy' && hand?.length === 7) return matched(hand) + ' / 7 cartes combinées'
     if (m.id === 'battle') return m.guard ? 'Bataille !' : m.stock + ' en pioche'
     if (m.id === 'gale') {
       if (m.classic.pending) return 'Boussole'
@@ -244,7 +252,13 @@ function info(m: Match, seat: number) {
       return m.classic.pending
         ? 'Annonce'
         : (m.classic.direction === 1 ? '↻ ' : '↺ ') + (m.id === 'eight' ? suits : skies)[m.wind]
-    if (m.id === 'go') return 'Komi 6,5' + (m.classic.passes ? ' · 1 passe' : '')
+    if (m.id === 'go') {
+      if (!m.classic.passes) return 'Komi 6,5'
+      const [black, white] = goScore(m.tiles)
+      return 'Si passe · Noir ' + black + ' / Blanc ' + white.toLocaleString('fr-FR')
+    }
+    if (m.id === 'reversi' && m.choices.length)
+      return m.choices.length + (m.choices.length === 1 ? ' coup possible' : ' coups possibles')
     if (m.id === 'chess' && m.classic.check) return 'Échec'
     return ''
   }
@@ -357,10 +371,21 @@ export function TableTools({
         />
       )}
       <div className={'felt-status' + (m.mission ? ' mission-status' : '')}>
+        {m.id === 'gale' && !won && !waiting && !retrying && <GaleSignal view={view} play={play} />}
         {overview ? (
-          <Button variant="default" onClick={() => play.steer((l) => ({ ...l, overview: false }))}>
-            Revenir à la table
-          </Button>
+          <>
+            {event?.type === 'gale' && (
+              <small className="gale-report" role="status">
+                {name(event.player)} · {event.message}
+              </small>
+            )}
+            <Button
+              variant="default"
+              onClick={() => play.steer((l) => ({ ...l, overview: false }))}
+            >
+              Revenir à la table
+            </Button>
+          </>
         ) : (
           <>
             <div role="status">
@@ -385,36 +410,21 @@ export function TableTools({
               />
             )}
             {event && (
-              <small>
+              <small
+                className={event.type === 'gale' ? 'gale-report' : undefined}
+                role={event.type === 'gale' ? 'status' : undefined}
+              >
                 {name(event.player)} · {event.message}
               </small>
             )}
-            {play.can &&
-              !m.mission &&
-              m.choices.some((o) => o.card === undefined && o.cell === undefined) &&
-              m.id !== 'tides' && (
-                <div className="felt-extra">
-                  {m.choices
-                    .filter(
-                      (o) =>
-                        o.card === undefined &&
-                        o.cell === undefined &&
-                        o.label !== 'Piocher' &&
-                        o.label !== 'Retourner',
-                    )
-                    .map((o) => (
-                      <Button
-                        variant="default"
-                        key={o.label}
-                        data-gale={m.id === 'gale' ? o.label : undefined}
-                        onClick={() => play.choose(o)}
-                      >
-                        {o.label}
-                        {o.detail && ' · ' + o.detail}
-                      </Button>
-                    ))}
-                </div>
-              )}
+            {!won && !m.mission && !waiting && !retrying && (
+              <FeltActions
+                key={play.index + '-' + m.id + '-' + seat}
+                m={m}
+                play={play}
+                revision={game.revision}
+              />
+            )}
           </>
         )}
       </div>

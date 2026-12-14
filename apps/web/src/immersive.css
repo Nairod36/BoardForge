@@ -553,11 +553,6 @@
   }
 }
 
-.felt-extra .btn[data-gale='Rafale !'] {
-  background: #ffcf66;
-  color: #2a1832;
-  font-weight: 780;
-}
 .felt-extra .btn[data-gale='Corail'] {
   --ink: #ff6859;
 }

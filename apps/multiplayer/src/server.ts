@@ -1008,7 +1008,12 @@ class Session {
         !parsed.success ||
         parsed.data.revision !== this.data.game.revision
       ) {
-        client.send('rejected', 'Action non autorisée, périmée ou salle en attente')
+        client.send(
+          'rejected',
+          parsed.success && parsed.data.action.type === 'gale'
+            ? 'Réaction trop tardive ou table en attente.'
+            : 'Action non autorisée, périmée ou salle en attente',
+        )
         return
       }
       const { action } = parsed.data

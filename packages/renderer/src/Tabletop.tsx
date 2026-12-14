@@ -194,17 +194,19 @@ function Deck({
           <Print
             w={1.48}
             h={0.38}
-            color={m.classic?.debt ? '#ffb599' : gold}
+            color={m.classic?.debt || m.classic?.exposed !== undefined ? '#ffb599' : gold}
             y={0.036}
             z={0.48}
             label={
               m.classic?.debt
                 ? 'Rafale +' + m.classic.debt
-                : m.classic?.called
-                  ? 'Rafale !'
-                  : m.classic?.direction === 1
-                    ? '↻'
-                    : '↺'
+                : m.classic?.exposed !== undefined
+                  ? 'Contre · J' + (m.classic.exposed + 1)
+                  : m.classic?.called
+                    ? 'Rafale !'
+                    : m.classic?.direction === 1
+                      ? '↻'
+                      : '↺'
             }
           />
         </group>

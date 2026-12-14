@@ -1,4 +1,7 @@
 import { dealEdition, playEdition, filterEdition } from './collection'
+import { reactGale } from './gale'
+export { matched, pokerHand, twentyOne } from './classicCards'
+export { goScore } from './classicBoard'
 import { dealDuel, playDuel } from './duel'
 export { canRecharge, duelCard } from './duel'
 import { master, visible, audience } from './visibility'
@@ -89,6 +92,10 @@ export function onBoard(board: GameDefinition['board'], [x, y, z]: [number, numb
 
 export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor = prev.active) {
   const a = GameAction.parse(raw)
+  if (a.type === 'gale') {
+    if (d.settings.edition !== 'gale') throw Error('Réaction réservée à Rafale')
+    return reactGale(prev, actor, a.choice)
+  }
   if (prev.match || a.type === 'choose') {
     if (!prev.match || a.type !== 'choose' || prev.match.id !== d.settings.edition)
       throw Error('Choix indisponible')
