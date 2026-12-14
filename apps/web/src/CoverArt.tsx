@@ -6,11 +6,10 @@ import {
   isClassic,
   type Classic,
   skyInk,
-  galeInk,
 } from '@tableverse/game-schema'
 import './collection.css'
 import { isCampaign, type CampaignId } from '@tableverse/game-schema'
-import { thumbnail } from '@tableverse/renderer'
+import { cardInk, thumbnail } from '@tableverse/renderer'
 
 const casts = {
   citadels: ['azurePaladin', 'ashRegent', 'azureTitan'],
@@ -67,6 +66,30 @@ function CampaignArt({ id }: { id: CampaignId }) {
     </i>
   )
 }
+// Use the same 256 × 352 faces as the table. Keep the +2 in front of both powers.
+function drawGaleCover(canvas: HTMLCanvasElement | null) {
+  const ctx = canvas?.getContext('2d')
+  if (!canvas || !ctx) return
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.save()
+  ctx.scale(canvas.width / 300, canvas.height / 200)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const draw = (card: number, x: number, y: number, angle: number, width: number) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate((angle * Math.PI) / 180)
+    ctx.scale(width / 256, width / 256)
+    ctx.translate(-128, -176)
+    cardInk(ctx, 'gale', card)
+    ctx.restore()
+  }
+  draw(12, 65, 111, -13, 84) // Corail · Demi-tour
+  draw(47, 235, 111, 13, 84) // Menthe · Éclair
+  draw(26, 150, 94, 0, 96) // Azur · +2
+  ctx.restore()
+}
+
 const fans: Partial<Record<Classic, string[]>> = {
   eight: ['8♣', '8♥', '8♠'],
   president: ['R♠', 'A♦', '2♣'],
@@ -74,7 +97,6 @@ const fans: Partial<Record<Classic, string[]>> = {
   blackjack: ['A♥', 'V♠'],
   poker: ['10♥', 'V♥', 'D♥', 'R♥', 'A♥'],
   rummy: ['4♣', '5♣', '6♣', '7♣'],
-  gale: ['↻', '+2', '◆'],
   aurora: ['3', '9', '5', '11'],
 }
 function ClassicArt({ id }: { id: Classic }) {
@@ -88,24 +110,31 @@ function ClassicArt({ id }: { id: Classic }) {
     draughts: [10, 12, 17, 21, 30, 35, 39, 42, 46, 49, 53],
     noughts: [0, 2, 4, 5, 8],
   }
+  const background = 'radial-gradient(ellipse at 54% 125%,' + ink + ',#302543 76%,#19192f)'
+  if (id === 'gale')
+    return (
+      <i className="classic-art" style={{ background }}>
+        <canvas
+          ref={drawGaleCover}
+          width={900}
+          height={600}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            filter: 'drop-shadow(0 4px 6px #100c29aa)',
+          }}
+        />
+      </i>
+    )
   return (
-    <i
-      className="classic-art"
-      style={{ background: 'radial-gradient(ellipse at 54% 125%,' + ink + ',#302543 76%,#19192f)' }}
-    >
+    <i className="classic-art" style={{ background }}>
       <svg viewBox="0 0 300 200" width="100%" height="100%" aria-hidden="true">
         <circle cx="150" cy="109" r="86" fill="none" stroke={ink} strokeDasharray="2 5" />
         {cards ? (
           cards.map((card, i) => {
             const k = i - (cards.length - 1) / 2
-            const color =
-              id === 'gale'
-                ? '#131833'
-                : id === 'aurora'
-                  ? skyInk[i]
-                  : /[♥♦]/.test(card)
-                    ? '#ae253a'
-                    : '#282344'
+            const color = id === 'aurora' ? skyInk[i] : /[♥♦]/.test(card) ? '#ae253a' : '#282344'
             return (
               <g
                 key={card}
@@ -117,7 +146,7 @@ function ClassicArt({ id }: { id: Classic }) {
                   width="90"
                   height="130"
                   rx="10"
-                  fill={id === 'gale' ? galeInk[i] : id === 'aurora' ? '#24213d' : '#fff3d6'}
+                  fill={id === 'aurora' ? '#24213d' : '#fff3d6'}
                   stroke="#392133"
                   strokeWidth="3"
                 />
@@ -133,7 +162,7 @@ function ClassicArt({ id }: { id: Classic }) {
                   fontWeight="bold"
                   fill={color}
                 >
-                  {id === 'aurora' || id === 'gale' ? card : card.slice(-1)}
+                  {id === 'aurora' ? card : card.slice(-1)}
                 </text>
               </g>
             )
