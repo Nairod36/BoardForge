@@ -1,10 +1,12 @@
 import { TablePeople } from './TablePeople'
+import { MissionActions, objective, instruction } from './CampaignPanel'
 import { useState, useRef, useEffect } from 'react'
 import { BookOpen, History, LogOut, Link2, UsersRound } from 'lucide-react'
 import { type Play, preset } from '@tableverse/renderer'
 import { CameraMenu } from './CameraMenu'
 import {
   type Match,
+  isAdventure,
   type Lift,
   collection,
   symbols,
@@ -24,6 +26,7 @@ import { Social } from './Social'
 import { ReturnToSalon } from './Salon'
 import { CoverArt } from './CoverArt'
 function prompt(m: Match) {
+  if (m.mission) return instruction(m)
   if (m.classic?.result) return 'Vérifiez les scores puis lancez la distribution suivante.'
   if (m.classic?.pending) return 'Choisissez la couleur suivante.'
   if (m.classic?.promote !== undefined) return 'Choisissez la pièce de promotion.'
@@ -105,6 +108,21 @@ function prompt(m: Match) {
   }
 }
 function subScore(m: Match, i: number) {
+  if (m.mission) {
+    const c = m.mission,
+      f = m.figures[i]
+    return isAdventure(c.book.mode)
+      ? c.phase === 'draft'
+        ? 'J' + (i + 1)
+        : c.book.roster[f.role].name +
+          ' · ' +
+          f.hp +
+          '/' +
+          f.max +
+          ' PV · Niv. ' +
+          c.traits[i].level
+      : m.tokens[i] + ' PC'
+  }
   if (m.classic) {
     if (m.width) {
       if (m.id === 'four') return i ? 'Jaune' : 'Rouge'
@@ -140,7 +158,7 @@ function subScore(m: Match, i: number) {
 }
 
 export function usePlay(view: RoomView) {
-  const [lens, steer] = useState(() => preset('table'))
+  const [lens, steer] = useState(() => preset(view.game.match?.mission ? 'close' : 'table'))
   const last = useRef(0)
   const retrying = useRoom((s) => s.retrying)
   const game = view.game
@@ -151,7 +169,7 @@ export function usePlay(view: RoomView) {
     !retrying &&
     view.seat === game.active
   useEffect(() => {
-    steer(preset('table'))
+    steer(preset(view.game.match?.mission ? 'close' : 'table'))
   }, [game.match?.id, view.salon?.waiting, view.seat, view.metadata.name, index])
   function preview(lift: Lift | null) {
     const { room, view: current, previews } = useRoom.getState()
@@ -199,6 +217,7 @@ export function usePlay(view: RoomView) {
   return { play }
 }
 function info(m: Match, seat: number) {
+  if (m.mission) return objective(m)
   if (m.classic) {
     if (m.classic.result) return m.classic.result
     if (m.id === 'blackjack') {
@@ -279,15 +298,19 @@ export function TableTools({
   const name = (i: number) => view.presence[i]?.name || game.players[i]?.name || 'Invité'
   const won = game.winner !== null
   const waiting = view.connected !== game.players.length
-  const lead = won
-    ? (m.victors.length > 1 ? 'Égalité · ' : 'Victoire · ') + m.victors.map(name).join(' · ')
-    : retrying
-      ? 'Reconnexion…'
-      : waiting
-        ? 'En attente · ' + view.connected + '/' + game.players.length
-        : play.can
-          ? 'À vous de jouer'
-          : name(game.active) + ' joue'
+  const lead = m.mission?.outcome
+    ? m.mission.outcome === 'won'
+      ? 'Victoire collective'
+      : 'Mission échouée'
+    : won
+      ? (m.victors.length > 1 ? 'Égalité · ' : 'Victoire · ') + m.victors.map(name).join(' · ')
+      : retrying
+        ? 'Reconnexion…'
+        : waiting
+          ? 'En attente · ' + view.connected + '/' + game.players.length
+          : play.can
+            ? 'À vous de jouer'
+            : name(game.active) + ' joue'
   const overview = play.camera === 'room'
   const event = game.events[0]
   return (
@@ -295,7 +318,7 @@ export function TableTools({
       <div className="felt-bar">
         <ReturnToSalon view={view} />
         <div className="felt-title">
-          <b>{detail.name}</b>
+          <b>{m.mission ? view.metadata.name : detail.name}</b>
           <small>
             Table {play.index + 1} · Manche {m.round}
             {m.limit ? ' / ' + m.limit : ''}
@@ -322,7 +345,8 @@ export function TableTools({
           view={view}
           score={(i) => (
             <>
-              {m.id !== 'prism' &&
+              {!(m.mission && isAdventure(m.mission.book.mode)) &&
+                m.id !== 'prism' &&
                 (!m.classic ||
                   ['poker', 'battle', 'blackjack', 'reversi'].includes(m.id) ||
                   (won && ['go', 'rummy'].includes(m.id))) &&
@@ -332,7 +356,7 @@ export function TableTools({
           )}
         />
       )}
-      <div className="felt-status">
+      <div className={'felt-status' + (m.mission ? ' mission-status' : '')}>
         {overview ? (
           <Button variant="default" onClick={() => play.steer((l) => ({ ...l, overview: false }))}>
             Revenir à la table
@@ -343,12 +367,22 @@ export function TableTools({
               <b>{lead}</b>
               {!won && !waiting && <span>{info(m, seat)}</span>}
             </div>
-            {play.can && <div className="felt-tip">{prompt(m)}</div>}
+            {play.can && (!m.mission || m.mission.phase !== 'draft') && (
+              <div className="felt-tip">{prompt(m)}</div>
+            )}
             {waiting && !won && !inDiscord && room && seat >= 0 && (
               <Button onClick={() => copyInvite(room.roomId)}>
                 <Link2 />
                 Inviter
               </Button>
+            )}
+            {m.mission && (
+              <MissionActions
+                key={m.mission.phase + play.can + game.active}
+                m={m}
+                can={play.can}
+                choose={play.choose}
+              />
             )}
             {event && (
               <small>
@@ -356,6 +390,7 @@ export function TableTools({
               </small>
             )}
             {play.can &&
+              !m.mission &&
               m.choices.some((o) => o.card === undefined && o.cell === undefined) &&
               m.id !== 'tides' && (
                 <div className="felt-extra">
@@ -389,7 +424,8 @@ export function TableTools({
             {panel === 'Règles' ? (
               <>
                 <CoverArt id={m.id} />
-                <h3>{detail.name}</h3>
+                <h3>{m.mission ? view.metadata.name : detail.name}</h3>
+                {m.mission && <p>{m.mission.book.intro}</p>}
                 {!m.classic && (
                   <p>
                     {m.width
@@ -406,6 +442,9 @@ export function TableTools({
               </>
             ) : (
               <>
+                {m.mission?.log.map((line, i) => (
+                  <p key={'m' + i}>{line}</p>
+                ))}
                 {!event && <p>La partie vient de commencer.</p>}
                 {game.events.map((e) => (
                   <p key={e.revision}>

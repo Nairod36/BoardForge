@@ -1,5 +1,7 @@
 import { classics, classicIds, isClassic, standardFace, type ClassicState } from './classics'
 export * from './classics'
+import { campaignIds, campaigns, type Mission } from './campaign'
+export * from './campaign'
 export const titles = [
   'tides',
   'masks',
@@ -11,11 +13,12 @@ export const titles = [
   'basalt',
   'armada',
   ...classicIds,
+  ...campaignIds,
 ] as const
 export type Title = (typeof titles)[number]
 export type Edition = {
   name: string
-  category: 'Cartes' | 'Plateau' | 'Wargame'
+  category: 'Cartes' | 'Plateau' | 'Wargame' | 'JDR'
   max: number
   minutes: string
   accent: string
@@ -24,6 +27,7 @@ export type Edition = {
 }
 export const collection: Record<Title, Edition> = {
   ...classics,
+  ...campaigns,
   tides: {
     name: 'Marées de jade',
     category: 'Cartes',
@@ -166,6 +170,7 @@ export type Figure = {
 export type Match = {
   id: Title
   classic?: ClassicState
+  mission?: Mission
   round: number
   limit: number
   step: number

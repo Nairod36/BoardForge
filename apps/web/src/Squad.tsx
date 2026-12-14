@@ -42,7 +42,7 @@ export function Squad({
       {s.winner !== null ? (
         <h3>
           <Trophy />
-          {s.players[s.winner].name} {t('a gagné !')}
+          {s.match?.mission?.reason ?? s.players[s.winner].name + ' ' + t('a gagné !')}
         </h3>
       ) : (
         <h3>

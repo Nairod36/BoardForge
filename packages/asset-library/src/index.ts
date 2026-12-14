@@ -1,5 +1,6 @@
 import { pack } from './packs'
-import { duelRoles, collection, type Title } from '@tableverse/game-schema'
+import { scenario } from './scenario'
+import { isCampaign, duelRoles, collection, type Title } from '@tableverse/game-schema'
 import { atelier } from './atelier'
 import type { Entity, GameDefinition, Kind, Vec, Board, Card } from '@tableverse/game-schema'
 import { cell, uid } from '@tableverse/shared'
@@ -255,6 +256,10 @@ export function edition(id: Title, seats: number): GameDefinition {
     throw Error('Nombre de joueurs invalide')
   d.metadata = { name, description: summary }
   d.settings.edition = id
+  if (isCampaign(id)) {
+    d.settings.campaign = scenario(id)
+    Object.assign(d.board, { rows: 9, cols: 9, grid: 'square' })
+  }
   d.players = Array.from({ length: seats }, (_, i) => ({
     name: 'Joueur ' + (i + 1),
     color: ['#64d9fa', '#ff9477', '#c6a0ff', '#93e595', '#f8cf65', '#f193cb'][i],

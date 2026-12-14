@@ -1,3 +1,5 @@
+import { prepare, missionMoves, redactMission } from './expedition'
+import type { Campaign } from '@tableverse/game-schema'
 import { isClassic } from '@tableverse/game-schema'
 import { setupBoard, classicBoardMoves } from './classicBoard'
 import { setupCards, classicCardMoves } from './classicCards'
@@ -30,7 +32,7 @@ function dealRound(s: GameState, m: Match) {
   for (const hand of m.hands)
     hand.splice(0, hand.length, ...m.deck.splice(0, 5).sort((a, b) => a - b))
 }
-export function dealEdition(s: GameState, id: Title) {
+export function dealEdition(s: GameState, id: Title, book?: Campaign) {
   const all = s.players.map(() => 0)
   const m: Match = {
     id,
@@ -61,6 +63,7 @@ export function dealEdition(s: GameState, id: Title) {
     wind: s.seed % 4,
   }
   s.match = m
+  if (book) return prepare(s, m, book)
   if (isClassic(id)) {
     m.limit = 0
     m.classic = {}
@@ -275,6 +278,7 @@ function cardMoves(s: GameState, m: Match): Option[] {
 }
 
 function legal(s: GameState, m: Match) {
+  if (m.mission) return missionMoves(s, m)
   if (m.classic) return m.width ? classicBoardMoves(s, m) : classicCardMoves(s, m)
   return m.width ? boardMoves(s, m) : cardMoves(s, m)
 }
@@ -309,6 +313,7 @@ export function filterEdition(result: GameState, viewer: number) {
     delete m.classic.waste
     if (m.id === 'poker') m.market = []
   }
+  if (m.mission) redactMission(m, viewer)
   m.stock = m.deck.length
   m.deck = []
   m.handSizes = m.hands.map((h) => h.length)

@@ -8,6 +8,64 @@ import {
   galeInk,
 } from '@tableverse/game-schema'
 import './collection.css'
+import { isCampaign, type CampaignId } from '@tableverse/game-schema'
+import { thumbnail } from '@tableverse/renderer'
+
+const casts = {
+  citadels: ['azurePaladin', 'ashRegent', 'azureTitan'],
+  rift: ['azureDrone', 'ashCrawler', 'clubGalleon'],
+  briar: ['stag', 'druid', 'wizard'],
+  masque: ['ghost', 'jester', 'alchemist'],
+} as const
+function CampaignArt({ id }: { id: CampaignId }) {
+  const ink = collection[id].accent
+  return (
+    <i
+      className="quest-art"
+      style={{ background: 'radial-gradient(ellipse at 50% 63%,' + ink + ',#302443 70%,#131327)' }}
+    >
+      <svg viewBox="0 0 300 200" width="100%" height="100%">
+        <circle cx={150} cy={96} r={75} fill={ink} opacity={0.55} />
+        <circle cx={150} cy={96} r={80} stroke={ink} fill="none" />
+        <circle
+          cx={150}
+          cy={96}
+          r={87}
+          stroke={ink}
+          fill="none"
+          strokeDasharray="2 8"
+          strokeWidth="4"
+        />
+        {[0, 1].map((n) => (
+          <g key={n} transform={n ? 'translate(300) scale(-1 1)' : undefined} fill="#231e36">
+            {id === 'briar' ? (
+              <path d="M0 180V38l34 53h-9l21 30 19-53 22 62 30-19 59 70Z" />
+            ) : id === 'citadels' ? (
+              <path d="M0 160V56h10v12h15V56H38v75h15V98l10-26 12 26v33l90 30Z" />
+            ) : id === 'masque' ? (
+              <path d="M0 0H105Q40 92 17 97Q47 148 53 192H0Z" />
+            ) : (
+              <path d="M0 110L103 153 24 100 180 161H0Z" />
+            )}
+            <path d="M0 152 Q90 177 160 152V200H0Z" />
+          </g>
+        ))}
+      </svg>
+      {casts[id].map((kind, k) => (
+        <img
+          key={kind}
+          alt=""
+          src={thumbnail(kind, k === 0 ? '#8cb9cd' : k === 1 ? '#d79581' : ink)}
+          style={{
+            left: [-6, 50, 12][k] + '%',
+            width: (k === 2 ? 76 : 56) + '%',
+            bottom: (k === 2 ? 1 : 12) + '%',
+          }}
+        />
+      ))}
+    </i>
+  )
+}
 const fans: Partial<Record<Classic, string[]>> = {
   eight: ['8♣', '8♥', '8♠'],
   president: ['R♠', 'A♦', '2♣'],
@@ -182,7 +240,9 @@ export function CoverArt({ id, bare = false }: { id: Title; bare?: boolean }) {
   const i = titles.indexOf(id)
   return (
     <span aria-hidden className={'illustration' + (bare ? ' bare' : '')}>
-      {isClassic(id) ? (
+      {isCampaign(id) ? (
+        <CampaignArt id={id} />
+      ) : isClassic(id) ? (
         <ClassicArt id={id} />
       ) : (
         <i style={{ backgroundPosition: (i % 3) * 50 + '% ' + Math.floor(i / 3) * 50 + '%' }} />

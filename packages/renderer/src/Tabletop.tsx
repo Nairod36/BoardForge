@@ -2,6 +2,8 @@ import { useRef, useCallback, useState, useEffect, type PointerEvent } from 'rea
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import { feltBasis, unproject, type Lens, type Steer, type Shot } from './tableCamera'
+import { MissionBoard } from './MissionBoard'
+import { sheet } from '@tableverse/game-schema'
 import { Mini, Rest, Disc, Print, Card, Contact } from './FeltObjects'
 import { ClassicBoard, boardSize, cellOf, center, cellLabel } from './ClassicBoard'
 import {
@@ -394,6 +396,7 @@ function Board({
   detail: boolean
 }) {
   const size = boardSize / m.width
+  if (m.mission) return <MissionBoard {...{ m, colors, legal, motion, animate, detail }} />
   if (m.classic)
     return <ClassicBoard {...{ m, colors, active, selected, legal, motion, animate }} />
   const base =
@@ -807,7 +810,8 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
         if (!source && !move) return
         const label = [
           m.classic ? cellLabel(m, i) : address(i, m.width),
-          f && units[m.id as keyof typeof units][f.role],
+          f &&
+            (m.mission ? sheet(m.mission.book, f).name : units[m.id as keyof typeof units][f.role]),
           f && m.id !== 'courier' && f.hp + ' PV',
           move?.label,
           move?.detail,

@@ -116,7 +116,8 @@ export function prepare(source: GameDefinition, raw: unknown) {
             ' actions · ' +
             (state.winner === null
               ? 'en cours'
-              : 'victoire de ' + state.players[state.winner].name),
+              : (state.match?.mission?.reason ??
+                'victoire de ' + state.players[state.winner].name)),
         )
         break
       }

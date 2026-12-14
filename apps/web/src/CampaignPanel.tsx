@@ -1,0 +1,350 @@
+import { useState } from 'react'
+import {
+  abilities,
+  address,
+  cellDistance,
+  collection,
+  isAdventure,
+  prizes,
+  sheet,
+  skillNames,
+  squads,
+  suspect,
+  tactics,
+  type Match,
+  type Move,
+  type Sheet,
+} from '@tableverse/game-schema'
+import { thumbnail } from '@tableverse/renderer'
+import { Button, Modal } from './controls'
+import './campaign.css'
+
+const powers = {
+  guard: 'Protège les alliés à deux cases ou moins.',
+  heal: 'Rend 4 PV à un allié à portée 3.',
+  dash: 'Ajoute deux pas au prochain déplacement.',
+  arc: 'Inflige 2 dégâts à tous les adversaires visibles à portée 3.',
+  focus: 'Touche sur 3+ si immobile.',
+  fear: 'Une blessure ralentit la cible et gêne ses tests.',
+}
+export function Profile({
+  unit,
+  party,
+  tint = '#cdb4ff',
+}: {
+  unit: Sheet
+  party: boolean
+  tint?: string
+}) {
+  return (
+    <div className="quest-profile">
+      <img width="67" height="62" alt="" src={thumbnail(unit.model, tint)} />
+      <div>
+        <strong>{unit.name}</strong> · {abilities[unit.ability]}
+        <small>
+          {unit.hp} PV · {unit.speed} pas · Portée {unit.range} · {unit.dice}d6 · Sauv. {unit.armor}
+          +
+        </small>
+        <small>
+          {party
+            ? skillNames.map((name, i) => name + ' +' + unit.skills[i]).join(' · ')
+            : unit.cost + ' pts · Contrôle ' + unit.control}
+        </small>
+        <small>{powers[unit.ability]}</small>
+      </div>
+    </div>
+  )
+}
+export function objective(m: Match) {
+  const c = m.mission!,
+    b = c.book
+  if (c.reason) return c.reason
+  if (c.phase === 'draft')
+    return isAdventure(b.mode) ? 'Choisissez votre héros' : 'Budget de ' + b.budget + ' points'
+  if (b.mode === 'citadels')
+    return 'Couronne ' + address(b.sites[c.weather], 9) + ' · Objectif ' + b.goal + ' pts'
+  if (b.mode === 'rift')
+    return 'Tempête ligne ' + (c.weather + 1) + ' · Objectif ' + b.goal + ' pts'
+  return (
+    (b.mode === 'masque' ? 'Indices ' : 'Sceaux ') +
+    c.cleared.length +
+    '/3 · ' +
+    (b.mode === 'masque' ? 'Soupçon ' : 'Menace ') +
+    c.threat +
+    '/' +
+    b.goal
+  )
+}
+export function instruction(m: Match) {
+  const c = m.mission!,
+    f = m.figures[c.selected]
+  switch (c.phase) {
+    case 'draft':
+      return c.book.intro
+    case 'orders':
+      return m.choices.some((o) => o.cell === undefined)
+        ? 'Touchez une unité ou ouvrez Actions pour un contrat.'
+        : 'Touchez une unité cerclée pour l’activer.'
+    case 'director':
+      return 'Le meneur choisit un événement.'
+    case 'level':
+      return 'Choisissez votre nouveau talent.'
+    case 'accuse':
+      return 'Désignez le coupable.'
+    case 'end':
+      return c.reason
+    default:
+      return (
+        sheet(c.book, f).name +
+        ' · ' +
+        f.hp +
+        ' PV · ' +
+        (isAdventure(c.book.mode)
+          ? c.left +
+            ' action' +
+            (c.left > 1 ? 's' : '') +
+            ' · ' +
+            c.traits[c.selected].energy +
+            ' énergie'
+          : c.moved
+            ? 'Agissez ou terminez le tour'
+            : 'Déplacez-vous ou agissez')
+      )
+  }
+}
+function Dossier({ m }: { m: Match }) {
+  const c = m.mission!,
+    b = c.book,
+    rpg = isAdventure(b.mode)
+  return (
+    <div className="quest-paper">
+      <p>{b.intro}</p>
+      <h3>{objective(m)}</h3>
+      <p>
+        Manche {m.round} / {m.limit} · Initiative{' '}
+        {c.order
+          .map((i) => 'J' + (i + 1) + (c.initiative.length ? ' (' + c.initiative[i] + ')' : ''))
+          .join(' → ')}
+      </p>
+      {!rpg && b.contracts && (
+        <>
+          <h3>Contrats tactiques</h3>
+          <p>
+            Avant votre première activation, vous pouvez dépenser 1 PC pour annoncer un contrat. Il
+            vaut 2 points si vous le remplissez en fin de manche.
+          </p>
+          {tactics.map((t, i) => (
+            <p key={i}>
+              <strong>{t.name}</strong> · {t.text}{' '}
+              {c.contracts.flatMap((k, j) => (k === i ? ['J' + (j + 1)] : [])).join(', ')}
+            </p>
+          ))}
+        </>
+      )}
+      {!rpg && (
+        <p>
+          {b.sites
+            .map(
+              (cell, i) =>
+                (b.mode === 'rift' ? 'Source ' : 'Bastion ') + (i + 1) + ' · ' + address(cell, 9),
+            )
+            .join(' / ')}
+          <br />
+          {c.order
+            .map(
+              (i) => 'J' + (i + 1) + ' · ' + address(b.bases[i], 9) + ' · ' + m.tokens[i] + ' PC',
+            )
+            .join(' / ')}
+        </p>
+      )}
+      {b.notes && <p className="quest-note">Notes du meneur · {b.notes}</p>}
+      {rpg && (
+        <>
+          {b.scenes.map((scene, k) => (
+            <p key={k}>
+              <strong>
+                {address(b.sites[k], 9)} · {scene.name}
+              </strong>{' '}
+              {c.cleared.includes(k)
+                ? '✓ ' + (scene.success || scene.resolution)
+                : scene.text || 'Approchez pour découvrir la rencontre.'}
+            </p>
+          ))}
+          <p>
+            {address(b.throne, 9)} · {b.mode === 'masque' ? 'Scène des accusations' : b.boss.name}
+          </p>
+          {c.clues.length > 0 && <h3>{c.clues.join(' / ')}</h3>}
+          {b.mode === 'masque' &&
+            b.suspects.map((name, i) => (
+              <p key={i}>
+                {name} · {suspect(i).join(' · ')}
+              </p>
+            ))}
+        </>
+      )}
+      <h3>Journal de la table</h3>
+      {c.log.map((line, i) => (
+        <p key={i}>{line}</p>
+      ))}
+      <h3>Figurines</h3>
+      <div className="quest-list">
+        {m.figures.map((f, i) => {
+          const t = c.traits[i]
+          return (
+            <article key={i}>
+              <b>
+                {f.owner < 0 ? 'Adversaire' : 'J' + (f.owner + 1)} · {address(f.cell, 9)} · {f.hp}/
+                {f.max} PV {f.cargo >= 0 ? ' · Noyau' : ''} {t.guard ? ' · En garde' : ''}{' '}
+                {t.boost ? ' · Avantage' : ''} {t.slow ? ' · Entrave' : ''}{' '}
+                {f.spent ? ' · Activé' : ''}
+              </b>
+              <Profile unit={sheet(b, f)} party={rpg} tint={f.owner < 0 ? '#ff847c' : undefined} />
+              {rpg && f.owner >= 0 && (
+                <p>
+                  Niv. {t.level} · {t.xp} XP · {t.energy} énergie
+                  <br />
+                  {skillNames
+                    .map(
+                      (name, k) =>
+                        name + ' +' + (sheet(b, f).skills[k] + t.rank[k] + Number(t.gear === 1)),
+                    )
+                    .join(' · ')}
+                  <br />
+                  Sac · {t.items.map((i) => prizes[i]).join(', ') || 'Vide'}
+                  {t.gear >= 0 ? ' · ' + prizes[t.gear] + ' équipé' : ''}
+                </p>
+              )}
+            </article>
+          )
+        })}
+      </div>
+      <h3>Repères</h3>
+      <p>
+        Points turquoise pour marcher, cercle rouge pour défier, vert pour soigner. On peut
+        traverser une case alliée sans s’y arrêter. Une ruine bloque le passage et la vue. Les bois
+        coûtent deux pas et améliorent la sauvegarde. Les braises retirent 1 PV à l’arrivée. La
+        source rend 2 PV au début de la manche. Deux vortex sont reliés par un pas.
+      </p>
+      <p>
+        Un dé de combat touche sur 4+. Deux 6 ajoutent une blessure qui ignore la sauvegarde. Chaque
+        sauvegarde réussie annule une touche. La garde dure jusqu’à la fin de la manche.
+      </p>
+      {rpg && (
+        <p>
+          Chaque héros dispose de {b.actions} action(s) par tour. À 3 XP, gagnez 2 PV et améliorez
+          un talent. Le second choix d’une rencontre coûte 1 énergie et donne l’avantage. Sans
+          énergie, son échec ajoute 2 à la menace. Le 20 naturel réussit toujours, le 1 naturel
+          échoue.
+        </p>
+      )}
+      {collection[b.mode].rules.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </div>
+  )
+}
+export function MissionActions({
+  m,
+  can,
+  choose,
+}: {
+  m: Match
+  can: boolean
+  choose: (move: Move) => void
+}) {
+  const c = m.mission!,
+    b = c.book,
+    party = isAdventure(b.mode)
+  const special = can && ['draft', 'director', 'level', 'accuse'].includes(c.phase)
+  const draft = c.phase === 'draft'
+  const [panel, set] = useState<'book' | 'options' | null>(special ? 'options' : null)
+  const title = draft
+    ? party
+      ? 'Choisir un héros'
+      : 'Composer une escouade'
+    : c.phase === 'director'
+      ? 'Décision du meneur'
+      : c.phase === 'level'
+        ? 'Passage de niveau'
+        : c.phase === 'accuse'
+          ? 'Accusation'
+          : 'Actions'
+  const teams = party ? b.roster.map((_, i) => [i]) : squads(b.roster, b.budget)
+  const available = m.choices.filter(
+    (o) => o.cell === undefined || o.kind === 'push' || o.kind === 'heal' || c.phase === 'orders',
+  )
+  const current = m.figures[c.selected]
+  const scene =
+    party && current
+      ? b.scenes.find(
+          (_, k) => !c.cleared.includes(k) && cellDistance(current.cell, b.sites[k]) <= 1,
+        )
+      : undefined
+  function go(o: Move) {
+    set(null)
+    choose(o)
+  }
+  return (
+    <>
+      <div className="quest-actions">
+        <Button onClick={() => set('book')}>Dossier</Button>
+        {can && (
+          <Button variant="default" onClick={() => set('options')}>
+            {special ? title : scene ? 'Rencontre' : 'Actions'}
+          </Button>
+        )}
+        {can &&
+          !special &&
+          available
+            .filter((o) => !o.label.startsWith('Contrat ·'))
+            .map((o, k) => (
+              <Button key={k} title={o.detail} onClick={() => go(o)}>
+                {o.label}
+              </Button>
+            ))}
+      </div>
+      {panel && (
+        <Modal title={panel === 'book' ? 'Dossier de mission' : title} close={() => set(null)}>
+          {panel === 'book' ? (
+            <Dossier m={m} />
+          ) : (
+            <div className="quest-paper">
+              <p>{draft ? b.intro : instruction(m)}</p>
+              {draft && <h3>{objective(m)}</h3>}
+              {c.phase === 'director' && b.notes && <p className="quest-note">{b.notes}</p>}
+              {c.phase === 'accuse' && <h3>{c.clues.join(' / ')}</h3>}
+              {c.phase === 'orders' && (
+                <p>
+                  Activez une unité pour jouer.{' '}
+                  {b.contracts &&
+                    'Un contrat facultatif engage votre escouade jusqu’à la fin de la manche.'}
+                </p>
+              )}
+              {scene && (
+                <p className="quest-note">
+                  <b>{scene.name}</b> · {scene.text}
+                </p>
+              )}
+              <div className="quest-list">
+                {available.map((o, k) => (
+                  <button type="button" key={k} onClick={() => go(o)} aria-label={o.label}>
+                    {draft ? (
+                      teams[k].map((j) => <Profile key={j} unit={b.roster[j]} party={party} />)
+                    ) : (
+                      <strong>{o.label}</strong>
+                    )}
+                    <em>
+                      {draft ? 'Choisir · ' : ''}
+                      {o.detail}
+                      {o.cell !== undefined ? ' · ' + address(o.cell, 9) : ''}
+                    </em>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </Modal>
+      )}
+    </>
+  )
+}

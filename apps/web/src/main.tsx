@@ -1,4 +1,6 @@
 import { TablePeople } from './TablePeople'
+import { CampaignWorkshop } from './CampaignWorkshop'
+import { CampaignTemplates } from './CampaignTemplates'
 import { ProfileCodePage } from './RoomAccount'
 import { Companion } from './Companion'
 import { DiscordActivity, inDiscord } from './DiscordActivity'
@@ -211,6 +213,15 @@ function App() {
 }
 
 function Studio() {
+  const campaign = useEditor((s) => s.doc.settings.campaign?.mode)
+  const remote = useRoom((s) => !!s.view)
+  return campaign && !remote ? (
+    <CampaignWorkshop key={campaign} download={exportJSON} />
+  ) : (
+    <BaseStudio />
+  )
+}
+function BaseStudio() {
   const route = useLocation()
   const navigate = useNavigate()
   const rulesOpen = route.pathname === '/rules'
@@ -487,6 +498,10 @@ function Studio() {
                 value={doc.metadata.name}
                 save={(v) => edit(translate('Nom du projet'), (d) => (d.metadata.name = v))}
               />
+              <Button onClick={() => pop('campaigns')}>
+                <Gamepad2 />
+                JDR & Wargames
+              </Button>
               <Button onClick={create}>
                 <FilePlus />
                 {translate('Nouveau plateau')}
@@ -1157,6 +1172,11 @@ function Studio() {
             {translate('Supprimer')}
           </Button>
         </div>
+      )}
+      {popup === 'campaigns' && (
+        <Modal title="JDR & Wargames" close={close}>
+          <CampaignTemplates close={close} />
+        </Modal>
       )}
       {(popup === 'start' || popup === 'demos') && (
         <Start
