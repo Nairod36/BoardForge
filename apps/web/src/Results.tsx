@@ -102,7 +102,7 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
       )
   const last = m?.id === 'gale' && m.handSizes[first] === 0 ? m.table[0] : undefined
   const label =
-    m && !m.mission
+    m && !m.mission && !m.variant
       ? collection[m.id].name
       : (view?.metadata.name ??
         (useEditor.getState().preview ?? useEditor.getState().doc).metadata.name)

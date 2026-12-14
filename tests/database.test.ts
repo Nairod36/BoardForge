@@ -1,6 +1,6 @@
 import { defaultLook } from '../packages/game-schema/src'
 import { it, expect } from 'vitest'
-import { island } from '../packages/asset-library/src'
+import { island, edition } from '../packages/asset-library/src'
 it.skipIf(process.env.TEST_DATABASE !== '1')(
   'isolates saved projects by authenticated user',
   async () => {
@@ -226,6 +226,23 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
       expect(gallery.body).not.toContain('email')
       expect((await get(published + '/source', b)).statusCode).toBe(404)
       expect((await get(published + '/source', a)).json()).toEqual(d)
+      const teamTag = crypto.randomUUID()
+      const variant = edition('gale', 4)
+      variant.settings.variant = { rules: [], values: { hand: 4 }, guide: 'Quatre vents' }
+      const result = await post('releases', {
+        definition: variant,
+        visibility: 'public',
+        duration: 15,
+        summary: teamTag,
+        tags: [],
+        manual: '',
+        credits: '',
+      })
+      expect(result.statusCode, result.body).toBe(201)
+      const forTeams = await get('releases?teamSize=4&q=' + teamTag)
+      expect(forTeams.json().map((r: { id: string }) => r.id)).toEqual([result.json().id])
+      expect(forTeams.body).not.toContain('definition')
+      expect((await get('releases?teamSize=6&q=' + teamTag)).json()).toHaveLength(0)
       const gem = published + '/gem'
       expect((await post(gem, { active: true }, '')).statusCode).toBe(401)
       expect((await post(gem, { active: true }, a)).statusCode).toBe(403)

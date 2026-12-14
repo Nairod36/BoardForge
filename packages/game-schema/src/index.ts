@@ -1,3 +1,5 @@
+import { Variant, validVariant } from './variant'
+export * from './variant'
 export * from './social'
 import {
   Campaign,
@@ -341,6 +343,7 @@ export const GameDefinition = z
       duel: z.literal(true).optional(),
       edition: z.enum(titles).optional(),
       teams: TableTeams.optional(),
+      variant: Variant.optional(),
       campaign: Campaign.optional(),
       actions: z.int().min(1).max(10).optional(),
       gameMaster: z.boolean().optional(),
@@ -354,6 +357,9 @@ export const GameDefinition = z
   })
   .strict()
   .superRefine((d, ctx) => {
+    const template = d.settings.duel ? 'duel' : d.settings.edition
+    if (d.settings.variant && (!template || !validVariant(template, d.settings.variant)))
+      ctx.addIssue({ code: 'custom', message: 'Option de variante invalide pour ce modèle.' })
     if (
       d.settings.teams &&
       (!d.settings.edition ||
@@ -443,6 +449,8 @@ export type GameEvent = {
 export type GameState = {
   match?: Match
   duel?: true
+  duelVariant?: Variant
+  ruleCounts?: number[]
   entities: Entity[]
   players: (GameDefinition['players'][number] & {
     hand: Card[]

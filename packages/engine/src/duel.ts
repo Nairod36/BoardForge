@@ -1,4 +1,6 @@
+import { applyExtras } from './extraRules'
 import {
+  type Variant,
   type DuelRole,
   type GameAction,
   type GameEvent,
@@ -16,9 +18,9 @@ export function duelCard(s: GameState, seat: number, role: DuelRole) {
   return e.components.Card
 }
 
-function value(rank?: string) {
-  if (rank === 'A') return 11
-  if (rank === 'J' || rank === 'Q' || rank === 'K') return 10
+function value(rank?: string, v?: Variant) {
+  if (rank === 'A') return v?.values.ace ?? 11
+  if (rank === 'J' || rank === 'Q' || rank === 'K') return v?.values.face ?? 10
   if (rank && /^(?:[2-9]|10)$/.test(rank)) return Number(rank)
   throw Error('Valeur de carte incorrecte')
 }
@@ -26,15 +28,16 @@ function value(rank?: string) {
 function draw(s: GameState, seat: number) {
   const card = s.entities.find((e) => e.id === 'draw')?.components.Deck?.cards.shift()
   if (!card) throw Error('Pioche vide')
-  duelCard(s, seat, 'attack').data = { ...card, power: value(card.rank) }
+  duelCard(s, seat, 'attack').data = { ...card, power: value(card.rank, s.duelVariant) }
 }
 
-export function dealDuel(s: GameState) {
+export function dealDuel(s: GameState, variant?: Variant) {
   s.duel = true
+  if (variant) s.duelVariant = variant
   for (const [seat, p] of s.players.entries()) {
-    p.recharges = 2
-    p.health = duelCard(s, seat, 'life').data.power = 20
-    duelCard(s, seat, 'shield').data.power = 6
+    p.recharges = variant?.values.recharges ?? 2
+    p.health = duelCard(s, seat, 'life').data.power = variant?.values.life ?? 20
+    duelCard(s, seat, 'shield').data.power = variant?.values.shield ?? 6
     draw(s, seat)
   }
 }
@@ -100,6 +103,12 @@ export function playDuel(
       draw(s, actor)
       s.active = enemy
       s.turn++
+      message += applyExtras(
+        prev,
+        s,
+        { label: action.choice },
+        action.choice === 'guard' ? 'guard' : 'strike',
+      )
     }
   }
   s.revision = prev.revision + 1

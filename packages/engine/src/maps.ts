@@ -1,3 +1,4 @@
+import { value as tune } from '@tableverse/game-schema'
 import {
   address,
   allied,
@@ -31,7 +32,7 @@ export function buildBoard(s: GameState, m: Match) {
     m.limit = 0
     return
   }
-  m.limit = id === 'basalt' ? 10 : id === 'armada' ? 12 : 18
+  m.limit = tune(m, 'rounds', id === 'basalt' ? 10 : id === 'armada' ? 12 : 18)
   const terrain = (type: number, indices: number[]) => indices.forEach((i) => (m.tiles[i] = type))
   if (id === 'courier') {
     terrain(1, [10, 22, 26, 38])
@@ -86,7 +87,7 @@ function bonusGarden(s: GameState, m: Match) {
     s.players.forEach((p, index) => {
       if (m.teams && m.teams.indexOf(m.teams[index]) !== index) return
       if (group.filter((i) => allied(m, m.owners[i], index)).length > group.length / 2)
-        p.points += 2
+        p.points += tune(m, 'majority', 2)
     })
   }
 }
@@ -105,7 +106,9 @@ function garden(s: GameState, m: Match) {
         range(w).map((y) => (cell % w) + y * w),
       ]
       const complete = rows.filter((r) => r.every((i) => i === cell || m.tiles[i] >= 0)).length
-      const value = (1 + near * 2) * (isTerrace(cell) ? 2 : 1) + 3 * complete
+      const value =
+        (1 + near * tune(m, 'neighbor', 2)) * (isTerrace(cell) ? tune(m, 'terrace', 2) : 1) +
+        tune(m, 'row', 3) * complete
       return [
         {
           label: flora[type],
@@ -130,6 +133,7 @@ function garden(s: GameState, m: Match) {
 }
 function align(s: GameState, m: Match) {
   const w = m.width
+  const length = tune(m, 'line', 4)
   const lines: number[][] = []
   for (const i of m.tiles.keys()) {
     if (m.tiles[i] < 0) continue
@@ -139,8 +143,8 @@ function align(s: GameState, m: Match) {
       [1, 1],
       [-1, 1],
     ]) {
-      if ((i % w) + 3 * dx < 0 || (i % w) + 3 * dx >= w) continue
-      const line = range(4).map((k) => i + k * (dx + w * dy))
+      if ((i % w) + (length - 1) * dx < 0 || (i % w) + (length - 1) * dx >= w) continue
+      const line = range(length).map((k) => i + k * (dx + w * dy))
       if (line.every((j) => allied(m, m.tiles[j], m.tiles[i]))) lines.push(line)
     }
   }
@@ -201,10 +205,12 @@ function advance(s: GameState, m: Match) {
   s.active = (s.active + 1) % n
   if (s.active === 0) {
     if (m.id === 'basalt')
-      for (const f of m.figures) if (m.tiles[f.cell] === 3) s.players[f.owner].points += 2
+      for (const f of m.figures)
+        if (m.tiles[f.cell] === 3) s.players[f.owner].points += tune(m, 'shrine', 2)
     const target =
       m.id === 'courier' ? 15 : m.id === 'basalt' ? 12 : m.id === 'armada' ? 10 : Infinity
-    if (m.round === m.limit || totals(m, s.players).some((v) => v >= target)) return finish(s)
+    if (m.round === m.limit || totals(m, s.players).some((v) => v >= tune(m, 'target', target)))
+      return finish(s)
     m.round++
     m.wind = (m.wind + 1) % 4
   }
@@ -238,8 +244,8 @@ function land(s: GameState, m: Match, f: Figure) {
   if (f.cargo >= 0 && i === homeCell(route ? f.cargo : a, m.width)) {
     m.market[f.cargo] = vacant(s, m)
     f.cargo = -1
-    s.players[a].points += 5
-    return ' · livraison +5'
+    s.players[a].points += tune(m, 'delivery', 5)
+    return ' · livraison +' + tune(m, 'delivery', 5)
   }
   return ''
 }
@@ -248,7 +254,7 @@ function reach(m: Match, f: Figure, free: (i: number) => boolean) {
   const result = new Map<number, boolean>()
   if (m.id === 'basalt') {
     let front = [f.cell]
-    for (let d = 0; d < (f.role === 1 ? 3 : 2); d++) {
+    for (let d = 0; d < (f.role === 1 ? tune(m, 'speed', 3) : 2); d++) {
       const next: number[] = []
       for (const i of front)
         for (const j of adj(i, w)) {
@@ -333,17 +339,18 @@ function manoeuvres(s: GameState, m: Match) {
             kind: 'heal',
             from,
             cell,
-            detail: '+2',
+            detail: '+' + tune(m, 'heal', 2),
             apply() {
-              target.hp = Math.min(target.max, target.hp + 2)
+              target.hp = Math.min(target.max, target.hp + tune(m, 'heal', 2))
               activate(f)
               return name + ' · soin à ' + address(cell, w)
             },
           })
         continue
       }
-      if (d > (id === 'basalt' ? 1 : 2)) continue
-      const loss = id === 'basalt' && m.tiles[cell] !== 2 ? 2 : 1
+      if (d > (id === 'basalt' ? 1 : tune(m, 'reach', 2))) continue
+      const loss =
+        id === 'basalt' && m.tiles[cell] === 2 ? 1 : tune(m, 'power', id === 'basalt' ? 2 : 1)
       options.push({
         label: id === 'basalt' ? 'Impulsion' : 'Onde',
         detail: '−' + loss + ' ♥',

@@ -45,7 +45,7 @@ type State = {
   past: Entry[]
   future: Entry[]
   clipboard: Entity[]
-  timeline?: { actions: GameAction[]; cursor: number }
+  timeline?: { actions: GameAction[]; actors?: (number | undefined)[]; cursor: number }
   seek: (cursor: number) => void
   preview?: GameDefinition
   game?: GameState
@@ -61,7 +61,7 @@ type State = {
   save: () => void
   load: (d: GameDefinition) => void
   play: (on: boolean, preview?: GameDefinition) => void
-  send: (a: GameAction) => void
+  send: (a: GameAction, actor?: number) => void
   notify: (s: string) => void
 }
 function initial(key?: string) {
@@ -227,19 +227,28 @@ export const useEditor = create<State>((set, get) => ({
     if (!timeline || !game || cursor < 0 || cursor > timeline.actions.length) return
     const source = get().preview ?? doc
     let state = start(source)
-    for (const action of timeline.actions.slice(0, cursor)) state = act(source, state, action)
-    set({ game: state, timeline: { actions: timeline.actions, cursor }, selected: [] })
+    for (const [i, action] of timeline.actions.slice(0, cursor).entries())
+      state = act(source, state, action, timeline.actors?.[i])
+    set({ game: state, timeline: { ...timeline, cursor }, selected: [] })
   },
-  send(a) {
+  send(a, actor) {
     const { game, doc, notify } = get()
     if (game)
       try {
         const history = get().timeline
-        const next = act(get().preview ?? doc, game, a)
+        const next = act(get().preview ?? doc, game, a, actor)
         const timeline =
           history && history.cursor < 128
             ? {
                 actions: [...history.actions.slice(0, history.cursor), a],
+                ...(actor !== undefined || history.actors
+                  ? {
+                      actors: [
+                        ...(history.actors ?? Array(history.cursor)).slice(0, history.cursor),
+                        actor,
+                      ],
+                    }
+                  : {}),
                 cursor: history.cursor + 1,
               }
             : undefined

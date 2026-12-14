@@ -1,3 +1,4 @@
+import { value as tune } from '@tableverse/game-schema'
 import { chessNames, type GameState, type Match } from '@tableverse/game-schema'
 import { finish, type Option } from './editionHelpers'
 
@@ -128,7 +129,7 @@ export function chessStart(m: Match) {
     ...Array(8).fill(1),
     ...row,
   ]
-  m.classic = { castle: 15, quiet: 0 }
+  m.classic = { castle: tune(m, 'castle', 1) ? 15 : 0, quiet: 0 }
   m.classic.positions = [key(m, 0)]
 }
 export function chessMoves(s: GameState, m: Match): Option[] {
@@ -149,9 +150,9 @@ export function chessMoves(s: GameState, m: Match): Option[] {
     }
     if (
       !options.length ||
-      c.quiet! >= 100 ||
+      c.quiet! >= tune(m, 'quiet', 100) ||
       insufficient(m.tiles) ||
-      c.positions!.filter((p) => p === position).length >= 3
+      c.positions!.filter((p) => p === position).length >= tune(m, 'repeat', 3)
     ) {
       finish(s, [0, 1])
       return !options.length ? ' · pat' : ' · partie nulle'
@@ -184,7 +185,7 @@ export function chessMoves(s: GameState, m: Match): Option[] {
       kind: taken ? 'push' : undefined,
       apply() {
         c.castle! &= ~(castleBit(from) | castleBit(cell) | (p === 6 ? (a === 0 ? 12 : 3) : 0))
-        if (p === 1 && Math.abs(cell - from) === 16) c.ep = (cell + from) / 2
+        if (tune(m, 'ep', 1) && p === 1 && Math.abs(cell - from) === 16) c.ep = (cell + from) / 2
         else delete c.ep
         c.quiet = p === 1 || taken ? 0 : c.quiet! + 1
         if (!c.quiet) c.positions = []

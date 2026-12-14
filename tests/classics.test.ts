@@ -191,7 +191,7 @@ function startGale(hands: number[][]) {
   m.deck = Array.from({ length: 67 }, (_, i) => i + 1).filter((c) => !hands.flat().includes(c))
   return game
 }
-it('stacks cross-colour gusts and lets a shelter cancel the whole debt and replay', () => {
+it('reflects the whole stack to its last sender and reverses play', () => {
   const g = startGale([
     [10, 1, 2],
     [26, 19, 20],
@@ -204,10 +204,13 @@ it('stacks cross-colour gusts and lets a shelter cancel the whole debt and repla
   expect(g.m().classic?.debt).toBe(4)
   expect(g.choices().map((o) => o.label)).toEqual(['Menthe Abri', 'Encaisser +4'])
   g.move({ card: 46 })
-  expect(g.m().classic?.debt).toBe(0)
-  expect(g.state().active).toBe(2)
+  expect(g.m().classic?.debt).toBe(4)
+  expect(g.state().active).toBe(1)
+  expect(g.m().classic?.direction).toBe(-1)
   expect(g.m().wind).toBe(2)
-  g.move({ card: 32 })
+  g.move({ label: 'Encaisser +4' })
+  expect(g.m().hands[1]).toHaveLength(6)
+  expect(g.m().classic?.debt).toBe(0)
   expect(g.state().active).toBe(0)
 })
 it('draws the full stack on surrender, skips, and keeps the drawn cards private', () => {
@@ -304,7 +307,8 @@ it('accepts one counter from a third seat without consuming a turn or the stacke
   g.move({ card: 26 })
   expect(g.m().classic?.debt).toBe(4)
   g.move({ card: 46 })
-  expect(g.m().classic?.debt).toBe(0)
+  expect(g.m().classic?.debt).toBe(4)
+  expect(g.state().active).toBe(1)
 })
 it('forgives an omission on the next play or draw and protects a player who announced', () => {
   const g = startGale([

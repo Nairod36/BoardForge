@@ -1,3 +1,4 @@
+import { value as tune } from '@tableverse/game-schema'
 import {
   address,
   allied,
@@ -190,7 +191,7 @@ function strike(s: GameState, m: Match, i: number, j: number) {
     u = c.traits[j]
   const a = sheet(b, f),
     d = sheet(b, target)
-  const cover = Number(m.tiles[target.cell] === 2)
+  const cover = Number(m.tiles[target.cell] === 2) * tune(m, 'cover', 1)
   const shield = Number(u.guard) + Number(u.gear === 2)
   const low = Number(f.hp * 2 < f.max)
   const count = Math.max(1, a.dice + Number(t.boost) + Number(t.gear === 1) + t.rank[0] - low)
@@ -340,7 +341,7 @@ function resolveContracts(s: GameState, m: Match) {
                 : cellDistance(f.cell, g.cell) >= 8),
           ),
     )
-    if (done) s.players[owner].points += 2
+    if (done) s.players[owner].points += tune(m, 'bonus', 2)
     log(
       c,
       'J' + (owner + 1) + ' · ' + tactics[k].name + (done ? ' · +2 points' : ' · contrat manqué'),
@@ -361,7 +362,7 @@ function endRound(s: GameState, m: Match) {
         const owner = control(m, cell)
         m.owners[cell] = owner
         if (owner < 0) return
-        const points = k === c.weather ? 3 : 2
+        const points = tune(m, 'site', 2) + Number(k === c.weather)
         s.players[owner].points += points
         log(c, square(cell) + ' · J' + (owner + 1) + ' marque ' + points + ' points.')
       })
@@ -572,7 +573,7 @@ export function missionMoves(s: GameState, m: Match): Option[] {
       !m.figures.some((f) => f.owner === a && f.spent)
         ? tactics.map(({ name, text }, k) => ({
             label: 'Contrat · ' + name,
-            detail: '1 PC pour viser 2 points. ' + text,
+            detail: '1 PC pour viser ' + tune(m, 'bonus', 2) + ' points. ' + text,
             apply() {
               c.contracts[a] = k
               m.tokens[a]--
@@ -693,10 +694,15 @@ export function missionMoves(s: GameState, m: Match): Option[] {
         if ((item === 0 && f.hp === f.max) || (item === 3 && t.energy === b.energy)) continue
         action(
           prizes[item],
-          ['+5 PV', '+1 dé et +1 aux tests', 'Sauvegarde +1', 'Pleine énergie'][item],
+          [
+            '+' + tune(m, 'potion', 5) + ' PV',
+            '+1 dé et +1 aux tests',
+            'Sauvegarde +1',
+            'Pleine énergie',
+          ][item],
           () => {
             t.items.splice(n, 1)
-            if (item === 0) f.hp = Math.min(f.max, f.hp + 5)
+            if (item === 0) f.hp = Math.min(f.max, f.hp + tune(m, 'potion', 5))
             else if (item === 3) t.energy = b.energy
             else {
               if (t.gear >= 0) t.items.push(t.gear)
@@ -706,8 +712,8 @@ export function missionMoves(s: GameState, m: Match): Option[] {
         )
       }
     }
-    action('Repos', '+3 PV et +1 énergie', () => {
-      f.hp = Math.min(f.max, f.hp + 3)
+    action('Repos', '+' + tune(m, 'heal', 3) + ' PV et +1 énergie', () => {
+      f.hp = Math.min(f.max, f.hp + tune(m, 'heal', 3))
       t.energy = Math.min(b.energy, t.energy + 1)
       t.slow = false
     })

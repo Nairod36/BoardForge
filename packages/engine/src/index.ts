@@ -81,8 +81,14 @@ export function start(raw: GameDefinition, seed = raw.settings.seed): GameState 
     }
   }
   if (d.settings.edition)
-    dealEdition(state, d.settings.edition, d.settings.campaign, d.settings.teams)
-  if (d.settings.duel) dealDuel(state)
+    dealEdition(
+      state,
+      d.settings.edition,
+      d.settings.campaign,
+      d.settings.teams,
+      d.settings.variant,
+    )
+  if (d.settings.duel) dealDuel(state, d.settings.variant)
   return state
 }
 

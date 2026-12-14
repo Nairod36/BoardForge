@@ -1,6 +1,7 @@
 import {
   face,
   allied,
+  value,
   galeRank,
   galeColors,
   galeSuit,
@@ -18,6 +19,7 @@ export function reactGale(prev: GameState, actor: number, choice: 'counter' | 'r
     prev.match?.id !== 'gale' ||
     !Number.isInteger(actor) ||
     !prev.players[actor] ||
+    !value(prev.match, 'counter', 2) ||
     target === undefined ||
     prev.match.hands[target]?.length !== 1 ||
     (choice === 'counter' && allied(prev.match, target, actor)) ||
@@ -29,7 +31,8 @@ export function reactGale(prev: GameState, actor: number, choice: 'counter' | 'r
   delete m.classic!.exposed
   let message = 'Rafale ! Annonce rattrapée'
   if (choice === 'counter') {
-    const amount = Number(take(s, m, target)) + Number(take(s, m, target))
+    let amount = 0
+    while (amount < value(m, 'counter', 2) && take(s, m, target)) amount++
     message =
       'Contre-Rafale ! J' +
       (target + 1) +
@@ -57,6 +60,8 @@ export function galeMoves(s: GameState, m: Match): Option[] {
     c = m.classic!
   const after = (steps = 1) => (a + n * 2 + steps * c.direction!) % n
   const debt = c.debt ?? 0
+  const announce = value(m, 'counter', 2) > 0
+  const reflect = !!value(m, 'reflect', 1)
   if (c.pending)
     return galeColors.map((label, i) => ({
       label,
@@ -72,7 +77,7 @@ export function galeMoves(s: GameState, m: Match): Option[] {
     const rank = galeRank(card),
       color = galeSuit(card)
     const valid = debt
-      ? rank === 5 || rank === 8
+      ? (rank === 5 && value(m, 'stack', 1)) || rank === 8
       : rank === 10 || color === m.wind || rank === galeRank(m.table[0])
     if (!valid) continue
     const label = face(m.id, card)
@@ -88,32 +93,50 @@ export function galeMoves(s: GameState, m: Match): Option[] {
         // Only a real play, draw or pass closes the previous opening. A
         // compass selection or another player's early call is not a play.
         delete c.exposed
-        if (h.length === 1 && !c.called) c.exposed = a
+        if (announce && h.length === 1 && !c.called) c.exposed = a
         if (h.length === 1 && c.called) message += ' · Rafale !'
         c.called = false
         if (h.length === 0) {
+          if (rank === 8 && debt && reflect) {
+            const sender = c.sender ?? after(-1)
+            let drawn = 0
+            while (drawn < debt && take(s, m, sender)) drawn++
+            message += ' · renvoi +' + drawn + ' à J' + (sender + 1)
+          }
           c.debt = 0
+          delete c.sender
           finish(s, [a])
-          return label + ' · victoire !'
+          return message + ' · victoire !'
         }
         if (rank === 10) {
           c.pending = true
           return message + ' · choisissez la couleur'
         }
         m.wind = color
-        if (rank === 5) c.debt = debt + 2
-        if (rank === 6) c.direction! *= -1
+        if (rank === 5) {
+          c.debt = debt + 2
+          c.sender = a
+        }
+        if (rank === 6 && value(m, 'reverse', 1)) c.direction! *= -1
         if (rank === 8 && debt) {
+          if (reflect) {
+            const sender = c.sender ?? after(-1)
+            c.sender = a
+            c.direction! *= -1
+            s.active = sender
+            return message + ' · renvoi +' + debt + ' à J' + (sender + 1)
+          }
+          delete c.sender
           c.debt = 0
           return message + ' · rafale annulée, rejouez'
         }
-        if (rank === 9) return message + ' · rejouez'
-        s.active = after(rank === 7 ? 2 : 1)
+        if (rank === 9 && value(m, 'extra', 1)) return message + ' · rejouez'
+        s.active = after(rank === 7 && value(m, 'barrier', 1) ? 2 : 1)
         return message
       },
     })
   }
-  if (options.length && h.length === 2 && !c.called)
+  if (announce && options.length && h.length === 2 && !c.called)
     options.push({
       label: 'Rafale !',
       apply() {
@@ -130,6 +153,7 @@ export function galeMoves(s: GameState, m: Match): Option[] {
         let taken = 0
         while (taken < debt && take(s, m, a)) taken++
         c.debt = 0
+        delete c.sender
         c.drawn = false
         c.called = false
         c.passes = 0

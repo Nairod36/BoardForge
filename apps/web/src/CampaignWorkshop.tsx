@@ -1,3 +1,4 @@
+import { Knobs, Triggers, TeamSettings } from './VariantRules'
 import { useRef, useState } from 'react'
 import { useEditor } from '@tableverse/editor'
 import { project } from '@tableverse/engine'
@@ -617,7 +618,10 @@ export function CampaignWorkshop({
                       options={['2', '3', '4']}
                       value={doc.players.length - 2}
                       change={(i) =>
-                        edit('Joueurs', (d) => (d.players = edition(b.mode, i + 2).players))
+                        edit('Joueurs', (d) => {
+                          delete d.settings.teams
+                          d.players = edition(b.mode, i + 2).players
+                        })
                       }
                     />
                     <Num
@@ -714,6 +718,9 @@ export function CampaignWorkshop({
                     value={b.ending}
                     change={(v) => update((c) => (c.ending = v))}
                   />
+                  <TeamSettings id={b.mode} />
+                  <Knobs id={b.mode} />
+                  <Triggers id={b.mode} />
                   {collection[b.mode].rules.map((r) => (
                     <p key={r}>{r}</p>
                   ))}
