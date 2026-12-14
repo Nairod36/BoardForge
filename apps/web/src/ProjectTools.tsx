@@ -38,6 +38,7 @@ export function useProjectControls(view: RoomView, play?: Play): ProjectControls
   if (!enabled) return
   const master = !!game.gameMaster && seat === 0
   const canMove =
+    !game.runtime?.pending &&
     game.winner === null &&
     !retrying &&
     seat >= 0 &&
@@ -50,7 +51,7 @@ export function useProjectControls(view: RoomView, play?: Play): ProjectControls
     (game.actions?.remaining ?? 1) > 0 &&
     unit?.components.Unit &&
     unit.components.Ownership === seat
-      ? options(board, game.entities, unit)
+      ? options(board, game.entities, unit, game.runtime)
       : undefined
   const targets = choices?.targets.map((e) => e.id)
   const move: ProjectControls['move'] = (id, position) =>
@@ -98,10 +99,13 @@ export function ProjectTools({
     wide.addEventListener('change', change)
     return () => wide.removeEventListener('change', change)
   }, [])
+  useEffect(() => {
+    if (game.runtime?.pending?.seat === seat) show(true)
+  }, [game.runtime?.pending?.seat, seat])
   const player = game.players[seat]
   const hand = player?.hand
   const rack = hand?.length ? hand : undefined
-  const canPlay = c.canMove && (!view.turns || seat === game.active)
+  const canPlay = !game.runtime?.pending && c.canMove && (!view.turns || seat === game.active)
   const decks = game.entities.filter(
     (e) =>
       e.components.Deck &&
@@ -201,7 +205,7 @@ export function ProjectTools({
                     {view.turns && (
                       <Button
                         variant="default"
-                        disabled={!canPlay}
+                        disabled={!canPlay || game.runtime?.menu?.canEnd === false}
                         onClick={() => useEditor.getState().send({ type: 'end' })}
                       >
                         {t('Terminer le tour')}

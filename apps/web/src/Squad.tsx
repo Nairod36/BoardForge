@@ -30,7 +30,7 @@ export function Squad({
     (e) => e.id === selected[0] && standing(e) && e.components.Ownership !== team,
   )
   const unit = piece?.components.Unit
-  const choices = piece && options(board, s.entities, piece)
+  const choices = piece && options(board, s.entities, piece, s.runtime)
   const relays = s.entities.filter((e) => e.components.Objective)
   const points = relays.map((e) => controller(board, s.entities, e))
   const ready = can && (s.actions?.remaining ?? 1) > 0
@@ -127,7 +127,11 @@ export function Squad({
                 {t('Impulsion')} · {e.name}
               </Button>
             ))}
-          <Button variant="default" disabled={!can} onClick={() => send({ type: 'end' })}>
+          <Button
+            variant="default"
+            disabled={!can || s.runtime?.menu?.canEnd === false}
+            onClick={() => send({ type: 'end' })}
+          >
             {t('Terminer le tour')} <ArrowRight />
           </Button>
         </>

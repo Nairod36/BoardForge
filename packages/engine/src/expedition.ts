@@ -1,3 +1,4 @@
+import { landings } from '@tableverse/game-schema'
 import { value as tune } from '@tableverse/game-schema'
 import {
   address,
@@ -100,6 +101,16 @@ export function prepare(s: GameState, m: Match, book: Campaign) {
 export function reach(m: Match, cell: number, speed: number) {
   const actor = m.figures[living(m, cell)]
   const party = isAdventure(m.mission!.book.mode)
+  const pattern =
+    actor && actor.owner >= 0
+      ? m.variant?.movement?.find((x) => x.role === actor.role)?.pattern
+      : undefined
+  if (pattern)
+    return new Map<number, number>(
+      landings(pattern, cell, 9)
+        .filter((i) => m.tiles[i] !== 1 && living(m, i) < 0)
+        .map((i) => [i, 1]),
+    )
   const cost = new Map([[cell, 0]])
   const queue = [cell]
   for (let k = 0; k < queue.length; k++) {
@@ -161,7 +172,7 @@ function control(m: Match, i: number) {
 function restoreCrystal(m: Match, source: number) {
   if (!m.market.includes(source)) m.market.push(source)
 }
-function damage(s: GameState, m: Match, i: number, amount: number, by = -1) {
+export function damage(s: GameState, m: Match, i: number, amount: number, by = -1) {
   const f = m.figures[i],
     c = m.mission!,
     b = c.book
@@ -217,7 +228,7 @@ function strike(s: GameState, m: Match, i: number, j: number) {
   if (wounds && target.hp && a.ability === 'fear') u.slow = true
   return result
 }
-function complete(s: GameState, m: Match, won: boolean, reason: string) {
+export function complete(s: GameState, m: Match, won: boolean, reason: string) {
   const c = m.mission!
   c.phase = 'end'
   c.reason = reason
@@ -225,7 +236,7 @@ function complete(s: GameState, m: Match, won: boolean, reason: string) {
   log(c, reason)
   finish(s, won ? range(s.players.length) : [-1])
 }
-function checkParty(s: GameState, m: Match) {
+export function checkParty(s: GameState, m: Match) {
   const c = m.mission!,
     b = c.book
   if (b.mode === 'briar' && m.figures.find((f) => f.role === 5)?.hp === 0)
@@ -409,7 +420,7 @@ function next(s: GameState, m: Match) {
   }
   endRound(s, m)
 }
-function spend(s: GameState, m: Match, i: number, move = false) {
+export function spend(s: GameState, m: Match, i: number, move = false) {
   const c = m.mission!,
     f = m.figures[i]
   if (isAdventure(c.book.mode)) {

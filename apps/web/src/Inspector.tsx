@@ -559,6 +559,8 @@ export function Inspector({
               <label>
                 Phases
                 <input
+                  disabled={!!doc.settings.workshop?.steps.length}
+                  title="Réglez les actions dans Mécaniques → Phases"
                   key={doc.settings.phases?.join(',')}
                   placeholder={translate('Pioche, Action')}
                   defaultValue={doc.settings.phases?.join(', ')}
@@ -617,7 +619,12 @@ export function Inspector({
                 <Toggle
                   label={translate('Tour par tour')}
                   value={doc.settings.turns}
-                  onChange={(v) => edit(translate('Tours'), (d) => (d.settings.turns = v))}
+                  onChange={(v) =>
+                    edit(translate('Tours'), (d) => {
+                      d.settings.turns = v
+                      if (!v && d.settings.workshop) d.settings.workshop.steps = []
+                    })
+                  }
                 />
               </label>
               <label>

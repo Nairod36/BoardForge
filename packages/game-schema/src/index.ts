@@ -1,4 +1,6 @@
-import { Variant, validVariant } from './variant'
+import { workshopSchema, patternsSchema, powerSchema, type Runtime } from './mechanics'
+export * from './mechanics'
+import { Variant, validVariant, mechanicOptions } from './variant'
 export * from './variant'
 export * from './social'
 import {
@@ -83,6 +85,7 @@ export const Card = z
     rank: name.optional(),
     power: z.int().min(0).max(100),
     cost: z.int().min(0).max(100),
+    ability: powerSchema.optional(),
     effect: z.enum(['damage', 'heal', 'gain', 'none']),
   })
   .strict()
@@ -157,6 +160,7 @@ export const Entity = z
         Unit: z
           .object({
             health: z.int().min(0).max(30),
+            pattern: patternsSchema.optional(),
             steps: z.int().min(1).max(8),
             range: z.int().min(1).max(8),
             power: z.int().min(1).max(10),
@@ -344,6 +348,7 @@ export const GameDefinition = z
       edition: z.enum(titles).optional(),
       teams: TableTeams.optional(),
       variant: Variant.optional(),
+      workshop: workshopSchema.optional(),
       campaign: Campaign.optional(),
       actions: z.int().min(1).max(10).optional(),
       gameMaster: z.boolean().optional(),
@@ -357,6 +362,49 @@ export const GameDefinition = z
   })
   .strict()
   .superRefine((d, ctx) => {
+    const w = d.settings.workshop
+    if (w) {
+      const valid = mechanicOptions(d)
+      const rewards = [
+        ...w.laws.flatMap((l) => l.then),
+        ...w.stories.flatMap((x) => x.choices.map((c) => c.reward)),
+      ]
+      const checks = [
+        ...w.laws.flatMap((l) => l.tests),
+        ...w.stories.flatMap((x) => x.choices.flatMap((c) => c.tests)),
+      ]
+      if (
+        w.laws.some((l) => !valid.events.includes(l.on) || (l.card && l.on !== 'play')) ||
+        rewards.some(
+          (r) =>
+            !valid.effects.includes(r.kind) ||
+            (r.kind === 'draw' && r.amount < 1) ||
+            (['win', 'defeat'].includes(r.kind) && !['self', 'opponent'].includes(r.target)),
+        ) ||
+        checks.some((t) => !valid.stats.includes(t.stat)) ||
+        w.skills.some((k) =>
+          ['restore', 'blast'].includes(k.effect) ? !valid.area : !valid.effects.includes(k.effect),
+        ) ||
+        (w.riposte &&
+          !valid.free &&
+          !['rift', 'citadels', 'armada', 'basalt'].includes(d.settings.edition ?? ''))
+      )
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Cette mécanique est incompatible avec le modèle choisi.',
+        })
+    }
+    if (
+      w?.steps.length &&
+      (d.settings.edition ||
+        d.settings.duel ||
+        !d.settings.turns ||
+        w.steps.length !== d.settings.phases?.length)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Chaque phase doit correspondre à une étape de jeu en tour par tour.',
+      })
     const template = d.settings.duel ? 'duel' : d.settings.edition
     if (d.settings.variant && (!template || !validVariant(template, d.settings.variant)))
       ctx.addIssue({ code: 'custom', message: 'Option de variante invalide pour ce modèle.' })
@@ -406,7 +454,14 @@ export const GameAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('pulse'), id, target: id }).strict(),
   z.object({ type: z.literal('claim'), id }).strict(),
   z.object({ type: z.literal('end') }).strict(),
-  z.strictObject({ type: z.literal('choose'), index: z.int().min(0).max(255) }),
+  z.strictObject({ type: z.literal('choose'), index: z.int().min(0).max(511) }),
+  z.strictObject({
+    type: z.literal('craft'),
+    kind: z.enum(['role', 'learn', 'skill', 'dialogue', 'reply']),
+    index: z.int().min(-1).max(249),
+    source: id.optional(),
+    target: id.optional(),
+  }),
   z.strictObject({ type: z.literal('gale'), choice: z.enum(['recover', 'counter']) }),
   z.strictObject({ type: z.literal('duel'), choice: z.enum(['strike', 'guard', 'again']) }),
   z.object({ type: z.literal('phase') }).strict(),
@@ -449,6 +504,7 @@ export type GameEvent = {
 export type GameState = {
   match?: Match
   duel?: true
+  runtime?: Runtime
   duelVariant?: Variant
   ruleCounts?: number[]
   entities: Entity[]

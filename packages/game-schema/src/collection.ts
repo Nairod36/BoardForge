@@ -1,5 +1,12 @@
 import type { Variant } from './variant'
-import { classics, classicIds, isClassic, standardFace, type ClassicState } from './classics'
+import {
+  galeFace,
+  classics,
+  classicIds,
+  isClassic,
+  standardFace,
+  type ClassicState,
+} from './classics'
 export * from './classics'
 import { campaignIds, campaigns, type Mission } from './campaign'
 export * from './campaign'
@@ -239,7 +246,8 @@ export const units = {
 export const homeCell = (i: number, w: number) => [0, w * w - 1, w - 1, w * (w - 1)][i]
 export const address = (i: number, w: number) =>
   String.fromCharCode(65 + (i % w)) + (1 + Math.floor(i / w))
-export const face = (id: Title, c: number) => {
+export const face = (id: Title, c: number, variant?: Variant) => {
+  if (id === 'gale' && variant) return galeFace(c, variant).label
   if (isClassic(id)) return standardFace(id, c)
   if (id === 'fireflies') return insects[c]
   if (id === 'garden') return flora[c]

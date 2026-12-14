@@ -1,3 +1,4 @@
+import type { Variant } from '@tableverse/game-schema'
 import { useMemo, useEffect, useRef, type ReactNode } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as T from 'three'
@@ -132,6 +133,7 @@ export function Print({
   id,
   art,
   card,
+  variant,
   bid = false,
   z = 0,
 }: {
@@ -144,6 +146,7 @@ export function Print({
   id?: Title
   art?: Art
   card?: number
+  variant?: Variant
   bid?: boolean
 }) {
   const invalidate = useThree((s) => s.invalidate)
@@ -164,7 +167,7 @@ export function Print({
       c.clearRect(0, 0, 256, 352)
       c.textAlign = 'center'
       c.textBaseline = 'middle'
-      if (id && isClassic(id) && card !== undefined) cardInk(c, id, card)
+      if (id && isClassic(id) && card !== undefined) cardInk(c, id, card, variant)
       else if (id && card !== undefined) {
         c.fillStyle = '#fff0c9'
         c.beginPath()
@@ -237,7 +240,7 @@ export function Print({
     return () => {
       mounted = false
     }
-  }, [texture, art, label, id, card, bid, color, invalidate])
+  }, [texture, art, label, id, card, bid, color, invalidate, variant])
   useEffect(() => () => texture.dispose(), [texture])
   return (
     <mesh position={[0, y, z]} rotation-x={-Math.PI / 2}>
@@ -250,6 +253,7 @@ export function Card({
   id,
   card,
   art,
+  variant,
   bid = false,
   w = 0.77,
   tint,
@@ -258,6 +262,7 @@ export function Card({
   id: Title
   card?: number
   art: Art
+  variant?: Variant
   bid?: boolean
   w?: number
   tint: string
@@ -278,6 +283,7 @@ export function Card({
           art={art}
           card={card}
           id={id}
+          variant={variant}
           bid={bid}
           label={bid ? 'Mise' : face(id, card).split(' ')[0]}
         />

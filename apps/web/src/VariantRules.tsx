@@ -2,6 +2,10 @@ import { useEditor } from '@tableverse/editor'
 import { Plus, Trash2, Copy, RotateCcw } from 'lucide-react'
 import {
   knobs,
+  goSizes,
+  galeSymbols,
+  galePowers,
+  pokerNames,
   cellCount,
   cardIds,
   value,
@@ -29,6 +33,24 @@ export const variant = (d: GameDefinition) =>
 export function VariantSummary({ id, settings }: { id: Template; settings: Variant }) {
   return (
     <div className="variant-summary">
+      {settings.specials?.map((c) => (
+        <p key={c.slot}>
+          {galeSymbols[c.slot]} devient {c.name} · {galePowers[c.kind]}
+          {c.kind === 'penalty' ? ' · +' + c.amount : ''}
+        </p>
+      ))}
+      {settings.ranking && (
+        <p>
+          De la plus faible à la plus forte ·{' '}
+          {settings.ranking.map((i) => pokerNames[i]).join(' → ')}
+        </p>
+      )}
+      {settings.piece && <p>Nouvelle pièce · {settings.piece.name}</p>}
+      {settings.combos?.map((c, i) => (
+        <p key={i}>
+          {c.name} · priorité {c.priority}
+        </p>
+      ))}
       {settings.guide && <p>{settings.guide}</p>}
       {Object.entries(settings.values).map(([key, n]) => {
         const field = knobs[id][key]
@@ -134,7 +156,9 @@ export function Knobs({ id }: { id: Template }) {
   )
 }
 export function Triggers({ id }: { id: Template }) {
-  const rules = useEditor((s) => s.doc.settings.variant?.rules) ?? []
+  const size = useEditor((s) => s.doc.settings.variant?.values.size ?? 2)
+  const settings = useEditor((s) => s.doc.settings.variant)
+  const rules = settings?.rules ?? []
   return (
     <div className="variant-triggers">
       <h3>Règles supplémentaires · {rules.length}/16</h3>
@@ -187,7 +211,7 @@ export function Triggers({ id }: { id: Template }) {
                     <option value={-1}>Toutes</option>
                     {cardIds(id).map((c) => (
                       <option value={c} key={c}>
-                        {id !== 'duel' && face(id, c)} · n°{c + 1}
+                        {id !== 'duel' && face(id, c, settings)} · n°{c + 1}
                       </option>
                     ))}
                   </select>
@@ -198,11 +222,14 @@ export function Triggers({ id }: { id: Template }) {
                   Case d’arrivée
                   <select value={r.cell} onChange={(e) => update({ cell: +e.target.value })}>
                     <option value={-1}>Toutes</option>
-                    {Array.from({ length: cellCount(id) }, (_, c) => (
-                      <option key={c} value={c}>
-                        Case {c + 1}
-                      </option>
-                    ))}
+                    {Array.from(
+                      { length: id === 'go' ? goSizes[size] ** 2 : cellCount(id) },
+                      (_, c) => (
+                        <option key={c} value={c}>
+                          Case {c + 1}
+                        </option>
+                      ),
+                    )}
                   </select>
                 </label>
               )}

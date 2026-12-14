@@ -1,3 +1,4 @@
+import { pokerNames, type Variant } from '@tableverse/game-schema'
 import { value as tune } from '@tableverse/game-schema'
 import {
   galeSuit,
@@ -315,18 +316,7 @@ function blackjack(s: GameState, m: Match): Option[] {
   })
   return options
 }
-const combos = [
-  'Hauteur',
-  'Paire',
-  'Deux paires',
-  'Brelan',
-  'Suite',
-  'Couleur',
-  'Full',
-  'Carré',
-  'Quinte flush',
-]
-export function pokerScore(h: number[]) {
+export function pokerScore(h: number[], variant?: Variant) {
   const ranks = h.map(rank).sort(descending)
   const groups = [...new Set(ranks)]
     .map((v) => ({ v, n: ranks.filter((j) => j === v).length }))
@@ -355,10 +345,44 @@ export function pokerScore(h: number[]) {
                     ? 1
                     : 0
   const kickers = straight ? [low ? 3 : ranks[0]] : groups.map((g) => g.v)
-  return { type, score: range(5).reduce((v, i) => v * 14 + (kickers[i] ?? 0), type) }
+  // Resolve overlapping custom combinations by priority, then by the actual hand.
+  let priority = (variant?.ranking?.indexOf(type) ?? type) * 10,
+    name = pokerNames[type]
+  let run = 1
+  const unique = new Set(ranks)
+  if (unique.has(12)) unique.add(-1)
+  for (const v of unique) {
+    let length = 1
+    while (unique.has(v + length)) length++
+    run = Math.max(run, length)
+  }
+  const families = h.map(suit)
+  const values = {
+    rank: n,
+    suit: Math.max(...families.map((f) => families.filter((t) => t === f).length)),
+    run,
+    pairs: groups.filter((g) => g.n >= 2).length,
+    sum: ranks.reduce((s, r) => s + r + 2, 0),
+    aces: ranks.filter((r) => r === 12).length,
+    distinct: new Set(families).size,
+  }
+  for (const combo of variant?.combos ?? []) {
+    if (combo.priority <= priority) continue
+    if (
+      combo.kind === 'sum' ? values.sum === combo.threshold : values[combo.kind] >= combo.threshold
+    ) {
+      name = combo.name
+      priority = combo.priority
+    }
+  }
+  const score = range(5).reduce(
+    (v, i) => v * 14 + (kickers[i] ?? 0),
+    variant?.combos?.length ? priority : priority / 10,
+  )
+  return { type, score, name }
 }
-export function pokerHand(h: number[]) {
-  return combos[pokerScore(h).type]
+export function pokerHand(h: number[], v?: Variant) {
+  return pokerScore(h, v).name
 }
 function poker(s: GameState, m: Match): Option[] {
   const a = s.active,
@@ -392,13 +416,14 @@ function poker(s: GameState, m: Match): Option[] {
         s.active++
         return 'Garde sa main'
       }
-      const scores = m.hands.map((h) => pokerScore(h).score)
+      const scores = m.hands.map((h) => pokerScore(h, m.variant).score)
       const best = Math.max(...scores)
       const winners = range(scores.length).filter((i) => scores[i] === best)
       for (const i of winners) s.players[i].points += tune(m, 'reward', 1)
       m.sets = m.hands.map((h) => h.slice())
       m.table = m.hands[winners[0]].slice()
-      c.result = pokerHand(m.table) + ' · ' + winners.map((i) => 'J' + (i + 1)).join(', ')
+      c.result =
+        pokerHand(m.table, m.variant) + ' · ' + winners.map((i) => 'J' + (i + 1)).join(', ')
       if (m.round === m.limit) finish(s)
       else c.pending = true
       return c.result

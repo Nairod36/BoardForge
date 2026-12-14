@@ -1,10 +1,10 @@
 import {
-  galeRank,
+  galeFace,
+  type Variant,
   galeColors,
   galeInk,
   galeMarks,
   galeSuit,
-  galeSymbols,
   ranks,
   suits,
   skyInk,
@@ -12,8 +12,8 @@ import {
 } from '@tableverse/game-schema'
 
 // 256 × 352 print on the upper surface of the atelier card.
-export function cardInk(c: CanvasRenderingContext2D, id: string, card: number) {
-  if (id === 'gale') return printGale(c, card)
+export function cardInk(c: CanvasRenderingContext2D, id: string, card: number, v?: Variant) {
+  if (id === 'gale') return printGale(c, card, v)
   const joker = card >= 52,
     sky = id === 'aurora',
     suit = (card / 13) | 0
@@ -71,13 +71,16 @@ export function cardInk(c: CanvasRenderingContext2D, id: string, card: number) {
 }
 
 // The corners use both colour and a shape, even in a tightly fanned hand.
-function printGale(c: CanvasRenderingContext2D, card: number) {
-  const rank = galeRank(card),
+function printGale(c: CanvasRenderingContext2D, card: number, v?: Variant) {
+  const { rank, amount, symbol: caption, custom } = galeFace(card, v),
     suit = galeSuit(card)
   const wild = rank === 10,
     accent = wild ? '#fff2cb' : galeInk[suit],
     night = '#131e33'
-  const symbol = ['1', '2', '3', '4', '5', '+2', '↶', '⊘', '', '', '✧'][rank]
+  const symbol =
+    custom && rank < 5
+      ? caption.slice(0, 3)
+      : ['1', '2', '3', '4', '5', '+' + amount, '↶', '⊘', '', '', '✧'][rank]
   const glyph = (x: number, y: number, scale: number) => {
     c.save()
     c.translate(x, y)
@@ -141,6 +144,6 @@ function printGale(c: CanvasRenderingContext2D, card: number) {
   c.roundRect(-102, 88, 168, 42, 12)
   c.fill()
   c.fillStyle = '#fff2d6'
-  c.fillText((rank < 5 ? galeColors[suit] : galeSymbols[rank]).toUpperCase(), -18, 110, 152)
+  c.fillText((rank < 5 && !custom ? galeColors[suit] : caption).toUpperCase(), -18, 110, 152)
   c.restore()
 }

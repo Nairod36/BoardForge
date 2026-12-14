@@ -1,4 +1,4 @@
-import { value as tune } from '@tableverse/game-schema'
+import { landings, value as tune } from '@tableverse/game-schema'
 import {
   address,
   allied,
@@ -251,6 +251,13 @@ function land(s: GameState, m: Match, f: Figure) {
 }
 function reach(m: Match, f: Figure, free: (i: number) => boolean) {
   const w = m.width
+  const pattern = m.variant?.movement?.find((x) => x.role === f.role)?.pattern
+  if (pattern)
+    return new Map<number, boolean>(
+      landings(pattern, f.cell, w)
+        .filter(free)
+        .map((i) => [i, false]),
+    )
   const result = new Map<number, boolean>()
   if (m.id === 'basalt') {
     let front = [f.cell]
@@ -284,6 +291,27 @@ function reach(m: Match, f: Figure, free: (i: number) => boolean) {
     }
   }
   return result
+}
+export function mapDamage(m: Match, cell: number) {
+  return m.id === 'basalt' && m.tiles[cell] === 2 ? 1 : tune(m, 'power', m.id === 'basalt' ? 2 : 1)
+}
+export function mapSkillHit(s: GameState, m: Match, i: number, n: number, actor: number) {
+  const hit = m.figures[i]
+  if (!hit?.hp) return
+  hit.hp = Math.max(0, hit.hp - n)
+  if (hit.cargo >= 0) {
+    m.market[hit.cargo] = m.market.includes(hit.cell) ? vacant(s, m) : hit.cell
+    hit.cargo = -1
+  }
+  if (!hit.hp) {
+    hit.cell = -1
+    if (m.id === 'basalt') s.players[actor].points++
+  }
+}
+export function spendMapSkill(s: GameState, m: Match, i: number) {
+  m.figures[i].spent = true
+  if (++m.step >= 2 || !m.figures.some((f) => f.owner === s.active && f.hp && !f.spent))
+    advance(s, m)
 }
 function manoeuvres(s: GameState, m: Match) {
   const w = m.width,
@@ -349,8 +377,7 @@ function manoeuvres(s: GameState, m: Match) {
         continue
       }
       if (d > (id === 'basalt' ? 1 : tune(m, 'reach', 2))) continue
-      const loss =
-        id === 'basalt' && m.tiles[cell] === 2 ? 1 : tune(m, 'power', id === 'basalt' ? 2 : 1)
+      const loss = mapDamage(m, cell)
       options.push({
         label: id === 'basalt' ? 'Impulsion' : 'Onde',
         detail: '−' + loss + ' ♥',

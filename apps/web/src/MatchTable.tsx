@@ -1,3 +1,4 @@
+import { MechanicMenu } from './MechanicActions'
 import { VariantSummary } from './VariantRules'
 import { playerOnly } from './platform'
 import { FeltActions, GaleSignal } from './FeltActions'
@@ -72,9 +73,11 @@ function prompt(m: Match) {
       if (m.classic?.debt)
         return (
           (value(m, 'reflect', 1)
-            ? 'Abri renvoie +' + m.classic.debt + ' au dernier expéditeur'
+            ? 'Abri renvoie +' +
+              Math.min(250, m.classic.debt * value(m, 'multiplier', 1)) +
+              ' au dernier expéditeur'
             : 'Abri annule le cumul') +
-          (value(m, 'stack', 1) ? ' · +2 cumule' : '') +
+          (value(m, 'stack', 1) ? ' · +' + value(m, 'burden', 2) + ' cumule' : '') +
           ' · ou encaissez.'
         )
       if (m.classic?.called) return 'Dernière carte annoncée. Jouez une carte.'
@@ -249,7 +252,7 @@ function info(m: Match, seat: number) {
     if (m.id === 'blackjack') return hand?.length ? 'Main · ' + twentyOne(hand) + ' / 21' : 'Banque'
     if (m.id === 'poker')
       return (
-        (hand?.length === 5 ? pokerHand(hand) + ' · ' : '') +
+        (hand?.length === 5 ? pokerHand(hand, m.variant) + ' · ' : '') +
         m.step +
         ' / ' +
         value(m, 'changes', 3) +
@@ -274,7 +277,12 @@ function info(m: Match, seat: number) {
         : (m.classic.direction === 1 ? '↻ ' : '↺ ') + (m.id === 'eight' ? suits : skies)[m.wind]
     if (m.id === 'go') {
       if (!m.classic.passes) return 'Komi ' + value(m, 'komi', 6.5).toLocaleString('fr-FR')
-      const [black, white] = goScore(m.tiles, value(m, 'komi', 6.5))
+      const [black, white] = goScore(
+        m.tiles,
+        value(m, 'komi', 6.5),
+        value(m, 'scoring', 0),
+        m.tricks,
+      )
       return 'Si passe · Noir ' + black + ' / Blanc ' + white.toLocaleString('fr-FR')
     }
     if (m.id === 'reversi' && m.choices.length)
@@ -367,6 +375,7 @@ export function TableTools({
             {m.limit ? ' / ' + m.limit : ''}
           </small>
         </div>
+        <MechanicMenu game={game} seat={seat} board={view.board} disabled={retrying || waiting} />
         <Social inline />
         {media}
         <Icon title="Participants" onClick={members}>
