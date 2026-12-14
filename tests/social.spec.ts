@@ -37,7 +37,13 @@ test('two players see a live grab, choose views independently and opt into voice
     await a.getByRole('button', { name: 'Lapin' }).click()
     await a.getByLabel('Pseudo de jeu').fill('Iris')
     await a.getByRole('button', { name: 'Appliquer' }).click()
-    await b.getByRole('button', { name: 'Table', exact: true }).click()
+    await expect(b.getByRole('button', { name: 'Table', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect(a.locator('.name-tag')).toHaveCount(2)
+    await a.getByRole('button', { name: 'Plateau', exact: true }).click()
+    await expect(a.locator('.felt-scores .mini-face')).toHaveCount(2)
     const avatar = b.locator('.name-tag').filter({ hasText: 'Iris' })
     await expect(avatar).toBeVisible()
     await expect(a.locator('.name-tag')).toHaveCount(0)
@@ -102,6 +108,7 @@ test('emote wheel supports touch and keyboard without intercepting chat', async 
     await openStudio(page)
     await page.getByLabel('Multijoueur').click()
     await page.getByText('Créer une salle').click()
+    await page.getByRole('button', { name: 'Plateau', exact: true }).click()
     const trigger = page.getByRole('button', { name: 'Émotes', exact: true })
     const wheel = page.getByRole('dialog', { name: 'Roue des émotes' })
     await expect(trigger).toBeVisible()

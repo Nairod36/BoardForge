@@ -79,6 +79,15 @@ export function gameChair(desk: Desk, seat: number, facing: number[], fit: Table
   const far = Math.max(desk.zEdge + 0.1, (fit.depth / 2 + 0.31) * desk.scale + 0.94)
   if (seat < 0) {
     const slot = -seat - 1
+    // The ends of both rails are free at a two-player table. Stand beside the
+    // players there, so one observer doesn't force a phone to frame an empty aisle.
+    if (slot < 4 && facing.length === 2 && facing.every((a) => a % 180 === 0)) {
+      const spread = Math.min(3.65, fit.width * desk.scale * 0.4)
+      return {
+        x: desk.x + (slot % 2 ? 1 : -1) * spread,
+        z: desk.z + (slot < 2 ? -1 : 1) * (far + 0.25),
+      }
+    }
     return {
       x: desk.x + (slot % 2 ? 1 : -1) * (lateral + 1.25),
       z: desk.z + (Math.floor(slot / 2) - 1.5) * 1.52,

@@ -2,6 +2,10 @@
 
 ## Validé
 
+- [x] Ajouter les avatars Garçon et Fille aux huit animaux, avec portraits, tenues et couleurs de peau et de cheveux
+- [x] Cadrer les joueurs et spectateurs au lancement de la partie et garder les portraits accessibles en gros plan
+- [x] Propager les changements d’apparence aux autres tables du salon
+
 - [x] Garder le même salon et la même scène 3D pour les classiques, les projets, les démonstrations et les publications
 - [x] Adapter le plateau et la caméra au jeu et à la place du joueur, avec les coordonnées des échecs lisibles des deux côtés
 - [x] Montrer les plateaux et gestes publics aux autres tables tout en filtrant les mains et zones privées

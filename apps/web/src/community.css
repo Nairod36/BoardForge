@@ -1718,10 +1718,16 @@
   font-size: 13px;
 }
 .wardrobe .animals {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.wardrobe .animals button {
+  min-width: 0;
+  font-size: clamp(10px, 2.8vw, 12px);
+  overflow-wrap: anywhere;
 }
 .wardrobe .animals .mini-face {
-  width: 44px;
+  width: min(44px, 96%);
   height: 44px;
 }
 .wardrobe .looks {

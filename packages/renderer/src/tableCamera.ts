@@ -1,7 +1,7 @@
 import type { Point } from '@tableverse/game-schema'
 
 export const presets = {
-  table: { pitch: 58, yaw: 0 },
+  table: { pitch: 64, yaw: 0 },
   close: { pitch: 54, yaw: 0 },
   top: { pitch: 90, yaw: 0 },
   iso: { pitch: 38, yaw: 42 },
@@ -77,4 +77,41 @@ export function frameSize(
 }
 export function shortAngle(delta: number) {
   return Math.atan2(Math.sin(delta), Math.cos(delta))
+}
+
+// The figures stay the same size in the room, even at smaller tables. Fit their
+// projected heads and the felt together, leaving room for scores and the local hand.
+export function playerFrame(
+  desk: import('@tableverse/game-schema').Desk,
+  fit: import('@tableverse/game-schema').TableFit,
+  seats: Point[],
+  pitch: number,
+  yaw: number,
+  viewport: { width: number; height: number },
+  padding = { top: 0, bottom: 0 },
+) {
+  const { a, b, c, d } = feltBasis(yaw, pitch)
+  const w = fit.width * desk.scale,
+    h = fit.depth * desk.scale
+  let radius = (Math.abs(a) * w + Math.abs(c) * h) / 2 + 0.25
+  let bottom = (Math.abs(b) * w + Math.abs(d) * h) / 2 + 0.25
+  let top = -bottom
+  const headY = (2.08 + fit.top * desk.scale - 3.2) * Math.cos(pitch)
+  for (const p of seats) {
+    const x = p.x - desk.x,
+      z = p.z - desk.z
+    const y = x * b + z * d + headY
+    radius = Math.max(radius, Math.abs(x * a + z * c) + 1.15)
+    top = Math.min(top, y - 1.22)
+    bottom = Math.max(bottom, y + 1.1)
+  }
+  const available = Math.max(
+    viewport.height * 0.38,
+    viewport.height - padding.top - padding.bottom - (viewport.height <= 480 ? 12 : 56),
+  )
+  const zoom = Math.min(Math.max(1, viewport.width - 12) / (2 * radius), available / (bottom - top))
+  // Offset the aim point in the plane of the felt. Panning and gesture zoom
+  // therefore retain their original units and remain relative to the same seat.
+  const depth = ((top + bottom) / 2 + (padding.bottom - padding.top) / (2 * zoom)) / Math.sin(pitch)
+  return { zoom, x: Math.sin(yaw) * depth, z: Math.cos(yaw) * depth }
 }

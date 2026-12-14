@@ -9,7 +9,7 @@ import {
 import { DisplayGame, GalleryArt, Pool } from './SalonArt'
 import { Cinema } from './Cinema'
 import { Tabletop, type LiveTable, type Play } from './Tabletop'
-import { frameSize, radians, shortAngle } from './tableCamera'
+import { playerFrame, frameSize, radians, shortAngle } from './tableCamera'
 import { useTableGestures } from './useTableGestures'
 import { Inlay } from './Inlay'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
@@ -215,6 +215,7 @@ function Walker({
   seat,
   facing,
   sofa,
+  table,
   point,
   tables,
   me,
@@ -222,6 +223,7 @@ function Walker({
 }: {
   seat: Seat | Spectator
   sofa: boolean
+  table?: Desk
   facing?: Point
   point: Location
   tables: Desk[]
@@ -256,7 +258,7 @@ function Walker({
       z = target.z - g.position.z
     const distance = Math.hypot(x, z)
     if (moving && animate) invalidate()
-    if (facing && (!animate || distance < 0.06)) {
+    if (facing && (sofa || !('slot' in seat)) && (!animate || distance < 0.06)) {
       stationary.current += delta
       if (!animate || stationary.current > 0.11) {
         if (!seated) sit(true)
@@ -316,6 +318,7 @@ function Walker({
           preview={seat.grip?.position}
           seated={seated}
           seat={seat}
+          tagDesk={table}
           place={origin}
           animate={animate}
           stride={stride}
@@ -335,6 +338,7 @@ function Camera({
   fit,
   facing,
   grid,
+  seats,
 }: {
   point?: Point
   focus?: boolean
@@ -345,11 +349,11 @@ function Camera({
   fit: TableFit
   facing: number
   grid: number
+  seats: Point[]
 }) {
   const { size, camera, invalidate } = useThree()
   const wide = Math.min(size.width / 41.55, size.height / 26.85)
   const lens = play && !play.lens.overview && desk ? play.lens : undefined
-  useTableGestures(lens ? desk : undefined, play?.steer, !!lens?.aim, grid)
   const angle = lens ? lens.pitch * radians : Math.PI / 4
   const yaw = lens ? (lens.yaw + facing) * radians : 0
   const height = Math.max(
@@ -362,9 +366,14 @@ function Camera({
           : 201),
   )
   const frame = frameSize(lens?.mode ?? 'table', closeWidth, angle, yaw, fit)
+  const group =
+    lens?.mode === 'table' && desk
+      ? playerFrame(desk, fit, seats, angle, yaw, size, play?.padding)
+      : undefined
+  useTableGestures(lens ? desk : undefined, play?.steer, !!lens?.aim, grid, group?.x, group?.z)
   const zoom =
     lens && desk
-      ? (Math.min(size.width / frame.w, height / frame.h) * lens.zoom) / desk.scale
+      ? (group?.zoom ?? Math.min(size.width / frame.w, height / frame.h) / desk.scale) * lens.zoom
       : focus
         ? Math.min(
             size.height / 12,
@@ -374,10 +383,12 @@ function Camera({
   const pan = (v: number, limit: number) =>
     focus && limit > 0 ? Math.max(-limit, Math.min(limit, v)) : 0
   const x =
-    lens && desk ? desk.x + desk.scale * lens.x : pan(point?.x ?? 0, 19.5 - size.width / (2 * zoom))
+    lens && desk
+      ? desk.x + desk.scale * lens.x + (group?.x ?? 0)
+      : pan(point?.x ?? 0, 19.5 - size.width / (2 * zoom))
   const z =
     lens && desk
-      ? desk.z + desk.scale * lens.z
+      ? desk.z + desk.scale * lens.z + (group?.z ?? 0)
       : -1.85 + pan(point?.z ?? 0, 16 - size.height / (1.4 * zoom))
   const y = lens && desk ? 2.08 + fit.top * desk.scale : 0
   const current = useRef({ x, y, z, zoom, angle, yaw })
@@ -472,6 +483,13 @@ export function Hall({
     >
       <Camera
         desk={play ? plan[play.index] : undefined}
+        seats={
+          active
+            ? [...active.players, ...(active.watchers ?? [])].flatMap((id) =>
+                positions[id] ? [positions[id]] : [],
+              )
+            : []
+        }
         play={play}
         grid={match?.width ?? 0}
         closeWidth={closeWidth}
@@ -579,14 +597,23 @@ export function Hall({
       </mesh>
       {Object.entries(participants).map(
         ([id, seat]) =>
-          positions[+id] &&
-          !(play && play.camera !== 'room' && play.camera !== 'table' && +id === me) && (
+          positions[+id] && (
             <Walker
+              table={
+                play?.camera === 'table' &&
+                (active?.players.includes(+id) || active?.watchers?.includes(+id))
+                  ? plan[play.index]
+                  : undefined
+              }
               sofa={screen && onSofa(positions[+id])}
               facing={
                 screen && onSofa(positions[+id])
                   ? tvWall
-                  : plan[tables?.findIndex((t) => t.players.includes(+id)) ?? -1]
+                  : plan[
+                      tables?.findIndex(
+                        (t) => t.players.includes(+id) || t.watchers?.includes(+id),
+                      ) ?? -1
+                    ]
               }
               key={id}
               seat={seat}

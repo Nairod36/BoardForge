@@ -36,6 +36,16 @@ test('a projected board supports real drag, measurement and reset from the far s
     await expect(page.locator('.project-panel')).toBeVisible()
     const el = page.locator('.hall-stage canvas')
     await expect(el).toBeVisible()
+    const start = (await el.boundingBox())!
+    const cx = start.x + start.width / 2,
+      cy = start.y + start.height / 2
+    await page.mouse.move(cx, cy)
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(cx + 100, cy + 80, { steps: 6 })
+    await page.mouse.up({ button: 'right' })
+    await page.getByLabel('Vues de la caméra').click()
+    await expect(page.locator('.felt-view input[type="range"]').last()).toHaveValue('43')
+    await page.keyboard.press('Escape')
     await page.keyboard.press('3')
     await expect(page.locator('.at-table')).toHaveAttribute('data-camera', 'top')
     await page.evaluate(

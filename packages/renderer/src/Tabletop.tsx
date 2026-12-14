@@ -27,6 +27,7 @@ import {
 } from '@tableverse/game-schema'
 
 export type LiveTable = {
+  watchers?: number[]
   action?: { seat: number; revision: number }
   players: number[]
   turn?: number
@@ -40,6 +41,7 @@ export type LiveTable = {
   motion?: Lift
 }
 export type Play = {
+  padding?: { top: number; bottom: number }
   index: number
   seat: number
   can: boolean

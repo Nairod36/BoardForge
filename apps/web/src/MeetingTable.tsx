@@ -205,10 +205,12 @@ export const MeetingTable = memo(function MeetingTable({
         : visitors[i].color,
       name: view
         ? (turns ? '★ ' : profile?.vote?.ready ? '✓ ' : '') +
-          (profile?.name ||
-            (local ? view.game.players[i]?.name : undefined) ||
-            (global >= 0 ? 'Joueur ' + (global + 1) : spectatorName(global))) +
-          (local && i === view.seat ? ' ' + t('(vous)') : '')
+          (play && local && i === view.seat
+            ? t('Vous')
+            : profile?.name ||
+              (local ? view.game.players[i]?.name : undefined) ||
+              (global >= 0 ? 'Joueur ' + (global + 1) : spectatorName(global))) +
+          (!play && local && i === view.seat ? ' ' + t('(vous)') : '')
         : '',
       speaking: local && talking.includes(i),
       active: turns || !!profile?.vote?.ready,
@@ -244,6 +246,10 @@ export const MeetingTable = memo(function MeetingTable({
         detail: '',
         game: view.metadata.name,
         players: view.online.map(global),
+        watchers: Object.keys(view.presence)
+          .map(Number)
+          .filter((s) => s < 0)
+          .map(global),
         turn: global(game.active),
         action: event ? { seat: global(event.player), revision: event.revision } : undefined,
         facing,

@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { useThree } from '@react-three/fiber'
 import type { Desk, Point } from '@tableverse/game-schema'
 import {
@@ -28,9 +28,17 @@ export function useTableGestures(
   steer: Steer | undefined,
   aim: boolean,
   grid: number,
+  shiftX = 0,
+  shiftZ = 0,
 ) {
   const { camera, gl } = useThree()
   const connected = useThree((s) => s.events.connected)
+  // The auto-framing offset changes during orbit. Keep the same pointer
+  // listeners (and their captured touches) until the gesture ends.
+  const framing = useRef({ shiftX, shiftZ })
+  useLayoutEffect(() => {
+    framing.current = { shiftX, shiftZ }
+  }, [shiftX, shiftZ])
   useLayoutEffect(() => {
     if (!desk || !steer) return
     const host = connected instanceof HTMLElement ? connected : gl.domElement.parentElement!
@@ -78,6 +86,7 @@ export function useTableGestures(
         swallow(e)
         claim(e.pointerId)
         const d = offset(p)
+        const { shiftX, shiftZ } = framing.current
         const snap = (x: number) =>
           grid ? ((Math.floor((x / 3.76 + 0.5) * grid) + 0.5) / grid - 0.5) * 3.76 : x
         steer((l) =>
@@ -87,8 +96,8 @@ export function useTableGestures(
             aim: false,
             pitch: 32,
             zoom: 2.4,
-            x: snap(l.x + d.x),
-            z: snap(l.z + d.z),
+            x: snap(l.x + d.x + shiftX / desk.scale),
+            z: snap(l.z + d.z + shiftZ / desk.scale),
           }),
         )
       }

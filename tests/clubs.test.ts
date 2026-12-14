@@ -123,6 +123,10 @@ it('isolates simultaneous games, observers, host controls, media and Discord ins
       [2, 3],
     ])
     expect(e.view().game.duel).toBeUndefined()
+    e.room.send('profile', { animal: 'girl', name: 'Mira' })
+    await expect.poll(() => a.view().hall?.presence[4]?.animal).toBe('girl')
+    a.room.send('profile', { animal: 'boy', name: 'Elio' })
+    await expect.poll(() => d.view().hall?.presence[0]?.animal).toBe('boy')
     await expect.poll(() => a.view().hall?.tables[1].project?.duel).toBe(true)
     expect(a.view().facing).toEqual([0, 180])
     const publicGame = e.view().tables![0].project!

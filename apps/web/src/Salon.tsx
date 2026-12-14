@@ -1,3 +1,4 @@
+import { useTableInsets } from './TablePeople'
 import { ProjectTools, useProjectControls } from './ProjectTools'
 import { RoomAccount } from './RoomAccount'
 import { usePlay, TableTools } from './MatchTable'
@@ -99,8 +100,14 @@ export function Salon({ view }: { view: RoomView }) {
   const [games, choose] = useState(false),
     [members, show] = useState(false)
   const salon = view.salon ?? { name: view.metadata.name, waiting: false, host: null }
-  const { play } = usePlay(view)
-  const project = useProjectControls(view, play)
+  const { play: camera } = usePlay(view)
+  const project = useProjectControls(view, camera)
+  const { stage, padding } = useTableInsets(
+    camera?.camera === 'table',
+    !!view.game.players[view.seat]?.hand.length,
+    !!project?.measure,
+  )
+  const play = camera && { ...camera, padding }
   const immersive = inDiscord || !!play
   const [clean, hide] = useState(false)
   const [draft, preview] = useState<Decor>()
@@ -279,7 +286,7 @@ export function Salon({ view }: { view: RoomView }) {
           {seated && t('Plus vous êtes proches, mieux vous vous entendez.')}
         </div>
         <div className="table-view">
-          <div className="hall-stage">
+          <div className="hall-stage" ref={stage}>
             <MeetingTable
               panel={panel}
               onScreen={play ? undefined : () => toggle(true)}

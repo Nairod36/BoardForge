@@ -21,7 +21,12 @@ test('private club keeps its code and decor, only the account owner edits it', a
     await a.getByLabel('Mot de passe').fill(crypto.randomUUID())
     await a.getByText('Créer mon compte', { exact: true }).click()
     await a.getByLabel('Pseudo de jeu').fill('Nova')
-    await a.getByRole('button', { name: 'Raton' }).click()
+    await expect(a.locator('.animals button')).toHaveCount(10)
+    await a.getByRole('button', { name: 'Garçon', exact: true }).click()
+    await a.getByRole('button', { name: 'Fille', exact: true }).click()
+    await a.getByRole('button', { name: 'Couleurs', exact: true }).click()
+    await a.getByRole('button', { name: 'Peau #884426', exact: true }).click()
+    await a.getByRole('button', { name: 'Cheveux #915ada', exact: true }).click()
     await a.getByText('Tenue', { exact: true }).click()
     await a.locator('.looks').getByText('Astral').click()
     await a.locator('.mirror canvas').waitFor()
@@ -64,7 +69,9 @@ test('private club keeps its code and decor, only the account owner edits it', a
       timeout: 30000,
     })
     await expect(b.getByLabel('Modifier le salon')).toHaveCount(0)
-    await expect(b.locator('.table-view .name-tag').filter({ hasText: 'Nova' })).toBeVisible({
+    await expect(
+      b.locator('.table-view .name-tag[data-avatar=girl]').filter({ hasText: 'Nova' }),
+    ).toBeVisible({
       timeout: 20000,
     })
     await b.screenshot({ path: 'test-results/mobile-home.png' })
@@ -85,6 +92,7 @@ test('private club keeps its code and decor, only the account owner edits it', a
     await expect(b.getByLabel('Modifier le salon')).toHaveCount(0)
     await b.close()
     await a.reload()
+    await expect(a.locator('.wardrobe-link .mini-face')).toHaveAttribute('data-avatar', 'girl')
     await expect(home).toContainText('Retrouvez')
     await home.click()
     await expect(codeEl).toHaveText(code, { timeout: 30000 })

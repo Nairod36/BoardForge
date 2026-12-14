@@ -12,6 +12,36 @@ export const animals = [
   'raccoon',
   'deer',
 ] as const
+// Preserve the original eight automatic guest assignments and saved profile field.
+export const people = ['boy', 'girl'] as const
+export const avatars = [...animals, ...people] as const
+export function isHuman(id: string): id is (typeof people)[number] {
+  return id === 'boy' || id === 'girl'
+}
+export const skinTones = [
+  '#ffe2cc',
+  '#ffcca5',
+  '#eda071',
+  '#ce8459',
+  '#ad6442',
+  '#884426',
+  '#653628',
+  '#48291e',
+] as const
+export const hairTones = [
+  '#241c30',
+  '#4e2b27',
+  '#893d2e',
+  '#cc6b35',
+  '#f3bd69',
+  '#e8dde6',
+  '#915ada',
+  '#307995',
+] as const
+export const humanColors = (id: (typeof people)[number], look: Look) => ({
+  skin: look.skin ?? skinTones[1],
+  hair: look.hair ?? hairTones[id === 'girl' ? 2 : 1],
+})
 export const cosmetics = {
   eyes: ['round', 'happy', 'sleepy', 'star'],
   marking: ['blush', 'freckles', 'stripes', 'plain'],
@@ -31,6 +61,8 @@ export const Look = z.strictObject({
   neck: z.enum(cosmetics.neck),
   shoes: z.enum(cosmetics.shoes),
   fur: dye.optional(),
+  hair: dye.optional(),
+  skin: dye.optional(),
   iris: dye,
   top: dye,
   accent: dye,
@@ -65,7 +97,7 @@ export const defaultLook: Look = {
   sole: '#fff4d9',
 }
 export const Profile = z.strictObject({
-  animal: z.enum(animals),
+  animal: z.enum(avatars),
   name: z
     .string()
     .trim()

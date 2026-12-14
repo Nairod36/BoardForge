@@ -321,6 +321,14 @@ class Session {
       tables: tables ?? this.parent.arrangement(),
     }
   }
+  private syncHall() {
+    if (!this.children.size) return
+    const tables = this.arrangement()
+    for (const table of this.children.values()) {
+      const hall = table.hall(tables)
+      if (hall) table.broadcast('hall', hall)
+    }
+  }
   private announce() {
     if (!this.multiple) return
     const tables = this.arrangement()
@@ -839,6 +847,8 @@ class Session {
       Object.assign(this.profiles[seat], { look: undefined }, profile.data)
       if (this.parent) this.parent.broadcast('presence', this.parent.profiles)
       this.broadcast('presence', this.profiles)
+      const lobby = this.parent ?? this
+      lobby.syncHall()
     })
     if (this.owner.roomName === 'activity')
       this.onMessage('companion', (client, kind) => {
@@ -1389,13 +1399,7 @@ class Session {
       })
     else if (!this.parent) this.services.rooms.delete(this.roomId)
     this.parent?.announce()
-    if (this.multiple && full) {
-      const tables = this.arrangement()
-      for (const t of this.children.values()) {
-        const hall = t.hall(tables)
-        if (hall) t.broadcast('hall', hall)
-      }
-    }
+    if (full) this.syncHall()
     const hall = this.hall()
     for (const client of this.clients) {
       if (only && only !== client) continue

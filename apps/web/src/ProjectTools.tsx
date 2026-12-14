@@ -1,3 +1,4 @@
+import { TablePeople } from './TablePeople'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LogOut, PanelRight, Ruler, UsersRound, X } from 'lucide-react'
 import { useEditor } from '@tableverse/editor'
@@ -91,6 +92,12 @@ export function ProjectTools({
 }) {
   const { game, seat } = view
   const [open, show] = useState(() => matchMedia('(min-width: 1040px)').matches)
+  useEffect(() => {
+    const wide = matchMedia('(min-width: 1040px)')
+    const change = () => show(wide.matches)
+    wide.addEventListener('change', change)
+    return () => wide.removeEventListener('change', change)
+  }, [])
   const player = game.players[seat]
   const hand = player?.hand
   const rack = hand?.length ? hand : undefined
@@ -124,7 +131,7 @@ export function ProjectTools({
       <div className="felt-bar">
         <ReturnToSalon view={view} />
         <div className="felt-title">
-          <b className="project">{view.metadata.name}</b>
+          <b>{view.metadata.name}</b>
           <small>
             {t('Table')} {play.index + 1} · {t('Tour')} {game.turn}
           </small>
@@ -155,6 +162,18 @@ export function ProjectTools({
       )}
       {!play.lens.overview && (
         <div className="project-hud">
+          <TablePeople
+            view={view}
+            score={
+              rack
+                ? (i) => (
+                    <>
+                      {game.players[i].health} {t('PV')} · {game.players[i].gold} {t('or')}
+                    </>
+                  )
+                : undefined
+            }
+          />
           {c.measure ? (
             <MeasurePanel
               board={view.board}
@@ -168,16 +187,6 @@ export function ProjectTools({
             <>
               {rack && (
                 <>
-                  <div className="felt-scores">
-                    {game.players.map((p, i) => (
-                      <div key={i} data-active={i === game.active} style={{ color: p.color }}>
-                        <b>{view.presence[i]?.name || p.name}</b>
-                        <span>
-                          {p.health} {t('PV')} · {p.gold} {t('or')}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
                   <div className="hand-actions">
                     <small role="status">{turn}</small>
                     {pile && (

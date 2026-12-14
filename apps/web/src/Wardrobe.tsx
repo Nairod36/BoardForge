@@ -5,7 +5,11 @@ import { Check, ChevronLeft, ChevronRight, Shuffle, RotateCcw, LogOut, Shirt } f
 import {
   Profile,
   cosmetics,
-  animals,
+  avatars,
+  hairTones,
+  humanColors,
+  isHuman,
+  skinTones,
   defaultLook,
   naturalFur,
   type Look,
@@ -27,6 +31,8 @@ const portraits = {
   koala: 'Koala',
   raccoon: 'Raton',
   deer: 'Faon',
+  boy: 'Garçon',
+  girl: 'Fille',
 }
 const labels = {
   eyes: 'Yeux',
@@ -37,6 +43,8 @@ const labels = {
   neck: 'Accessoire',
   shoes: 'Chaussures',
   fur: 'Pelage',
+  skin: 'Peau',
+  hair: 'Cheveux',
   iris: 'Iris',
   top: 'Tissu',
   accent: 'Détails',
@@ -141,7 +149,7 @@ const slots: (keyof typeof cosmetics)[][] = [
   ['hat', 'eyewear', 'neck'],
   [],
 ]
-const dyes = ['fur', 'iris', 'top', 'accent', 'hatColor', 'pants', 'sole'] as const
+const dyes = ['iris', 'top', 'accent', 'hatColor', 'pants', 'sole'] as const
 const colors = [
   '#302944',
   '#faf3dd',
@@ -164,8 +172,10 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
   const [busy, setBusy] = useState(false),
     [error, fail] = useState('')
   const result = Profile.safeParse({ name, animal, look })
+  const tones = isHuman(animal) ? humanColors(animal, look) : undefined
+  const palette = tones ? (['skin', 'hair', ...dyes] as const) : (['fur', ...dyes] as const)
   function shuffle() {
-    choose(random(animals))
+    choose(random(avatars))
     wear({
       ...defaultLook,
       ...Object.fromEntries(
@@ -241,13 +251,13 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
           </div>
           {tab === 0 && (
             <div className="animals">
-              {animals.map((a) => (
+              {avatars.map((a) => (
                 <button
                   key={a}
                   aria-pressed={a === animal}
                   onClick={() => {
                     choose(a)
-                    wear({ ...look, fur: undefined })
+                    wear({ ...look, fur: a === animal ? look.fur : undefined })
                   }}
                 >
                   <Portrait person={{ animal: a }} />
@@ -260,8 +270,24 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
             <fieldset className="looks">
               <legend>{t('Styles complets')}</legend>
               {ensembles.map(([title, v]) => (
-                <button key={title} onClick={() => wear({ ...defaultLook, fur: look.fur, ...v })}>
-                  <Portrait person={{ animal, look: { ...defaultLook, fur: look.fur, ...v } }} />
+                <button
+                  key={title}
+                  onClick={() =>
+                    wear({ ...defaultLook, fur: look.fur, skin: look.skin, hair: look.hair, ...v })
+                  }
+                >
+                  <Portrait
+                    person={{
+                      animal,
+                      look: {
+                        ...defaultLook,
+                        fur: look.fur,
+                        skin: look.skin,
+                        hair: look.hair,
+                        ...v,
+                      },
+                    }}
+                  />
                   {t(title)}
                 </button>
               ))}
@@ -282,12 +308,18 @@ export function PortraitEditor({ current, close }: { current: Profile; close: ()
             </fieldset>
           ))}
           {tab === 3 &&
-            dyes.map((key) => {
-              const selected = look[key] ?? naturalFur[animal]
+            palette.map((key) => {
+              const swatches = key === 'skin' ? skinTones : key === 'hair' ? hairTones : colors
+              const selected =
+                key === 'skin' || key === 'hair'
+                  ? tones![key]
+                  : key === 'fur' && !isHuman(animal)
+                    ? (look.fur ?? naturalFur[animal])
+                    : look[key]
               return (
                 <div key={key} className="dye-row">
                   <span>{t(labels[key])}</span>
-                  {colors.map((c) => (
+                  {swatches.map((c) => (
                     <button
                       key={c}
                       type="button"

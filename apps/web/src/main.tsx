@@ -1,3 +1,4 @@
+import { TablePeople } from './TablePeople'
 import { ProfileCodePage } from './RoomAccount'
 import { Companion } from './Companion'
 import { DiscordActivity, inDiscord } from './DiscordActivity'
@@ -372,7 +373,7 @@ function Studio() {
   const wide = !!remote && table
   useEffect(() => {
     if (!remote) setTable(false)
-    else if (remote.seat < 0 || remote.salon) switchView(true)
+    else switchView(true)
   }, [room?.roomId, !!remote])
   function switchView(showTable: boolean) {
     setTable(showTable)
@@ -829,7 +830,12 @@ function Studio() {
               })
           }}
         />
-        {remote && !wide && <ReactionFeed view={remote} reactions={reactions} />}
+        {remote && !wide && (
+          <>
+            <TablePeople view={remote} />
+            <ReactionFeed view={remote} reactions={reactions} />
+          </>
+        )}
         <div className="view-picker">
           {remote && (
             <div className="camera-choice row">

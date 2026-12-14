@@ -1,3 +1,4 @@
+import { TablePeople } from './TablePeople'
 import { useState, useRef, useEffect } from 'react'
 import { BookOpen, History, LogOut, Link2, UsersRound } from 'lucide-react'
 import { type Play, preset } from '@tableverse/renderer'
@@ -139,7 +140,7 @@ function subScore(m: Match, i: number) {
 }
 
 export function usePlay(view: RoomView) {
-  const [lens, steer] = useState(() => preset('close'))
+  const [lens, steer] = useState(() => preset('table'))
   const last = useRef(0)
   const retrying = useRoom((s) => s.retrying)
   const game = view.game
@@ -150,7 +151,7 @@ export function usePlay(view: RoomView) {
     !retrying &&
     view.seat === game.active
   useEffect(() => {
-    steer(preset('close'))
+    steer(preset('table'))
   }, [game.match?.id, view.salon?.waiting, view.seat, view.metadata.name, index])
   function preview(lift: Lift | null) {
     const { room, view: current, previews } = useRoom.getState()
@@ -317,29 +318,19 @@ export function TableTools({
       </div>
       <CameraMenu play={play} />
       {!overview && (
-        <div className="felt-scores">
-          {game.players.map((p, i) => (
-            <div
-              key={i}
-              style={{ color: p.color }}
-              data-active={won ? m.victors.includes(i) : i === game.active}
-            >
-              <b>
-                {name(i)}
-                {i === seat ? ' · vous' : ''}
-                {m.sealed[i] !== -1 ? ' ✓' : ''}
-              </b>
-              <span>
-                {m.id !== 'prism' &&
-                  (!m.classic ||
-                    ['poker', 'battle', 'blackjack', 'reversi'].includes(m.id) ||
-                    (won && ['go', 'rummy'].includes(m.id))) &&
-                  Number(p.points.toFixed(2)) + ' pts · '}
-                {subScore(m, i)}
-              </span>
-            </div>
-          ))}
-        </div>
+        <TablePeople
+          view={view}
+          score={(i) => (
+            <>
+              {m.id !== 'prism' &&
+                (!m.classic ||
+                  ['poker', 'battle', 'blackjack', 'reversi'].includes(m.id) ||
+                  (won && ['go', 'rummy'].includes(m.id))) &&
+                Number(game.players[i].points.toFixed(2)) + ' pts · '}
+              {subScore(m, i)}
+            </>
+          )}
+        />
       )}
       <div className="felt-status">
         {overview ? (

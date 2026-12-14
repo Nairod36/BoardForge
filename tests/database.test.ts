@@ -149,7 +149,15 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
         (await scoped({ kind: 'save', token, profile: { ...outfit, ownerId: 'other' } }))
           .statusCode,
       ).toBe(400)
-      const updated = { ...outfit, name: 'Nina' }
+      const updated = {
+        ...outfit,
+        name: 'Nina',
+        animal: 'girl',
+        look: { ...outfit.look, skin: '#884426', hair: '#915ada' },
+      }
+      expect(
+        (await saveAvatar(a, { ...updated, look: { ...updated.look, hair: 'red' } })).statusCode,
+      ).toBe(400)
       expect((await scoped({ kind: 'save', token, profile: updated })).statusCode).toBe(200)
       expect((await loadAvatar(a)).profile).toEqual(updated)
       expect((await loadAvatar(b)).profile).not.toEqual(updated)

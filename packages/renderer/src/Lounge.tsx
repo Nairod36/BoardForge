@@ -1,5 +1,5 @@
 import { ReactionIcon } from './ReactionIcon'
-import { defaultLook, type Look, type Profile } from '@tableverse/game-schema'
+import { isHuman, humanColors, defaultLook, type Look, type Profile } from '@tableverse/game-schema'
 import { Ball, Face, Clothes, Legs, Tail } from './Costume'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -181,7 +181,17 @@ function useArm(sign: number, standing: boolean) {
 }
 type Limb = ReturnType<typeof useArm>
 
-function Arm({ arm, color, raised }: { arm: Limb; color: string; raised?: boolean }) {
+function Arm({
+  arm,
+  color,
+  skin,
+  raised,
+}: {
+  arm: Limb
+  color: string
+  skin: string
+  raised?: boolean
+}) {
   const { hand, elbow, upper, lower, sign } = arm
   return (
     <>
@@ -197,19 +207,19 @@ function Arm({ arm, color, raised }: { arm: Limb; color: string; raised?: boolea
       <group ref={hand}>
         {raised && (
           <>
-            <Ball at={[0, 0.292, 0]} size={[0.083, 0.326, 0.095]} color={cream} />
+            <Ball at={[0, 0.292, 0]} size={[0.083, 0.326, 0.095]} color={skin} />
             {[-1, 0, 1].map((s) => (
               <Ball
                 key={s}
                 at={[s * 0.132, 0.123, 0.147]}
                 size={[0.086, 0.104, 0.112]}
-                color={cream}
+                color={skin}
               />
             ))}
           </>
         )}
-        <Ball at={[0, 0, 0]} size={[0.235, 0.213, 0.265]} color={cream} />
-        <Ball at={[-sign * 0.183, -0.016, 0.075]} size={[0.11, 0.13, 0.15]} color={cream} />
+        <Ball at={[0, 0, 0]} size={[0.235, 0.213, 0.265]} color={skin} />
+        <Ball at={[-sign * 0.183, -0.016, 0.075]} size={[0.11, 0.13, 0.15]} color={skin} />
       </group>
     </>
   )
@@ -260,6 +270,7 @@ function Speech({ bubble }: { bubble: NonNullable<Seat['bubble']> }) {
 
 export function Avatar({
   seated = false,
+  tagDesk,
   stride,
   seat,
   place,
@@ -269,6 +280,7 @@ export function Avatar({
   animate,
 }: {
   seated?: boolean
+  tagDesk?: import('@tableverse/game-schema').Point
   stride?: { current: number }
   seat: Seat | Spectator
   place: Layout['places'][number]
@@ -279,6 +291,7 @@ export function Avatar({
 }) {
   const body = useRef<T.Group>(null),
     head = useRef<T.Group>(null)
+  const anchor = useMemo(() => new T.Vector3(), [])
   const revision = event?.revision ?? seat.actionRevision
   const initial = useRef(revision)
   const action = useRef<{ until: number; id?: string }>({ until: 0 })
@@ -380,10 +393,13 @@ export function Avatar({
       invalidate()
   })
   const look = seat.look ?? { ...defaultLook, top: seat.color }
+  const skin = isHuman(animal) ? humanColors(animal, look).skin : cream
   const sleeve = look.outfit === 'varsity' ? look.accent : look.top
   return (
     <group ref={body}>
-      {standing && !seated && <Tail animal={animal} look={look} stride={stride} />}
+      {standing && !seated && !isHuman(animal) && (
+        <Tail animal={animal} look={look} stride={stride} />
+      )}
       <Clothes look={look} />
       <Legs stride={stride} look={look} seated={!standing || seated} />
       <group ref={head} position-y={1.48} scale={standing ? 1.18 : 1.05}>
@@ -395,25 +411,48 @@ export function Avatar({
           animate={animate}
         />
       </group>
-      <Arm arm={lead} color={sleeve} raised={animate && seat.emote?.kind === 'fuck'} />
-      <Arm arm={other} color={sleeve} />
+      <Arm arm={lead} color={sleeve} skin={skin} raised={animate && seat.emote?.kind === 'fuck'} />
+      <Arm arm={other} color={sleeve} skin={skin} />
       {seat.name && (
         <Html
           center
           zIndexRange={seat.bubble ? [2, 2] : [1, 1]}
           style={{ pointerEvents: 'none' }}
+          calculatePosition={
+            tagDesk
+              ? (object, camera, size) => {
+                  // Move the badge away from the board on either side of the table.
+                  const point = object.getWorldPosition(anchor)
+                  const front =
+                    (point.x - tagDesk.x) * Math.sin(camera.rotation.y) +
+                      (point.z - tagDesk.z) * Math.cos(camera.rotation.y) >
+                    0
+                  point.project(camera)
+                  const x = ((1 + point.x) * size.width) / 2
+                  const y = ((1 - point.y) * size.height) / 2
+                  const edge = Math.min(58, size.width / 2)
+                  return [
+                    Math.max(edge, Math.min(size.width - edge, x)),
+                    y + (front ? 1 : -1) * (1.04 * (camera as T.OrthographicCamera).zoom + 13),
+                  ]
+                }
+              : undefined
+          }
           position={
-            stride
-              ? [0, look.hat === 'wizard' ? 4.78 : 4.17, 0]
-              : standing
-                ? [0, 1.45, 0]
-                : place.lateral
-                  ? [0, 1.65, -1.8]
-                  : [0, animal === 'rabbit' ? 3.38 : 2.92, 0]
+            tagDesk
+              ? [0, 1.48, 0]
+              : stride
+                ? [0, look.hat === 'wizard' ? 4.78 : 4.17, 0]
+                : standing
+                  ? [0, 1.45, 0]
+                  : place.lateral
+                    ? [0, 1.65, -1.8]
+                    : [0, animal === 'rabbit' ? 3.38 : 2.92, 0]
           }
         >
           <div
             className="name-tag"
+            data-avatar={animal}
             data-spectator={'slot' in seat}
             data-side={standing && !stride ? (place.x < 0 ? 'left' : 'right') : undefined}
             data-emote={seat.emote?.kind}
