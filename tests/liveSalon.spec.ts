@@ -1,4 +1,6 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+import { parseProject } from '../packages/game-schema/src'
+import arcane from '../apps/web/src/examples/arcane.json' with { type: 'json' }
 import { Client, type Room } from 'colyseus.js'
 import { tablePlayers, until } from './tablePlayers'
 
@@ -91,6 +93,72 @@ test('one salon, one canvas and one consented YouTube frame through different ga
   }
 })
 
+async function rejoinSecondSeat(
+  page: Page,
+  { a, b, id }: Pick<Awaited<ReturnType<typeof tablePlayers>>, 'a' | 'b' | 'id'>,
+) {
+  await b.room.leave()
+  await until(() => a.view().connected === 1)
+  await page.addInitScript(
+    ({ id, token, endpoint }) =>
+      localStorage.setItem(
+        'tableverse.seats.' + endpoint,
+        JSON.stringify([{ id, token, name: 'Orion' }]),
+      ),
+    { id, token: b.token, endpoint },
+  )
+  await page.goto('/?room=' + id)
+  await page.getByRole('button', { name: 'Rejoindre', exact: true }).click()
+  await expect(page.locator('.at-table')).toBeVisible()
+  await expect(page.locator('.watching .mini-face')).toBeInViewport()
+  const people = page.locator('.hall-stage .name-tag')
+  await expect(people).toHaveCount(3)
+  for (const person of await people.all()) await expect(person).toBeInViewport()
+}
+
+test('Arcane Deck keeps both players and the watcher above the private hand on a phone', async ({
+  page,
+}) => {
+  test.setTimeout(130000)
+  const rooms: Room[] = []
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const table = await tablePlayers(endpoint, rooms, parseProject(arcane))
+    table.a.room.send('profile', { name: 'Elio', animal: 'boy' })
+    await page.addInitScript(() =>
+      localStorage.setItem('boardforge.avatar', JSON.stringify({ name: 'Mira', animal: 'girl' })),
+    )
+    await rejoinSecondSeat(page, table)
+    await expect(page.locator('.at-table')).toHaveAttribute('data-camera', 'table')
+    const me = page.locator('.hall-stage .name-tag[data-avatar=girl]')
+    await expect(me).toHaveText('Vous')
+    await expect(page.locator('.hall-stage .name-tag[data-avatar=boy]')).toContainText('Elio')
+    await expect(page.locator('.card-rack .hand-card')).toHaveCount(3)
+    await expect(page.locator('.project-panel')).toHaveCount(0)
+    await expect
+      .poll(() =>
+        page.locator('.at-table').evaluate((root) => {
+          const top = root.querySelector('.felt-scores')!.getBoundingClientRect().bottom
+          const bottom = root.querySelector('.hand-actions')!.getBoundingClientRect().top
+          const people = Array.from(root.querySelectorAll('.hall-stage .name-tag'), (node) =>
+            node.getBoundingClientRect(),
+          )
+          return people.filter((r) => r.top >= top && r.bottom <= bottom && r.height > 0).length
+        }),
+      )
+      .toBe(3)
+    await page.setViewportSize({ width: 844, height: 390 })
+    const portraits = page.locator('.felt-scores .mini-face')
+    await expect(portraits).toHaveCount(3)
+    for (const person of await portraits.all()) {
+      await expect(person).toBeVisible()
+      await expect(person).toBeInViewport()
+    }
+  } finally {
+    await Promise.allSettled(rooms.filter((r) => r.connection.isOpen).map((r) => r.leave()))
+  }
+})
+
 test('the black player faces rank eight and plays a legal reply on the same board', async ({
   page,
 }) => {
@@ -98,23 +166,7 @@ test('the black player faces rank eight and plays a legal reply on the same boar
   const rooms: Room[] = []
   try {
     const { a, b, observer, id } = await tablePlayers(endpoint, rooms, 'chess')
-    await b.room.leave()
-    await until(() => a.view().connected === 1)
-    await page.addInitScript(
-      ({ id, token, endpoint }) =>
-        localStorage.setItem(
-          'tableverse.seats.' + endpoint,
-          JSON.stringify([{ id, token, name: 'Orion' }]),
-        ),
-      { id, token: b.token, endpoint },
-    )
-    await page.goto('/?room=' + id)
-    await page.getByRole('button', { name: 'Rejoindre', exact: true }).click()
-    await expect(page.locator('.at-table')).toBeVisible()
-    await expect(page.locator('.watching .mini-face')).toBeInViewport()
-    const people = page.locator('.hall-stage .name-tag')
-    await expect(people).toHaveCount(3)
-    for (const person of await people.all()) await expect(person).toBeInViewport()
+    await rejoinSecondSeat(page, { a, b, id })
     const { revision, match } = a.view().game
     const index = match!.choices.findIndex((m) => m.from === 52 && m.cell === 36)
     expect(index).toBeGreaterThanOrEqual(0)
