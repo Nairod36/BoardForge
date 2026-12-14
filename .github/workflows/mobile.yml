@@ -1,0 +1,129 @@
+name: BoardForge mobile
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  BUILD_NUMBER: ${{ github.run_number }}
+  MARKETING_VERSION: '1.0.0'
+jobs:
+  client:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: boardforge
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/boardforge
+      MODEL_STORAGE: database
+      BETTER_AUTH_URL: http://127.0.0.1:4173
+      TEST_DATABASE: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm db:generate
+          pnpm db:deploy
+          pnpm exec playwright install --with-deps chromium
+      - run: pnpm typecheck && pnpm mobile:client
+      - run: pnpm mobile:test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-client
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            apps/mobile/build/art
+            apps/mobile/build/player
+
+  android:
+    needs: client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: mobile-client
+          path: apps/mobile/build
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+      - name: Build APK and App Bundle
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$ANDROID_KEYSTORE_BASE64$ANDROID_STORE_PASSWORD$ANDROID_KEY_ALIAS$ANDROID_KEY_PASSWORD" ]]; then
+            : "${ANDROID_KEYSTORE_BASE64:?}"
+            umask 077
+            export ANDROID_KEYSTORE="$RUNNER_TEMP/upload.p12"
+            trap 'rm -f "$ANDROID_KEYSTORE"' EXIT
+            printf %s "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE"
+            unset ANDROID_KEYSTORE_BASE64
+          fi
+          bash apps/mobile/android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoardForge-Android-${{ github.run_number }}
+          if-no-files-found: error
+          path: |
+            apps/mobile/build/android/*.apk
+            apps/mobile/build/android/*.aab
+
+  iphone:
+    needs: client
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: mobile-client
+          path: apps/mobile/build
+      - name: Select Xcode 26
+        run: |
+          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          test -d "$xcode/Contents/Developer"
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          command -v xcodegen || brew install xcodegen
+      - name: Build simulator and device
+        env:
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          xcodebuild -version
+          bash apps/mobile/ios/ci.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoardForge-iPhone-${{ github.run_number }}
+          if-no-files-found: error
+          path: |
+            apps/mobile/build/ios/*-simulator.zip
+            apps/mobile/build/ios/*.ipa
