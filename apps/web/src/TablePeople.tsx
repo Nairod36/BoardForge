@@ -89,6 +89,7 @@ export function TablePeople({ view, score }: { view: RoomView; score?: (i: numbe
           <div
             key={i}
             className="score-seat"
+            data-exposed={game.match?.id === 'gale' && game.match.classic?.exposed === i}
             role="listitem"
             data-self={seat === i}
             style={{ color: p.color }}

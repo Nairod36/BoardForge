@@ -1,4 +1,4 @@
-import type { GameState, Move } from '@tableverse/game-schema'
+import type { GameState, Match, Move } from '@tableverse/game-schema'
 export type Option = Move & { apply: () => string }
 export const range = (count: number) => Array.from({ length: count }, (_, i) => i)
 export function shuffle(s: GameState, values: number[]) {
@@ -14,4 +14,12 @@ export function finish(s: GameState, winners?: number[]) {
   const top = winners ?? range(s.players.length).filter((i) => s.players[i].points === high)
   s.match!.victors = top
   s.winner = top[0]
+}
+
+export function take(s: GameState, m: Match, player: number) {
+  if (!m.deck.length) m.deck = shuffle(s, m.classic!.waste!.splice(0))
+  if (!m.deck.length) return false
+  m.hands[player].push(m.deck.pop()!)
+  m.hands[player].sort((a, b) => a - b)
+  return true
 }

@@ -8,7 +8,7 @@ import {
   type GameState,
 } from '@tableverse/game-schema'
 import { galeMoves } from './gale'
-import { finish, range, shuffle, type Option } from './editionHelpers'
+import { finish, range, shuffle, take, type Option } from './editionHelpers'
 const rank = (v: number) => (v >= 52 ? 13 : v % 13)
 const suit = (v: number) => Math.floor(v / 13)
 const value = (v: number) => (v >= 52 ? 13 : ((v % 13) + 12) % 13)
@@ -54,13 +54,6 @@ export function setupCards(s: GameState, m: Match) {
   const start = m.deck.findIndex((v) => (id === 'gale' ? galeRank(v) < 5 : v < 52))
   m.table = m.deck.splice(start, 1)
   m.wind = id === 'gale' ? galeSuit(m.table[0]) : suit(m.table[0])
-}
-function take(s: GameState, m: Match, player: number) {
-  if (!m.deck.length) m.deck = shuffle(s, m.classic!.waste!.splice(0))
-  if (!m.deck.length) return false
-  m.hands[player].push(m.deck.pop()!)
-  sorted(m.hands[player])
-  return true
 }
 function shedding(s: GameState, m: Match): Option[] {
   const a = s.active,
@@ -355,6 +348,9 @@ export function pokerScore(h: number[]) {
   const kickers = straight ? [low ? 3 : ranks[0]] : groups.map((g) => g.v)
   return { type, score: range(5).reduce((v, i) => v * 14 + (kickers[i] ?? 0), type) }
 }
+export function pokerHand(h: number[]) {
+  return combos[pokerScore(h).type]
+}
 function poker(s: GameState, m: Match): Option[] {
   const a = s.active,
     c = m.classic!
@@ -393,8 +389,7 @@ function poker(s: GameState, m: Match): Option[] {
       for (const i of winners) s.players[i].points++
       m.sets = m.hands.map((h) => h.slice())
       m.table = m.hands[winners[0]].slice()
-      c.result =
-        combos[pokerScore(m.table).type] + ' · ' + winners.map((i) => 'J' + (i + 1)).join(', ')
+      c.result = pokerHand(m.table) + ' · ' + winners.map((i) => 'J' + (i + 1)).join(', ')
       if (m.round === m.limit) finish(s)
       else c.pending = true
       return c.result
@@ -476,7 +471,7 @@ export function classicCardMoves(s: GameState, m: Match): Option[] {
     ]
   switch (m.id) {
     case 'gale':
-      return galeMoves(s, m, (i) => take(s, m, i))
+      return galeMoves(s, m)
     case 'battle':
       return battle(s, m)
     case 'president':

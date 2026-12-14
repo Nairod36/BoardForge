@@ -122,6 +122,21 @@ function group(t: number[], start: number) {
     }
   return { members, border }
 }
+export function goScore(tiles: number[]) {
+  const score = [0, 6.5],
+    counted = new Set<number>()
+  for (const [i, v] of tiles.entries()) {
+    if (v !== -1) {
+      score[v]++
+      continue
+    }
+    if (counted.has(i)) continue
+    const { members, border } = group(tiles, i)
+    for (const j of members) counted.add(j)
+    if (border.size === 1) score[[...border][0]] += members.size
+  }
+  return score
+}
 function go(s: GameState, m: Match): Option[] {
   const c = m.classic!,
     a = s.active
@@ -162,18 +177,7 @@ function go(s: GameState, m: Match): Option[] {
     apply() {
       s.active = 1 - a
       if (++c.passes! < 2) return 'Passe'
-      const score = [0, 6.5],
-        counted = new Set<number>()
-      for (const [i, v] of m.tiles.entries()) {
-        if (v !== -1) {
-          score[v]++
-          continue
-        }
-        if (counted.has(i)) continue
-        const { members, border } = group(m.tiles, i)
-        for (const j of members) counted.add(j)
-        if (border.size === 1) score[[...border][0]] += members.size
-      }
+      const score = goScore(m.tiles)
       s.players.forEach((p, i) => (p.points = score[i]))
       finish(s)
       return 'Surface · ' + score.join(' – ')

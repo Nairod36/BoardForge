@@ -72,3 +72,18 @@ export async function tablePlayers(
   }
   return { a, b, observer, id, play }
 }
+
+// Stop on a real unannounced card without assuming anything about the server's shuffle.
+export async function missedCall(table: Awaited<ReturnType<typeof tablePlayers>>) {
+  const { a, b, observer } = table
+  for (let i = 0; i < 350; i++) {
+    const { match, active, revision } = a.view().game
+    const target = match?.classic?.exposed
+    if (target !== undefined) return target
+    const player = [a, b][active]
+    await new Promise((resolve) => setTimeout(resolve, 65))
+    player.room.send('intent', { revision, action: { type: 'choose', index: 0 } })
+    await until(() => [a, b, observer].every((p) => p.view().game.revision === revision + 1))
+  }
+  throw Error('No player reached a final card')
+}

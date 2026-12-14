@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { Room } from 'colyseus.js'
 import { createServer } from '../apps/multiplayer/src/server'
-import { tablePlayers, until } from './tablePlayers'
+import { tablePlayers, until, missedCall } from './tablePlayers'
 it('finishes Rafale, shares results without hands and waits for both seats for a fresh deal', async () => {
   const server = createServer(),
     rooms: Room[] = []
@@ -72,3 +72,47 @@ it('does not count a draw as a win and clears votes when a player leaves', async
     await server.gracefullyShutdown(false)
   }
 }, 30000)
+
+it('synchronizes the first call only, rejects a spectator and races the counter against recovery', async () => {
+  const server = createServer(),
+    rooms: Room[] = []
+  await server.listen(26839, '127.0.0.1')
+  try {
+    const table = await tablePlayers('ws://127.0.0.1:26839', rooms, 'gale')
+    const target = await missedCall(table)
+    const { a, b, observer } = table
+    const { active, revision, turn } = observer.view().game
+    const owner = [a, b][target],
+      opponent = [a, b][1 - target]
+    const counter = { revision, action: { type: 'gale', choice: 'counter' } }
+    const recover = { revision, action: { type: 'gale', choice: 'recover' } }
+    expect(observer.view().game.match!.classic?.exposed).toBe(target)
+    observer.room.send('intent', counter)
+    await until(() => observer.errors.length === 1)
+    expect(observer.view().game.revision).toBe(revision)
+    opponent.room.send('intent', counter)
+    owner.room.send('intent', recover)
+    await until(
+      () =>
+        [a, b, observer].every((p) => p.view().game.revision === revision + 1) &&
+        a.errors.length + b.errors.length === 1,
+    )
+    const first = observer.view().game.events[0]
+    expect(first.type).toBe('gale')
+    const size = first.player === target ? 1 : 3
+    for (const p of [a, b, observer]) {
+      const game = p.view().game
+      expect(game.active).toBe(active)
+      expect(game.turn).toBe(turn)
+      expect(game.match!.classic?.exposed).toBeUndefined()
+      expect(game.match!.handSizes[target]).toBe(size)
+      expect(game.match!.hands[target]).toHaveLength(p === owner ? size : 0)
+    }
+    opponent.room.send('intent', { ...counter, revision: revision + 1 })
+    await until(() => a.errors.length + b.errors.length === 2)
+    expect(observer.view().game.revision).toBe(revision + 1)
+  } finally {
+    await Promise.allSettled(rooms.filter((r) => r.connection.isOpen).map((r) => r.leave()))
+    await server.gracefullyShutdown(false)
+  }
+}, 45000)

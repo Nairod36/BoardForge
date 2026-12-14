@@ -16,7 +16,11 @@ function play(id: Title, n = 2) {
     s = act(d, s, { type: 'choose', index })
     return s
   }
-  return { choices, move, state: () => s, m: () => s.match! }
+  function react(seat: number, choice: 'recover' | 'counter') {
+    s = act(d, s, { type: 'gale', choice }, seat)
+    return s
+  }
+  return { choices, move, react, state: () => s, m: () => s.match! }
 }
 
 it('reproduces the first three chess move tree counts and finds mate', () => {
@@ -220,16 +224,20 @@ it('draws the full stack on surrender, skips, and keeps the drawn cards private'
   expect(g.state().active).toBe(0)
   expect(g.m().classic?.debt).toBe(0)
 })
-it('requires an announcement before the penultimate card and follows compass and lightning effects', () => {
+it('keeps the opening through compass selection and lets the player recover off turn', () => {
   const g = startGale([
     [64, 1],
     [31, 18, 19],
   ])
   g.move({ card: 64 })
-  expect(g.m().hands[0]).toHaveLength(3)
+  expect(g.m().hands[0]).toEqual([1])
+  expect(g.m().classic?.exposed).toBe(0)
   expect(g.choices().map((o) => o.label)).toEqual(['Corail', 'Azur', 'Menthe', 'Or'])
   g.move({ label: 'Azur' })
   expect(g.m().wind).toBe(1)
+  expect(g.react(0, 'recover').active).toBe(1)
+  expect(g.m().hands[0]).toEqual([1])
+  expect(() => g.react(1, 'counter')).toThrow()
   g.move({ card: 31 })
   expect(g.state().active).toBe(1)
   g.move({ label: 'Rafale !' })
@@ -264,4 +272,89 @@ it('enforces one draw before pass and handles reverse and skip in reverse order'
   expect(blocked.choices().map((o) => o.label)).toEqual(['Passer'])
   blocked.move({ label: 'Passer' })
   expect(blocked.state().active).toBe(1)
+})
+
+it('accepts one counter from a third seat without consuming a turn or the stacked debt', () => {
+  const g = startGale([
+    [10, 1],
+    [26, 20, 19],
+    [46, 32, 33],
+  ])
+  g.move({ card: 10 })
+  const before = g.state()
+  expect(before.match?.classic?.exposed).toBe(0)
+  for (const who of [-1, 0, 3]) expect(() => g.react(who, 'counter')).toThrow()
+  expect(() => g.react(1, 'recover')).toThrow()
+  expect(() => act(edition('gale', 3), before, { type: 'choose', index: 0 }, 2)).toThrow()
+  const after = g.react(2, 'counter')
+  expect(after.events[0]).toMatchObject({
+    type: 'gale',
+    player: 2,
+    revision: before.revision + 1,
+  })
+  expect(after.events[0].message).toContain('Contre-Rafale !')
+  expect(after.turn).toBe(before.turn)
+  expect(after.active).toBe(1)
+  expect(before.match!.hands[0]).toEqual([1])
+  expect(g.m().hands[0]).toHaveLength(3)
+  expect(g.m().classic?.exposed).toBeUndefined()
+  for (const who of [-1, 1, 2]) expect(project(after, who).match!.hands[0]).toEqual([])
+  expect(() => g.react(1, 'counter')).toThrow()
+  expect(() => g.react(0, 'recover')).toThrow()
+  g.move({ card: 26 })
+  expect(g.m().classic?.debt).toBe(4)
+  g.move({ card: 46 })
+  expect(g.m().classic?.debt).toBe(0)
+})
+it('forgives an omission on the next play or draw and protects a player who announced', () => {
+  const g = startGale([
+    [2, 1],
+    [4, 6],
+    [7, 9],
+  ])
+  g.move({ card: 2 })
+  g.move({ label: 'Rafale !' })
+  expect(g.m().classic?.exposed).toBe(0)
+  g.move({ card: 4 })
+  expect(g.m().hands[0]).toEqual([1])
+  expect(g.m().classic?.exposed).toBeUndefined()
+  expect(() => g.react(0, 'counter')).toThrow()
+  const draw = startGale([
+    [2, 1],
+    [20, 22],
+  ])
+  draw.move({ card: 2 })
+  draw.move({ label: 'Piocher' })
+  expect(() => draw.react(1, 'counter')).toThrow()
+  expect(draw.m().hands[0]).toEqual([1])
+  const debt = startGale([
+    [10, 2],
+    [23, 22],
+  ])
+  debt.move({ card: 10 })
+  debt.move({ label: 'Encaisser +2' })
+  expect(() => debt.react(1, 'counter')).toThrow()
+  expect(debt.m().hands[0]).toEqual([2])
+})
+it('can counter lightning before an immediate replay and recycle the discard, never after victory', () => {
+  const g = startGale([
+    [15, 2],
+    [4, 6],
+  ])
+  g.m().deck = [8]
+  g.move({ card: 15 })
+  expect(g.state().active).toBe(0)
+  g.react(1, 'counter')
+  expect(g.m().hands[0]).toEqual([0, 2, 8])
+  expect(g.m().table).toEqual([15])
+  const fast = startGale([
+    [15, 2],
+    [4, 6],
+  ])
+  fast.move({ card: 15 })
+  fast.move({ card: 2 })
+  expect(fast.state().winner).toBe(0)
+  expect(fast.m().classic?.exposed).toBeUndefined()
+  expect(() => fast.react(1, 'counter')).toThrow()
+  expect(() => play('eight').react(1, 'counter')).toThrow()
 })

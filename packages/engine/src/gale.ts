@@ -6,9 +6,49 @@ import {
   type GameState,
   type Match,
 } from '@tableverse/game-schema'
-import { type Option, finish, range } from './editionHelpers'
+import { type Option, finish, range, take } from './editionHelpers'
 
-export function galeMoves(s: GameState, m: Match, draw: (seat: number) => boolean): Option[] {
+// This is a reaction, not one of the active seat's indexed card choices.
+// Its target is derived from the current deal, never supplied by the client.
+export function reactGale(prev: GameState, actor: number, choice: 'counter' | 'recover') {
+  const target = prev.match?.classic?.exposed
+  if (
+    prev.winner !== null ||
+    prev.match?.id !== 'gale' ||
+    !Number.isInteger(actor) ||
+    !prev.players[actor] ||
+    target === undefined ||
+    prev.match.hands[target]?.length !== 1 ||
+    (choice === 'recover') !== (actor === target)
+  )
+    throw Error('Cette réaction est indisponible.')
+  const s = structuredClone(prev),
+    m = s.match!
+  delete m.classic!.exposed
+  let message = 'Rafale ! Annonce rattrapée'
+  if (choice === 'counter') {
+    const amount = Number(take(s, m, target)) + Number(take(s, m, target))
+    message =
+      'Contre-Rafale ! J' +
+      (target + 1) +
+      ' pioche ' +
+      amount +
+      (amount === 1 ? ' carte' : ' cartes')
+  }
+  s.events = [
+    {
+      player: actor,
+      revision: ++s.revision,
+      type: 'gale' as const,
+      message,
+      trace: [],
+    },
+    ...s.events.slice(0, 39),
+  ]
+  return s
+}
+
+export function galeMoves(s: GameState, m: Match): Option[] {
   const a = s.active,
     n = s.players.length,
     h = m.hands[a],
@@ -43,10 +83,11 @@ export function galeMoves(s: GameState, m: Match, draw: (seat: number) => boolea
         c.passes = 0
         c.drawn = false
         let message = label
-        if (h.length === 1 && !c.called) {
-          const amount = Number(draw(a)) + Number(draw(a))
-          message += ' · oubli +' + amount
-        }
+        // Only a real play, draw or pass closes the previous opening. A
+        // compass selection or another player's early call is not a play.
+        delete c.exposed
+        if (h.length === 1 && !c.called) c.exposed = a
+        if (h.length === 1 && c.called) message += ' · Rafale !'
         c.called = false
         if (h.length === 0) {
           c.debt = 0
@@ -83,8 +124,9 @@ export function galeMoves(s: GameState, m: Match, draw: (seat: number) => boolea
     options.push({
       label: 'Encaisser +' + debt,
       apply() {
+        delete c.exposed
         let taken = 0
-        while (taken < debt && draw(a)) taken++
+        while (taken < debt && take(s, m, a)) taken++
         c.debt = 0
         c.drawn = false
         c.called = false
@@ -100,7 +142,8 @@ export function galeMoves(s: GameState, m: Match, draw: (seat: number) => boolea
       {
         label: 'Piocher',
         apply() {
-          draw(a)
+          delete c.exposed
+          take(s, m, a)
           c.drawn = true
           c.passes = 0
           return 'Pioche une carte'
@@ -112,6 +155,7 @@ export function galeMoves(s: GameState, m: Match, draw: (seat: number) => boolea
     {
       label: 'Passer',
       apply() {
+        delete c.exposed
         c.drawn = false
         c.passes = (c.passes ?? 0) + 1
         if (c.passes >= n) {

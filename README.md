@@ -88,7 +88,7 @@ Dans **Choisir un jeu**, utilisez le filtre **Classiques**. Pour les cartes, la 
 
 Deux créations pour 2 à 6 joueurs sont disponibles dans **Cartes**.
 
-- **Rafale** distribue six cartes à chacun. Suivez la couleur ou le symbole. Un +2 peut être cumulé avec un autre +2. Un Abri annule la rafale et permet de rejouer. Sinon, piochez le cumul et passez. La Boussole change la couleur, le Demi-tour inverse le sens, le Barrage saute un tour et l’Éclair vous redonne la main. Annoncez « Rafale ! » avant de poser votre avant-dernière carte pour éviter deux cartes de pénalité.
+- **Rafale** distribue six cartes à chacun. Suivez la couleur ou le symbole. Un +2 peut être cumulé avec un autre +2. Un Abri annule la rafale et permet de rejouer. Sinon, piochez le cumul et passez. La Boussole change la couleur, le Demi-tour inverse le sens, le Barrage saute un tour et l’Éclair vous redonne la main. Annoncez « Rafale ! » avant de poser votre avant-dernière carte. En cas d’oubli, le premier adversaire qui clique sur « Contre-Rafale ! » vous fait piocher deux cartes. Vous pouvez encore vous rattraper en annonçant « Rafale ! » avant lui. Sans réaction avant la prochaine pose, pioche ou passe, l’oubli est pardonné. Les réactions fonctionnent hors tour, sans interrompre les effets des cartes.
 - **Chroma · Les aurores** distribue sept cartes à chacun. Suivez le ciel ou le nombre. Un même nombre fait piocher une carte au joueur suivant, qui conserve son tour. Deux valeurs différentes dont la somme vaut 14 déclenchent une éclipse et permettent de rejouer dans le sens inverse.
 
 ### Jouer dans Discord

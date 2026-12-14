@@ -382,6 +382,7 @@ export const GameAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('claim'), id }).strict(),
   z.object({ type: z.literal('end') }).strict(),
   z.strictObject({ type: z.literal('choose'), index: z.int().min(0).max(255) }),
+  z.strictObject({ type: z.literal('gale'), choice: z.enum(['recover', 'counter']) }),
   z.strictObject({ type: z.literal('duel'), choice: z.enum(['strike', 'guard', 'again']) }),
   z.object({ type: z.literal('phase') }).strict(),
   z
