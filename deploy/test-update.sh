@@ -15,6 +15,7 @@ git config --global "url.file://$remote.insteadOf" https://github.com/Nairod36/B
 mkdir -p "$remote/apps/multiplayer/src"
 touch "$remote/apps/multiplayer/src/drain.mjs"
 cp -r deploy compose.production.yaml "$remote/"
+printf '{\n  "version": "0.3.1"\n}\n' > "$remote/package.json"
 # Redirect privileged paths and the root check only in the temporary fixture.
 # shellcheck disable=SC2016
 sed -i 's@^root=.*@root=$box/boardforge@;s@^units=.*@units=$box/units@;s@^lock=.*@lock=$box/lock@;
@@ -102,11 +103,17 @@ host=(atelier.example.org 192.0.2.10)
 first=$(publish initial)
 run "$installer" "$first" "${host[@]}"
 active "$first"
+grep -Fxq 'BOARDFORGE_VERSION=0.3.1' "$site/current/release.env"
+# Simulate the first deployment by the previous installer.
+printf 'RELEASE=%s\n' "$first" > "$site/current/release.env"
 [[ ! -f "$box/enabled" ]]
 cp "$site/production.env" "$box/original"
 second=$(publish enable)
 run "$installer" main "${host[@]}"
 active "$second"
+grep -Fxq 'BOARDFORGE_VERSION=0.3.2' "$site/current/release.env"
+run "$installer" main "${host[@]}"
+grep -Fxq 'BOARDFORGE_VERSION=0.3.2' "$site/current/release.env"
 cmp "$site/production.env" "$box/original"
 cmp "$remote/deploy/boardforge-update.timer" "$box/units/boardforge-update.timer"
 [[ -f "$box/enabled" ]]
@@ -126,6 +133,7 @@ third=$(publish upgrade)
 active "$second"
 bad=$third problem=warming run "$updater" --auto
 active "$third"
+grep -Fxq 'BOARDFORGE_VERSION=0.3.3' "$site/current/release.env"
 [[ $(grep -cFx "$third" "$box/attempts") == 2 && ! -e "$site/failed" ]]
 echo 'PASS démarrage HTTPS après une première erreur de négociation TLS'
 dumps=("$site"/backups/automatic/*.dump)
@@ -169,14 +177,18 @@ unset problem
 touch -d '31 minutes ago' "$site/failed"
 run "$updater" --auto
 active "$bad"
+grep -Fxq 'BOARDFORGE_VERSION=0.3.4' "$site/current/release.env"
+echo 'PASS version stable après réinstallation, report, échecs et nouvelle tentative'
 [[ ! -e "$site/failed" ]]
 [[ ! -e "$site/releases/$second" && -d "$site/releases/$third" && -d "$site/releases/$first" ]]
 touch "$site/releases/$third/local-note"
 for i in {0..9}; do touch "$site/backups/automatic/2025010${i}T000000Z.dump"; done
 touch "$site/backups/manual.dump"
+printf '{\n  "version": "0.4.0"\n}\n' > "$remote/package.json"
 more=$(publish newer)
 run "$updater" --auto
 active "$more"
+grep -Fxq 'BOARDFORGE_VERSION=0.4.0' "$site/current/release.env"
 [[ -f "$site/releases/$third/local-note" && -e "$site/backups/manual.dump" ]]
 dumps=("$site"/backups/automatic/*.dump)
 [[ ${#dumps[@]} == 7 ]]

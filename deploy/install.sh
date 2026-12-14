@@ -68,6 +68,27 @@ preflight() {
   fi
 }
 
+# The first upgrade may still be built by an older installer that only writes RELEASE.
+package_version() {
+  sed -nE 's/^[[:space:]]*"version":[[:space:]]*"([^"]+)".*/\1/p' "$1/package.json"
+}
+
+web_version() {
+  local base current patch
+  base=$(package_version "$release")
+  [[ $base =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'Version du projet invalide.'
+  if [[ -n $previous ]]; then
+    current=$(sed -n 's/^BOARDFORGE_VERSION=//p' "$previous/release.env")
+    if [[ -z $current ]]; then current=$(package_version "$previous"); fi
+    if [[ $current =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && ${current%.*} == "${base%.*}" ]]; then
+      patch=${current##*.}
+      if [[ $previous != "$release" ]]; then patch=$((patch + 1)); fi
+      if (( patch > ${base##*.} )); then base="${base%.*}.$patch"; fi
+    fi
+  fi
+  printf '%s\n' "$base"
+}
+
 prepare() {
   install -d -m 0700 "$root" "$root/releases" "$root/backups"
   if [[ ! -f "$root/production.env" ]]; then
@@ -100,8 +121,10 @@ prepare() {
       fail 'Cette révision ne prend pas en charge la mise à jour automatique.'
     fi
   fi
-  printf 'RELEASE=%s\n' "$revision" > release.env
-  unset DOMAIN AUTH_SECRET DB_PASSWORD PG_PASSWORD ROOM_PASSWORD RELEASE
+  local version
+  version=$(web_version)
+  printf 'RELEASE=%s\nBOARDFORGE_VERSION=%s\n' "$revision" "$version" > release.env
+  unset DOMAIN AUTH_SECRET DB_PASSWORD PG_PASSWORD ROOM_PASSWORD RELEASE BOARDFORGE_VERSION
   dc=(docker compose -p boardforge --env-file "$root/production.env" --env-file "$release/release.env" -f "$release/compose.production.yaml")
   "${dc[@]}" --profile maintenance config -q
 }

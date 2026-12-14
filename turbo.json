@@ -5,7 +5,13 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/**/src/**", "$TURBO_ROOT$/docs/discord/*.html"]
+      "env": ["BOARDFORGE_VERSION"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/packages/**/src/**",
+        "$TURBO_ROOT$/docs/discord/*.html"
+      ]
     }
   }
 }
