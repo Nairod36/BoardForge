@@ -191,7 +191,7 @@ export function social(
           take: 13,
           select: {
             id: true,
-            author: { select: projection },
+            author: { select: { ...projection, role: true } },
             body: true,
             createdAt: true,
             result: true,
@@ -223,6 +223,7 @@ export function social(
             return {
               ...post,
               author: person(author),
+              ...(author.role === 'admin' ? { admin: true } : {}),
               likes: _count.likes,
               liked: !!likes.length,
               replies: _count.comments,

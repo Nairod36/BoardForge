@@ -31,6 +31,7 @@ import {
   UserRoundMinus,
   Ellipsis,
   ChevronLeft,
+  ShieldCheck,
 } from 'lucide-react'
 import type {
   Contacts,
@@ -470,7 +471,13 @@ function Comments({ id }: { id: string }) {
             <div className="hub-comment" key={m.id}>
               <Portrait person={m.author} />
               <div>
-                <b>{m.author.name}</b> <time>{stamp(m.createdAt)}</time>
+                <b>{m.author.name}</b>{' '}
+                {m.admin && (
+                  <span className="hub-admin">
+                    <ShieldCheck /> Admin
+                  </span>
+                )}{' '}
+                <time>{stamp(m.createdAt)}</time>
                 <p dir="auto">{m.body}</p>
               </div>
               <More type="post" person={m.author} id={m.id} own={m.author.id === data.me.id} />
@@ -541,8 +548,18 @@ function Story({ item }: { item: FeedItem }) {
             <LockKeyhole /> {translate('Amis')}
           </>
         ) : (
+          !item.admin && (
+            <>
+              <Globe2 /> {translate('Membres')}
+            </>
+          )
+        )}
+        {item.admin && (
           <>
-            <Globe2 /> {translate('Membres')}
+            {item.friendsOnly && ' · '}
+            <span className="hub-admin">
+              <ShieldCheck /> Admin
+            </span>
           </>
         )}
       </time>

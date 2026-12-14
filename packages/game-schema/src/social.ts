@@ -27,6 +27,8 @@ export type SharedGame = {
 export type FeedItem = {
   id: string
   author: Person
+  /** The author is a site administrator. */
+  admin?: boolean
   body: string
   friendsOnly: boolean
   createdAt: string

@@ -649,3 +649,20 @@
     padding: 7px 16px;
   }
 }
+
+.hub-admin {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px 1px 5px;
+  border-radius: 99px;
+  background: #3a2d63;
+  color: #cbb8ff;
+  font-size: 11px;
+  font-weight: 650;
+  vertical-align: middle;
+}
+.hub-admin svg.lucide {
+  width: 12px;
+  height: 12px;
+}
