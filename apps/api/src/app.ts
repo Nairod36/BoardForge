@@ -1,3 +1,4 @@
+import { social } from './social'
 import { compile } from './macros'
 import { models } from './models'
 import { activityProfile } from './activityProfile'
@@ -93,6 +94,7 @@ export async function createApi() {
   )
   models(app, owner, new URL(baseURL).origin)
   community(app, owner, new URL(baseURL).origin)
+  social(app, owner, new URL(baseURL).origin)
   activityProfile(
     app,
     new URL(baseURL).origin,

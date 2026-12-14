@@ -27,6 +27,16 @@ model User {
   gems Gem[]
   reviews Review[]
   reports Report[]
+  socialId String @unique @default(dbgenerated("gen_random_uuid()::text"))
+  requestsOut Friendship[] @relation("sent")
+  requestsIn Friendship[] @relation("received")
+  blocking SocialBlock[] @relation("blocker")
+  blockedBy SocialBlock[] @relation("blocked")
+  messagesOut DirectMessage[] @relation("sender")
+  messagesIn DirectMessage[] @relation("recipient")
+  posts SocialPost[]
+  reactions SocialLike[]
+  flags SocialReport[]
 }
 model Session {
   id String @id
@@ -92,6 +102,7 @@ model Release {
   definition Json
   hidden Boolean @default(false)
   catalogEdition String? @unique
+  shares SocialPost[]
   gems Gem[]
   createdAt DateTime @default(now())
   reviews Review[]
@@ -144,4 +155,85 @@ model PersonalSalon {
   decor Json
   passHash String?
   expires DateTime
+}
+
+// One row per unordered pair. Only the recipient can accept a request.
+model Friendship {
+  pair String @id
+  senderId String
+  recipientId String
+  sender User @relation("sent",fields:[senderId],references:[socialId],onDelete:Cascade)
+  recipient User @relation("received",fields:[recipientId],references:[socialId],onDelete:Cascade)
+  accepted Boolean @default(false)
+  updatedAt DateTime @updatedAt
+  @@index([senderId,accepted])
+  @@index([recipientId,accepted])
+}
+
+model SocialBlock {
+  blockerId String
+  blockedId String
+  blocker User @relation("blocker",fields:[blockerId],references:[socialId],onDelete:Cascade)
+  blocked User @relation("blocked",fields:[blockedId],references:[socialId],onDelete:Cascade)
+  @@id([blockerId,blockedId])
+  @@index([blockedId])
+}
+
+model DirectMessage {
+  id String @id @default(uuid())
+  senderId String
+  recipientId String
+  sender User @relation("sender",fields:[senderId],references:[socialId],onDelete:Cascade)
+  recipient User @relation("recipient",fields:[recipientId],references:[socialId],onDelete:Cascade)
+  body String
+  createdAt DateTime @default(now())
+  readAt DateTime?
+  reports SocialReport[]
+  @@index([senderId,recipientId,createdAt,id])
+  @@index([recipientId,readAt])
+}
+
+model SocialPost {
+  id String @id @default(uuid())
+  authorId String
+  author User @relation(fields:[authorId],references:[socialId],onDelete:Cascade)
+  body String
+  friendsOnly Boolean @default(true)
+  releaseId String?
+  release Release? @relation(fields:[releaseId],references:[id],onDelete:SetNull)
+  result Json?
+  parentId String?
+  parent SocialPost? @relation("thread",fields:[parentId],references:[id],onDelete:Cascade)
+  comments SocialPost[] @relation("thread")
+  likes SocialLike[]
+  reports SocialReport[]
+  createdAt DateTime @default(now())
+  @@index([parentId,createdAt,id])
+  @@index([authorId,parentId,createdAt])
+  @@index([releaseId])
+}
+
+model SocialLike {
+  postId String
+  post SocialPost @relation(fields:[postId],references:[id],onDelete:Cascade)
+  userId String
+  user User @relation(fields:[userId],references:[socialId],onDelete:Cascade)
+  @@id([postId,userId])
+  @@index([userId])
+}
+
+model SocialReport {
+  id String @id @default(uuid())
+  reporterId String
+  reporter User @relation(fields:[reporterId],references:[socialId],onDelete:Cascade)
+  postId String?
+  post SocialPost? @relation(fields:[postId],references:[id],onDelete:Cascade)
+  messageId String?
+  message DirectMessage? @relation(fields:[messageId],references:[id],onDelete:Cascade)
+  reason String
+  createdAt DateTime @default(now())
+  @@unique([reporterId,postId])
+  @@unique([reporterId,messageId])
+  @@index([postId])
+  @@index([messageId])
 }

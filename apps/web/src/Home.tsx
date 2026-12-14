@@ -4,7 +4,8 @@ import { Customize, sizes, template } from './Club'
 import type { Decor } from '@tableverse/game-schema'
 import { Portrait } from './Portrait'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { SocialHub } from './SocialHub'
 import {
   ArrowRight,
   Box,
@@ -13,6 +14,7 @@ import {
   DoorOpen,
   Eye,
   Gamepad2,
+  MessagesSquare,
   Globe2,
   History,
   House,
@@ -203,6 +205,7 @@ function Directory({
 type Dialog = 'join' | 'new' | 'account' | 'avatar' | 'recent' | ''
 export function Home({ games }: { games: boolean }) {
   const { profile = visitor, authenticated } = useIdentity()
+  const social = useLocation().pathname === '/social'
   const notice = useEditor((e) => e.notice)
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get('room') ?? '')
   const [dialog, show] = useState<Dialog>(code ? 'join' : '')
@@ -267,13 +270,17 @@ export function Home({ games }: { games: boolean }) {
             <Logo />
           </Link>
           <nav>
-            <Link to="/" aria-current={!games ? 'page' : undefined}>
+            <Link to="/" aria-current={!games && !social ? 'page' : undefined}>
               <UsersRound />
               {t('Salons')}
             </Link>
             <Link to="/games" aria-current={games ? 'page' : undefined}>
               <Gamepad2 />
               {t('Jeux')}
+            </Link>
+            <Link to="/social" aria-current={social ? 'page' : undefined}>
+              <MessagesSquare />
+              Social
             </Link>
             <Link to="/studio">
               <Box />
@@ -311,7 +318,9 @@ export function Home({ games }: { games: boolean }) {
         </div>
       </header>
       <div className="wrap home-content">
-        {games ? (
+        {social ? (
+          <SocialHub logged={authenticated} login={() => show('account')} />
+        ) : games ? (
           <section className="all-games">
             <h1>{t('Choisir un jeu')}</h1>
             <p>{t('Sélectionnez un jeu pour ouvrir un salon et inviter vos amis.')}</p>
