@@ -39,3 +39,4 @@
 **/portable
 **/dist
 **/*.log
+!apps/web/public/mobile.html

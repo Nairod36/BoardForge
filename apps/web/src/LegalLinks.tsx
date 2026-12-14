@@ -1,3 +1,4 @@
+import { playerOnly } from './platform'
 import { ExternalLink } from 'lucide-react'
 import { translate as t } from './i18n'
 import './legal.css'
@@ -16,7 +17,12 @@ export function LegalLinks({ compact = false }: { compact?: boolean }) {
     >
       {!compact && <span>BoardForge</span>}
       {documents.map(([page, title]) => (
-        <a key={page} href={'/' + page + '.html'} target="_blank" rel="noopener noreferrer">
+        <a
+          key={page}
+          href={'/' + page + '.html'}
+          target={playerOnly ? '_self' : '_blank'}
+          rel="noopener noreferrer"
+        >
           {t(title)} <ExternalLink size={13} />
         </a>
       ))}

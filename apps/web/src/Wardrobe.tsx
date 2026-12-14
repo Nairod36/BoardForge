@@ -1,3 +1,4 @@
+import { playerOnly } from './platform'
 import { LegalLinks } from './LegalLinks'
 import { Portrait } from './Portrait'
 import { useState, type CSSProperties } from 'react'
@@ -17,7 +18,7 @@ import {
 import { AvatarPreview } from '@tableverse/renderer'
 import { useEditor } from '@tableverse/editor'
 import { Modal, Button, Icon } from './controls'
-import { leave, useRoom, updateProfile } from './Rooms'
+import { leave, useRoom, updateProfile, saved, forget } from './Rooms'
 import { request } from './Projects'
 import { readIdentity, useIdentity, saveAppearance } from './identity'
 import { translate as t } from './i18n'
@@ -386,6 +387,65 @@ export function MemberDialog({
     [password, setPassword] = useState('')
   const [busy, start] = useState(false),
     [error, fail] = useState('')
+  const [deleting, confirmDelete] = useState(false)
+  async function remove() {
+    if (busy || !password) return
+    start(true)
+    try {
+      await request('account/delete', { password })
+      if (useRoom.getState().room) leave()
+      for (const seat of saved()) forget(seat.id)
+      await readIdentity()
+      close()
+    } catch {
+      fail(t('Suppression impossible. Vérifiez votre mot de passe.'))
+    } finally {
+      start(false)
+    }
+  }
+  if (authenticated && deleting)
+    return (
+      <Modal title={t('Supprimer mon compte')} close={close}>
+        <form
+          className="member-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void remove()
+          }}
+        >
+          <p>
+            {t(
+              'Cette action est définitive. Votre profil, vos projets, vos publications et votre salon personnel seront supprimés sur tous vos appareils.',
+            )}
+          </p>
+          <label>
+            {t('Mot de passe actuel')}
+            <input
+              autoComplete="current-password"
+              required
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              confirmDelete(false)
+              setPassword('')
+              fail('')
+            }}
+          >
+            {t('Annuler')}
+          </Button>
+          <Button type="submit" variant="danger" disabled={busy || !password}>
+            {t('Confirmer la suppression')}
+          </Button>
+        </form>
+      </Modal>
+    )
   async function submit() {
     if (busy) return
     start(true)
@@ -479,11 +539,25 @@ export function MemberDialog({
           </>
         )}
         {error && <p role="alert">{error}</p>}
-        {!authenticated && <LegalLinks compact />}
+        {(!authenticated || playerOnly) && <LegalLinks compact />}
         <Button variant="default" type="submit" disabled={busy}>
           {authenticated && <LogOut />}
           {t(authenticated ? 'Déconnexion' : create ? 'Créer mon compte' : 'Se connecter')}
         </Button>
+        {authenticated && (
+          <Button
+            variant="ghost"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setPassword('')
+              fail('')
+              confirmDelete(true)
+            }}
+          >
+            {t('Supprimer mon compte')}
+          </Button>
+        )}
         {!authenticated && (
           <Button
             type="button"

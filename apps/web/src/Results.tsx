@@ -1,3 +1,4 @@
+import { playerOnly } from './platform'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Check, Crown, DoorOpen, House, RotateCcw, Trophy, X } from 'lucide-react'
 import { useEditor } from '@tableverse/editor'
@@ -114,7 +115,7 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
   function quit() {
     if (!view) return useEditor.getState().play(false)
     leave()
-    if (!inDiscord && (location.search || location.hash)) location.assign('/')
+    if (!playerOnly && !inDiscord && (location.search || location.hash)) location.assign('/')
   }
   function restart() {
     if (game.duel) return useEditor.getState().send({ type: 'duel', choice: 'again' })
@@ -257,7 +258,7 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
             ),
           )}
         </ul>
-        {logged && !inDiscord && view && !observing && (
+        {!playerOnly && logged && !inDiscord && view && !observing && (
           <div className="share-footer">
             <ShareResult
               result={{

@@ -1,3 +1,4 @@
+import { playerOnly } from './platform'
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, UsersRound, ArrowUpRight, Search, Box } from 'lucide-react'
 import { assets, duel } from '@tableverse/asset-library'
@@ -124,7 +125,7 @@ export function GameShelf({
   const tab = standalone && path === '/games/community' ? 1 : localTab
   const [q, query] = useState(''),
     [page, go] = useState(0)
-  const { access } = useWorkshopSession(tab === 2)
+  const { access } = useWorkshopSession(!playerOnly && tab === 2)
   function finishLogin() {
     signIn(false)
     reload((x) => x + 1)
@@ -211,7 +212,7 @@ export function GameShelf({
             edition: g.catalogEdition ?? undefined,
             release: g,
           }))
-        : access.state === 'member'
+        : !playerOnly && access.state === 'member'
           ? [choice('custom', savedDraft(access.account))]
           : []
   const visible = teams
@@ -226,7 +227,7 @@ export function GameShelf({
         <div className="game-tools">
           <div className="subnav">
             {['Jeux intégrés', 'Communauté', 'Mon projet']
-              .slice(0, voting ? 2 : 3)
+              .slice(0, playerOnly || voting ? 2 : 3)
               .map((label, i) => (
                 <button
                   key={label}
@@ -292,7 +293,7 @@ export function GameShelf({
           ))}
         </nav>
       )}
-      {tab === 2 && (
+      {!playerOnly && tab === 2 && (
         <p>
           {t(
             access.state === 'member'
@@ -387,7 +388,7 @@ export function GameShelf({
           )}
         </div>
       )}
-      {!compact && tab === 2 && (
+      {!playerOnly && !compact && tab === 2 && (
         <a className="shelf-studio" href="/#/studio" target="_blank" rel="noopener">
           <Box />
           {t('Ouvrir l’atelier')}

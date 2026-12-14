@@ -9,3 +9,14 @@ playwright-report/
 *.log
 packages/database/generated/
 .tableverse/
+apps/mobile/build/
+apps/mobile/.cache/
+apps/mobile/ios/*.xcodeproj/
+*.jks
+*.keystore
+*.mobileprovision
+*.p12
+*.p8
+*.ipa
+*.aab
+*.apk

@@ -1,4 +1,9 @@
 {
+  "Mot de passe actuel": "Current password",
+  "Cette action est définitive. Votre profil, vos projets, vos publications et votre salon personnel seront supprimés sur tous vos appareils.": "This permanently deletes your profile, projects, publications and personal room on all your devices.",
+  "Suppression impossible. Vérifiez votre mot de passe.": "Unable to delete your account. Check your password.",
+  "Supprimer mon compte": "Delete my account",
+  "Connexion perdue": "Connection lost",
   "Limite de 100 ko": "100 KB limit",
   "Commandes du projet": "Project commands",
   "Prévisualisez un lot JSON avant de l’appliquer. Un seul Ctrl + Z annule tout le lot. L’exemple crée un château.": "Preview a JSON batch before applying it. One Ctrl + Z undoes the entire batch. This example creates a castle.",

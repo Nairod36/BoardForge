@@ -1,3 +1,4 @@
+import { playerOnly, nativeInvite } from './platform'
 import type { Decor } from '@tableverse/game-schema'
 import { request } from './Projects'
 import { readIdentity, useIdentity } from './identity'
@@ -176,6 +177,7 @@ export type Join = {
   seats?: number
 }
 export async function connect(params: Join, attempt = ++generation) {
+  if (playerOnly && !params.salon && !params.id && !params.personal) throw Error('Room required')
   const { profile, authenticated, personalId } = await readIdentity()
   const own =
     params.personal ||
@@ -721,7 +723,8 @@ export async function copy(value: string) {
   }
 }
 export function copyInvite(id: string) {
-  return copy(location.origin + location.pathname + '?room=' + id)
+  if (nativeInvite(id)) return
+  return copy(location.origin + (playerOnly ? '/' : location.pathname) + '?room=' + id)
 }
 export function Invitation() {
   const { room, view, retrying } = useRoom()

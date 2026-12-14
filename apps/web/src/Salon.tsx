@@ -1,3 +1,4 @@
+import { playerOnly } from './platform'
 import { useTableInsets } from './TablePeople'
 import { ProjectTools, useProjectControls } from './ProjectTools'
 import { RoomAccount } from './RoomAccount'
@@ -257,23 +258,25 @@ export function Salon({ view }: { view: RoomView }) {
                 <Link2 />
                 {t('Inviter')}
               </Button>
-              <Button
-                variant="outline"
-                className="discord-copy"
-                title={t('Copier une invitation pour Discord')}
-                onClick={() =>
-                  copy(
-                    t('Rejoins mon salon sur BoardForge !') +
-                      ' ' +
-                      location.origin +
-                      location.pathname +
-                      '?room=' +
-                      code,
-                  )
-                }
-              >
-                Discord
-              </Button>
+              {!playerOnly && (
+                <Button
+                  variant="outline"
+                  className="discord-copy"
+                  title={t('Copier une invitation pour Discord')}
+                  onClick={() =>
+                    copy(
+                      t('Rejoins mon salon sur BoardForge !') +
+                        ' ' +
+                        location.origin +
+                        location.pathname +
+                        '?room=' +
+                        code,
+                    )
+                  }
+                >
+                  Discord
+                </Button>
+              )}
             </>
           )}
           {view.tables && <DeskButton open={() => inspect(-1)} />}

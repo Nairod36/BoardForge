@@ -479,7 +479,11 @@ export function Hall({
       orthographic
       frameloop="demand"
       camera={{ position: [0, 26, 25] }}
-      dpr={play && !play.lens.overview ? [1, 2] : [1, 1.5]}
+      dpr={
+        play && !play.lens.overview
+          ? [1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2]
+          : [1, 1.5]
+      }
     >
       <Camera
         desk={play ? plan[play.index] : undefined}

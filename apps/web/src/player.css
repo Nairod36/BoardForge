@@ -1,0 +1,318 @@
+.player-app {
+  color-scheme: dark;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+.player-app body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.player-app :is(input, textarea, select, code) {
+  user-select: text;
+  -webkit-user-select: text;
+  font-size: 16px;
+}
+.player-app :is(button, a) {
+  touch-action: manipulation;
+}
+.player-app .community {
+  background: radial-gradient(ellipse at top right, #28203952, transparent 54%), #11111c;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.player-app .community .wrap {
+  width: min(calc(100% - 30px), 740px);
+}
+.player-app .community-bar .wrap {
+  display: flex;
+  min-height: 60px;
+  justify-content: space-between;
+}
+.player-app .community-bar .account-area {
+  margin: 0;
+  gap: 7px;
+}
+.player-app .community-bar .brand strong {
+  font-size: 17px;
+}
+.player-app .account-area > .btn-text {
+  height: 38px;
+  max-width: 105px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.player-app .account-area > .btn-text svg {
+  display: none;
+}
+.player-app .community-bar .wardrobe-link {
+  width: 39px;
+  height: 39px;
+}
+.player-app .community-bar nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  min-height: 66px;
+  z-index: 15;
+  display: flex;
+  justify-content: space-around;
+  gap: 0;
+  padding: 5px 10px;
+  background: #191826f7;
+  border-top: 1px solid #393649;
+}
+.player-app .community-bar nav a,
+.player-app .community-bar nav button {
+  flex: 1;
+  min-height: 52px;
+  border: 0;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 650;
+  color: #bbb6d0;
+  padding: 4px 0;
+}
+.player-app .community-bar nav a[aria-current] {
+  color: #bb9bff;
+}
+.player-app .community-bar nav a:after {
+  display: none;
+}
+.player-app .community-bar nav svg {
+  width: 22px;
+  height: 22px;
+}
+.player-app .home-content {
+  padding: 16px 0 98px;
+}
+.player-app .community .welcome {
+  display: block;
+  padding: 21px 15px 16px;
+  min-height: 0;
+  height: auto;
+  border-radius: 21px;
+  background:
+    radial-gradient(circle at 92% 33%, #8752a1, transparent 49%),
+    linear-gradient(130deg, #272049, #462d72);
+}
+.player-app .community .welcome-copy {
+  position: relative;
+  inset: auto;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+  max-width: none;
+}
+.player-app .welcome-copy h1 {
+  font-size: clamp(26px, 7.4vw, 36px);
+  line-height: 1.04;
+  letter-spacing: -1px;
+  max-width: 64%;
+  margin: 0 0 23px;
+}
+.player-app .welcome-copy em {
+  display: block;
+}
+.player-app .welcome-copy p {
+  display: none;
+}
+.player-app .welcome-copy .row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.player-app .community .welcome .btn {
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  height: 46px;
+  font-size: 13px;
+  padding: 4px 6px;
+  gap: 5px;
+}
+.player-app .welcome .btn svg {
+  width: 17px;
+}
+.player-app .pair {
+  position: absolute;
+  top: 20px;
+  right: 4%;
+  width: min(31%, 140px);
+  display: flex;
+  filter: drop-shadow(0 6px 5px #13072e77);
+}
+.player-app .pair > svg {
+  width: 60%;
+  height: auto;
+  transform: rotate(-12deg);
+}
+.player-app .pair > svg + svg {
+  margin-left: -17%;
+  transform: rotate(9deg) translateY(6%);
+}
+.player-app .community .my-space {
+  margin-top: 12px;
+  min-height: 68px;
+  padding: 10px 13px;
+  border-radius: 15px;
+}
+.player-app .community .my-space small {
+  font-size: 12px;
+}
+.player-app .community .resume {
+  margin: 10px 0 0;
+  min-height: 44px;
+}
+.player-app .section-head h2,
+.player-app .quick-games h2 {
+  font-size: 18px;
+}
+.player-app .section-head {
+  margin: 23px 0 11px;
+}
+.player-app .all-games > h1 {
+  font-size: 26px;
+}
+.player-app .all-games > p {
+  font-size: 13px;
+  margin: 7px 0 15px;
+}
+.player-app .quick-games .game-shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(73vw, 260px);
+  grid-template-columns: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  gap: 12px;
+  scrollbar-width: none;
+}
+.player-app .quick-games .game-tile {
+  scroll-snap-align: start;
+}
+.player-app .game-tools .subnav button,
+.player-app .ed-filters button {
+  min-height: 40px;
+}
+.player-app .dialog {
+  max-height: calc(100dvh - 22px);
+  overscroll-behavior: contain;
+}
+.player-app .member-form .btn {
+  min-height: 44px;
+}
+.player-app .connection-warning {
+  position: fixed;
+  z-index: 200;
+  top: 8px;
+  left: 5%;
+  width: 90%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 7px;
+  border-radius: 14px;
+  background: #57273a;
+  color: #fff;
+}
+.player-app .salon-tools {
+  scrollbar-width: none;
+}
+.player-app .salon-tools .btn,
+.player-app .salon-actions .btn {
+  min-height: 40px;
+}
+.player-app .player-help {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 20px auto;
+  color: #b6aed0;
+  font-size: 12px;
+}
+@media (max-width: 370px) {
+  .player-app .community-bar .brand strong {
+    font-size: 14px;
+  }
+  .player-app .account-area > .btn-text {
+    max-width: 84px;
+    font-size: 11px;
+  }
+  .player-app .community .welcome .btn {
+    font-size: 12px;
+  }
+  .player-app .community .welcome .btn svg {
+    display: none;
+  }
+}
+@media (max-height: 510px) {
+  .player-app .community-bar nav {
+    min-height: 44px;
+  }
+  .player-app .community-bar nav :is(a, button) {
+    flex-direction: row;
+    min-height: 36px;
+    gap: 9px;
+  }
+  .player-app .community .welcome {
+    padding-block: 14px;
+  }
+  .player-app .pair {
+    width: 86px;
+    top: 4px;
+    right: 12%;
+  }
+  .player-app .welcome-copy h1 {
+    font-size: 21px;
+    margin-bottom: 10px;
+  }
+  .player-app .welcome-copy em {
+    display: inline;
+  }
+}
+.player-app .welcome .welcome-table {
+  inset: 0;
+}
+.player-app .welcome .night-sky i:nth-child(2) {
+  display: none;
+}
+.player-app .welcome .night-sky {
+  inset: 0;
+}
+.player-app .account-area > .btn-icon {
+  display: flex;
+  min-width: 32px;
+  width: 32px;
+}
+.player-app .account-area > .btn-text {
+  max-width: min(109px, 25vw);
+}
+.player-app .account-area > .btn-text svg {
+  display: none;
+}
+.player-app .game-tools .subnav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.player-app .game-tools .subnav button {
+  width: 100%;
+}
+@media (max-width: 370px) {
+  .player-app .community-bar .account-area {
+    gap: 3px;
+  }
+  .player-app .community-bar .brand strong {
+    display: none;
+  }
+}

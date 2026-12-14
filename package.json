@@ -17,7 +17,11 @@
     "e2e": "pnpm portable && playwright test",
     "portable": "pnpm --filter @tableverse/web portable",
     "db:generate": "prisma generate --schema packages/database/prisma/schema.prisma",
-    "db:deploy": "prisma migrate deploy --schema packages/database/prisma/schema.prisma"
+    "db:deploy": "prisma migrate deploy --schema packages/database/prisma/schema.prisma",
+    "mobile:client": "pnpm --filter @tableverse/web exec vite build --mode player --config vite.player.ts && node apps/mobile/tools/client.mjs && node apps/mobile/tools/artwork.mjs",
+    "mobile:test": "playwright test --config apps/mobile/playwright.config.ts",
+    "mobile:android": "pnpm mobile:client && bash apps/mobile/android/build.sh",
+    "mobile:ios": "pnpm mobile:client && bash apps/mobile/ios/build.sh"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",

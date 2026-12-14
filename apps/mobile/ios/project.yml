@@ -1,0 +1,39 @@
+name: BoardForge
+options:
+  deploymentTarget:
+    iOS: '16.0'
+  minimumXcodeGenVersion: 2.38.0
+targets:
+  BoardForge:
+    type: application
+    platform: iOS
+    sources:
+      - path: BoardForge
+      - path: ../build/player/player.js
+        buildPhase: resources
+      - path: ../../../THIRD_PARTY_NOTICES.txt
+        buildPhase: resources
+      - path: ../build/Assets.xcassets
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.boardforge.play
+        PRODUCT_NAME: BoardForge
+        SWIFT_VERSION: '5.0'
+        TARGETED_DEVICE_FAMILY: '1'
+        SUPPORTS_MACCATALYST: NO
+        MARKETING_VERSION: 1.0.0
+        CURRENT_PROJECT_VERSION: 1
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: BoardForge/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+schemes:
+  BoardForge:
+    build:
+      targets:
+        BoardForge: all
+    run:
+      config: Debug
+    archive:
+      config: Release

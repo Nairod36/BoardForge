@@ -1,3 +1,4 @@
+import { playerOnly } from './platform'
 import { FeltActions, GaleSignal } from './FeltActions'
 import { goScore, matched, pokerHand, twentyOne } from '@tableverse/engine'
 import { TablePeople } from './TablePeople'
@@ -206,7 +207,7 @@ export function usePlay(view: RoomView) {
     }
   }
   const play: Play | undefined =
-    !view.salon?.waiting && (game.match || view.salon)
+    !view.salon?.waiting && (playerOnly || game.match || view.salon)
       ? {
           index,
           seat: view.seat,

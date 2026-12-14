@@ -7,7 +7,7 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
     const { createApi } = await import('../apps/api/src/app')
     const app = await createApi()
     const origin = process.env.BETTER_AUTH_URL!
-    async function signup() {
+    async function signup(password = crypto.randomUUID()) {
       const r = await app.inject({
         method: 'POST',
         url: '/api/auth/sign-up/email',
@@ -15,7 +15,7 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
         payload: {
           name: 'Tester',
           email: crypto.randomUUID() + '@example.org',
-          password: crypto.randomUUID(),
+          password,
         },
       })
       expect(r.statusCode, r.body).toBe(200)
@@ -120,6 +120,18 @@ it.skipIf(process.env.TEST_DATABASE !== '1')(
           })
         ).statusCode,
       ).toBe(401)
+      const password = crypto.randomUUID()
+      const disposable = await signup(password)
+      expect((await post('auth/delete-user', {}, disposable)).statusCode).toBe(404)
+      expect((await post('account/delete', {}, disposable)).statusCode).toBe(400)
+      expect(
+        (await post('account/delete', { password }, disposable, 'https://example.org')).statusCode,
+      ).toBe(403)
+      expect((await post('account/delete', { password: 'wrong' }, disposable)).statusCode).toBe(400)
+      expect((await loadAvatar(disposable)).authenticated).toBe(true)
+      expect((await post('account/delete', { password }, disposable)).statusCode).toBe(200)
+      expect((await loadAvatar(disposable)).authenticated).toBe(false)
+      expect((await loadAvatar(a)).profile).toEqual(outfit)
       const codePath = 'avatar/discord-code'
       const scoped = (payload: object) =>
         post('activity-profile', payload, '', 'https://1581695510073315471.discordsays.com')

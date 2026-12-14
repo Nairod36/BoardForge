@@ -1,3 +1,4 @@
+import { playerOnly } from './platform'
 import { edition } from '@tableverse/asset-library'
 import { LegalLinks } from './LegalLinks'
 import { Customize, sizes, template } from './Club'
@@ -205,10 +206,17 @@ function Directory({
 type Dialog = 'join' | 'new' | 'account' | 'avatar' | 'recent' | ''
 export function Home({ games }: { games: boolean }) {
   const { profile = visitor, authenticated } = useIdentity()
-  const social = useLocation().pathname === '/social'
+  const { pathname } = useLocation()
+  const social = !playerOnly && pathname === '/social'
   const notice = useEditor((e) => e.notice)
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get('room') ?? '')
-  const [dialog, show] = useState<Dialog>(code ? 'join' : '')
+  const [dialog, show] = useState<Dialog>(
+    code
+      ? 'join'
+      : !playerOnly && new URLSearchParams(location.search).has('account')
+        ? 'account'
+        : '',
+  )
   const [busy, start] = useState(false),
     [error, fail] = useState('')
   const [name, rename] = useState(''),
@@ -261,6 +269,10 @@ export function Home({ games }: { games: boolean }) {
       spectate,
     })
   }
+  const openPersonal = () => {
+    if (!authenticated) show('account')
+    else void join({ personal: true })
+  }
   const id = roomCode(code)
   return (
     <div className="community">
@@ -278,14 +290,23 @@ export function Home({ games }: { games: boolean }) {
               <Gamepad2 />
               {t('Jeux')}
             </Link>
-            <Link to="/social" aria-current={social ? 'page' : undefined}>
-              <MessagesSquare />
-              Social
-            </Link>
-            <Link to="/studio">
-              <Box />
-              {t('Atelier')}
-            </Link>
+            {playerOnly ? (
+              <button disabled={busy} onClick={openPersonal}>
+                <House />
+                {t('Mon salon')}
+              </button>
+            ) : (
+              <>
+                <Link to="/social" aria-current={social ? 'page' : undefined}>
+                  <MessagesSquare />
+                  Social
+                </Link>
+                <Link to="/studio">
+                  <Box />
+                  {t('Atelier')}
+                </Link>
+              </>
+            )}
           </nav>
           <div className="account-area">
             <Icon title={locale === 'fr' ? 'English' : 'Français'} onClick={changeLanguage}>
@@ -337,7 +358,14 @@ export function Home({ games }: { games: boolean }) {
               </div>
               <div className="welcome-table" aria-hidden>
                 {/* Opening an invitation should not allocate a second WebGL scene. */}
-                {!(code && dialog === 'join') && <MeetingTable />}
+                {playerOnly ? (
+                  <div className="pair">
+                    <Portrait person={{ animal: 'fox' }} />
+                    <Portrait person={profile.animal === 'fox' ? { animal: 'girl' } : profile} />
+                  </div>
+                ) : (
+                  !(code && dialog === 'join') && <MeetingTable />
+                )}
               </div>
               <div className="welcome-copy">
                 <h1>
@@ -362,37 +390,29 @@ export function Home({ games }: { games: boolean }) {
                     }}
                   >
                     <KeyRound />
-                    {t('Rejoindre par code')}
+                    {t(playerOnly ? 'Rejoindre' : 'Rejoindre par code')}
                   </Button>
                 </div>
               </div>
             </section>
-            <button
-              className="my-space"
-              disabled={busy}
-              onClick={() => {
-                if (!authenticated) {
-                  show('account')
-                  return
-                }
-                void join({ personal: true })
-              }}
-            >
-              <span>
-                <House />
-              </span>
-              <span>
-                <b>{t('Mon salon')}</b>
-                <small>
-                  {t(
-                    authenticated
-                      ? 'Retrouvez votre décor et invitez vos amis.'
-                      : 'Connectez-vous pour créer votre espace personnel.',
-                  )}
-                </small>
-              </span>
-              <ChevronRight />
-            </button>
+            {!playerOnly && (
+              <button className="my-space" disabled={busy} onClick={openPersonal}>
+                <span>
+                  <House />
+                </span>
+                <span>
+                  <b>{t('Mon salon')}</b>
+                  <small>
+                    {t(
+                      authenticated
+                        ? 'Retrouvez votre décor et invitez vos amis.'
+                        : 'Connectez-vous pour créer votre espace personnel.',
+                    )}
+                  </small>
+                </span>
+                <ChevronRight />
+              </button>
+            )}
             {recent.length > 0 && (
               <button
                 className="resume"

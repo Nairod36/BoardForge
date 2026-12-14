@@ -1,3 +1,4 @@
+import { playerOnly } from './platform'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { openDraft, useEditor } from '@tableverse/editor'
@@ -17,7 +18,7 @@ export function useWorkshopSession(enabled = true) {
   const refresh = () => change((n) => n + 1)
   useEffect(() => {
     let sequence = 0
-    if (!enabled) {
+    if (playerOnly || !enabled) {
       set({ state: 'checking' })
       return
     }

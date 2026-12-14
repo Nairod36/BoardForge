@@ -41,6 +41,22 @@ function storage() {
   }
   return { client, bucket, list }
 }
+const prefix = (user: string) => 'v1/' + createHash('sha256').update(user).digest('hex') + '/'
+export async function deleteAccountModels(user: { id: string }) {
+  if (process.env.MODEL_STORAGE === 'database') return
+  const store = storage()
+  if (!store) return
+  try {
+    const folder = prefix(user.id)
+    for (const item of await store.list(folder)) {
+      if (item.Key?.startsWith(folder))
+        await store.client.send(new DeleteObjectCommand({ Bucket: store.bucket, Key: item.Key }))
+    }
+  } finally {
+    store.client.destroy()
+  }
+}
+
 export function models(
   app: FastifyInstance,
   owner: (req: FastifyRequest) => Promise<string | undefined>,
@@ -54,7 +70,7 @@ export function models(
         rep.header('Cache-Control', 'no-store')
         if (req.method === 'POST' && req.headers.origin !== origin) return rep.code(403).send()
       })
-      const prefix = (user: string) => 'v1/' + createHash('sha256').update(user).digest('hex') + '/'
+
       function entry(id: string) {
         return { id, name: Buffer.from(id.split('.')[1], 'base64url').toString('utf8') }
       }

@@ -1,6 +1,6 @@
 import { social } from './social'
 import { compile } from './macros'
-import { models } from './models'
+import { models, deleteAccountModels } from './models'
 import { activityProfile } from './activityProfile'
 import { community } from './community'
 import Fastify, { type FastifyRequest } from 'fastify'
@@ -24,6 +24,9 @@ export async function createApi() {
     baseURL,
     secret,
     emailAndPassword: { enabled: true, minPasswordLength: 10 },
+    user: { deleteUser: { enabled: true, beforeDelete: deleteAccountModels } },
+    // The public route below requires the current password even on a fresh session.
+    disabledPaths: ['/delete-user', '/delete-user/callback'],
     trustedOrigins: [new URL(baseURL).origin],
   })
   const app = Fastify({
@@ -73,6 +76,23 @@ export async function createApi() {
     const expected = req.headers['x-workshop-account']
     return expected !== undefined && expected !== id ? undefined : id
   }
+  app.post(
+    '/api/account/delete',
+    { bodyLimit: 2048, config: { rateLimit: { max: 5, timeWindow: '1 minute' } } },
+    async (req, rep) => {
+      if (req.headers.origin !== new URL(baseURL).origin) return rep.code(403).send()
+      const data = z.strictObject({ password: z.string().min(1).max(128) }).safeParse(req.body)
+      if (!data.success) return rep.code(400).send()
+      const response = await auth.api.deleteUser({
+        headers: fromNodeHeaders(req.headers),
+        body: data.data,
+        asResponse: true,
+      })
+      if (!response.ok) return rep.code(response.status).send({ ok: false })
+      for (const cookie of response.headers.getSetCookie()) rep.header('set-cookie', cookie)
+      return { ok: true }
+    },
+  )
   app.get('/api/workshop', async (req, rep) => {
     rep.header('Cache-Control', 'private, no-store')
     const account = await owner(req)
