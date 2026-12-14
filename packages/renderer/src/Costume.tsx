@@ -34,6 +34,33 @@ function Details({ animal, coat }: { animal: string; coat: string }) {
     <>
       {[-1, 1].map((s) => (
         <group key={s}>
+          {animal === 'tiger' && (
+            <>
+              <Ball
+                at={[s * 0.16, 0.54, 0.54]}
+                size={[0.065, 0.2, 0.052]}
+                tilt={-s * 0.22}
+                color={ink}
+              />
+              {[0, 1].map((i) => (
+                <Ball
+                  key={i}
+                  at={[s * 0.735, 0.19 - i * 0.2, 0.445]}
+                  size={[0.18, 0.055, 0.095]}
+                  tilt={s * 0.35}
+                  color={ink}
+                />
+              ))}
+            </>
+          )}
+          {animal === 'penguin' && (
+            <Ball
+              at={[s * 0.289, 0.004, 0.565]}
+              size={[0.392, 0.507, 0.203]}
+              tilt={-s * 0.18}
+              color={cream}
+            />
+          )}
           {(fox || mask) && (
             <Ball
               at={[s * 0.426, -0.26, 0.49]}
@@ -146,14 +173,14 @@ export function Tail({
             <Ball at={[0, 1.343, -0.037]} size={[0.24, 0.366, 0.24]} color={cream} />
           )}
         </group>
-      ) : animal === 'cat' ? (
+      ) : animal === 'cat' || animal === 'tiger' ? (
         <group rotation-y={0.12}>
           {Array.from({ length: 9 }, (_, i) => (
             <Ball
               key={i}
               at={[-i * 0.11, -0.189 * Math.sin(i * 0.56) + i * i * 0.013, -0.078 * i]}
               size={[0.142, 0.19, 0.15]}
-              color={i > 6 ? cream : coat}
+              color={animal === 'tiger' && i % 3 === 2 ? ink : i > 6 ? cream : coat}
             />
           ))}
         </group>
@@ -180,7 +207,7 @@ function HumanHair({
   skin: string
   look: Look
 }) {
-  const covered = ['wizard', 'beanie', 'cap'].includes(look.hat)
+  const covered = ['wizard', 'beanie', 'cap', 'beret'].includes(look.hat)
   return (
     <>
       <Ball at={[0, 0.075, -0.167]} size={[0.932, 0.825, 0.76]} color={hair} />
@@ -318,53 +345,58 @@ export function Face({
         <HumanHair {...human} girl={animal === 'girl'} look={look} />
       ) : (
         <>
-          {[-1, 1].map((s) => (
-            <group
-              key={s}
-              position={[
-                s * (koala ? 0.74 : deer ? 0.789 : long ? 0.38 : 0.61),
-                long ? 0.85 : deer ? 0.49 : 0.55,
-                0,
-              ]}
-              rotation-z={-s * (long ? 0.16 : deer ? 0.94 : 0.44)}
-            >
-              {pointed ? (
-                <>
-                  <mesh>
-                    <coneGeometry args={[0.432, animal === 'fox' ? 1.08 : 0.876, 20]} />
-                    <meshStandardMaterial color={coat} />
-                  </mesh>
-                  <mesh position={[0, 0.005, 0.14]}>
-                    <coneGeometry args={[0.23, 0.56, 10]} />
-                    <meshStandardMaterial color="#ffb39c" />
-                  </mesh>
-                </>
-              ) : (
-                <>
-                  <Ball
-                    at={[0, 0, 0]}
-                    size={
-                      long
-                        ? [0.23, 0.65, 0.19]
-                        : deer
-                          ? [0.187, 0.44, 0.16]
-                          : koala
-                            ? [0.42, 0.42, 0.26]
-                            : [0.316, 0.32, 0.219]
-                    }
-                    color={panda ? ink : coat}
-                  />
-                  <Ball
-                    at={[0, 0, 0.105]}
-                    size={
-                      long ? [0.135, 0.53, 0.115] : deer ? [0.115, 0.32, 0.094] : [0.22, 0.22, 0.14]
-                    }
-                    color={panda ? '#524453' : koala ? cream : '#ffa9ad'}
-                  />
-                </>
-              )}
-            </group>
-          ))}
+          {animal !== 'penguin' &&
+            [-1, 1].map((s) => (
+              <group
+                key={s}
+                position={[
+                  s * (koala ? 0.74 : deer ? 0.789 : long ? 0.38 : 0.61),
+                  long ? 0.85 : deer ? 0.49 : 0.55,
+                  0,
+                ]}
+                rotation-z={-s * (long ? 0.16 : deer ? 0.94 : 0.44)}
+              >
+                {pointed ? (
+                  <>
+                    <mesh>
+                      <coneGeometry args={[0.432, animal === 'fox' ? 1.08 : 0.876, 20]} />
+                      <meshStandardMaterial color={coat} />
+                    </mesh>
+                    <mesh position={[0, 0.005, 0.14]}>
+                      <coneGeometry args={[0.23, 0.56, 10]} />
+                      <meshStandardMaterial color="#ffb39c" />
+                    </mesh>
+                  </>
+                ) : (
+                  <>
+                    <Ball
+                      at={[0, 0, 0]}
+                      size={
+                        long
+                          ? [0.23, 0.65, 0.19]
+                          : deer
+                            ? [0.187, 0.44, 0.16]
+                            : koala
+                              ? [0.42, 0.42, 0.26]
+                              : [0.316, 0.32, 0.219]
+                      }
+                      color={panda ? ink : coat}
+                    />
+                    <Ball
+                      at={[0, 0, 0.105]}
+                      size={
+                        long
+                          ? [0.135, 0.53, 0.115]
+                          : deer
+                            ? [0.115, 0.32, 0.094]
+                            : [0.22, 0.22, 0.14]
+                      }
+                      color={panda ? '#524453' : koala ? cream : '#ffa9ad'}
+                    />
+                  </>
+                )}
+              </group>
+            ))}
           {look.hat === 'none' && (
             <group position={[0, 0.72, 0.2]} rotation-z={-0.26}>
               <Ball at={[-0.09, 0, 0]} size={[0.145, 0.22, 0.14]} color={coat} tilt={-0.36} />
@@ -404,7 +436,7 @@ export function Face({
                   ))}
                   <Ball at={[-0.064, 0.09, 0.066]} size={[0.022, 0.022, 0.014]} color={cream} />
                 </>
-              ) : eyesStyle === 'happy' ? (
+              ) : eyesStyle === 'happy' || (eyesStyle === 'wink' && s === 1) ? (
                 <mesh>
                   <torusGeometry args={[0.094, 0.024, 8, 24, Math.PI]} />
                   <meshStandardMaterial color={look.iris} />
@@ -416,7 +448,7 @@ export function Face({
                     size={[0.144, eyesStyle === 'sleepy' ? 0.039 : 0.176, 0.072]}
                     color={look.iris}
                   />
-                  {eyesStyle === 'round' && (
+                  {(eyesStyle === 'round' || eyesStyle === 'wink') && (
                     <>
                       <Ball at={[0, 0.014, 0.035]} size={[0.115, 0.14, 0.059]} color="#201830" />
                       <Ball
@@ -442,6 +474,12 @@ export function Face({
                 color={ink}
               />
             )}
+            {look.marking === 'diamonds' && (
+              <mesh position={[s * 0.55, -0.15, 0.72]} scale={[0.083, 0.125, 0.042]}>
+                <octahedronGeometry />
+                <meshStandardMaterial color={look.accent} />
+              </mesh>
+            )}
             {look.marking === 'blush' && (
               <Ball at={[0.546 * s, -0.124, 0.691]} size={[0.14, 0.064, 0.036]} color="#fb9994" />
             )}
@@ -464,7 +502,7 @@ export function Face({
                   color={ink}
                 />
               ))}
-            {!human && (
+            {!human && animal !== 'penguin' && (
               <Ball at={[0.134 * s, -0.172, 0.695]} size={[0.234, 0.18, 0.159]} color={cream} />
             )}
           </group>
@@ -491,7 +529,9 @@ export function Face({
           </mesh>
         )}
       </group>
-      {human ? (
+      {animal === 'penguin' ? (
+        <Ball at={[0, -0.084, 0.815]} size={[0.176, 0.087, 0.152]} color="#ffab35" />
+      ) : human ? (
         <Ball at={[0, -0.06, 0.77]} size={[0.067, 0.054, 0.041]} color={human.skin} />
       ) : (
         <>
@@ -516,7 +556,47 @@ function Cap({ look: l }: { look: Look }) {
   if (l.hat === 'none') return null
   return (
     <group position={[0, 0.61, 0.04]}>
-      {l.hat === 'flower' ? (
+      {l.hat === 'halo' ? (
+        <group position-y={0.84} rotation-x={1.32}>
+          <mesh>
+            <torusGeometry args={[0.66, 0.048, 10, 52]} />
+            <meshStandardMaterial color="#ffe08d" emissive="#ed9825" emissiveIntensity={0.7} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * 0.66, 0, 0]} scale={[0.107, 0.112, 0.175]}>
+              <octahedronGeometry />
+              <meshStandardMaterial color={l.accent} />
+            </mesh>
+          ))}
+        </group>
+      ) : l.hat === 'headphones' ? (
+        <group position-y={-0.57}>
+          <mesh>
+            <torusGeometry args={[1.035, 0.076, 10, 36, Math.PI]} />
+            <meshStandardMaterial color={c} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <group key={s} position={[s * 0.98, 0, 0.025]}>
+              <Ball at={[0, 0, 0]} size={[0.182, 0.365, 0.302]} color={ink} />
+              <Ball at={[s * 0.103, 0, 0.055]} size={[0.177, 0.307, 0.287]} color={c} />
+              <mesh position={[s * 0.23, 0, 0.055]} rotation-y={1.57}>
+                <torusGeometry args={[0.146, 0.038, 8, 22]} />
+                <meshStandardMaterial color={l.accent} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      ) : l.hat === 'beret' ? (
+        <group rotation-z={-0.17} position={[0, 0.065, 0.125]}>
+          <Ball at={[0, 0, 0]} size={[0.79, 0.185, 0.75]} color={ink} />
+          <Ball at={[-0.083, 0.156, 0]} size={[0.927, 0.276, 0.8]} color={c} />
+          <Ball at={[-0.09, 0.432, 0]} size={[0.054, 0.096, 0.055]} color={c} />
+          <mesh position={[0.394, 0.11, 0.69]} rotation-z={0.785}>
+            <boxGeometry args={[0.154, 0.154, 0.046]} />
+            <meshStandardMaterial color={l.accent} />
+          </mesh>
+        </group>
+      ) : l.hat === 'flower' ? (
         <group position={[-0.54, -0.04, 0.66]} rotation-z={-0.23}>
           {Array.from({ length: 6 }, (_, i) => (
             <group key={i} rotation-z={(i * Math.PI) / 3}>
@@ -580,7 +660,41 @@ function Spectacles({ look: l }: { look: Look }) {
   if (l.eyewear === 'none') return null
   return (
     <group position={[0, 0.093, 0.81]}>
-      {l.eyewear === 'visor' ? (
+      {l.eyewear === 'monocle' ? (
+        <group position={[0.346, 0, 0.032]}>
+          <mesh>
+            <torusGeometry args={[0.225, 0.029, 8, 32]} />
+            <meshStandardMaterial color="#ffca5f" metalness={0.28} />
+          </mesh>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Ball
+              key={i}
+              at={[0.182 + i * 0.018, -0.147 - i * 0.073, -i * 0.05]}
+              size={[0.028, 0.042, 0.028]}
+              color="#ffca5f"
+            />
+          ))}
+        </group>
+      ) : l.eyewear === 'goggles' ? (
+        <>
+          <Ball at={[0, 0, 0]} size={[0.827, 0.092, 0.05]} color={ink} />
+          {[-1, 1].map((s) => (
+            <group key={s} position={[s * 0.335, 0, 0.055]}>
+              <mesh>
+                <torusGeometry args={[0.251, 0.059, 10, 24]} />
+                <meshStandardMaterial color={l.accent} />
+              </mesh>
+              <Ball at={[0, 0, 0]} size={[0.219, 0.219, 0.103]} color="#234376" />
+              <Ball
+                at={[-0.06, 0.071, 0.093]}
+                size={[0.1, 0.036, 0.015]}
+                color="#98efff"
+                tilt={0.62}
+              />
+            </group>
+          ))}
+        </>
+      ) : l.eyewear === 'visor' ? (
         <>
           <RoundedBox args={[1.42, 0.381, 0.115]} radius={0.1}>
             <meshStandardMaterial color={ink} />
@@ -629,6 +743,41 @@ export function Clothes({ look: l }: { look: Look }) {
       />
       <Ball at={[0, -0.573, 0]} size={[0.676, 0.195, 0.533]} color={top} />
       <Ball at={[0, -0.647, 0]} size={[0.647, 0.115, 0.516]} color={accent} />
+      {outfit === 'tuxedo' && (
+        <>
+          <Ball at={[0, 0.203, 0.533]} size={[0.26, 0.49, 0.109]} color={cream} />
+          {[-1, 1].map((s) => (
+            <Ball
+              key={s}
+              at={[s * 0.195, 0.204, 0.614]}
+              size={[0.079, 0.46, 0.053]}
+              tilt={-s * 0.412}
+              color={accent}
+            />
+          ))}
+          {[-0.18, -0.352].map((y) => (
+            <Ball
+              key={y}
+              at={[0, y, 0.605 + y * 0.12]}
+              size={[0.043, 0.043, 0.038]}
+              color="#ffcf67"
+            />
+          ))}
+        </>
+      )}
+      {outfit === 'orbit' && (
+        <group
+          position={[0, neck === 'crystal' ? -0.344 : -0.06, 0.624]}
+          scale={neck === 'crystal' ? 0.72 : 1}
+        >
+          <Ball at={[0, 0, 0]} size={[0.216, 0.216, 0.079]} color={accent} />
+          <mesh rotation={[1.2, 0.38, 0]}>
+            <torusGeometry args={[0.353, 0.029, 8, 32]} />
+            <meshStandardMaterial color={cream} />
+          </mesh>
+          <Ball at={[-0.319, 0.242, 0]} size={[0.052, 0.052, 0.047]} color={cream} />
+        </group>
+      )}
       {outfit === 'sweater' && (
         <group position={[0, 0.04, 0.619]}>
           <mesh rotation-z={Math.PI / 4}>
@@ -690,7 +839,31 @@ export function Clothes({ look: l }: { look: Look }) {
           ))}
         </>
       )}
-      {neck === 'scarf' ? (
+      {neck === 'tie' ? (
+        <group position={[0, 0.45, 0.734]}>
+          <Ball at={[0, 0, 0]} size={[0.117, 0.111, 0.065]} color={accent} />
+          <mesh position-y={-0.401} scale={[0.134, 0.357, 0.059]}>
+            <octahedronGeometry />
+            <meshStandardMaterial color={accent} />
+          </mesh>
+        </group>
+      ) : neck === 'crystal' ? (
+        <>
+          {[-1, 1].map((s) => (
+            <Ball
+              key={s}
+              at={[s * 0.239, 0.319, 0.661]}
+              size={[0.032, 0.339, 0.041]}
+              tilt={-s * 0.776}
+              color="#ffd174"
+            />
+          ))}
+          <mesh position={[0, -0.046, 0.759]} scale={[0.169, 0.251, 0.109]}>
+            <octahedronGeometry />
+            <meshStandardMaterial color={accent} flatShading />
+          </mesh>
+        </>
+      ) : neck === 'scarf' ? (
         <>
           <Ball at={[0, 0.593, 0]} size={[0.915, 0.24, 0.779]} color={accent} />
           <Ball
@@ -784,6 +957,31 @@ export function Legs({
                   size={[0.311, 0.095, 0.465]}
                   color={l.shoes === 'boots' ? ink : l.accent}
                 />
+              )}
+              {l.shoes === 'wings' &&
+                [0, 1, 2].map((i) => (
+                  <Ball
+                    key={i}
+                    at={[side * (0.332 + i * 0.038), -2.18 + i * 0.095, 0.163 - i * 0.056]}
+                    size={[0.15 + i * 0.029, 0.057, 0.166]}
+                    tilt={side * (0.29 + i * 0.19)}
+                    color={i === 1 ? l.accent : cream}
+                  />
+                ))}
+              {l.shoes === 'hightops' && (
+                <>
+                  <Ball at={[0, -1.948, 0]} size={[0.307, 0.317, 0.313]} color={l.sole} />
+                  <Ball at={[0, -1.776, 0]} size={[0.305, 0.084, 0.326]} color={l.accent} />
+                  {[-1, 1].map((i) => (
+                    <Ball
+                      key={i}
+                      at={[0, -1.967, 0.306]}
+                      size={[0.151, 0.027, 0.028]}
+                      tilt={i * 0.57}
+                      color={l.accent}
+                    />
+                  ))}
+                </>
               )}
               {l.shoes === 'sneakers' &&
                 [0.25, 0.349].map((z) => (

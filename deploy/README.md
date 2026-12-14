@@ -125,6 +125,8 @@ docker compose -p boardforge --env-file /opt/boardforge/production.env --env-fil
 
 Tout se gère depuis `/#/admin` : onglets Boutique, Grades et Skins, et fiche de chaque joueur (clic sur son nom) pour créditer ou débiter des points, attribuer un grade et offrir des skins. La boutique est fermée par défaut ; les administrateurs la voient en aperçu sur `/#/shop`.
 
+- Dans **Mon avatar**, les filtres Gratuits et Premium indiquent le mode d’accès. Acquis regroupe les achats, les cadeaux et les articles inclus dans le grade actif. Un article verrouillé proposé à zéro point doit être obtenu avant de pouvoir l’enregistrer.
+- La migration `0012_wardrobe` réserve six nouveaux articles en points. Le tigre coûte 500 points, l’auréole 250, les lunettes pilote 180, le haut Orbite 300, le cristal 150 et les chaussures ailées 200. La migration conserve les réglages d’ouverture et les anciens articles. Modifier les prix dans **Boutique** et les droits dans **Skins**. Rendre un article libre empêche de le facturer même si l’offre reste active.
 - Chaque mouvement de points est journalisé (`PointsEntry`) avec son motif et l’administrateur à l’origine.
 - Un skin verrouillé (`LockedCosmetic`) ne peut être enregistré sur un compte que s’il est possédé, inclus dans le grade actif du joueur, ou porté par un administrateur. Les invités sans compte ne sont pas contrôlés dans les salles.
 - Les packs de points en argent réel sont prêts dans le catalogue mais restent « Bientôt » : aucun prestataire de paiement n’est branché (`paymentsEnabled()` dans `apps/api/src/shop.ts`).

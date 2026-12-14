@@ -84,7 +84,7 @@ export type ShopState = {
   points: number
   grade: (Grade & { expires: string | null }) | null
   owned: string[]
-  locked: { key: string; gradeIds: string[] }[]
+  locked: { key: string; gradeIds: string[]; pricePoints?: number }[]
   items: (ShopItem & { grade?: GradeBadge | null })[]
   daily: { points: number; available: boolean }
   payments: boolean

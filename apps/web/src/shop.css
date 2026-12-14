@@ -150,15 +150,30 @@
   width: 20px;
   height: 20px;
 }
-.cosmetic-lock {
-  position: relative;
+
+.shop-visual button {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
 }
-.cosmetic-lock::after {
-  content: '🔒';
-  position: absolute;
-  top: 2px;
-  right: 4px;
-  font-size: 10px;
+.shop-visual button:hover {
+  background: #8862ee29;
+}
+.shop-visual button .mini-face {
+  width: min(50%, 84px);
+}
+.shop-visual button span {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #dfcfff;
+}
+.shop-card .btn {
+  align-self: end;
 }
 .shop-page > .btn {
   justify-self: start;

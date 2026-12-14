@@ -156,12 +156,22 @@ export function shop(
         if (req.method === 'POST' && req.headers.origin !== origin) return rep.code(403).send()
       })
       // Public: guests see which cosmetics are reserved, never who owns them.
-      api.get('/locks', async () =>
-        db.lockedCosmetic.findMany({
+      api.get('/locks', async () => {
+        const locks = await db.lockedCosmetic.findMany({
           select: { key: true, gradeIds: true },
           orderBy: { key: 'asc' },
-        }),
-      )
+        })
+        if (!(await shopSettings()).enabled) return locks
+        const offers = await db.shopItem.findMany({
+          where: { active: true, kind: 'cosmetic' },
+          select: { cosmeticKey: true, pricePoints: true },
+          orderBy: { pricePoints: 'asc' },
+        })
+        return locks.map((lock) => ({
+          ...lock,
+          pricePoints: offers.find((i) => i.cosmeticKey === lock.key)?.pricePoints ?? undefined,
+        }))
+      })
       api.get('/', async (req, rep) => {
         const id = await owner(req)
         if (!id) return rep.code(401).send()
@@ -211,6 +221,9 @@ export function shop(
         const price = item.pricePoints ?? 0
         const outcome = await db.$transaction(async (tx) => {
           if (item.kind === 'cosmetic' && item.cosmeticKey) {
+            // A shop listing can outlive an admin making its cosmetic free.
+            if (!(await tx.lockedCosmetic.findUnique({ where: { key: item.cosmeticKey } })))
+              return 'owned'
             const has = await tx.ownedCosmetic.findUnique({
               where: { userId_key: { userId: id, key: item.cosmeticKey } },
             })

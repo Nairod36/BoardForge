@@ -36,8 +36,6 @@
 .tile-details small,
 .subnav,
 .game-tools,
-.outfit-actions,
-.mirror-controls,
 .salon-tools,
 .salon-name small,
 .shelf-studio {
@@ -548,8 +546,7 @@
   border-radius: 10px;
   padding: 4px;
 }
-.subnav button,
-.customize fieldset button {
+.subnav button {
   border-radius: 7px;
   padding: 9px 12px;
   color: #bfbdd5;
@@ -557,7 +554,6 @@
   font-weight: 560;
 }
 .subnav button[aria-pressed='true'],
-.customize fieldset button[aria-pressed='true'],
 .audience button[aria-pressed='true'] {
   background: #392d5e;
   color: #e2d6ff;
@@ -785,70 +781,6 @@
 }
 .to-salon {
   white-space: nowrap;
-}
-.dialog:has(.wardrobe) {
-  width: min(835px, 96vw);
-}
-.wardrobe {
-  display: grid;
-  grid-template-columns: minmax(210px, 0.89fr) minmax(0, 1.11fr);
-  gap: 20px;
-}
-.mirror {
-  position: relative;
-  height: 433px;
-  background: radial-gradient(ellipse at center, #7b60b6 0%, #372c5b 64%, #27213e);
-  border: 1px solid #635284;
-  overflow: hidden;
-  border-radius: 16px;
-  padding: 0 0 48px;
-}
-.mirror-controls {
-  position: absolute;
-  inset: auto 0 12px;
-  justify-content: center;
-  gap: 15px;
-}
-.mirror-controls .btn {
-  background: #161426bb;
-  border-radius: 12px;
-  color: white;
-}
-.customize {
-  min-width: 0;
-}
-.customize label {
-  color: #e0dbf1;
-  font-size: 14px;
-}
-.customize .subnav {
-  margin: 14px 0;
-  justify-content: space-between;
-}
-.customize .subnav button {
-  padding-inline: 8px;
-}
-.customize legend {
-  font-size: 12px;
-  color: #bfbacf;
-  line-height: 1.9;
-}
-.customize fieldset {
-  margin: 10px 0;
-}
-.customize fieldset button {
-  border: 1px solid #393749;
-  padding: 7px 11px;
-  font-size: 12px;
-  line-height: 1.3;
-  margin: 0 4px 4px 0;
-}
-.customize p {
-  margin-top: 16px;
-}
-.outfit-actions {
-  justify-content: space-between;
-  gap: 10px;
 }
 .dye-row {
   display: flex;
@@ -1137,8 +1069,7 @@
     width: 100%;
     justify-content: space-between;
   }
-  .subnav button,
-  .customize .subnav button {
+  .subnav button {
     font-size: 12px;
     padding-inline: 6px;
   }
@@ -1209,21 +1140,6 @@
   .walk-tip span + span {
     display: inline;
   }
-  .wardrobe {
-    grid-template-columns: 1fr;
-    gap: 13px;
-  }
-  .mirror {
-    height: clamp(195px, 31dvh, 308px);
-    padding: 0 0 25px;
-  }
-  .mirror-controls {
-    bottom: 4px;
-    justify-content: space-around;
-  }
-  .customize .subnav {
-    margin-block: 9px;
-  }
   .dye-row {
     gap: 4px;
     font-size: 11px;
@@ -1231,9 +1147,6 @@
   .dye-row button {
     width: 19px;
     height: 19px;
-  }
-  .dialog:has(.wardrobe) {
-    padding: 16px;
   }
   .studio.online:has(.to-salon) .brand {
     display: none;
@@ -1251,9 +1164,6 @@
   }
   .account-area .btn-text {
     max-width: 102px;
-  }
-  .customize .subnav button {
-    font-size: 11px;
   }
   .salon-actions .btn svg {
     display: none;
@@ -1400,11 +1310,6 @@
 .wardrobe-link .mini-face {
   width: 35px;
   height: 35px;
-}
-.animals button .mini-face {
-  width: 36px;
-  height: 36px;
-  margin: auto;
 }
 .portrait .mini-face {
   width: 100%;
@@ -1716,59 +1621,6 @@
   color: #d2c8ef;
   font-size: 13px;
 }
-.wardrobe .animals {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
-}
-.wardrobe .animals button {
-  min-width: 0;
-  font-size: clamp(10px, 2.8vw, 12px);
-  overflow-wrap: anywhere;
-}
-.wardrobe .animals .mini-face {
-  width: min(44px, 96%);
-  height: 44px;
-}
-.wardrobe .looks {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-}
-.wardrobe .looks button {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 6px;
-  padding: 7px 1px;
-  margin: 0;
-  font-size: clamp(10px, 1vw, 12px);
-  background: linear-gradient(#393054, #232032);
-  border-radius: 10px;
-  overflow-wrap: anywhere;
-}
-.wardrobe .looks .mini-face {
-  width: 42px;
-  height: 42px;
-}
-.wardrobe :is(.looks, .animals) button:hover {
-  border-color: #c2a4ff;
-  background: #463464;
-}
-.wardrobe .mirror {
-  background: radial-gradient(ellipse at 50% 45%, #bba4ff, #6547a8 51%, #312452 83%, #231c38);
-  box-shadow: inset 0 0 0 5px #efdcff09;
-}
-.wardrobe .mirror:before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(#fff7 1px, transparent 1.5px) 0 0/61px 51px,
-    radial-gradient(#fff4 1.5px, transparent 2px) 28px 14px/96px 82px;
-  mask-image: linear-gradient(150deg, black, transparent);
-  pointer-events: none;
-}
-
 .game-release {
   position: relative;
   display: flex;

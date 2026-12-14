@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 // Stable cosmetic IDs are shared by persistence, room presence and the renderer.
-// This catalog contains only free items. An outfit is not proof of ownership.
+// Access is controlled by the shop. An outfit is not proof of ownership.
 export const animals = [
   'fox',
   'panda',
@@ -14,7 +14,7 @@ export const animals = [
 ] as const
 // Preserve the original eight automatic guest assignments and saved profile field.
 export const people = ['boy', 'girl'] as const
-export const avatars = [...animals, ...people] as const
+export const avatars = [...animals, ...people, 'penguin', 'tiger'] as const
 export function isHuman(id: string): id is (typeof people)[number] {
   return id === 'boy' || id === 'girl'
 }
@@ -43,13 +43,13 @@ export const humanColors = (id: (typeof people)[number], look: Look) => ({
   hair: look.hair ?? hairTones[id === 'girl' ? 2 : 1],
 })
 export const cosmetics = {
-  eyes: ['round', 'happy', 'sleepy', 'star'],
-  marking: ['blush', 'freckles', 'stripes', 'plain'],
-  hat: ['none', 'beanie', 'cap', 'crown', 'wizard', 'flower'],
-  eyewear: ['none', 'round', 'shades', 'visor'],
-  outfit: ['sweater', 'hoodie', 'varsity', 'royal', 'sailor'],
-  neck: ['none', 'scarf', 'bow', 'medal'],
-  shoes: ['sneakers', 'boots', 'plain'],
+  eyes: ['round', 'happy', 'sleepy', 'star', 'wink'],
+  marking: ['blush', 'freckles', 'stripes', 'plain', 'diamonds'],
+  hat: ['none', 'beanie', 'cap', 'crown', 'wizard', 'flower', 'beret', 'headphones', 'halo'],
+  eyewear: ['none', 'round', 'shades', 'visor', 'monocle', 'goggles'],
+  outfit: ['sweater', 'hoodie', 'varsity', 'royal', 'sailor', 'tuxedo', 'orbit'],
+  neck: ['none', 'scarf', 'bow', 'medal', 'tie', 'crystal'],
+  shoes: ['sneakers', 'boots', 'plain', 'hightops', 'wings'],
 } as const
 const dye = z.string().regex(/^#[a-f0-9]{6}$/i)
 export const Look = z.strictObject({
@@ -80,6 +80,8 @@ export const naturalFur = {
   koala: '#a9b6cc',
   raccoon: '#8d95b7',
   deer: '#ca7945',
+  penguin: '#343450',
+  tiger: '#f89c45',
 }
 export const defaultLook: Look = {
   eyes: 'round',

@@ -4,37 +4,33 @@ import { request } from './Projects'
 
 type Locks = ShopState['locked']
 type Store = { state?: ShopState; locks: Locks; loaded: boolean }
-export const useShop = create<Store>(() => ({ locks: [], loaded: false }))
+// Offline clients cannot fetch the administrator's changes. Mirror the initial collection.
+const initialLocks: Locks = [
+  'animal:tiger',
+  'hat:halo',
+  'eyewear:goggles',
+  'outfit:orbit',
+  'neck:crystal',
+  'shoes:wings',
+].map((key) => ({ key, gradeIds: [] }))
+export const useShop = create<Store>(() => ({ locks: initialLocks, loaded: false }))
 
-let pending: Promise<void> | undefined
-/** Loads the account's shop state, or only the public locks for guests. */
-export function loadShop(authenticated: boolean) {
-  pending ??= (async () => {
-    try {
-      if (authenticated) {
-        const state = await request<ShopState>('shop')
-        useShop.setState({ state, locks: state.locked, loaded: true })
-      } else {
-        const locks = await request<Locks>('shop/locks')
-        useShop.setState({ state: undefined, locks, loaded: true })
-      }
-    } catch {
-      useShop.setState({ loaded: true })
-    } finally {
-      pending = undefined
-    }
-  })()
-  return pending
+let generation = 0
+/** Don't let an older request restore the previous account's purchases after logout. */
+export async function loadShop(authenticated: boolean) {
+  const token = ++generation
+  useShop.setState({ state: undefined, locks: initialLocks, loaded: false })
+  try {
+    const state = authenticated
+      ? await request<ShopState>('shop').catch(() => undefined)
+      : undefined
+    const locks = state?.locked ?? (await request<Locks>('shop/locks'))
+    if (token === generation) useShop.setState({ state, locks, loaded: true })
+  } catch {
+    if (token === generation) useShop.setState({ loaded: true })
+  }
 }
-export const setShop = (state: ShopState) => useShop.setState({ state, locks: state.locked })
-
-/** Why a cosmetic is unavailable, or undefined when the player may wear it. */
-export function lockOf(key: string, store: Store) {
-  if (store.state?.admin) return undefined
-  const lock = store.locks.find((l) => l.key === key)
-  if (!lock) return undefined
-  const s = store.state
-  if (s?.owned.includes(key)) return undefined
-  if (s?.grade && lock.gradeIds.includes(s.grade.id)) return undefined
-  return lock
+export function setShop(state: ShopState) {
+  generation++
+  useShop.setState({ state, locks: state.locked, loaded: true })
 }

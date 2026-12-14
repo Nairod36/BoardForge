@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { CalendarCheck, Coins, Crown, Eye, Lock, Shirt, ShoppingBag } from 'lucide-react'
-import { defaultLook, type Profile, type ShopState } from '@tableverse/game-schema'
+import type { ShopState } from '@tableverse/game-schema'
 import { Button } from './controls'
-import { Portrait } from './Portrait'
+import { PortraitEditor } from './Wardrobe'
+import { CosmeticArt } from './CosmeticArt'
+import { access, tryOn } from './cosmetics'
 import { request } from './Projects'
 import { useIdentity } from './identity'
 import { translate as t } from './i18n'
@@ -26,16 +28,11 @@ export function GradeBadge({ grade }: { grade: { name: string; color: string } }
   )
 }
 
-/** Wears one cosmetic on the player's current avatar for the preview. */
-function preview(profile: Profile, key: string): Pick<Profile, 'animal' | 'look'> {
-  const [slot, option] = key.split(':')
-  if (slot === 'animal') return { animal: option as Profile['animal'], look: profile.look }
-  return { animal: profile.animal, look: { ...(profile.look ?? defaultLook), [slot]: option } }
-}
-
 export function ShopPage({ login }: { login: () => void }) {
   const { authenticated, profile } = useIdentity()
   const { state, loaded } = useShop()
+  const [trial, setTrial] = useState<string>()
+  const current = profile ?? { name: '', animal: 'fox' as const }
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState('')
   useEffect(() => {
@@ -51,6 +48,8 @@ export function ShopPage({ login }: { login: () => void }) {
         </Button>
       </section>
     )
+  if (trial)
+    return <PortraitEditor current={current} initialKey={trial} close={() => setTrial(undefined)} />
   if (!state)
     return (
       <section className="shop-page">
@@ -92,12 +91,13 @@ export function ShopPage({ login }: { login: () => void }) {
       item.kind === 'points'
         ? money(item.priceCents ?? 0, item.currency)
         : points(item.pricePoints ?? 0)
-    if (confirm(t('Acheter') + ' « ' + item.name + ' » — ' + price + ' ?'))
+    if (confirm(t('Acheter') + ' « ' + t(item.name) + ' » — ' + price + ' ?'))
       void act(item.id, 'shop/buy', { itemId: item.id })
   }
-  const sections: [ShopState['items'][number]['kind'], string, typeof Crown][] = [
+  const sections: [Item['kind'], string, typeof Crown, boolean?][] = [
     ['grade', 'Grades', Crown],
-    ['cosmetic', 'Skins', Shirt],
+    ['cosmetic', 'Skins gratuits', Shirt, false],
+    ['cosmetic', 'Skins premium', Shirt, true],
     ['points', 'Points', Coins],
   ]
   return (
@@ -145,16 +145,27 @@ export function ShopPage({ login }: { login: () => void }) {
         </p>
       )}
       {!state.items.length && <p>{t('Aucun article pour le moment.')}</p>}
-      {sections.map(([kind, title, Icon]) => {
-        const items = state.items.filter((i) => i.kind === kind)
+      {sections.map(([kind, title, Icon, paid]) => {
+        const items = state.items.filter(
+          (i) =>
+            i.kind === kind &&
+            (kind !== 'cosmetic' ||
+              (!!i.cosmeticKey &&
+                (state.locked.some((l) => l.key === i.cosmeticKey) && !!i.pricePoints) === paid)),
+        )
         if (!items.length) return null
         return (
-          <div key={kind} className="shop-section">
+          <div key={title} className="shop-section">
             <h2>
               <Icon /> {t(title)}
             </h2>
             <div className="shop-grid">
               {items.map((item) => {
+                const free =
+                  item.kind === 'cosmetic' && !state.locked.some((l) => l.key === item.cosmeticKey)
+                const included =
+                  item.kind === 'cosmetic' &&
+                  access(item.cosmeticKey ?? '', { state, locks: state.locked }).grade
                 const owned =
                   (item.kind === 'cosmetic' && state.owned.includes(item.cosmeticKey ?? '')) ||
                   (item.kind === 'grade' &&
@@ -165,9 +176,19 @@ export function ShopPage({ login }: { login: () => void }) {
                   <article key={item.id} className="shop-card">
                     <div className="shop-visual">
                       {item.kind === 'cosmetic' && item.cosmeticKey ? (
-                        <Portrait
-                          person={preview(profile ?? { animal: 'fox', name: '' }, item.cosmeticKey)}
-                        />
+                        <button
+                          onClick={() => setTrial(item.cosmeticKey!)}
+                          aria-label={t('Essayer') + ' ' + t(item.name)}
+                        >
+                          <CosmeticArt
+                            person={tryOn(current, item.cosmeticKey)}
+                            slot={item.cosmeticKey.split(':')[0]}
+                          />
+                          <span>
+                            <Eye />
+                            {t('Essayer')}
+                          </span>
+                        </button>
                       ) : item.kind === 'grade' && item.grade ? (
                         <GradeBadge grade={item.grade} />
                       ) : (
@@ -176,7 +197,8 @@ export function ShopPage({ login }: { login: () => void }) {
                         </span>
                       )}
                     </div>
-                    <h3>{item.name}</h3>
+                    <h3>{t(item.name)}</h3>
+                    {included && !owned && <small>{t('Inclus dans votre grade')}</small>}
                     {item.description && <p>{item.description}</p>}
                     {item.kind === 'grade' && (
                       <small>
@@ -185,10 +207,21 @@ export function ShopPage({ login }: { login: () => void }) {
                     )}
                     <Button
                       variant={owned ? 'ghost' : 'default'}
-                      disabled={owned || !payable || !!busy}
+                      disabled={
+                        free ||
+                        included ||
+                        owned ||
+                        !payable ||
+                        !!busy ||
+                        (item.kind === 'cosmetic' && state.points < (item.pricePoints ?? 0))
+                      }
                       onClick={() => buy(item)}
                     >
-                      {owned ? (
+                      {free ? (
+                        t('Gratuit')
+                      ) : included && !owned ? (
+                        t('Inclus')
+                      ) : owned ? (
                         t('Possédé')
                       ) : !payable ? (
                         <>
@@ -196,8 +229,10 @@ export function ShopPage({ login }: { login: () => void }) {
                         </>
                       ) : item.kind === 'points' ? (
                         money(item.priceCents ?? 0, item.currency)
+                      ) : item.pricePoints ? (
+                        points(item.pricePoints)
                       ) : (
-                        points(item.pricePoints ?? 0)
+                        t('Obtenir')
                       )}
                     </Button>
                   </article>

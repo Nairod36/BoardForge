@@ -610,7 +610,21 @@ export function Lounge({
   )
 }
 
-export function AvatarPreview({ profile, angle }: { profile: Profile; angle: number }) {
+export function AvatarPreview({
+  profile,
+  angle,
+  focus = 'full',
+}: {
+  profile: Profile
+  angle: number
+  focus?: 'full' | 'head' | 'body' | 'feet'
+}) {
+  const [zoom, center] = {
+    full: [1, 0.365],
+    head: [1.68, 1.98],
+    body: [2.08, 0],
+    feet: [2.48, -1.81],
+  }[focus]
   return (
     <Canvas
       frameloop="demand"
@@ -622,7 +636,7 @@ export function AvatarPreview({ profile, angle }: { profile: Profile; angle: num
       <directionalLight position={[3, 5, 6]} intensity={2.12} />
       <directionalLight position={[-4, 2, -4]} color="#ccb8ff" intensity={2} />
       <directionalLight position={[-4, 4, 3]} color="#ffcaad" intensity={0.78} />
-      <group rotation-y={angle}>
+      <group rotation-y={angle} scale={zoom} position-y={0.365 - center * zoom}>
         <mesh position-y={-2.666}>
           <cylinderGeometry args={[1.48, 1.4, 0.132, 64]} />
           <meshStandardMaterial color="#332256" />
