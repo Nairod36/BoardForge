@@ -1,9 +1,14 @@
+import { boardSearch, goDecision, lineDecision } from './boardBot'
+import { cardPlan, positionScore } from './botStrategy'
+import { chessDecision } from './chessBot'
 // Computer players. They only ever submit actions through act(), so a bot can never
 // do anything a person at the same seat could not. Hidden information is reshuffled
 // before any lookahead so that bots do not read other hands or the deck order.
 import {
   allied,
-  totals,
+  clues,
+  suspect,
+  teamWin,
   type GameAction,
   type GameDefinition,
   type GameState,
@@ -21,7 +26,12 @@ type Move = { action: GameAction; next: GameState }
 const pick = <T>(list: T[], rng: () => number) => list[Math.floor(rng() * list.length)]
 const turnOf = (s: GameState) => s.turn + ':' + s.active
 
-function candidates(d: GameDefinition, s: GameState, seat: number): GameAction[] {
+function candidates(
+  d: GameDefinition,
+  s: GameState,
+  seat: number,
+  rng: () => number,
+): GameAction[] {
   if (s.winner !== null) return []
   const list: GameAction[] = []
   if (s.match) {
@@ -55,8 +65,8 @@ function candidates(d: GameDefinition, s: GameState, seat: number): GameAction[]
     } else if (c.Draggable && c.Ownership === seat && !c.Card && !c.Deck && !c.Dice) {
       // Free pieces: a handful of squares is enough to try out the rules that react to moves.
       for (let k = 0; k < 6; k++) {
-        const i = Math.floor(Math.random() * d.board.cols),
-          j = Math.floor(Math.random() * d.board.rows)
+        const i = Math.floor(rng() * d.board.cols),
+          j = Math.floor(rng() * d.board.rows)
         list.push({ type: 'move', id: e.id, position: cell(d.board, i, j) })
       }
     }
@@ -67,9 +77,14 @@ function candidates(d: GameDefinition, s: GameState, seat: number): GameAction[]
 }
 
 /** Every action this seat may take now, with the state it leads to. */
-export function legalMoves(d: GameDefinition, s: GameState, seat: number): Move[] {
+export function legalMoves(
+  d: GameDefinition,
+  s: GameState,
+  seat: number,
+  rng: () => number = Math.random,
+): Move[] {
   const moves: Move[] = []
-  for (const action of candidates(d, s, seat)) {
+  for (const action of candidates(d, s, seat, rng)) {
     try {
       moves.push({ action, next: act(d, s, action, seat) })
     } catch {
@@ -85,47 +100,15 @@ function outcome(s: GameState, seat: number) {
   const m = s.match
   if (m?.mission?.outcome) return m.mission.outcome === 'won' ? 1 : -1
   if (m) {
-    if (m.victors.length > 1 && !m.teams) return m.victors.includes(seat) ? 0 : -1
+    if (m.victors.length > 1 && !teamWin(m)) return m.victors.includes(seat) ? 0 : -1
     return m.victors.some((v) => allied(m, v, seat)) ? 1 : -1
   }
   return s.winner === seat ? 1 : -1
 }
 
-const chessValue = [0, 1, 3, 3, 5, 9, 0, 3]
-/** Material on classic boards, from the seat's side (seat 0 owns the positive pieces). */
-function material(s: GameState, seat: number) {
-  const m = s.match
-  if (!m?.classic || !m.width) return 0
-  const side = seat === 0 ? 1 : -1
-  let total = 0
-  if (m.id === 'chess')
-    for (const t of m.tiles) total += Math.sign(t) * (chessValue[Math.abs(t)] ?? 3) * side
-  else if (m.id === 'draughts') for (const t of m.tiles) total += t * side
-  else for (const t of m.tiles) total += t === seat ? 1 : t >= 0 ? -1 : 0
-  return total
-}
-
-/** Rough position value from the seat's point of view, used when nobody has won yet. */
 function evaluate(s: GameState, seat: number) {
-  const result = outcome(s, seat)
-  if (result) return result * 1e6
-  const board = material(s, seat)
-  if (board) return board * 10
-  const score = s.match ? totals(s.match, s.players) : s.players.map((p) => p.points)
-  const value = (i: number) => {
-    const p = s.players[i]
-    return (
-      score[i] * 10 + p.progress * 3 + p.health + p.gold * 0.5 + (s.match?.sets[i]?.length ?? 0)
-    )
-  }
-  let others = 0,
-    n = 0
-  for (let i = 0; i < s.players.length; i++) {
-    if (i === seat || (s.match && allied(s.match, i, seat))) continue
-    others += value(i)
-    n++
-  }
-  return value(seat) - (n ? others / n : 0)
+  if (s.winner !== null) return outcome(s, seat) * 1e6
+  return positionScore(s, seat)
 }
 
 /** Shuffles what the seat cannot know: other hands and the draw piles. */
@@ -137,18 +120,43 @@ function determinize(s: GameState, seat: number, rng: () => number) {
       ;[list[i], list[j]] = [list[j], list[i]]
     }
   }
+  copy.seed = Math.floor(rng() * 4294967296) >>> 0
   const m = copy.match
   if (m) {
     const hidden = m.hands.map((_, i) => i).filter((i) => !allied(m, i, seat))
-    const pool = [...m.deck, ...hidden.flatMap((i) => m.hands[i])]
-    shuffle(pool)
-    m.deck = pool.splice(0, m.deck.length)
-    for (const i of hidden) m.hands[i] = pool.splice(0, m.hands[i].length).sort((a, b) => a - b)
+    // Simultaneous bids and draft picks are secret, even before the final
+    // player chooses. Each bidder keeps their own remaining set of bids.
+    for (const [i, card] of m.sealed.entries()) {
+      if (i === seat || card < 0) continue
+      const pool = [...m.hands[i], card].sort((a, b) => a - b)
+      shuffle(pool)
+      m.sealed[i] = pool.pop()!
+      m.hands[i] = pool
+    }
+    if (m.id !== 'masks') {
+      const pool = [...m.deck, ...hidden.flatMap((i) => m.hands[i])].sort((a, b) => a - b)
+      shuffle(pool)
+      m.deck = pool.splice(0, m.deck.length)
+      for (const i of hidden) m.hands[i] = pool.splice(0, m.hands[i].length).sort((a, b) => a - b)
+    } else shuffle(m.deck.sort((a, b) => a - b))
+    const c = m.mission
+    if (c && c.culprit !== undefined) {
+      const possible = c.book.suspects
+        .map((_, i) => i)
+        .filter((i) =>
+          c.clues.every((hint) =>
+            suspect(i, c.book.suspects.length).some((v, k) => clues[k] + ' · ' + v === hint),
+          ),
+        )
+      if (possible.length) c.culprit = pick(possible, rng)
+    }
   }
-  copy.players.forEach((p, i) => {
-    if (i !== seat) shuffle(p.hand)
-  })
-  for (const e of copy.entities) if (e.components.Deck) shuffle(e.components.Deck.cards)
+  const packs = copy.entities.flatMap((e) => (e.components.Deck ? [e.components.Deck.cards] : []))
+  const hands = copy.players.filter((_, i) => i !== seat).map((p) => p.hand)
+  // Keep separate workshop decks separate: cards from two packs may have
+  // different owners, powers or roles.
+  for (const cards of [...packs, ...hands])
+    shuffle(cards.sort((a, b) => a.name.localeCompare(b.name)))
   return copy
 }
 
@@ -160,7 +168,7 @@ function randomStep(
   rng: () => number,
   endFirst: boolean,
 ) {
-  const list = candidates(d, s, seat)
+  const list = candidates(d, s, seat, rng)
   if (endFirst) {
     const end = list.findIndex((a) => a.type === 'end')
     if (end >= 0) {
@@ -195,8 +203,7 @@ function rollout(
   let steps = 0,
     turn = turnOf(s),
     inTurn = 0
-  // Slow games (chess…) stop at the deadline and fall back on the position's value.
-  while (s.winner === null && steps < depth && Date.now() < deadline) {
+  while (s.winner === null && steps < depth && performance.now() < deadline) {
     // Free-form games: end the turn after a few actions so the playout keeps moving.
     if (turnOf(s) !== turn) {
       turn = turnOf(s)
@@ -208,8 +215,7 @@ function rollout(
     steps++
     inTurn++
   }
-  const result = outcome(s, seat)
-  return result ? result : Math.tanh(evaluate(s, seat) / 50) * 0.5
+  return s.winner !== null ? outcome(s, seat) : Math.tanh(evaluate(s, seat) / 50) * 0.5
 }
 
 export type BotRequest = {
@@ -227,64 +233,109 @@ export function decide(
   { definition: d, state, seat, level, turnActions = 0, budgetMs }: BotRequest,
   rng: () => number = Math.random,
 ): GameAction | undefined {
-  let moves = legalMoves(d, state, seat)
+  if (state.winner !== null || !state.players[seat]) return
+  const budget = Math.max(0, budgetMs ?? (level === 'hard' ? 900 : 250))
+  const deadline = performance.now() + budget
+  const m = state.match
+  if (m && state.active !== seat && m.id !== 'gale') return
+  const basic = m && !m.variant?.rules.length && !d.settings.workshop && !m.mission
+  if (basic && m.id === d.settings.edition && seat === state.active) {
+    const index =
+      m.id === 'chess'
+        ? chessDecision(m, seat, level, deadline, rng)
+        : m.id === 'four' || m.id === 'noughts'
+          ? lineDecision(state, level, deadline, rng)
+          : m.id === 'go'
+            ? goDecision(m, seat, level, rng)
+            : level !== 'easy'
+              ? cardPlan(m, seat, level === 'hard')
+              : undefined
+    if (index !== undefined) return { type: 'choose', index }
+  }
+  // Sample private information BEFORE generating successors. Otherwise the
+  // first draw, a hidden bid or a die roll could give away the real outcome.
+  const sample = determinize(state, seat, rng)
+  let moves = legalMoves(d, sample, seat, rng)
   if (!moves.length) return
-  // Out-of-turn reactions (Rafale): only answer when it actually helps.
   if (state.active !== seat && level === 'easy' && rng() < 0.5) return
   const end = moves.find((m) => m.action.type === 'end')
   const others = moves.filter((m) => m.action.type !== 'end')
   if (end && (!others.length || turnActions >= { easy: 2, medium: 4, hard: 5 }[level]))
     return end.action
   if (end && others.length) moves = others.concat(turnActions ? [end] : [])
+  if (moves.length === 1) return moves[0].action
   if (level === 'easy') return pick(moves, rng).action
-
-  const win = moves.find((m) => outcome(m.next, seat) === 1)
+  const win = moves.find((v) => outcome(v.next, seat) === 1)
   if (win) return win.action
-  const budget = budgetMs ?? (level === 'hard' ? 900 : 250)
-  const started = Date.now()
-  // Avoid handing an opponent an immediate win, within part of the thinking time.
-  const checkUntil = started + (level === 'hard' ? budget * 0.3 : budget)
-  const safe = moves.filter((m) => {
-    const next = m.next
-    if (Date.now() > checkUntil) return true
-    if (next.winner !== null || next.active === seat) return true
-    if (next.match && allied(next.match, next.active, seat)) return true
-    const replies = legalMoves(d, next, next.active)
-    return !replies.some((r) => outcome(r.next, seat) === -1)
-  })
-  if (safe.length) moves = safe
 
-  if (level === 'medium') {
-    let best: Move[] = [],
-      top = -Infinity
-    for (const m of moves) {
-      const v = evaluate(m.next, seat) + rng() * 0.5
-      if (v > top + 1e-9) {
-        top = v
-        best = [m]
-      } else if (Math.abs(v - top) < 1e-9) best.push(m)
+  if (m?.id === 'gale') {
+    const reaction = moves.find((v) => v.action.type === 'gale')
+    if (reaction) return reaction.action
+    if (!m.classic?.called) {
+      const announce = moves.find((v) => v.next.match?.classic?.called)
+      if (announce) return announce.action
     }
-    return pick(best, rng).action
+    if (m.classic?.debt) {
+      const defend = moves.filter((v) => v.next.match!.hands[seat].length < m.hands[seat].length)
+      if (defend.length) moves = defend
+    }
   }
+  if (m?.id === 'president' && !m.table.length && !m.variant?.rules.length) {
+    // Selecting a group size is a separate action. Never switch sizes forever.
+    const play = moves.filter((v) => v.next.match!.hands[seat].length < m.hands[seat].length)
+    const bigger = moves.filter((v) => v.next.match!.step > m.step && !v.next.match!.table.length)
+    if (bigger.length && level === 'hard') return bigger[bigger.length - 1].action
+    if (play.length) moves = play
+  }
+  if (state.duel) {
+    const safe = moves.filter(
+      (v) =>
+        v.next.winner !== null ||
+        !legalMoves(d, v.next, v.next.active, rng).some((r) => outcome(r.next, seat) < 0),
+    )
+    if (safe.length) moves = safe
+  }
+  if (m?.id === 'draughts' || m?.id === 'reversi' || m?.id === 'prism' || m?.id === 'chess')
+    return boardSearch(
+      moves,
+      seat,
+      level,
+      deadline,
+      (s) => legalMoves(d, s, s.active, rng),
+      (s) => evaluate(s, seat),
+      rng,
+    ).action
 
-  // Hard: flat Monte Carlo over the remaining candidates within the time budget.
-  const deadline = started + budget
-  const stats = moves.map(() => ({ total: 0, n: 0 }))
-  let round = 0
-  while (Date.now() < deadline || round === 0) {
-    for (let i = 0; i < moves.length && (Date.now() < deadline || round === 0); i++) {
-      const sample = determinize(moves[i].next, seat, rng)
-      stats[i].total += rollout(d, sample, seat, rng, 120, deadline)
-      stats[i].n++
+  // Baseline score for every legal choice. Only compare complete batches:
+  // each action faces the same unknown deal and receives the same sample count.
+  const graded = moves.map((move) => ({
+    move,
+    base: evaluate(move.next, seat),
+    total: 0,
+    tie: rng(),
+  }))
+  let rounds = 0
+  if (level === 'hard') {
+    const depth = m?.mission ? 6 : 14
+    const maxRounds = Math.min(96, Math.ceil(600 / moves.length))
+    for (; rounds < maxRounds && performance.now() < deadline; rounds++) {
+      const world = rounds === 0 ? sample : determinize(state, seat, rng)
+      const results: number[] = []
+      for (const { move } of graded) {
+        if (performance.now() >= deadline) break
+        try {
+          const next = rounds === 0 ? move.next : act(d, world, move.action, seat)
+          results.push(rollout(d, next, seat, rng, depth, deadline))
+        } catch {
+          // A move may be unavailable in a sampled workshop position.
+          results.push(-1)
+        }
+      }
+      if (results.length !== graded.length || performance.now() >= deadline) break
+      for (const [i, v] of results.entries()) graded[i].total += v
     }
-    round++
-    if (round > 400) break
   }
-  let best = 0
-  stats.forEach((s, i) => {
-    const avg = s.n ? s.total / s.n : -Infinity
-    const top = stats[best].n ? stats[best].total / stats[best].n : -Infinity
-    if (avg > top) best = i
-  })
-  return moves[best].action
+  const score = (v: (typeof graded)[number]) =>
+    v.base + v.tie * (level === 'medium' ? 3 : 0.25) + (28 * v.total) / (rounds + 2)
+  return graded.sort((a, b) => score(b) - score(a))[0].move.action
 }

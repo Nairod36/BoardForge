@@ -58,8 +58,8 @@ function attacked(t: number[], i: number, side: number, custom?: ChessPiece) {
   }
   return false
 }
-type Step = { from: number; cell: number; next: number[]; rook?: number; taken: boolean }
-function moves(t: number[], side: number, castle: number, ep?: number, custom?: ChessPiece) {
+export type Step = { from: number; cell: number; next: number[]; rook?: number; taken: boolean }
+export function moves(t: number[], side: number, castle: number, ep?: number, custom?: ChessPiece) {
   const result: Step[] = []
   const king = t.indexOf(side * 6)
   for (let from = 0; from < 64; from++) {
@@ -156,6 +156,48 @@ export function chessStart(m: Match) {
   m.classic = { castle: tune(m, 'castle', 1) ? 15 : 0, quiet: 0 }
   m.classic.positions = [key(m, 0)]
 }
+export function promotions(m: Match) {
+  return [5, 4, 3, 2].map((v) => (v === Number(m.variant?.piece?.replace) ? 7 : v))
+}
+
+// A step and a promotion are separate player choices. Search resolves both before
+// handing over the turn, using exactly the same rights and history as live play.
+export function advanceChess(m: Match, a: number, { from, cell, next, taken }: Step) {
+  const c = m.classic!,
+    p = Math.abs(m.tiles[from])
+  c.castle! &= ~(castleBit(from) | castleBit(cell) | (p === 6 ? (a === 0 ? 12 : 3) : 0))
+  if (tune(m, 'ep', 1) && p === 1 && Math.abs(cell - from) === 16) c.ep = (cell + from) / 2
+  else delete c.ep
+  c.quiet = p === 1 || taken ? 0 : c.quiet! + 1
+  if (!c.quiet) c.positions = []
+  m.tiles = next
+  if (p === 1 && (cell < 8 || cell >= 56)) {
+    c.promote = cell
+  }
+}
+
+export function continuation(m: Match, seat: number) {
+  const side = seat ? -1 : 1,
+    c = m.classic!,
+    custom = m.variant?.piece
+  const steps = moves(m.tiles, side, c.castle!, c.ep, custom)
+  if (c.ep !== undefined && !steps.some((o) => o.cell === c.ep && o.taken)) delete c.ep
+  c.check = attacked(m.tiles, m.tiles.indexOf(6 * side), side, custom)
+  const position = key(m, seat)
+  c.positions!.push(position)
+  const visits = c.positions!.filter((p) => p === position).length
+  const result =
+    !steps.length && c.check
+      ? 'mate'
+      : !steps.length ||
+          c.quiet! >= tune(m, 'quiet', 100) ||
+          insufficient(m.tiles) ||
+          visits >= tune(m, 'repeat', 3)
+        ? 'draw'
+        : undefined
+  return { steps, result, visits }
+}
+
 export function chessMoves(s: GameState, m: Match): Option[] {
   const a = s.active,
     side = a === 0 ? 1 : -1,
@@ -164,40 +206,28 @@ export function chessMoves(s: GameState, m: Match): Option[] {
   const name = (role: number) => (role === 7 ? custom!.name : chessNames[role])
   function end() {
     s.active = 1 - a
-    const enemy = -side
-    const options = moves(m.tiles, enemy, c.castle!, c.ep, custom)
-    if (c.ep !== undefined && !options.some((o) => o.cell === c.ep && o.taken)) delete c.ep
-    c.check = attacked(m.tiles, m.tiles.indexOf(6 * enemy), enemy, custom)
-    const position = key(m, s.active)
-    c.positions!.push(position)
-    if (!options.length && c.check) {
+    const { steps, result } = continuation(m, s.active)
+    if (result === 'mate') {
       finish(s, [a])
       return ' · échec et mat'
     }
-    if (
-      !options.length ||
-      c.quiet! >= tune(m, 'quiet', 100) ||
-      insufficient(m.tiles) ||
-      c.positions!.filter((p) => p === position).length >= tune(m, 'repeat', 3)
-    ) {
+    if (result === 'draw') {
       finish(s, [0, 1])
-      return !options.length ? ' · pat' : ' · partie nulle'
+      return !steps.length ? ' · pat' : ' · partie nulle'
     }
     if (a) m.round++
     return c.check ? ' · échec' : ''
   }
   const promotion = c.promote
   if (promotion !== undefined)
-    return [5, 4, 3, 2]
-      .map((v) => (v === Number(custom?.replace) ? 7 : v))
-      .map((role) => ({
-        label: name(role),
-        apply() {
-          m.tiles[promotion] = side * role
-          delete c.promote
-          return 'Promotion · ' + name(role) + end()
-        },
-      }))
+    return promotions(m).map((role) => ({
+      label: name(role),
+      apply() {
+        m.tiles[promotion] = side * role
+        delete c.promote
+        return 'Promotion · ' + name(role) + end()
+      },
+    }))
   return moves(m.tiles, side, c.castle!, c.ep, custom).map(({ from, cell, rook, next, taken }) => {
     const p = Math.abs(m.tiles[from])
     const label =
@@ -212,14 +242,8 @@ export function chessMoves(s: GameState, m: Match): Option[] {
       label,
       kind: taken ? 'push' : undefined,
       apply() {
-        c.castle! &= ~(castleBit(from) | castleBit(cell) | (p === 6 ? (a === 0 ? 12 : 3) : 0))
-        if (tune(m, 'ep', 1) && p === 1 && Math.abs(cell - from) === 16) c.ep = (cell + from) / 2
-        else delete c.ep
-        c.quiet = p === 1 || taken ? 0 : c.quiet! + 1
-        if (!c.quiet) c.positions = []
-        m.tiles = next
-        if (p === 1 && (cell < 8 || cell >= 56)) {
-          c.promote = cell
+        advanceChess(m, a, { from, cell, next, taken })
+        if (c.promote !== undefined) {
           return label + ' · choisissez la promotion'
         }
         return label + end()

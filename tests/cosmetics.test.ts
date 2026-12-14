@@ -5,7 +5,7 @@ import {
   Profile,
   wornCosmetics,
   type ShopState,
-} from '@tableverse/game-schema'
+} from '../packages/game-schema/src'
 import { access, cosmeticName, focusFor, tryOn } from '../apps/web/src/cosmetics'
 
 const key = 'hat:halo'
