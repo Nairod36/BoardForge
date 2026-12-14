@@ -1,0 +1,62 @@
+.bot-launcher {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 12px;
+  background: #211e32;
+  border: 1px solid #3a3256;
+  color: #e9eaf2;
+  text-align: left;
+  pointer-events: auto;
+}
+.bot-launcher p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.bot-launcher svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.bot-launcher > .btn {
+  justify-content: center;
+  gap: 6px;
+}
+.bot-levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: #15141f;
+}
+.bot-levels button {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted, #85889c);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+.bot-levels button.active {
+  background: var(--active, #342953);
+  color: #fff;
+}
+.bot-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: #2c3346;
+  color: #9fb6e8;
+  font-size: 10px;
+  font-weight: 650;
+  vertical-align: middle;
+}

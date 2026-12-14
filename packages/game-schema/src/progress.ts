@@ -21,6 +21,8 @@ export const ProgressSettings = z.strictObject({
   playPoints: z.int().min(0).max(100000),
   winPoints: z.int().min(0).max(100000),
   dailyGames: z.int().min(0).max(1000),
+  /** Share of the rewards kept in games with computer players (0 = none). */
+  botPercent: z.int().min(0).max(100).default(50),
 })
 export type ProgressSettings = z.infer<typeof ProgressSettings>
 export const defaultProgress: ProgressSettings = {
@@ -31,6 +33,7 @@ export const defaultProgress: ProgressSettings = {
   playPoints: 5,
   winPoints: 10,
   dailyGames: 20,
+  botPercent: 50,
 }
 
 export type GameLevel = {

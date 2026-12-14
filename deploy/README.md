@@ -132,3 +132,14 @@ Chaque compte a un niveau global (`User.xp`) et un niveau par jeu (`GameProgress
 - À la fin d’une partie, le serveur appelle `record_play` pour chaque compte assis. La base vérifie que le jeu est publié publiquement, qu’assez de joueurs sont connectés et que la limite quotidienne n’est pas atteinte, puis crédite XP, niveau du jeu et points (avec le bonus de grade) en une transaction.
 - Les brouillons, jeux non listés et parties en solo ne rapportent rien, pour éviter qu’un jeu fabriqué pour se terminer en un coup serve à accumuler des points.
 - Les joueurs de l’activité Discord et de l’application mobile ne sont pas encore reliés à leur compte et ne gagnent rien pour l’instant.
+
+## Robots
+
+Quand une table attend des joueurs, un joueur assis peut compléter les places vides avec des robots de niveau Facile, Moyen ou Difficile. Cela fonctionne pour tous les jeux : catalogue, duel et jeux de la communauté joués au tour par tour.
+
+- Les robots jouent uniquement via `act()`, exactement comme une personne au même siège : ils ne peuvent rien faire d’interdit.
+- Facile joue au hasard. Moyen prend une victoire immédiate, évite d’offrir une victoire à l’adversaire et choisit le meilleur coup selon le score ou le matériel. Difficile simule des parties (Monte-Carlo) en remélangeant les cartes cachées : il ne lit ni les mains adverses ni l’ordre de la pioche.
+- La réflexion tourne dans un fil séparé (`botWorker.mjs`) pour ne jamais ralentir les autres tables. Difficile réfléchit environ 1,2 s par coup.
+- Une table reprise après un redémarrage retrouve ses robots. Une table où il ne reste que des robots ne bloque pas les mises à jour.
+- Les parties avec robots rapportent une part réglable des gains (onglet Progression, 50 % par défaut, 0 pour désactiver). Le nombre minimum de joueurs compte alors les robots.
+- Les tables enfants des salons (hall avec plusieurs tables) ne proposent pas encore de robots.

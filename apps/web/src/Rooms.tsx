@@ -1,3 +1,4 @@
+import { BotLauncher } from './Bots'
 import { onReward, playTicket } from './progressStore'
 import type { PlayReward } from '@tableverse/game-schema'
 import { playerOnly, nativeInvite } from './platform'
@@ -777,7 +778,10 @@ export function Invitation() {
         <strong>{translate('Reconnexion…')}</strong>
       ) : (
         view.connected < view.game.players.length && (
-          <p>{translate('En attente des autres joueurs')}</p>
+          <>
+            <p>{translate('En attente des autres joueurs')}</p>
+            {!view.game.duel && <BotLauncher />}
+          </>
         )
       )}
       {view.seat < 0 && (

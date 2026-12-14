@@ -19,16 +19,17 @@ export async function claimAccount(sessionId: string, ticket: unknown) {
   }
 }
 
-/** Credits XP, game level and points. The database applies every rule (published game, players, daily cap). */
+/** Credits XP, game level and points. The database applies every rule (published game, players, bots, daily cap). */
 export async function recordPlay(
   userId: string,
   releaseId: string,
   won: boolean,
   players: number,
+  bots: number,
 ): Promise<PlayReward | undefined> {
   if (!enabled()) return
   const { database } = await import('@tableverse/database')
   const rows = await database.$queryRaw<{ reward: PlayReward | null }[]>`
-    SELECT record_play(${userId}, ${releaseId}, ${won}, ${players}::int) AS reward`
+    SELECT record_play(${userId}, ${releaseId}, ${won}, ${players}::int, ${bots}::int) AS reward`
   return rows[0]?.reward ?? undefined
 }

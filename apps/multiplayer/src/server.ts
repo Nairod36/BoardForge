@@ -49,10 +49,22 @@ import {
   Emote,
   emoteDuration,
   type GameState,
+  type GameAction,
 } from '@tableverse/game-schema'
 import { act, project, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
 import { accounts, claimAccount, recordPlay } from './accounts'
+import {
+  botBudget,
+  botKey,
+  botLevelOf,
+  botLevels,
+  botPause,
+  botProfile,
+  botSession,
+  think,
+  type BotLevel,
+} from './bots'
 
 function seriesWin(game: GameState, index: number) {
   if (game.match?.teams) return Number(teamWin(game.match) && game.match.victors.includes(index))
@@ -140,7 +152,7 @@ class Session {
         ? Array.from(this.children.values()).reduce((n, child) => n + child.floor.active(), 0)
         : Number(
             this.data.game.winner === null &&
-              this.online.length > 0 &&
+              this.online.some((seat) => !this.isBot(seat)) &&
               this.data.keys.length === this.data.game.players.length,
           ),
     notify: (state: import('@tableverse/networking').UpdateNotice) => {
@@ -184,6 +196,7 @@ class Session {
     if (this.data?.salon?.waiting && this.walking.step()) {
       for (const c of this.owner.clients) c.send('positions', this.walking.positions)
     }
+    this.botStep()
     if (++this.frame % 10 === 0) this.playback?.tick()
     if (this.frame % 100 === 0 && this.playback?.current?.playing) this.refreshMedia(false)
     if (this.frame % 20 === 0) {
@@ -762,6 +775,12 @@ class Session {
     this.walking = new Walking(this.data.salon?.decor?.layout)
     for (const [i, state] of Object.entries(this.data.tables ?? {})) this.child(Number(i), state)
     this.install()
+    // A resumed table gets its computer players back.
+    if (!this.data.salon?.waiting)
+      this.data.keys.forEach((key, seat) => {
+        const level = botLevelOf(key)
+        if (level) this.seatBot(seat, level)
+      })
   }
   private refreshMedia(queueChanged = true) {
     if (!this.playback) return
@@ -847,6 +866,7 @@ class Session {
       this.broadcast('presence', this.profiles)
     })
     this.onMessage('rematch', (client, body) => this.rematch(client, body))
+    this.onMessage('bots', (client, body) => this.addBots(client, body))
     this.onMessage('table', (client, bytes) => this.changeTable(client, bytes))
     this.onMessage('switchSeat', (client) => this.switchSeat(client))
     this.onMessage('resync', (client) => {
@@ -1068,71 +1088,157 @@ class Session {
         return
       }
       const { action } = parsed.data
-      if (
-        this.services.gate.state &&
-        (this.services.gate.state.stage === 'switching' ||
-          (action.type === 'duel' && action.choice === 'again'))
-      )
-        return client.send('rejected', updating)
-      const lock = 'id' in action ? this.locks.get(action.id) : undefined
-      const targetLock =
-        (action.type === 'pulse' || action.type === 'craft') && action.target
-          ? this.locks.get(action.target)
-          : undefined
-      const skillLock =
-        action.type === 'craft' && action.source ? this.locks.get(action.source) : undefined
-      if ([lock, targetLock, skillLock].some((l) => l && l.seat !== seat && l.until > Date.now())) {
-        client.send('rejected', 'Objet déjà manipulé')
-        return
-      }
-      let game: GameState
-      try {
-        game = act(this.data.definition, this.data.game, action, seat)
-      } catch (e) {
-        client.send('rejected', (e as Error).message)
-        return
-      }
-      const finished = game.winner !== null
-      const boundary = finished || this.data.game.winner !== null
-      const next = { ...this.data, game }
-      if (finished && this.data.game.winner === null) {
-        const previous = this.data.series
-        // A cooperative victory belongs to the whole group. A competitive tie grants no win.
-        next.series = {
-          round: (previous?.round ?? 0) + 1,
-          wins: game.players.map((_, i) => (previous?.wins[i] ?? 0) + seriesWin(game, i)),
-        }
-      }
-      try {
-        this.save(next)
-      } catch {
-        client.send('rejected', 'Sauvegarde impossible, action annulée')
-        return
-      }
-      this.data = next
-      if (action.type === 'end' || game.winner !== null) this.locks.clear()
-      else this.free(seat)
-      if (boundary) {
-        this.ready.clear()
-        this.finalists = {}
-        if (finished) {
-          for (const i of this.online) {
-            const { name, animal, look } = this.profiles[i]
-            this.finalists[i] = { name, animal, look }
-          }
-          void this.reward(game)
-        }
-      }
-      this.sync(boundary)
-      this.sendLocks()
+      this.perform(seat, action, client)
     })
+  }
+  // ——— Computer players ———
+  private disposed = false
+  private thinking = false
+  private stuck = -1
+  private botTurn = { key: '', count: 0 }
+  private isBot(seat: number) {
+    return !!botLevelOf(this.data.keys[seat])
+  }
+  private seatBot(seat: number, level: BotLevel) {
+    this.seats.set(botSession(seat), seat)
+    this.profiles[seat] = { ...botProfile(level, seat), voice: 'off' }
+  }
+  // A seated player fills every empty seat with computer players of one level.
+  private addBots(client: Client, body: unknown) {
+    const seat = this.seats.get(client.sessionId)
+    const level = (body as { level?: unknown } | null)?.level
+    if (seat === undefined || seat < 0 || !this.rate(client)) return
+    if (this.parent || this.data.salon?.waiting || this.full || this.data.game.winner !== null)
+      return client.send('rejected', 'Les robots ne peuvent pas rejoindre cette table.')
+    if (!(botLevels as readonly unknown[]).includes(level))
+      return client.send('rejected', 'Niveau de robot inconnu.')
+    if (this.services.gate.state) return client.send('rejected', updating)
+    const online = new Set(this.online)
+    const keys = [...this.data.keys]
+    const free = this.data.game.players.map((_, i) => i).filter((i) => !online.has(i) && !keys[i])
+    if (!free.length) return client.send('rejected', 'Aucune place libre pour un robot.')
+    for (const i of free) keys[i] = botKey(level as BotLevel)
+    for (let i = 0; i < keys.length; i++) keys[i] ??= ''
+    const next = { ...this.data, keys }
+    try {
+      this.save(next)
+    } catch {
+      return client.send('rejected', 'Sauvegarde impossible')
+    }
+    this.data = next
+    for (const i of free) this.seatBot(i, level as BotLevel)
+    this.sync(true)
+  }
+  // Called on every tick: lets the computer player whose turn it is think, then play.
+  private botStep() {
+    if (this.thinking || this.parent || this.data?.salon?.waiting || this.disposed) return
+    const { game, definition } = this.data
+    const seat = game.active
+    const level = botLevelOf(this.data.keys[seat])
+    if (!level || game.winner !== null || !this.full || game.revision === this.stuck) return
+    if (this.services.gate.state?.stage === 'switching') return
+    const turn = game.turn + ':' + seat
+    if (this.botTurn.key !== turn) this.botTurn = { key: turn, count: 0 }
+    const revision = game.revision,
+      started = Date.now()
+    this.thinking = true
+    void think({
+      definition,
+      state: game,
+      seat,
+      level,
+      turnActions: this.botTurn.count,
+      ...(botBudget[level] ? { budgetMs: botBudget[level] } : {}),
+    })
+      .then(async (action) => {
+        const pause = botPause[level] - (Date.now() - started)
+        if (pause > 0) await new Promise((r) => setTimeout(r, pause))
+        if (this.disposed || this.data.game.revision !== revision) return
+        if (!action) {
+          this.stuck = revision
+          return
+        }
+        this.botTurn.count++
+        this.perform(seat, action)
+        // A refused move must not be retried forever on the same position.
+        if (this.data.game.revision === revision) this.stuck = revision
+      })
+      .catch((e) => {
+        console.error('BoardForge · robot', (e as Error).message)
+        this.stuck = revision
+      })
+      .finally(() => {
+        this.thinking = false
+      })
+  }
+  // Applies one action for a seat. People and computer players share this exact path.
+  private perform(seat: number, action: GameAction, client?: Client) {
+    if (
+      this.services.gate.state &&
+      (this.services.gate.state.stage === 'switching' ||
+        (action.type === 'duel' && action.choice === 'again'))
+    )
+      return client?.send('rejected', updating)
+    const lock = 'id' in action ? this.locks.get(action.id) : undefined
+    const targetLock =
+      (action.type === 'pulse' || action.type === 'craft') && action.target
+        ? this.locks.get(action.target)
+        : undefined
+    const skillLock =
+      action.type === 'craft' && action.source ? this.locks.get(action.source) : undefined
+    if ([lock, targetLock, skillLock].some((l) => l && l.seat !== seat && l.until > Date.now())) {
+      client?.send('rejected', 'Objet déjà manipulé')
+      return
+    }
+    let game: GameState
+    try {
+      game = act(this.data.definition, this.data.game, action, seat)
+    } catch (e) {
+      client?.send('rejected', (e as Error).message)
+      return
+    }
+    const finished = game.winner !== null
+    const boundary = finished || this.data.game.winner !== null
+    const next = { ...this.data, game }
+    if (finished && this.data.game.winner === null) {
+      const previous = this.data.series
+      // A cooperative victory belongs to the whole group. A competitive tie grants no win.
+      next.series = {
+        round: (previous?.round ?? 0) + 1,
+        wins: game.players.map((_, i) => (previous?.wins[i] ?? 0) + seriesWin(game, i)),
+      }
+    }
+    try {
+      this.save(next)
+    } catch {
+      client?.send('rejected', 'Sauvegarde impossible, action annulée')
+      return
+    }
+    this.data = next
+    if (action.type === 'end' || game.winner !== null) this.locks.clear()
+    else this.free(seat)
+    if (boundary) {
+      this.ready.clear()
+      this.finalists = {}
+      if (finished) {
+        for (const i of this.online) {
+          const { name, animal, look } = this.profiles[i]
+          this.finalists[i] = { name, animal, look }
+        }
+        void this.reward(game)
+      }
+    }
+    this.sync(boundary)
+    this.sendLocks()
   }
   // Each signed-in player at this table gets XP and points once per finished game.
   // The database decides eligibility: published game, enough players, daily cap.
   private async reward(game: GameState) {
     const versionId = this.data.versionId
     if (!versionId) return
-    const players = new Set(this.online.filter((seat) => seat >= 0)).size
+    const seated = this.online.filter((seat) => seat >= 0)
+    const players = seated.filter((seat) => !this.isBot(seat)).length,
+      bots = seated.length - players
     const done = new Set<string>()
     for (const client of this.clients) {
       const seat = this.seats.get(client.sessionId),
@@ -1140,7 +1246,13 @@ class Session {
       if (seat === undefined || seat < 0 || !userId || done.has(userId)) continue
       done.add(userId)
       try {
-        const reward = await recordPlay(userId, versionId, seriesWin(game, seat) === 1, players)
+        const reward = await recordPlay(
+          userId,
+          versionId,
+          seriesWin(game, seat) === 1,
+          players,
+          bots,
+        )
         if (reward) client.send('reward', reward)
       } catch (e) {
         console.error('BoardForge · récompense de partie', (e as Error).message)
@@ -1168,7 +1280,9 @@ class Session {
     if (this.services.gate.state) return c.send('rejected', updating)
     if (!this.full) return c.send('rejected', 'La table est incomplète.')
     if (this.ready.has(seat)) return
-    if (this.ready.size + 1 < game.players.length) {
+    // Computer players are always ready for another round.
+    const bots = this.online.filter((s) => s !== seat && this.isBot(s) && !this.ready.has(s)).length
+    if (this.ready.size + bots + 1 < game.players.length) {
       this.ready.add(seat)
       this.sync(true)
       return
@@ -1438,6 +1552,7 @@ class Session {
     this.station.delete(seat)
   }
   onDispose() {
+    this.disposed = true
     this.services?.gate.floors.delete(this.floor)
     this.playback?.clear()
     if (!this.data) return

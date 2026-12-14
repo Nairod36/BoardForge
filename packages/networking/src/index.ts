@@ -36,7 +36,13 @@ export const LobbyVote = z.strictObject({
     .enum([...titles, 'duel', 'path', 'path3', 'path4', 'kingdom', 'arcane', 'ether', 'again'])
     .nullable(),
 })
-export type Presence = Profile & { voice: Voice; peer?: string; vote?: z.infer<typeof LobbyVote> }
+export type Presence = Profile & {
+  voice: Voice
+  peer?: string
+  vote?: z.infer<typeof LobbyVote>
+  /** Set for computer players: their level. */
+  bot?: 'easy' | 'medium' | 'hard'
+}
 export const audioRate = 16000
 export const frameSamples = 640 // 40 ms, one μ-law byte per sample
 

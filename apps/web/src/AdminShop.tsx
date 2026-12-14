@@ -955,7 +955,8 @@ const settingFields: [keyof ProgressSettings, string][] = [
   ['playPoints', 'Points par partie terminée'],
   ['winPoints', 'Points en plus par victoire'],
   ['dailyGames', 'Parties récompensées max. par jour'],
-  ['minPlayers', 'Joueurs connectés minimum'],
+  ['minPlayers', 'Joueurs minimum (robots compris)'],
+  ['botPercent', '% des gains contre des robots (0 = aucun)'],
 ]
 export function ProgressTab({ flash }: { flash: Flash }) {
   const settings = useLoad<ProgressSettings>('progress/settings')

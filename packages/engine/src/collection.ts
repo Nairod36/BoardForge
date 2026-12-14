@@ -302,6 +302,12 @@ function legal(s: GameState, m: Match) {
   if (m.classic) return m.width ? classicBoardMoves(s, m) : classicCardMoves(s, m)
   return m.width ? boardMoves(s, m) : cardMoves(s, m)
 }
+/** Number of moves the active player may choose from. Read-only: works on a copy. */
+export function editionChoiceCount(s: GameState) {
+  if (!s.match || s.winner !== null) return 0
+  const copy = structuredClone(s)
+  return legal(copy, copy.match!).length
+}
 export function playEdition(prev: GameState, actor: number, index: number) {
   if (
     prev.winner !== null ||

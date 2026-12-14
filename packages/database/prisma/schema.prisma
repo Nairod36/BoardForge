@@ -336,6 +336,7 @@ model PlayRecord {
   gameKey String
   won Boolean
   players Int
+  bots Int @default(0)
   xp Int
   points Int
   rewarded Boolean

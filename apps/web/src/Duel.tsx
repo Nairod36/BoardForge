@@ -1,3 +1,4 @@
+import { BotLauncher } from './Bots'
 import { VariantSummary } from './VariantRules'
 import { Heart, Shield, Swords, Trophy, Users, Play, Link2 } from 'lucide-react'
 import type { GameState } from '@tableverse/game-schema'
@@ -83,10 +84,13 @@ export function DuelControls({ game: s }: { game: GameState }) {
         )}
       </strong>
       {waiting && room && me >= 0 ? (
-        <Button variant="default" onClick={() => copyInvite(room.roomId)}>
-          <Link2 />
-          {t('Copier le lien d’invitation')}
-        </Button>
+        <>
+          <Button variant="default" onClick={() => copyInvite(room.roomId)}>
+            <Link2 />
+            {t('Copier le lien d’invitation')}
+          </Button>
+          <BotLauncher />
+        </>
       ) : s.winner !== null ? null : (
         me >= 0 && (
           <div className="row">

@@ -1,3 +1,4 @@
+import { BotLauncher } from './Bots'
 import { translate } from './i18n'
 import { MechanicMenu } from './MechanicActions'
 import { VariantSummary } from './VariantRules'
@@ -506,10 +507,13 @@ export function TableTools({
               <div className="felt-tip">{prompt(m)}</div>
             )}
             {waiting && !won && !inDiscord && room && seat >= 0 && (
-              <Button onClick={() => copyInvite(room.roomId)}>
-                <Link2 />
-                {translate('Inviter')}
-              </Button>
+              <>
+                <Button onClick={() => copyInvite(room.roomId)}>
+                  <Link2 />
+                  {translate('Inviter')}
+                </Button>
+                <BotLauncher />
+              </>
             )}
             {m.mission && (
               <MissionActions

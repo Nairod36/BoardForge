@@ -2188,5 +2188,13 @@
   "Seuls les jeux publiés comptent, avec au moins deux joueurs connectés. Pensez à être connecté à votre compte avant de rejoindre la table.": "Only published games count, with at least two connected players. Sign in to your account before joining the table.",
   "Niveau par jeu": "Level per game",
   "Terminez une partie en ligne pour débloquer votre premier niveau de jeu.": "Finish an online game to unlock your first game level.",
-  "Limite de parties récompensées atteinte pour aujourd’hui.": "Daily limit of rewarded games reached."
+  "Limite de parties récompensées atteinte pour aujourd’hui.": "Daily limit of rewarded games reached.",
+  "Personne d’autre ? Complétez la table avec": "Nobody else? Fill the table with",
+  "robots.": "bots.",
+  "Personne d’autre ? Complétez la table avec un robot.": "Nobody else? Fill the table with a bot.",
+  "Niveau des robots": "Bot level",
+  "Facile": "Easy",
+  "Moyen": "Medium",
+  "Difficile": "Hard",
+  "Jouer avec des robots": "Play with bots"
 }

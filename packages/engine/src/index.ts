@@ -26,6 +26,7 @@ import {
 import { run } from '@tableverse/rules-engine'
 import { options, controller, standing } from './tactics'
 export { options, controller, standing } from './tactics'
+export { decide, legalMoves, botLevels, type BotLevel, type BotRequest } from './bots'
 import { place, dimensions } from '@tableverse/shared'
 
 function random(state: GameState) {

@@ -28,7 +28,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON "Grade", "PointsEntry", "LockedCosmetic"
 GRANT SELECT, INSERT, UPDATE, DELETE ON "GameProgress", "PlayRecord", "PlayTicket" TO boardforge;
 -- The game server never reads accounts: it redeems tickets and records results through these functions.
 GRANT EXECUTE ON FUNCTION claim_play_ticket(TEXT) TO room_reader;
-GRANT EXECUTE ON FUNCTION record_play(TEXT, TEXT, BOOLEAN, INTEGER) TO room_reader;
+GRANT EXECUTE ON FUNCTION record_play(TEXT, TEXT, BOOLEAN, INTEGER, INTEGER) TO room_reader;
 GRANT SELECT (id, decor, "passHash", expires), UPDATE (decor, "passHash") ON "PersonalSalon" TO room_reader;
 GRANT SELECT (id, definition, hidden, visibility, "catalogEdition") ON "Release" TO room_reader;
 ALTER TABLE "Release" ENABLE ROW LEVEL SECURITY;
