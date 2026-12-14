@@ -197,7 +197,7 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
               m?.mission?.reason
             ) : teamVictory ? (
               <>
-                Équipe {m.teams![first]} · {winners.map(name).join(' et ')}
+                {t('Équipe')} {m.teams![first]} · {winners.map(name).join(' et ')}
               </>
             ) : tied ? (
               winners.map(name).join(' · ')

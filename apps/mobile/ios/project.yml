@@ -1,5 +1,6 @@
 name: BoardForge
 options:
+  developmentLanguage: en
   deploymentTarget:
     iOS: '16.0'
   minimumXcodeGenVersion: 2.38.0

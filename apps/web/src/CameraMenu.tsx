@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import {
   Armchair,
@@ -96,33 +97,37 @@ export function CameraMenu({ play }: { play: Play }) {
     <div className="felt-view" ref={root}>
       <button
         className="lens-trigger"
-        aria-label="Vues de la caméra"
+        aria-label={translate('Vues de la caméra')}
         aria-expanded={open}
         onClick={() => toggle(!open)}
       >
         <Camera />
-        <strong>{lens.overview ? 'Salon' : shots.find(([id]) => id === lens.mode)![1]}</strong>
+        <strong>
+          {lens.overview
+            ? translate('Salon')
+            : translate(shots.find(([id]) => id === lens.mode)![1])}
+        </strong>
         <ChevronDown />
       </button>
       <Icon
-        title={close ? 'Voir les joueurs' : 'Voir de près'}
+        title={close ? translate('Voir les joueurs') : translate('Voir de près')}
         active={close}
         onClick={() => pick(close ? 'table' : 'close')}
       >
         {close ? <ZoomOut /> : <ZoomIn />}
       </Icon>
       <Icon
-        title={lens.overview ? 'Revenir à la table' : 'Voir tout le salon'}
+        title={lens.overview ? translate('Revenir à la table') : translate('Voir tout le salon')}
         active={lens.overview}
         onClick={full}
       >
         {lens.overview ? <Armchair /> : <Scan />}
       </Icon>
       {open && (
-        <section className="lens-panel" aria-label="Réglages de la caméra">
+        <section className="lens-panel" aria-label={translate('Réglages de la caméra')}>
           <header>
-            <b>Ma caméra</b>
-            <Icon title="Fermer les vues" onClick={() => toggle(false)}>
+            <b>{translate('Ma caméra')}</b>
+            <Icon title={translate('Fermer les vues')} onClick={() => toggle(false)}>
               <X />
             </Icon>
           </header>
@@ -130,44 +135,49 @@ export function CameraMenu({ play }: { play: Play }) {
             {shots.map(([mode, name, Image], i) => (
               <button
                 key={mode}
-                aria-label={name}
+                aria-label={translate(name)}
                 aria-pressed={play.camera === mode}
                 onClick={() => pick(mode)}
               >
                 <Image />
-                {name}
+                {translate(name)}
                 <kbd>{i + 1}</kbd>
               </button>
             ))}
-            <button aria-pressed={lens.overview} onClick={full} aria-label="Salon">
+            <button aria-pressed={lens.overview} onClick={full} aria-label={translate('Salon')}>
               <Scan />
-              Salon<kbd>6</kbd>
+              {translate('Salon')}
+              <kbd>6</kbd>
             </button>
           </div>
           {!lens.overview && (
             <>
               <div className="lens-row">
-                <Icon title="Tourner à gauche" onClick={() => rotate(-45)}>
+                <Icon title={translate('Tourner à gauche')} onClick={() => rotate(-45)}>
                   <RotateCcw />
                 </Icon>
-                <Icon title="Tourner à droite" onClick={() => rotate(45)}>
+                <Icon title={translate('Tourner à droite')} onClick={() => rotate(45)}>
                   <RotateCw />
                 </Icon>
                 <i />
                 <Icon
-                  title="Zoom arrière"
+                  title={translate('Zoom arrière')}
                   disabled={lens.zoom <= 0.65}
                   onClick={() => zoom(1 / 1.25)}
                 >
                   <Minus />
                 </Icon>
                 <output>{Math.round(lens.zoom * 100)} %</output>
-                <Icon title="Zoom avant" disabled={lens.zoom >= 4} onClick={() => zoom(1.25)}>
+                <Icon
+                  title={translate('Zoom avant')}
+                  disabled={lens.zoom >= 4}
+                  onClick={() => zoom(1.25)}
+                >
                   <Plus />
                 </Icon>
               </div>
               <label>
-                Inclinaison{' '}
+                {translate('Inclinaison')}{' '}
                 <input
                   type="range"
                   min="24"
@@ -183,19 +193,22 @@ export function CameraMenu({ play }: { play: Play }) {
               <div className="lens-row">
                 <button onClick={aim}>
                   <Focus />
-                  Cibler une pièce
+                  {translate('Cibler une pièce')}
                 </button>
                 <button onClick={reset}>
                   <Scan />
-                  Recentrer
+                  {translate('Recentrer')}
                 </button>
               </div>
               <small className="lens-mouse">
-                Clic droit glissé pour tourner, molette pour zoomer. Maj + clic droit pour déplacer
-                la vue.
+                {translate(
+                  'Clic droit glissé pour tourner, molette pour zoomer. Maj + clic droit pour déplacer la vue.',
+                )}
               </small>
               <small className="lens-pinch">
-                À deux doigts, pincez pour zoomer, tournez ou faites glisser le plateau.
+                {translate(
+                  'À deux doigts, pincez pour zoomer, tournez ou faites glisser le plateau.',
+                )}
               </small>
             </>
           )}
@@ -203,13 +216,13 @@ export function CameraMenu({ play }: { play: Play }) {
       )}
       {!open && lens.aim && (
         <button className="lens-quick" onClick={aim}>
-          Touchez une pièce <X />
+          {translate('Touchez une pièce')} <X />
         </button>
       )}
       {!open && changed && !lens.aim && (
         <button className="lens-quick" onClick={reset}>
           <Scan />
-          Recentrer
+          {translate('Recentrer')}
         </button>
       )}
     </div>

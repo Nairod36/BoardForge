@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useState } from 'react'
 import { Check, Send, Share2, Trophy } from 'lucide-react'
 import type { Contacts, SharedResult, SocialAction } from '@tableverse/game-schema'
@@ -13,12 +14,12 @@ export const outcomes = {
 export function Audience({ friends, change }: { friends: boolean; change: (f: boolean) => void }) {
   return (
     <select
-      aria-label="Visibilité"
+      aria-label={translate('Visibilité')}
       value={friends ? 'friends' : 'public'}
       onChange={(e) => change(e.target.value === 'friends')}
     >
-      <option value="friends">Mes amis</option>
-      <option value="public">Tous les membres</option>
+      <option value="friends">{translate('Mes amis')}</option>
+      <option value="public">{translate('Tous les membres')}</option>
     </select>
   )
 }
@@ -30,7 +31,8 @@ export function ShareResult({ result }: { result: SharedResult }) {
   if (status === 'sent')
     return (
       <p role="status">
-        <Check size={15} /> Résultat partagé · {friends ? 'Mes amis' : 'Tous les membres'}
+        <Check size={15} /> {translate('Résultat partagé ·')}{' '}
+        {friends ? translate('Mes amis') : translate('Tous les membres')}
       </p>
     )
   if (!viewer)
@@ -46,9 +48,9 @@ export function ShareResult({ result }: { result: SharedResult }) {
             }
           }}
         >
-          <Share2 /> Partager le résultat
+          <Share2 /> {translate('Partager le résultat')}
         </Button>
-        {status === 'failed' && <small role="alert">Connexion requise.</small>}
+        {status === 'failed' && <small role="alert">{translate('Connexion requise.')}</small>}
       </>
     )
   return (
@@ -67,30 +69,31 @@ export function ShareResult({ result }: { result: SharedResult }) {
       }}
     >
       <strong>
-        <Trophy size={16} /> {outcomes[result.outcome]} · {result.game}
+        <Trophy size={16} /> {translate(outcomes[result.outcome])} · {result.game}
       </strong>
       <small>
-        {result.players} joueurs · {result.turns} coups · Aucun nom d’adversaire
+        {result.players} {translate('joueurs ·')} {result.turns}{' '}
+        {translate('coups · Aucun nom d’adversaire')}
       </small>
       <textarea
         rows={2}
         maxLength={1600}
-        aria-label="Votre commentaire"
-        placeholder="Un mot sur la partie ?"
+        aria-label={translate('Votre commentaire')}
+        placeholder={translate('Un mot sur la partie ?')}
         value={body}
         onChange={(e) => type(e.target.value)}
       />
       <div>
         <Audience friends={friends} change={access} />
         <Button type="button" onClick={() => select('')}>
-          Annuler
+          {translate('Annuler')}
         </Button>
         <Button variant="default" disabled={status === 'sending'} type="submit">
-          <Send /> Publier
+          <Send /> {translate('Publier')}
         </Button>
       </div>
       {status === 'failed' && (
-        <small role="alert">Publication impossible. Vérifiez votre connexion.</small>
+        <small role="alert">{translate('Publication impossible. Vérifiez votre connexion.')}</small>
       )}
     </form>
   )

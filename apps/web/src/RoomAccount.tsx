@@ -56,20 +56,22 @@ function ActivityAccount({ close, dress }: { close: () => void; dress: () => voi
   const [linked, confirm] = useState(false)
   return (
     <Modal
-      title={authenticated ? 'Mon compte BoardForge' : 'Se connecter à BoardForge'}
+      title={authenticated ? t('Mon compte BoardForge') : t('Se connecter à BoardForge')}
       close={close}
     >
       {authenticated ? (
         <div className="member-form">
-          <strong>{profile?.name || 'Joueur'}</strong>
+          <strong>{profile?.name || t('Joueur')}</strong>
           <p role="status">
             {linked
-              ? 'Connexion réussie. Votre avatar est dans le salon.'
-              : 'Les modifications de votre avatar sont enregistrées sur votre compte BoardForge.'}
+              ? t('Connexion réussie. Votre avatar est dans le salon.')
+              : t(
+                  'Les modifications de votre avatar sont enregistrées sur votre compte BoardForge.',
+                )}
           </p>
           <Button variant="default" onClick={dress}>
             <Shirt />
-            Mon avatar
+            {t('Mon avatar')}
           </Button>
           <Button
             variant="outline"
@@ -80,7 +82,7 @@ function ActivityAccount({ close, dress }: { close: () => void; dress: () => voi
             }}
           >
             <LogOut />
-            Déconnexion de l’activité
+            {t('Déconnexion de l’activité')}
           </Button>
         </div>
       ) : (
@@ -103,8 +105,9 @@ function ActivityAccount({ close, dress }: { close: () => void; dress: () => voi
           }}
         >
           <p>
-            Retrouvez votre pseudo et votre avatar dans cette activité. Connectez-vous sur
-            BoardForge et générez votre code personnel.
+            {t(
+              'Retrouvez votre pseudo et votre avatar dans cette activité. Connectez-vous sur BoardForge et générez votre code personnel.',
+            )}
           </p>
           <Button
             type="button"
@@ -118,10 +121,10 @@ function ActivityAccount({ close, dress }: { close: () => void; dress: () => voi
             }
           >
             <ExternalLink />
-            Ouvrir BoardForge
+            {t('Ouvrir BoardForge')}
           </Button>
           <label>
-            Code à usage unique
+            {t('Code à usage unique')}
             <input
               placeholder="XXXX XXXX XXXX XXXX"
               type="text"
@@ -139,10 +142,10 @@ function ActivityAccount({ close, dress }: { close: () => void; dress: () => voi
             variant="default"
             disabled={busy || !/^[A-F0-9]{16}$/.test(cleaned)}
           >
-            Utiliser mon compte
+            {t('Utiliser mon compte')}
           </Button>
           <Button type="button" onClick={close}>
-            Rester invité
+            {t('Rester invité')}
           </Button>
         </form>
       )}
@@ -175,41 +178,45 @@ export function ProfileCodePage() {
     <main className="link-window">
       <section className="profile-code">
         <Logo />
-        <h1>Mon avatar dans Discord</h1>
+        <h1>{t('Mon avatar dans Discord')}</h1>
         {loading ? (
-          <p>Vérification de votre compte…</p>
+          <p>{t('Vérification de votre compte…')}</p>
         ) : !authenticated ? (
           <>
             <p>
               {unavailable
-                ? 'Service indisponible. Rechargez cette page pour réessayer.'
-                : 'Connectez-vous à votre compte BoardForge existant pour retrouver votre avatar dans le salon.'}
+                ? t('Service indisponible. Rechargez cette page pour réessayer.')
+                : t(
+                    'Connectez-vous à votre compte BoardForge existant pour retrouver votre avatar dans le salon.',
+                  )}
             </p>
             <Button variant="default" onClick={() => show(true)}>
-              Se connecter
+              {t('Se connecter')}
             </Button>
           </>
         ) : (
           <>
             <p>
-              Vous autorisez l’activité à lire et modifier votre pseudo et votre avatar BoardForge
-              {profile?.name ? ' (' + profile.name + ')' : ''} pendant huit heures au maximum. Vous
-              pouvez vous déconnecter depuis l’activité.
+              {t(
+                'Vous autorisez l’activité à lire et modifier votre pseudo et votre avatar BoardForge',
+              )}
+              {profile?.name ? ' (' + profile.name + ')' : ''}{' '}
+              {t('pendant huit heures au maximum. Vous pouvez vous déconnecter depuis l’activité.')}
             </p>
             <p>
-              Collez le code uniquement dans <strong>Se connecter</strong> dans l’activité
-              BoardForge. Ne le partagez jamais dans le chat.
+              {t('Collez le code uniquement dans')} <strong>{t('Se connecter')}</strong>{' '}
+              {t('dans l’activité BoardForge. Ne le partagez jamais dans le chat.')}
             </p>
             {code && (
               <>
                 <input
                   readOnly
-                  aria-label="Code personnel"
+                  aria-label={t('Code personnel')}
                   value={code}
                   type="text"
                   onFocus={(e) => e.target.select()}
                 />
-                <small>Valable trois minutes pour une seule utilisation.</small>
+                <small>{t('Valable trois minutes pour une seule utilisation.')}</small>
                 <Button
                   variant="default"
                   onClick={async () => {
@@ -222,7 +229,7 @@ export function ProfileCodePage() {
                   }}
                 >
                   {copied ? <Check /> : <Copy />}
-                  {copied ? 'Code copié' : 'Copier le code'}
+                  {copied ? t('Code copié') : t('Copier le code')}
                 </Button>
               </>
             )}
@@ -244,7 +251,7 @@ export function ProfileCodePage() {
                 }
               }}
             >
-              {code ? 'Renouveler le code' : 'Générer mon code'}
+              {code ? t('Renouveler le code') : t('Générer mon code')}
             </Button>
             <Button
               onClick={() => {
@@ -252,7 +259,7 @@ export function ProfileCodePage() {
                 show(true)
               }}
             >
-              Mon compte
+              {t('Mon compte')}
             </Button>
           </>
         )}

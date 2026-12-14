@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useState } from 'react'
 import {
   abilities,
@@ -43,8 +44,9 @@ export function Profile({
       <div>
         <strong>{unit.name}</strong> · {abilities[unit.ability]}
         <small>
-          {unit.hp} PV · {unit.speed} pas · Portée {unit.range} · {unit.dice}d6 · Sauv. {unit.armor}
-          +
+          {unit.hp} {translate('PV ·')} {unit.speed} {translate('pas · Portée')} {unit.range} ·{' '}
+          {unit.dice}
+          {translate('d6 · Sauv.')} {unit.armor}+
         </small>
         <small>
           {party
@@ -118,13 +120,14 @@ function Evidence({ m }: { m: Match }) {
   const [marked, mark] = useState<number[]>([])
   return (
     <section className="casebook">
-      <h3>Registre des invités</h3>
+      <h3>{translate('Registre des invités')}</h3>
       <p>
-        Comparez les témoignages, puis touchez un nom pour le rayer de vos hypothèses. Ces marques
-        restent ici jusqu’à la fermeture du registre.
+        {translate(
+          'Comparez les témoignages, puis touchez un nom pour le rayer de vos hypothèses. Ces marques restent ici jusqu’à la fermeture du registre.',
+        )}
       </p>
       <div className="case-heading">
-        <b>Indice</b>
+        <b>{translate('Indice')}</b>
         {clues.map((label, i) => {
           const clue = found[cleared.indexOf(i)]
           return (
@@ -163,17 +166,18 @@ function Dossier({ m }: { m: Match }) {
       <p>{b.intro}</p>
       <h3>{objective(m)}</h3>
       <p>
-        Manche {m.round} / {m.limit} · Initiative{' '}
+        {translate('Manche')} {m.round} / {m.limit} · Initiative{' '}
         {c.order
           .map((i) => 'J' + (i + 1) + (c.initiative.length ? ' (' + c.initiative[i] + ')' : ''))
           .join(' → ')}
       </p>
       {!rpg && b.contracts && (
         <>
-          <h3>Contrats tactiques</h3>
+          <h3>{translate('Contrats tactiques')}</h3>
           <p>
-            Avant votre première activation, vous pouvez dépenser 1 PC pour annoncer un contrat. Il
-            vaut 2 points si vous le remplissez en fin de manche.
+            {translate(
+              'Avant votre première activation, vous pouvez dépenser 1 PC pour annoncer un contrat. Il vaut 2 points si vous le remplissez en fin de manche.',
+            )}
           </p>
           {tactics.map((t, i) => (
             <p key={i}>
@@ -199,7 +203,11 @@ function Dossier({ m }: { m: Match }) {
             .join(' / ')}
         </p>
       )}
-      {b.notes && <p className="quest-note">Notes du meneur · {b.notes}</p>}
+      {b.notes && (
+        <p className="quest-note">
+          {translate('Notes du meneur ·')} {b.notes}
+        </p>
+      )}
       {rpg && (
         <>
           {b.scenes.map((scene, k) => (
@@ -213,7 +221,8 @@ function Dossier({ m }: { m: Match }) {
             </p>
           ))}
           <p>
-            {address(b.throne, 9)} · {b.mode === 'masque' ? 'Scène des accusations' : b.boss.name}
+            {address(b.throne, 9)} ·{' '}
+            {b.mode === 'masque' ? translate('Scène des accusations') : b.boss.name}
           </p>
           {b.mode === 'masque' ? (
             <Evidence m={m} />
@@ -222,26 +231,29 @@ function Dossier({ m }: { m: Match }) {
           )}
         </>
       )}
-      <h3>Journal de la table</h3>
+      <h3>{translate('Journal de la table')}</h3>
       {c.log.map((line, i) => (
         <p key={i}>{line}</p>
       ))}
-      <h3>Figurines</h3>
+      <h3>{translate('Figurines')}</h3>
       <div className="quest-list">
         {m.figures.map((f, i) => {
           const t = c.traits[i]
           return (
             <article key={i}>
               <b>
-                {f.owner < 0 ? 'Adversaire' : 'J' + (f.owner + 1)} · {address(f.cell, 9)} · {f.hp}/
-                {f.max} PV {f.cargo >= 0 ? ' · Noyau' : ''} {t.guard ? ' · En garde' : ''}{' '}
-                {t.boost ? ' · Avantage' : ''} {t.slow ? ' · Entrave' : ''}{' '}
-                {f.spent ? ' · Activé' : ''}
+                {f.owner < 0 ? translate('Adversaire') : translate('J') + (f.owner + 1)} ·{' '}
+                {address(f.cell, 9)} · {f.hp}/{f.max} {translate('PV')}{' '}
+                {f.cargo >= 0 ? ' ' + translate('· Noyau') : ''}{' '}
+                {t.guard ? ' ' + translate('· En garde') : ''}{' '}
+                {t.boost ? ' ' + translate('· Avantage') : ''}{' '}
+                {t.slow ? ' ' + translate('· Entrave') : ''}{' '}
+                {f.spent ? ' ' + translate('· Activé') : ''}
               </b>
               <Profile unit={sheet(b, f)} party={rpg} tint={f.owner < 0 ? '#ff847c' : undefined} />
               {rpg && f.owner >= 0 && (
                 <p>
-                  Niv. {t.level} · {t.xp} XP · {t.energy} énergie
+                  {translate('Niv.')} {t.level} · {t.xp} XP · {t.energy} {translate('énergie')}
                   <br />
                   {skillNames
                     .map(
@@ -250,7 +262,7 @@ function Dossier({ m }: { m: Match }) {
                     )
                     .join(' · ')}
                   <br />
-                  Sac · {t.items.map((i) => prizes[i]).join(', ') || 'Vide'}
+                  {translate('Sac ·')} {t.items.map((i) => prizes[i]).join(', ') || 'Vide'}
                   {t.gear >= 0 ? ' · ' + prizes[t.gear] + ' équipé' : ''}
                 </p>
               )}
@@ -258,23 +270,23 @@ function Dossier({ m }: { m: Match }) {
           )
         })}
       </div>
-      <h3>Repères</h3>
+      <h3>{translate('Repères')}</h3>
       <p>
-        Points turquoise pour marcher, cercle rouge pour défier, vert pour soigner. On peut
-        traverser une case alliée sans s’y arrêter. Une ruine bloque le passage et la vue. Les bois
-        coûtent deux pas et améliorent la sauvegarde. Les braises retirent 1 PV à l’arrivée. La
-        source rend 2 PV au début de la manche. Deux vortex sont reliés par un pas.
+        {translate(
+          'Points turquoise pour marcher, cercle rouge pour défier, vert pour soigner. On peut traverser une case alliée sans s’y arrêter. Une ruine bloque le passage et la vue. Les bois coûtent deux pas et améliorent la sauvegarde. Les braises retirent 1 PV à l’arrivée. La source rend 2 PV au début de la manche. Deux vortex sont reliés par un pas.',
+        )}
       </p>
       <p>
-        Un dé de combat touche sur 4+. Deux 6 ajoutent une blessure qui ignore la sauvegarde. Chaque
-        sauvegarde réussie annule une touche. La garde dure jusqu’à la fin de la manche.
+        {translate(
+          'Un dé de combat touche sur 4+. Deux 6 ajoutent une blessure qui ignore la sauvegarde. Chaque sauvegarde réussie annule une touche. La garde dure jusqu’à la fin de la manche.',
+        )}
       </p>
       {rpg && (
         <p>
-          Chaque héros dispose de {b.actions} action(s) par tour. À 3 XP, gagnez 2 PV et améliorez
-          un talent. Le second choix d’une rencontre coûte 1 énergie et donne l’avantage. Sans
-          énergie, son échec ajoute 2 à la menace. Le 20 naturel réussit toujours, le 1 naturel
-          échoue.
+          {translate('Chaque héros dispose de')} {b.actions}{' '}
+          {translate(
+            'action(s) par tour. À 3 XP, gagnez 2 PV et améliorez un talent. Le second choix d’une rencontre coûte 1 énergie et donne l’avantage. Sans énergie, son échec ajoute 2 à la menace. Le 20 naturel réussit toujours, le 1 naturel échoue.',
+          )}
         </p>
       )}
       {collection[b.mode].rules.map((line) => (
@@ -327,10 +339,10 @@ export function MissionActions({
   return (
     <>
       <div className="quest-actions">
-        <Button onClick={() => set('book')}>Dossier</Button>
+        <Button onClick={() => set('book')}>{translate('Dossier')}</Button>
         {can && (
           <Button variant="default" onClick={() => set('options')}>
-            {special ? title : scene ? 'Rencontre' : 'Actions'}
+            {special ? title : scene ? translate('Rencontre') : 'Actions'}
           </Button>
         )}
         {can &&
@@ -344,7 +356,10 @@ export function MissionActions({
             ))}
       </div>
       {panel && (
-        <Modal title={panel === 'book' ? 'Dossier de mission' : title} close={() => set(null)}>
+        <Modal
+          title={panel === 'book' ? translate('Dossier de mission') : title}
+          close={() => set(null)}
+        >
           {panel === 'book' ? (
             <Dossier m={m} />
           ) : (
@@ -355,16 +370,17 @@ export function MissionActions({
               {c.phase === 'accuse' && (
                 <>
                   <Evidence m={m} />
-                  <h3>Accusation définitive</h3>
+                  <h3>{translate('Accusation définitive')}</h3>
                   <p>
-                    Le choix d’une personne met fin à la partie. Si le doute persiste, poursuivez
-                    l’enquête pour une action.
+                    {translate(
+                      'Le choix d’une personne met fin à la partie. Si le doute persiste, poursuivez l’enquête pour une action.',
+                    )}
                   </p>
                 </>
               )}
               {c.phase === 'orders' && (
                 <p>
-                  Activez une unité pour jouer.{' '}
+                  {translate('Activez une unité pour jouer.')}{' '}
                   {b.contracts &&
                     'Un contrat facultatif engage votre escouade jusqu’à la fin de la manche.'}
                 </p>
@@ -383,7 +399,7 @@ export function MissionActions({
                       <strong>{o.label}</strong>
                     )}
                     <em>
-                      {draft ? 'Choisir · ' : ''}
+                      {draft ? translate('Choisir ·') + ' ' : ''}
                       {o.detail}
                       {o.cell !== undefined ? ' · ' + address(o.cell, 9) : ''}
                     </em>

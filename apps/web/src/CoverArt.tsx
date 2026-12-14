@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import {
   titles,
   type Title,
@@ -247,7 +248,7 @@ export function CoverArt({ id, bare = false }: { id: Title; bare?: boolean }) {
       ) : (
         <i style={{ backgroundPosition: (i % 3) * 50 + '% ' + Math.floor(i / 3) * 50 + '%' }} />
       )}
-      {!bare && <b>{collection[id].category}</b>}
+      {!bare && <b>{translate(collection[id].category)}</b>}
     </span>
   )
 }

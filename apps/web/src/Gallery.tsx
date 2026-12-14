@@ -51,15 +51,15 @@ type Props = {
   launch: (id: string, publicGame: boolean) => void
 }
 const scopes = {
-  public: translate('Publique'),
-  private: translate('Privée'),
-  unlisted: translate('Non répertoriée'),
+  public: 'Publique',
+  private: 'Privée',
+  unlisted: 'Non répertoriée',
 }
 function signature(d: Entry) {
   return (
     <small>
       {d.owner.alias || translate('Créateur anonyme')} · {d.players} {translate('joueurs ·')}{' '}
-      {d.duration} min · {scopes[d.visibility]} ·{' '}
+      {d.duration} min · {translate(scopes[d.visibility])} ·{' '}
       {new Date(d.createdAt).toLocaleDateString(translate('fr-FR'))}
     </small>
   )
@@ -411,7 +411,7 @@ export function Gallery({ close, account, launch, publicLink }: Props) {
             <select name="visibility" defaultValue="private">
               {Object.entries(scopes).map(([key, text]) => (
                 <option key={key} value={key}>
-                  {text}
+                  {translate(text)}
                 </option>
               ))}
             </select>

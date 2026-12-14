@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { MechanicActions } from './MechanicActions'
 import { Mechanics } from './Mechanics'
 import { useState, useRef, useMemo } from 'react'
@@ -99,7 +100,7 @@ function Preview({
       <div className="variant-angles">
         {(['table', 'close'] as const).map((mode) => (
           <button key={mode} aria-pressed={lens.mode === mode} onClick={() => steer(preset(mode))}>
-            {mode === 'table' ? 'Table' : 'Gros plan'}
+            {mode === 'table' ? 'Table' : translate('Gros plan')}
           </button>
         ))}
       </div>
@@ -107,8 +108,10 @@ function Preview({
         {game.players.map((p, i) => (
           <span key={i} data-active={seat === i} style={{ borderColor: p.color }}>
             {p.name} {m?.teams?.[i]} ·{' '}
-            {game.duel ? p.health + ' PV · ' + p.points + ' pts' : p.points + ' pts'}{' '}
-            {m && !m.width ? '· ' + m.handSizes[i] + ' cartes' : ''}
+            {game.duel
+              ? p.health + ' ' + translate('PV ·') + ' ' + p.points + ' pts'
+              : p.points + ' pts'}{' '}
+            {m && !m.width ? '· ' + m.handSizes[i] + ' ' + translate('cartes') : ''}
           </span>
         ))}
       </div>
@@ -126,7 +129,7 @@ function TestPanel({ game }: { game: GameState }) {
       <h2>{doc.metadata.name}</h2>
       <MechanicActions game={projected} seat={a} board={doc.board} />
       <p>
-        Test local · {game.players[a].name} · Coup {game.turn}
+        {translate('Test local ·')} {game.players[a].name} {translate('· Coup')} {game.turn}
       </p>
       {m?.teams &&
         m.hands.map(
@@ -141,13 +144,15 @@ function TestPanel({ game }: { game: GameState }) {
       {target !== undefined && m && (
         <div className="variant-reactions">
           <Button onClick={() => send({ type: 'gale', choice: 'recover' }, target)}>
-            Rafale ! · J{target + 1}
+            {translate('Rafale ! · J')}
+            {target + 1}
           </Button>
           {game.players.map(
             (p, i) =>
               !allied(m, i, target) && (
                 <Button key={i} onClick={() => send({ type: 'gale', choice: 'counter' }, i)}>
-                  Contre-Rafale ! · J{i + 1}
+                  {translate('Contre-Rafale ! · J')}
+                  {i + 1}
                 </Button>
               ),
           )}
@@ -156,8 +161,9 @@ function TestPanel({ game }: { game: GameState }) {
       {game.winner !== null && (
         <strong role="status">
           {m?.victors.length === 0
-            ? 'Match nul'
-            : 'Victoire · ' +
+            ? translate('Match nul')
+            : translate('Victoire ·') +
+              ' ' +
               (m?.victors ?? [game.winner]).map((i) => game.players[i].name).join(' et ')}
         </strong>
       )}
@@ -165,19 +171,19 @@ function TestPanel({ game }: { game: GameState }) {
         {game.duel && game.winner === null && (
           <>
             <Button variant="default" onClick={() => send({ type: 'duel', choice: 'strike' })}>
-              Attaquer
+              {translate('Attaquer')}
             </Button>
             <Button
               disabled={!canRecharge(game, a)}
               onClick={() => send({ type: 'duel', choice: 'guard' })}
             >
-              Recharger
+              {translate('Recharger')}
             </Button>
           </>
         )}
         {m?.choices.map((o, i) => (
           <button key={i} onClick={() => send({ type: 'choose', index: i })}>
-            {o.label}
+            {translate(o.label)}
             {o.cell !== undefined
               ? ' · ' + (o.from !== undefined ? o.from + 1 + ' → ' : '') + (o.cell + 1)
               : ''}
@@ -185,10 +191,11 @@ function TestPanel({ game }: { game: GameState }) {
           </button>
         ))}
       </div>
-      <h3>Journal</h3>
+      <h3>{translate('Journal')}</h3>
       {game.events.slice(0, 6).map((e) => (
         <p key={e.revision}>
-          J{e.player + 1} · {e.message}
+          {translate('J')}
+          {e.player + 1} · {e.message}
         </p>
       ))}
     </section>
@@ -229,44 +236,50 @@ export function VariantWorkshop({
     <div className="atlas variant-editor">
       <header>
         {hosted && (
-          <a href="/#/" aria-label="Retour aux salons">
+          <a href="/#/" aria-label={translate('Retour aux salons')}>
             <ArrowLeft size={18} />
           </a>
         )}
-        <strong>Atelier · {source?.name ?? 'Duel des remparts'}</strong>
+        <strong>
+          {translate('Atelier ·')} {source?.name ?? translate('Duel des remparts')}
+        </strong>
         {game ? (
           <>
             <Icon
-              title="Coup précédent"
+              title={translate('Coup précédent')}
               disabled={!timeline?.cursor}
               onClick={() => seek(timeline!.cursor - 1)}
             >
               <Undo2 />
             </Icon>
             <Icon
-              title="Coup suivant"
+              title={translate('Coup suivant')}
               disabled={!timeline || timeline.cursor === timeline.actions.length}
               onClick={() => seek(timeline!.cursor + 1)}
             >
               <Redo2 />
             </Icon>
-            <Button onClick={() => play(false)}>Quitter le test</Button>
+            <Button onClick={() => play(false)}>{translate('Quitter le test')}</Button>
           </>
         ) : (
           <>
-            <Icon title="Nouveau projet" onClick={() => show('new')}>
+            <Icon title={translate('Nouveau projet')} onClick={() => show('new')}>
               <Plus />
             </Icon>
-            <Icon title="Annuler" disabled={!past.length} onClick={() => undo()}>
+            <Icon title={translate('Annuler')} disabled={!past.length} onClick={() => undo()}>
               <Undo2 />
             </Icon>
-            <Icon title="Rétablir" disabled={!future.length} onClick={() => undo(true)}>
+            <Icon
+              title={translate('Rétablir')}
+              disabled={!future.length}
+              onClick={() => undo(true)}
+            >
               <Redo2 />
             </Icon>
-            <Icon title="Exporter le projet" onClick={() => download(meta.name, doc)}>
+            <Icon title={translate('Exporter le projet')} onClick={() => download(meta.name, doc)}>
               <Download />
             </Icon>
-            <Icon title="Importer un projet" onClick={() => file.current?.click()}>
+            <Icon title={translate('Importer un projet')} onClick={() => file.current?.click()}>
               <Upload />
             </Icon>
             <input
@@ -288,22 +301,22 @@ export function VariantWorkshop({
             {hosted && (
               <>
                 <Button onClick={() => show('projects')}>
-                  <Folder /> Mes projets
+                  <Folder /> {translate('Mes projets')}
                 </Button>
-                <Button onClick={() => show('gallery')}>Publier</Button>
+                <Button onClick={() => show('gallery')}>{translate('Publier')}</Button>
                 <Button
                   onClick={() => {
                     setVersion(undefined)
                     show('room')
                   }}
                 >
-                  <UsersRound /> En ligne
+                  <UsersRound /> {translate('En ligne')}
                 </Button>
               </>
             )}
             <Mechanics />
             <Button variant="default" onClick={() => play(true)}>
-              <Play /> Tester
+              <Play /> {translate('Tester')}
             </Button>
           </>
         )}
@@ -318,15 +331,15 @@ export function VariantWorkshop({
               <nav>
                 {['Jeu', 'Paramètres', 'Effets', 'Manuel'].map((name) => (
                   <button key={name} aria-pressed={tab === name} onClick={() => change(name)}>
-                    {name}
+                    {translate(name)}
                   </button>
                 ))}
               </nav>
               {tab === 'Jeu' ? (
                 <>
-                  <h2>Ma variante</h2>
+                  <h2>{translate('Ma variante')}</h2>
                   <label>
-                    Nom du projet
+                    {translate('Nom du projet')}
                     <input
                       key={meta.name}
                       defaultValue={meta.name}
@@ -351,9 +364,9 @@ export function VariantWorkshop({
                   {id !== 'duel' && (
                     <>
                       <label>
-                        Joueurs
+                        {translate('Joueurs')}
                         <select
-                          aria-label="Joueurs"
+                          aria-label={translate('Joueurs')}
                           value={doc.players.length}
                           onChange={(e) =>
                             edit('Joueurs', (d) => {
@@ -367,7 +380,7 @@ export function VariantWorkshop({
                         >
                           {Array.from({ length: collection[id].max - 1 }, (_, i) => (
                             <option value={i + 2} key={i}>
-                              {i + 2} joueurs
+                              {i + 2} {translate('joueurs')}
                             </option>
                           ))}
                         </select>
@@ -410,11 +423,12 @@ export function VariantWorkshop({
                       )
                     }
                   >
-                    <Shuffle /> Nouvelle distribution
+                    <Shuffle /> {translate('Nouvelle distribution')}
                   </Button>
                   <p>
-                    La table présente le jeu de départ. Lancez un test pour jouer chaque siège à
-                    tour de rôle.
+                    {translate(
+                      'La table présente le jeu de départ. Lancez un test pour jouer chaque siège à tour de rôle.',
+                    )}
                   </p>
                 </>
               ) : tab === 'Paramètres' ? (
@@ -424,18 +438,18 @@ export function VariantWorkshop({
               ) : (
                 <>
                   <label>
-                    Consignes de la variante
+                    {translate('Consignes de la variante')}
                     <textarea
                       rows={5}
                       maxLength={1800}
                       key={v?.guide}
                       defaultValue={v?.guide ?? ''}
-                      placeholder="Expliquez vos objectifs aux joueurs…"
+                      placeholder={translate('Expliquez vos objectifs aux joueurs…')}
                       onBlur={(e) => edit('Consignes', (d) => (variant(d).guide = e.target.value))}
                     />
                   </label>
                   {v && <VariantSummary settings={v} id={id} />}
-                  <h3>Règles du modèle</h3>
+                  <h3>{translate('Règles du modèle')}</h3>
                   {(
                     source?.rules ?? [
                       'Rechargez votre bouclier ou frappez votre adversaire. Le premier à perdre tous ses points de vie est éliminé.',
@@ -456,9 +470,9 @@ export function VariantWorkshop({
         </div>
       )}
       {modal === 'new' && (
-        <Modal title="Nouveau projet" close={close}>
+        <Modal title={translate('Nouveau projet')} close={close}>
           <CampaignTemplates close={close} />
-          <Button onClick={() => load(blank())}>Créer un plateau libre</Button>
+          <Button onClick={() => load(blank())}>{translate('Créer un plateau libre')}</Button>
         </Modal>
       )}
       {modal === 'projects' && <Projects close={close} />}

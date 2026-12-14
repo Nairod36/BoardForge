@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useEffect, useRef, useState, createContext, useContext } from 'react'
 import { Link } from 'react-router'
 import {
@@ -59,7 +60,7 @@ const Hub = createContext<Props>(null!)
 const useHub = () => useContext(Hub)
 const labels = { Fil: Newspaper, Amis: UsersRound, Messages: MessagesSquare }
 const stamp = (date: string) =>
-  new Date(date).toLocaleString('fr-FR', {
+  new Date(date).toLocaleString(translate('fr-FR'), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
@@ -120,27 +121,27 @@ function More({
             id &&
             (own ? (
               <button onClick={() => show('Supprimer')}>
-                <Trash2 /> Supprimer
+                <Trash2 /> {translate('Supprimer')}
               </button>
             ) : (
               <button onClick={() => show('Signaler')}>
-                <Flag /> Signaler
+                <Flag /> {translate('Signaler')}
               </button>
             ))}
           {friend && (
             <button onClick={() => show('Retirer de mes amis')}>
-              <UserRoundMinus /> Retirer de mes amis
+              <UserRoundMinus /> {translate('Retirer de mes amis')}
             </button>
           )}
           {other && (
             <button onClick={() => show('Bloquer')}>
-              <ShieldBan /> Bloquer
+              <ShieldBan /> {translate('Bloquer')}
             </button>
           )}
         </div>
       </details>
       {modal && (
-        <Modal title={modal} close={() => show(undefined)}>
+        <Modal title={translate(modal)} close={() => show(undefined)}>
           <form
             className="member-form"
             onSubmit={async (e) => {
@@ -164,7 +165,7 @@ function More({
           >
             {modal === 'Signaler' ? (
               <label>
-                Motif du signalement
+                {translate('Motif du signalement')}
                 <textarea
                   required
                   rows={3}
@@ -176,16 +177,22 @@ function More({
             ) : (
               <p>
                 {modal === 'Supprimer'
-                  ? 'Cette suppression est définitive.'
+                  ? translate('Cette suppression est définitive.')
                   : modal === 'Bloquer'
-                    ? 'Vous ne verrez plus les publications de ' +
+                    ? translate('Vous ne verrez plus les publications de') +
+                      ' ' +
                       person?.name +
-                      ' et vous ne pourrez plus vous écrire.'
-                    : 'Vous et ' + person?.name + ' ne pourrez plus vous écrire.'}
+                      ' ' +
+                      translate('et vous ne pourrez plus vous écrire.')
+                    : translate('Vous et') +
+                      ' ' +
+                      person?.name +
+                      ' ' +
+                      translate('ne pourrez plus vous écrire.')}
               </p>
             )}
             <Button disabled={busy || (modal === 'Signaler' && !reason.trim())} variant="default">
-              {modal}
+              {translate(modal)}
             </Button>
           </form>
         </Modal>
@@ -213,30 +220,30 @@ function Contact({ p, short = false }: { p: Person; short?: boolean }) {
       <Face p={p} />
       {blocked ? (
         <Button disabled={busy} onClick={() => act('unblock')}>
-          Débloquer
+          {translate('Débloquer')}
         </Button>
       ) : (
         <>
           {friend ? (
             <Button onClick={() => talk(p)}>
-              <MessageCircle /> Écrire
+              <MessageCircle /> {translate('Écrire')}
             </Button>
           ) : pending ? (
             <Button disabled={busy} onClick={() => act('remove')}>
-              Annuler la demande
+              {translate('Annuler la demande')}
             </Button>
           ) : incoming ? (
             <>
               <Button disabled={busy} variant="default" onClick={() => act('accept')}>
-                Accepter
+                {translate('Accepter')}
               </Button>
               <Button disabled={busy} onClick={() => act('remove')}>
-                Refuser
+                {translate('Refuser')}
               </Button>
             </>
           ) : (
             <Button disabled={busy} onClick={() => act('invite')}>
-              <UserRoundPlus /> Ajouter
+              <UserRoundPlus /> {translate('Ajouter')}
             </Button>
           )}
           <More person={p} />
@@ -262,7 +269,7 @@ function People() {
   const list = (people: Person[]) => people.map((p) => <Contact key={p.id} p={p} />)
   return (
     <section className="hub-card">
-      <h2>Trouver un joueur</h2>
+      <h2>{translate('Trouver un joueur')}</h2>
       <label className="hub-search">
         <Search />
         <input
@@ -270,51 +277,55 @@ function People() {
           maxLength={32}
           value={raw}
           onChange={(e) => change(e.target.value)}
-          placeholder="Pseudo ou code à 8 caractères"
-          aria-label="Chercher un joueur"
+          placeholder={translate('Pseudo ou code à 8 caractères')}
+          aria-label={translate('Chercher un joueur')}
         />
       </label>
       {raw.trim() ? (
         q.length < 2 ? (
-          <p>Entrez au moins deux caractères.</p>
+          <p>{translate('Entrez au moins deux caractères.')}</p>
         ) : results.isPending ? (
-          <p>Recherche…</p>
+          <p>{translate('Recherche…')}</p>
         ) : results.isError ? (
-          <p>Recherche indisponible.</p>
+          <p>{translate('Recherche indisponible.')}</p>
         ) : results.data.length ? (
           list(results.data)
         ) : (
           <Blank
-            title="Aucun joueur trouvé"
-            detail="Vérifiez le pseudo ou demandez son code à votre ami."
+            title={translate('Aucun joueur trouvé')}
+            detail={translate('Vérifiez le pseudo ou demandez son code à votre ami.')}
           />
         )
       ) : (
         <>
           {!!data.incoming.length && (
             <>
-              <h3>Demandes reçues · {data.incoming.length}</h3>
+              <h3>
+                {translate('Demandes reçues ·')} {data.incoming.length}
+              </h3>
               {list(data.incoming)}
             </>
           )}
-          <h3>Mes amis · {data.friends.length}</h3>
+          <h3>
+            {translate('Mes amis ·')} {data.friends.length}
+          </h3>
           {data.friends.length ? (
             list(data.friends)
           ) : (
             <Blank
-              title="Retrouvez vos partenaires de jeu"
-              detail="Recherchez leur pseudo ou partagez votre code de joueur."
+              title={translate('Retrouvez vos partenaires de jeu')}
+              detail={translate('Recherchez leur pseudo ou partagez votre code de joueur.')}
             />
           )}
           {!!data.outgoing.length && (
             <>
-              <h3>Demandes envoyées</h3>
+              <h3>{translate('Demandes envoyées')}</h3>
               {list(data.outgoing)}
             </>
           )}
           {!!data.blocked.length && (
             <>
-              <h3>Joueurs bloqués</h3>
+              <h3>{translate('Joueurs bloqués')}</h3>
               {list(data.blocked)}
             </>
           )}
@@ -385,20 +396,25 @@ function Conversation({ p, back }: { p: Person; back: () => void }) {
   return (
     <section className="hub-card hub-thread">
       <header>
-        <button aria-label="Toutes les conversations" onClick={back}>
+        <button aria-label={translate('Toutes les conversations')} onClick={back}>
           <ChevronLeft />
         </button>
         <Face p={p} />
         <More person={p} />
       </header>
       <div role="log" className="hub-log">
-        {hasNextPage && <Button onClick={() => fetchNextPage()}>Messages précédents</Button>}
+        {hasNextPage && (
+          <Button onClick={() => fetchNextPage()}>{translate('Messages précédents')}</Button>
+        )}
         {isError ? (
-          <Blank title="Conversation inaccessible" />
+          <Blank title={translate('Conversation inaccessible')} />
         ) : isPending ? (
-          'Chargement…'
+          translate('Chargement…')
         ) : !messages.length ? (
-          <Blank title={'Dites bonjour à ' + p.name} detail="Cette discussion est privée." />
+          <Blank
+            title={translate('Dites bonjour à') + ' ' + p.name}
+            detail={translate('Cette discussion est privée.')}
+          />
         ) : (
           messages.map((m) => (
             <div key={m.id} data-mine={m.senderId === data.me.id}>
@@ -420,13 +436,13 @@ function Conversation({ p, back }: { p: Person; back: () => void }) {
         }}
       >
         <input
-          aria-label="Message privé"
+          aria-label={translate('Message privé')}
           value={body}
           onChange={(e) => type(e.target.value)}
           maxLength={1200}
-          placeholder={'Écrire à ' + p.name + '…'}
+          placeholder={translate('Écrire à') + ' ' + p.name + '…'}
         />
-        <Button aria-label="Envoyer" variant="default" disabled={busy || !body.trim()}>
+        <Button aria-label={translate('Envoyer')} variant="default" disabled={busy || !body.trim()}>
           <Send />
         </Button>
       </form>
@@ -440,10 +456,12 @@ function Comments({ id }: { id: string }) {
   return (
     <div className="hub-comments">
       {pages.hasNextPage && (
-        <Button onClick={() => pages.fetchNextPage()}>Commentaires précédents</Button>
+        <Button onClick={() => pages.fetchNextPage()}>
+          {translate('Commentaires précédents')}
+        </Button>
       )}
       {pages.isError ? (
-        <p>Discussion inaccessible.</p>
+        <p>{translate('Discussion inaccessible.')}</p>
       ) : (
         pages.data?.pages
           .flatMap((p) => p.items)
@@ -467,13 +485,17 @@ function Comments({ id }: { id: string }) {
         }}
       >
         <input
-          aria-label="Votre commentaire"
+          aria-label={translate('Votre commentaire')}
           value={body}
           onChange={(e) => type(e.target.value)}
           maxLength={600}
-          placeholder="Écrire un commentaire…"
+          placeholder={translate('Écrire un commentaire…')}
         />
-        <Button aria-label="Commenter" variant="default" disabled={busy || !body.trim()}>
+        <Button
+          aria-label={translate('Commenter')}
+          variant="default"
+          disabled={busy || !body.trim()}
+        >
           <Send />
         </Button>
       </form>
@@ -493,7 +515,10 @@ function Story({ item }: { item: FeedItem }) {
         <Face p={author} />
         {!own &&
           (friend ? (
-            <button onClick={() => talk(author)} aria-label={'Écrire à ' + author.name}>
+            <button
+              onClick={() => talk(author)}
+              aria-label={translate('Écrire à') + ' ' + author.name}
+            >
               <MessageCircle />
             </button>
           ) : (
@@ -501,7 +526,7 @@ function Story({ item }: { item: FeedItem }) {
               <button
                 disabled={busy}
                 onClick={() => send({ kind: 'contact', target: author.id, action: 'invite' })}
-                aria-label={'Ajouter ' + author.name}
+                aria-label={translate('Ajouter') + ' ' + author.name}
               >
                 <UserRoundPlus />
               </button>
@@ -513,11 +538,11 @@ function Story({ item }: { item: FeedItem }) {
         {stamp(item.createdAt)} ·{' '}
         {item.friendsOnly ? (
           <>
-            <LockKeyhole /> Amis
+            <LockKeyhole /> {translate('Amis')}
           </>
         ) : (
           <>
-            <Globe2 /> Membres
+            <Globe2 /> {translate('Membres')}
           </>
         )}
       </time>
@@ -531,7 +556,8 @@ function Story({ item }: { item: FeedItem }) {
           <Gamepad2 />
           <div>
             <small>
-              JEU PUBLIÉ · {release.players} JOUEURS · {release.duration} MIN
+              {translate('JEU PUBLIÉ ·')} {release.players} {translate('JOUEURS ·')}{' '}
+              {release.duration} MIN
             </small>
             <strong>{release.name}</strong>
             <span>{release.summary}</span>
@@ -543,28 +569,32 @@ function Story({ item }: { item: FeedItem }) {
         <div className="hub-feature hub-trophy">
           <Trophy />
           <div>
-            <small>RÉSULTAT PARTAGÉ · {result.players} JOUEURS</small>
+            <small>
+              {translate('RÉSULTAT PARTAGÉ ·')} {result.players} {translate('JOUEURS')}
+            </small>
             <strong>
-              {outcomes[result.outcome]} · {result.game}
+              {translate(outcomes[result.outcome])} · {result.game}
             </strong>
-            <span>{result.turns} coups</span>
+            <span>
+              {result.turns} {translate('coups')}
+            </span>
           </div>
         </div>
       )}
       <footer>
         <button
           disabled={busy}
-          aria-label="J’aime"
+          aria-label={translate('J’aime')}
           aria-pressed={item.liked}
           onClick={() => send({ kind: 'like', postId: item.id, active: !item.liked })}
         >
-          <Heart fill={item.liked ? 'currentColor' : 'none'} /> {item.likes || 'J’aime'}
+          <Heart fill={item.liked ? 'currentColor' : 'none'} /> {item.likes || translate('J’aime')}
         </button>
         <button aria-expanded={open} onClick={() => show(!open)}>
           <MessageCircle />{' '}
           {item.replies
             ? item.replies + (item.replies === 1 ? ' commentaire' : ' commentaires')
-            : 'Commenter'}
+            : translate('Commenter')}
         </button>
       </footer>
       {open && <Comments id={item.id} />}
@@ -618,9 +648,9 @@ function Feed() {
           <Portrait person={data.me} />
           <textarea
             rows={2}
-            aria-label="Nouvelle publication"
+            aria-label={translate('Nouvelle publication')}
             maxLength={1600}
-            placeholder="Une création, une partie mémorable…"
+            placeholder={translate('Une création, une partie mémorable…')}
             value={body}
             onChange={(e) => type(e.target.value)}
           />
@@ -629,8 +659,8 @@ function Feed() {
           <div className="hub-attach">
             <input
               type="search"
-              aria-label="Rechercher mes jeux"
-              placeholder="Chercher parmi mes jeux publics"
+              aria-label={translate('Rechercher mes jeux')}
+              placeholder={translate('Chercher parmi mes jeux publics')}
               value={search}
               maxLength={32}
               onChange={(e) => {
@@ -639,26 +669,26 @@ function Feed() {
               }}
             />
             {games.isPending ? (
-              'Chargement…'
+              translate('Chargement…')
             ) : games.isError ? (
               'Jeux indisponibles'
             ) : games.data.length ? (
               <select
-                aria-label="Jeu à partager"
+                aria-label={translate('Jeu à partager')}
                 value={release}
                 onChange={(e) => pick(e.target.value)}
               >
-                <option value="">Choisir un jeu public</option>
+                <option value="">{translate('Choisir un jeu public')}</option>
                 {games.data.map((g) => (
                   <option value={g.id} key={g.id}>
-                    {g.name} · {g.players} joueurs
+                    {g.name} · {g.players} {translate('joueurs')}
                   </option>
                 ))}
               </select>
             ) : (
               <p>
-                {q ? 'Aucun jeu trouvé.' : 'Aucun jeu public.'}{' '}
-                <Link to="/studio">Ouvrir l’atelier</Link>
+                {q ? translate('Aucun jeu trouvé.') : translate('Aucun jeu public.')}{' '}
+                <Link to="/studio">{translate('Ouvrir l’atelier')}</Link>
               </p>
             )}
           </div>
@@ -672,7 +702,7 @@ function Feed() {
               pick('')
             }}
           >
-            <Gamepad2 /> Joindre un jeu
+            <Gamepad2 /> {translate('Joindre un jeu')}
           </button>
           <Audience friends={friends} change={access} />
           <Button
@@ -680,38 +710,45 @@ function Feed() {
             disabled={busy || (!body.trim() && !release) || (attach && !release)}
             type="submit"
           >
-            <Send /> Publier
+            <Send /> {translate('Publier')}
           </Button>
         </footer>
       </form>
       <div className="hub-filter">
         <button aria-pressed={!filter} onClick={() => scope(false)}>
-          Communauté
+          {translate('Communauté')}
         </button>
         <button aria-pressed={filter} onClick={() => scope(true)}>
-          Mes amis
+          {translate('Mes amis')}
         </button>
-        <button aria-label="Actualiser le fil" onClick={() => pages.refetch()}>
+        <button aria-label={translate('Actualiser le fil')} onClick={() => pages.refetch()}>
           <RefreshCw />
         </button>
       </div>
       {pages.isPending ? (
-        <p>Chargement du fil…</p>
+        <p>{translate('Chargement du fil…')}</p>
       ) : pages.isError ? (
-        <Blank title="Fil indisponible" detail="Actualisez la page dans un instant." />
+        <Blank
+          title={translate('Fil indisponible')}
+          detail={translate('Actualisez la page dans un instant.')}
+        />
       ) : !pages.data.pages[0].items.length ? (
         <Blank
           title={
-            filter ? 'Aucune nouvelle de vos amis' : 'Le fil attend votre première publication'
+            filter
+              ? translate('Aucune nouvelle de vos amis')
+              : translate('Le fil attend votre première publication')
           }
-          detail="Publiez un jeu ou partagez un résultat depuis l’écran de fin de partie."
+          detail={translate(
+            'Publiez un jeu ou partagez un résultat depuis l’écran de fin de partie.',
+          )}
         />
       ) : (
         pages.data.pages.flatMap((p) => p.items).map((item) => <Story key={item.id} item={item} />)
       )}
       {pages.hasNextPage && (
         <Button disabled={pages.isFetchingNextPage} onClick={() => pages.fetchNextPage()}>
-          Voir plus
+          {translate('Voir plus')}
         </Button>
       )}
     </>
@@ -743,9 +780,10 @@ function Main({ data }: { data: Contacts }) {
       if (action.kind === 'contact' || action.kind === 'message')
         await cache.invalidateQueries({ queryKey: ['contacts'] })
       if (action.kind === 'contact') cache.removeQueries({ type: 'inactive' })
-      if (action.kind === 'report') notify('Signalement transmis.')
-      else if (action.kind === 'contact' && action.action === 'invite') notify('Demande envoyée.')
-      else if (action.kind === 'post') notify('Publication partagée.')
+      if (action.kind === 'report') notify(translate('Signalement transmis.'))
+      else if (action.kind === 'contact' && action.action === 'invite')
+        notify(translate('Demande envoyée.'))
+      else if (action.kind === 'post') notify(translate('Publication partagée.'))
       await cache.invalidateQueries({
         predicate: (q) => {
           const key = q.queryKey[0]
@@ -759,7 +797,7 @@ function Main({ data }: { data: Contacts }) {
       })
       return true
     } catch {
-      notify('Action impossible. Vérifiez vos droits ou actualisez la page.')
+      notify(translate('Action impossible. Vérifiez vos droits ou actualisez la page.'))
       void cache.invalidateQueries({ queryKey: ['contacts'] })
       return false
     } finally {
@@ -774,7 +812,7 @@ function Main({ data }: { data: Contacts }) {
     <Hub.Provider value={{ data, send, busy, talk, go }}>
       <div className="hub-heading">
         <h1>Social</h1>
-        <nav aria-label="Espace social">
+        <nav aria-label={translate('Espace social')}>
           {(Object.keys(labels) as Section[]).map((k) => {
             const Symbol = labels[k]
             return (
@@ -787,7 +825,7 @@ function Main({ data }: { data: Contacts }) {
                 }}
               >
                 <Symbol />
-                {k}
+                {translate(k)}
                 {badges[k] > 0 && <b>{badges[k]}</b>}
               </button>
             )
@@ -804,16 +842,16 @@ function Main({ data }: { data: Contacts }) {
             <Conversation p={active} back={() => choose('')} key={active.id} />
           ) : (
             <section className="hub-card">
-              <h2>Messages privés</h2>
+              <h2>{translate('Messages privés')}</h2>
               {data.friends.length ? (
                 data.friends.map((p) => <Contact short key={p.id} p={p} />)
               ) : (
                 <>
                   <Blank
-                    title="Pas encore de conversation"
-                    detail="Ajoutez un ami pour lui écrire en privé."
+                    title={translate('Pas encore de conversation')}
+                    detail={translate('Ajoutez un ami pour lui écrire en privé.')}
                   />
-                  <Button onClick={() => go('Amis')}>Trouver un joueur</Button>
+                  <Button onClick={() => go('Amis')}>{translate('Trouver un joueur')}</Button>
                 </>
               )}
             </section>
@@ -823,42 +861,47 @@ function Main({ data }: { data: Contacts }) {
           <section className="hub-card hub-id">
             <Face p={data.me} />
             <button
-              aria-label="Copier mon code"
-              title="Copier mon code"
+              aria-label={translate('Copier mon code')}
+              title={translate('Copier mon code')}
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText('#' + data.me.id.slice(0, 8))
                   copy(true)
                   setTimeout(() => copy(false), 2400)
                 } catch {
-                  notify('Mon code · #' + data.me.id.slice(0, 8))
+                  notify(translate('Mon code · #') + data.me.id.slice(0, 8))
                 }
               }}
             >
-              {copied ? <Check /> : <Copy />} {copied ? 'Copié' : 'Mon code'}
+              {copied ? <Check /> : <Copy />} {copied ? translate('Copié') : translate('Mon code')}
             </button>
           </section>
           {section !== 'Amis' && (
             <section className="hub-card hub-roster">
               <header>
                 <h2>
-                  Mes amis <small>{data.friends.length}</small>
+                  {translate('Mes amis')} <small>{data.friends.length}</small>
                 </h2>
-                <button aria-label="Ajouter un ami" onClick={() => go('Amis')}>
+                <button aria-label={translate('Ajouter un ami')} onClick={() => go('Amis')}>
                   <UserRoundPlus />
                 </button>
               </header>
               {!!data.incoming.length && (
                 <Button onClick={() => go('Amis')}>
-                  {data.incoming.length} demande(s) reçue(s)
+                  {data.incoming.length} {translate('demande(s) reçue(s)')}
                 </Button>
               )}
               {data.friends.slice(0, 7).map((p) => (
                 <Contact p={p} short key={p.id} />
               ))}
-              {!data.friends.length && <p>Invitez un joueur avec son pseudo ou son code.</p>}
+              {!data.friends.length && (
+                <p>{translate('Invitez un joueur avec son pseudo ou son code.')}</p>
+              )}
               <button className="hub-all" onClick={() => go('Amis')}>
-                {data.friends.length ? 'Voir tous mes amis' : 'Trouver un joueur'} <ArrowUpRight />
+                {data.friends.length
+                  ? translate('Voir tous mes amis')
+                  : translate('Trouver un joueur')}{' '}
+                <ArrowUpRight />
               </button>
             </section>
           )}
@@ -878,7 +921,7 @@ function Connected() {
     queryFn: () => request<Contacts>('social'),
     refetchInterval: 20000,
   })
-  if (contacts.isPending) return <p>Ouverture de l’espace social…</p>
+  if (contacts.isPending) return <p>{translate('Ouverture de l’espace social…')}</p>
   if (contacts.isError)
     return (
       <Button
@@ -887,7 +930,7 @@ function Connected() {
           void contacts.refetch()
         }}
       >
-        Reconnexion à Social
+        {translate('Reconnexion à Social')}
       </Button>
     )
   return <Main data={contacts.data} key={contacts.data.me.id} />
@@ -921,9 +964,13 @@ export function SocialHub({ logged, login }: { logged: boolean; login: () => voi
         <section className="hub-gate hub-card">
           <MessagesSquare />
           <h1>Social</h1>
-          <p>Retrouvez vos amis, échangez des messages et partagez vos jeux avec la communauté.</p>
+          <p>
+            {translate(
+              'Retrouvez vos amis, échangez des messages et partagez vos jeux avec la communauté.',
+            )}
+          </p>
           <Button variant="default" onClick={login}>
-            Se connecter pour participer
+            {translate('Se connecter pour participer')}
           </Button>
         </section>
       )}

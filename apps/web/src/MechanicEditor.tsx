@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -147,11 +148,13 @@ function Pick<K extends string>({
   name,
   value,
   choices,
+  customNames = false,
   set,
 }: {
   name: string
   value: K
   choices: Partial<Record<K, string>>
+  customNames?: boolean
   set: (v: K) => void
 }) {
   return (
@@ -160,7 +163,7 @@ function Pick<K extends string>({
       <select aria-label={name} value={value} onChange={(e) => set(e.target.value as K)}>
         {Object.entries(choices).map(([k, v]) => (
           <option value={k} key={k}>
-            {String(v)}
+            {customNames && k !== '' ? String(v) : translate(String(v))}
           </option>
         ))}
       </select>
@@ -225,10 +228,10 @@ function Remove({
 function Sort({ i, n, set }: { i: number; n: number; set: (k: number) => void }) {
   return (
     <>
-      <Tool label="Monter" disabled={i === 0} run={() => set(i - 1)}>
+      <Tool label={translate('Monter')} disabled={i === 0} run={() => set(i - 1)}>
         <ArrowUp />
       </Tool>
-      <Tool label="Descendre" disabled={i === n - 1} run={() => set(i + 1)}>
+      <Tool label={translate('Descendre')} disabled={i === n - 1} run={() => set(i + 1)}>
         <ArrowDown />
       </Tool>
     </>
@@ -282,20 +285,28 @@ function Tests({
         return (
           <Rows key={i}>
             <Pick
-              name="Critère"
+              name={translate('Critère')}
               choices={filtered(metrics, stats)}
               value={t.stat}
               set={(stat) => patch({ stat })}
             />
-            <Pick name="Comparaison" choices={signs} value={t.op} set={(op) => patch({ op })} />
+            <Pick
+              name={translate('Comparaison')}
+              choices={signs}
+              value={t.op}
+              set={(op) => patch({ op })}
+            />
             <Num
-              name="Seuil"
+              name={translate('Seuil')}
               min={-9999}
               max={9999}
               value={t.value}
               set={(value) => patch({ value })}
             />
-            <Remove label="Retirer la condition" run={() => set(list.filter((_, k) => k !== i))} />
+            <Remove
+              label={translate('Retirer la condition')}
+              run={() => set(list.filter((_, k) => k !== i))}
+            />
           </Rows>
         )
       })}
@@ -303,7 +314,7 @@ function Tests({
         disabled={list.length >= (dialogue ? 4 : 6)}
         run={() => set([...list, { ...initialTest }])}
       >
-        Ajouter une condition
+        {translate('Ajouter une condition')}
       </Add>
     </>
   )
@@ -322,14 +333,14 @@ function Effect({
   return (
     <Rows>
       <Pick
-        name="Conséquence"
+        name={translate('Conséquence')}
         choices={filtered(operations, permitted(d).effects)}
         value={r.kind}
         set={(kind) => set({ kind, target: 'self', amount: 1 })}
       />
       {r.kind !== 'reverse' && (
         <Pick
-          name="Pour"
+          name={translate('Pour')}
           choices={terminal ? filtered(where, ['self', 'opponent']) : where}
           value={r.target}
           set={(target) => set({ ...r, target })}
@@ -337,7 +348,7 @@ function Effect({
       )}
       {!terminal && r.kind !== 'reverse' && (
         <Num
-          name="Quantité"
+          name={translate('Quantité')}
           min={r.kind === 'draw' ? 1 : -100}
           max={100}
           value={r.amount}
@@ -368,8 +379,9 @@ function Laws({ w }: { w: Workshop }) {
   return (
     <>
       <Hint>
-        Les règles se lisent de haut en bas après un coup valide. La première victoire ou défaite
-        met fin à la partie. Une fin prévue par le modèle reste prioritaire.
+        {translate(
+          'Les règles se lisent de haut en bas après un coup valide. La première victoire ou défaite met fin à la partie. Une fin prévue par le modèle reste prioritaire.',
+        )}
       </Hint>
       <div className="mk-list">
         {w.laws.map((x, k) => (
@@ -388,15 +400,15 @@ function Laws({ w }: { w: Workshop }) {
             })
           }
         >
-          Nouvelle règle
+          {translate('Nouvelle règle')}
         </Add>
       </div>
       {!r ? (
         <div className="mk-empty">
           <Flag />
-          <h3>Choisissez un point de départ</h3>
-          <p>Ces exemples deviennent des règles modifiables.</p>
-          <Add run={() => add(initialLaw)}>Gagner à 10 points</Add>
+          <h3>{translate('Choisissez un point de départ')}</h3>
+          <p>{translate('Ces exemples deviennent des règles modifiables.')}</p>
+          <Add run={() => add(initialLaw)}>{translate('Gagner à 10 points')}</Add>
           <Add
             run={() =>
               add({
@@ -411,7 +423,7 @@ function Laws({ w }: { w: Workshop }) {
               })
             }
           >
-            Perdre après 12 tours sous 5 points
+            {translate('Perdre après 12 tours sous 5 points')}
           </Add>
           {allowed.events.includes('play') && (
             <Add
@@ -425,14 +437,18 @@ function Laws({ w }: { w: Workshop }) {
                 })
               }
             >
-              Récompenser une carte jouée
+              {translate('Récompenser une carte jouée')}
             </Add>
           )}
         </div>
       ) : (
         <>
           <Rows>
-            <Field name="Nom de la règle" value={r.name} set={(name) => patch({ name })} />
+            <Field
+              name={translate('Nom de la règle')}
+              value={r.name}
+              set={(name) => patch({ name })}
+            />
             <Sort
               i={i}
               n={w.laws.length}
@@ -441,18 +457,21 @@ function Laws({ w }: { w: Workshop }) {
                 select(k)
               }}
             />
-            <Tool label="Dupliquer" disabled={w.laws.length >= 24} run={() => add(r)}>
+            <Tool label={translate('Dupliquer')} disabled={w.laws.length >= 24} run={() => add(r)}>
               <Copy />
             </Tool>
-            <Remove label="Supprimer la règle" run={() => change((m) => m.laws.splice(i, 1))} />
+            <Remove
+              label={translate('Supprimer la règle')}
+              run={() => change((m) => m.laws.splice(i, 1))}
+            />
           </Rows>
           <section className="mk-block">
             <h3>
-              <b>1</b> Quand
+              <b>1</b> {translate('Quand')}
             </h3>
             <Rows>
               <Pick
-                name="Événement"
+                name={translate('Événement')}
                 value={r.on}
                 choices={filtered(moments, allowed.events)}
                 set={(on) => patch({ on, card: '' })}
@@ -461,8 +480,8 @@ function Laws({ w }: { w: Workshop }) {
                 <Field
                   name={
                     d.settings.edition === 'gale'
-                      ? 'Symbole ou nom avec couleur · vide pour tous'
-                      : 'Nom exact de carte · vide pour toutes'
+                      ? translate('Symbole ou nom avec couleur · vide pour tous')
+                      : translate('Nom exact de carte · vide pour toutes')
                   }
                   optional
                   max={70}
@@ -472,18 +491,18 @@ function Laws({ w }: { w: Workshop }) {
               )}
             </Rows>
             <Toggle
-              label="Une seule fois par joueur"
+              label={translate('Une seule fois par joueur')}
               value={r.once}
               set={(once) => patch({ once })}
             />
           </section>
           <section className="mk-block">
             <h3>
-              <b>2</b> Si
+              <b>2</b> {translate('Si')}
             </h3>
             {r.tests.length > 1 && (
               <Pick
-                name="Conditions à remplir"
+                name={translate('Conditions à remplir')}
                 choices={{ all: 'Toutes', any: 'Au moins une' }}
                 value={r.mode}
                 set={(mode) => patch({ mode })}
@@ -493,12 +512,12 @@ function Laws({ w }: { w: Workshop }) {
           </section>
           <section className="mk-block">
             <h3>
-              <b>3</b> Alors
+              <b>3</b> {translate('Alors')}
             </h3>
             {r.then.map((x, k) => (
               <Effect key={k} r={x} set={(v) => update((l) => (l.then[k] = v))}>
                 <Remove
-                  label="Retirer la conséquence"
+                  label={translate('Retirer la conséquence')}
                   disabled={r.then.length === 1}
                   run={() => update((l) => l.then.splice(k, 1))}
                 />
@@ -508,7 +527,7 @@ function Laws({ w }: { w: Workshop }) {
               disabled={r.then.length === 6}
               run={() => update((l) => l.then.push({ ...initialReward }))}
             >
-              Ajouter une conséquence
+              {translate('Ajouter une conséquence')}
             </Add>
           </section>
           <div className="mk-recap">
@@ -532,7 +551,7 @@ function Laws({ w }: { w: Workshop }) {
 export function Pattern({ value, set }: { value: number[]; set: (v: number[]) => void }) {
   return (
     <div className="mk-pattern">
-      <div className="mk-grid" aria-label="Déplacements autorisés">
+      <div className="mk-grid" aria-label={translate('Déplacements autorisés')}>
         {series(49).map((i) => (
           <button
             key={i}
@@ -554,7 +573,7 @@ export function Pattern({ value, set }: { value: number[]; set: (v: number[]) =>
           Voisinage: [16, 17, 18, 23, 25, 30, 31, 32],
         }).map(([k, x]) => (
           <button key={k} type="button" onClick={() => set(x)}>
-            {k}
+            {translate(k)}
           </button>
         ))}
       </div>
@@ -571,8 +590,9 @@ function Pieces({ d }: { d: GameDefinition }) {
     return (
       <>
         <Hint>
-          La nouvelle pièce remplace un type de pièce des deux camps. Tracez ses sauts du côté des
-          blancs. Les noirs jouent avec le motif retourné.
+          {translate(
+            'La nouvelle pièce remplace un type de pièce des deux camps. Tracez ses sauts du côté des blancs. Les noirs jouent avec le motif retourné.',
+          )}
         </Hint>
         {!piece ? (
           <Add
@@ -588,24 +608,24 @@ function Pieces({ d }: { d: GameDefinition }) {
               )
             }
           >
-            Inventer une pièce
+            {translate('Inventer une pièce')}
           </Add>
         ) : (
           <>
             <Rows>
               <Field
-                name="Nom de la pièce"
+                name={translate('Nom de la pièce')}
                 value={piece.name}
                 set={(name) => tune((v) => (v.piece!.name = name))}
               />
               <Pick
-                name="Remplace"
+                name={translate('Remplace')}
                 value={piece.replace}
                 choices={{ 2: 'Cavalier', 3: 'Fou', 4: 'Tour', 5: 'Dame' }}
                 set={(replace) => tune((v) => (v.piece!.replace = replace))}
               />
               <Pick
-                name="Prises"
+                name={translate('Prises')}
                 value={piece.capture}
                 choices={{
                   same: 'Comme le mouvement',
@@ -621,7 +641,7 @@ function Pieces({ d }: { d: GameDefinition }) {
               set={(pattern) => tune((v) => (v.piece!.pattern = pattern))}
             />
             <button className="mk-link" onClick={() => tune((v) => delete v.piece)}>
-              Revenir aux pièces classiques
+              {translate('Revenir aux pièces classiques')}
             </button>
           </>
         )}
@@ -644,17 +664,19 @@ function Pieces({ d }: { d: GameDefinition }) {
     return (
       <>
         <Hint>
-          Le motif remplace le déplacement normal de cette figurine pour tous les camps. Chaque saut
-          doit arriver sur une case libre et accessible.
+          {translate(
+            'Le motif remplace le déplacement normal de cette figurine pour tous les camps. Chaque saut doit arriver sur une case libre et accessible.',
+          )}
         </Hint>
         <Pick
-          name="Figurine"
+          name={translate('Figurine')}
           value={String(role)}
+          customNames={!!d.settings.campaign}
           choices={Object.fromEntries(names.map((n, i) => [i, n]))}
           set={select}
         />
         <Toggle
-          label="Déplacements dessinés"
+          label={translate('Déplacements dessinés')}
           value={!!pattern}
           set={(on) => save(on ? [17, 23, 25, 31] : undefined)}
         />
@@ -665,8 +687,9 @@ function Pieces({ d }: { d: GameDefinition }) {
   if (!entity)
     return (
       <Hint>
-        Ajoutez une figurine au plateau puis choisissez « Unité » dans sa rubrique Escarmouche pour
-        dessiner ses déplacements.
+        {translate(
+          'Ajoutez une figurine au plateau puis choisissez « Unité » dans sa rubrique Escarmouche pour dessiner ses déplacements.',
+        )}
       </Hint>
     )
   const value = entity.components.Unit!.pattern
@@ -679,17 +702,19 @@ function Pieces({ d }: { d: GameDefinition }) {
   return (
     <>
       <Hint>
-        Le centre représente la figurine. Chaque case activée autorise un saut direct si la
-        destination est libre. Le haut correspond au haut du plateau.
+        {translate(
+          'Le centre représente la figurine. Chaque case activée autorise un saut direct si la destination est libre. Le haut correspond au haut du plateau.',
+        )}
       </Hint>
       <Pick
-        name="Figurine"
+        name={translate('Figurine')}
         value={entity.id}
+        customNames
         choices={Object.fromEntries(figures.map((e) => [e.id, e.name]))}
         set={select}
       />
       <Toggle
-        label="Déplacements dessinés"
+        label={translate('Déplacements dessinés')}
         value={!!value}
         set={(on) => set(on ? [17, 23, 25, 31] : undefined)}
       />
@@ -712,10 +737,13 @@ function Phases({ d, w }: { d: GameDefinition; w: Workshop }) {
   return (
     <>
       <Hint>
-        Un tour suit ces étapes dans l’ordre. « Obligatoire » impose de passer à l’étape suivante
-        avant de terminer le tour. Une limite de 0 laisse le nombre d’actions libre.
+        {translate(
+          'Un tour suit ces étapes dans l’ordre. « Obligatoire » impose de passer à l’étape suivante avant de terminer le tour. Une limite de 0 laisse le nombre d’actions libre.',
+        )}
       </Hint>
-      {!w.steps.length && <Add run={() => update(() => {})}>Organiser les phases de ce projet</Add>}
+      {!w.steps.length && (
+        <Add run={() => update(() => {})}>{translate('Organiser les phases de ce projet')}</Add>
+      )}
       {w.steps.map((step, i) => {
         const patch = (p: Partial<Stage>) => update((_, steps) => Object.assign(steps[i], p))
         return (
@@ -728,7 +756,7 @@ function Phases({ d, w }: { d: GameDefinition; w: Workshop }) {
                 set={(v) => update((a) => (a[i] = v))}
               />
               <Num
-                name="Limite d’actions"
+                name={translate('Limite d’actions')}
                 max={50}
                 value={step.limit}
                 set={(limit) => patch({ limit })}
@@ -765,14 +793,14 @@ function Phases({ d, w }: { d: GameDefinition; w: Workshop }) {
                       patch({ allow: on ? step.allow.filter((v) => v !== k) : [...step.allow, k] })
                     }
                   >
-                    {name}
+                    {translate(name)}
                   </button>
                 )
               })}
             </div>
             {i < phases.length - 1 && (
               <Toggle
-                label="Étape obligatoire"
+                label={translate('Étape obligatoire')}
                 value={step.required}
                 set={(required) => patch({ required })}
               />
@@ -789,11 +817,11 @@ function Phases({ d, w }: { d: GameDefinition; w: Workshop }) {
           })
         }
       >
-        Ajouter une phase
+        {translate('Ajouter une phase')}
       </Add>
       {!!w.steps.length && (
         <button className="mk-link" onClick={() => change((w) => (w.steps = []))}>
-          Désactiver les restrictions
+          {translate('Désactiver les restrictions')}
         </button>
       )}
     </>
@@ -808,8 +836,9 @@ function Cards({ d, w }: { d: GameDefinition; w: Workshop }) {
   if (!deck)
     return (
       <Hint>
-        Placez un paquet sur le plateau depuis la bibliothèque d’objets pour créer des cartes et
-        leurs réactions.
+        {translate(
+          'Placez un paquet sur le plateau depuis la bibliothèque d’objets pour créer des cartes et leurs réactions.',
+        )}
       </Hint>
     )
   const cards = deck.components.Deck!.cards,
@@ -831,13 +860,15 @@ function Cards({ d, w }: { d: GameDefinition; w: Workshop }) {
   return (
     <>
       <Hint>
-        Les pouvoirs s’ajoutent aux effets du paquet. Pour une réaction, choisissez une carte de
-        défense puis activez les réponses hors tour.
+        {translate(
+          'Les pouvoirs s’ajoutent aux effets du paquet. Pour une réaction, choisissez une carte de défense puis activez les réponses hors tour.',
+        )}
       </Hint>
       <Rows>
         <Pick
-          name="Paquet"
+          name={translate('Paquet')}
           value={deck.id}
+          customNames
           choices={Object.fromEntries(decks.map((e) => [e.id, e.name]))}
           set={(v) => {
             select(v)
@@ -846,15 +877,16 @@ function Cards({ d, w }: { d: GameDefinition; w: Workshop }) {
         />
         {card && (
           <Pick
-            name="Carte"
+            name={translate('Carte')}
             value={String(i)}
+            customNames
             choices={Object.fromEntries(cards.map((c, k) => [k, k + 1 + ' · ' + c.name]))}
             set={(v) => pick(+v)}
           />
         )}
       </Rows>
       <Toggle
-        label="Réponses hors tour aux dégâts et pénalités"
+        label={translate('Réponses hors tour aux dégâts et pénalités')}
         value={w.react}
         set={(react) => change((w) => (w.react = react))}
       />
@@ -883,19 +915,29 @@ function Cards({ d, w }: { d: GameDefinition; w: Workshop }) {
       {card && (
         <section className="mk-block">
           <Rows>
-            <Field name="Nom de carte" max={70} value={card.name} set={(name) => patch({ name })} />
+            <Field
+              name={translate('Nom de carte')}
+              max={70}
+              value={card.name}
+              set={(name) => patch({ name })}
+            />
             <Pick
-              name="Pouvoir"
+              name={translate('Pouvoir')}
               value={mod?.kind ?? 'none'}
               choices={cardPowers}
               set={(kind) => power({ kind })}
             />
-            <Num name="Coût" value={card.cost} max={100} set={(cost) => patch({ cost })} />
+            <Num
+              name={translate('Coût')}
+              value={card.cost}
+              max={100}
+              set={(cost) => patch({ cost })}
+            />
           </Rows>
           <Rows>
             {mod && !['none', 'reverse', 'wild', 'shield'].includes(mod.kind) && (
               <Num
-                name={mod.kind === 'counter' ? 'Multiplicateur' : 'Intensité'}
+                name={mod.kind === 'counter' ? translate('Multiplicateur') : translate('Intensité')}
                 min={1}
                 max={20}
                 value={mod.amount}
@@ -904,7 +946,7 @@ function Cards({ d, w }: { d: GameDefinition; w: Workshop }) {
             )}
             {!isReply(card) && (
               <Pick
-                name="Pose autorisée"
+                name={translate('Pose autorisée')}
                 choices={{
                   free: 'Libre',
                   either: 'Famille ou valeur',
@@ -920,14 +962,14 @@ function Cards({ d, w }: { d: GameDefinition; w: Workshop }) {
             <>
               <Rows>
                 <Field
-                  name="Famille"
+                  name={translate('Famille')}
                   max={70}
                   optional
                   value={card.family ?? ''}
                   set={(family) => patch({ family: family || undefined })}
                 />
                 <Field
-                  name="Valeur"
+                  name={translate('Valeur')}
                   max={70}
                   optional
                   value={card.rank ?? ''}
@@ -935,26 +977,29 @@ function Cards({ d, w }: { d: GameDefinition; w: Workshop }) {
                 />
               </Rows>
               <Toggle
-                label="Finir le tour après la pose"
+                label={translate('Finir le tour après la pose')}
                 value={!!mod?.end}
                 set={(end) => power({ end })}
               />
             </>
           )}
           <div className="mk-recap">
-            {card.name} · {mod ? cardPowers[mod.kind] : 'Sans pouvoir supplémentaire'}{' '}
+            {card.name} ·{' '}
+            {mod ? translate(cardPowers[mod.kind]) : translate('Sans pouvoir supplémentaire')}{' '}
             {mod?.kind === 'counter' ? '× ' + mod.amount : ''}
             {isReply(card) && (
               <span>
                 {w.react
-                  ? 'Jouable uniquement en réponse à une pénalité ou une attaque de carte.'
-                  : 'Réactions désactivées. Cette carte ne sera pas jouable.'}
+                  ? translate(
+                      'Jouable uniquement en réponse à une pénalité ou une attaque de carte.',
+                    )
+                  : translate('Réactions désactivées. Cette carte ne sera pas jouable.')}
               </span>
             )}
           </div>
           {mod && (
             <button className="mk-link" onClick={() => update((list) => delete list[i].ability)}>
-              Retirer le pouvoir
+              {translate('Retirer le pouvoir')}
             </button>
           )}
         </section>
@@ -1003,19 +1048,20 @@ function Weather({ d }: { d: GameDefinition }) {
   return (
     <>
       <Hint>
-        Choisissez un symbole du paquet pour en faire une nouvelle carte spéciale dans les quatre
-        couleurs. La Boussole neutre reste disponible.
+        {translate(
+          'Choisissez un symbole du paquet pour en faire une nouvelle carte spéciale dans les quatre couleurs. La Boussole neutre reste disponible.',
+        )}
       </Hint>
       <Rows>
         <Num
-          name="Cartes par rafale"
+          name={translate('Cartes par rafale')}
           min={1}
           max={12}
           value={values.burden ?? 2}
           set={(v) => set('burden', v)}
         />
         <Num
-          name="Multiplicateur du renvoi"
+          name={translate('Multiplicateur du renvoi')}
           min={1}
           max={4}
           value={values.multiplier ?? 1}
@@ -1023,22 +1069,23 @@ function Weather({ d }: { d: GameDefinition }) {
         />
       </Rows>
       <Toggle
-        label="Inverser le sens au renvoi"
+        label={translate('Inverser le sens au renvoi')}
         value={values.flip !== 0}
         set={(v) => set('flip', +v)}
       />
       <div className="mk-recap">
         <strong>
           {values.reflect === 0
-            ? 'Abri annule la pénalité'
+            ? translate('Abri annule la pénalité')
             : 'Abri renvoie ' + (values.multiplier ?? 1) + ' fois le cumul'}
         </strong>
         <span>
-          Pour deux cartes +{values.burden ?? 2} →{' '}
+          {translate('Pour deux cartes +')}
+          {values.burden ?? 2} →{' '}
           {values.reflect === 0
             ? 'rejouez'
             : '+' + 2 * (values.burden ?? 2) * (values.multiplier ?? 1)}{' '}
-          · plafond de 250 cartes, dans la limite du paquet.
+          {translate('· plafond de 250 cartes, dans la limite du paquet.')}
         </span>
       </div>
       <div className="mk-list">
@@ -1050,9 +1097,13 @@ function Weather({ d }: { d: GameDefinition }) {
       </div>
       <section className="mk-block">
         <Rows>
-          <Field name="Nom de carte" value={card.symbol} set={(name) => update({ name })} />
+          <Field
+            name={translate('Nom de carte')}
+            value={card.symbol}
+            set={(name) => update({ name })}
+          />
           <Pick
-            name="Pouvoir"
+            name={translate('Pouvoir')}
             value={
               current?.kind ??
               (
@@ -1086,7 +1137,7 @@ function Weather({ d }: { d: GameDefinition }) {
           />
           {card.rank === 5 && (
             <Num
-              name="Cartes ajoutées"
+              name={translate('Cartes ajoutées')}
               min={1}
               max={12}
               value={card.amount}
@@ -1104,7 +1155,7 @@ function Weather({ d }: { d: GameDefinition }) {
             className="mk-link"
             onClick={() => tune((v) => (v.specials = specials.filter((c) => c.slot !== slot)))}
           >
-            Restaurer le symbole d’origine
+            {translate('Restaurer le symbole d’origine')}
           </button>
         )}
       </section>
@@ -1117,14 +1168,15 @@ function Poker({ v }: { v?: Variant }) {
   return (
     <>
       <Hint>
-        La combinaison de plus grande priorité l’emporte. Les combinaisons classiques ont une
-        priorité de 0 à 80. À égalité, la première combinaison est conservée.
+        {translate(
+          'La combinaison de plus grande priorité l’emporte. Les combinaisons classiques ont une priorité de 0 à 80. À égalité, la première combinaison est conservée.',
+        )}
       </Hint>
       <div className="mk-ranking">
         {order.map((n, i) => (
           <div key={n}>
             <b>{10 * i}</b>
-            <span>{pokerNames[n]}</span>
+            <span>{translate(pokerNames[n])}</span>
             <Sort i={i} n={9} set={(k) => tune((v) => swap((v.ranking ??= series(9)), i, k))} />
           </div>
         ))}
@@ -1134,9 +1186,13 @@ function Poker({ v }: { v?: Variant }) {
         return (
           <section className="mk-block" key={i}>
             <Rows>
-              <Field name="Combinaison" value={c.name} set={(name) => patch({ name })} />
+              <Field
+                name={translate('Combinaison')}
+                value={c.name}
+                set={(name) => patch({ name })}
+              />
               <Num
-                name="Priorité"
+                name={translate('Priorité')}
                 max={100}
                 value={c.priority}
                 set={(priority) => patch({ priority })}
@@ -1145,13 +1201,13 @@ function Poker({ v }: { v?: Variant }) {
             </Rows>
             <Rows>
               <Pick
-                name="Motif"
+                name={translate('Motif')}
                 value={c.kind}
                 choices={comboKinds}
                 set={(kind) => patch({ kind, threshold: kind === 'sum' ? 40 : 2 })}
               />
               <Num
-                name={c.kind === 'sum' ? 'Somme · As = 14' : 'Minimum'}
+                name={c.kind === 'sum' ? translate('Somme · As = 14') : 'Minimum'}
                 min={c.kind === 'sum' ? 11 : 1}
                 max={
                   c.kind === 'sum'
@@ -1177,7 +1233,7 @@ function Poker({ v }: { v?: Variant }) {
           )
         }
       >
-        Nouvelle combinaison
+        {translate('Nouvelle combinaison')}
       </Add>
     </>
   )
@@ -1186,11 +1242,12 @@ function Roles({ w }: { w: Workshop }) {
   return (
     <>
       <Hint>
-        Chaque joueur choisit sa classe une seule fois. Les ressources servent à utiliser des
-        compétences. L’expérience permet d’apprendre de nouveaux talents.
+        {translate(
+          'Chaque joueur choisit sa classe une seule fois. Les ressources servent à utiliser des compétences. L’expérience permet d’apprendre de nouveaux talents.',
+        )}
       </Hint>
       <Num
-        name="Expérience en fin de tour"
+        name={translate('Expérience en fin de tour')}
         max={100}
         value={w.experience}
         set={(experience) => change((m) => (m.experience = experience))}
@@ -1199,24 +1256,24 @@ function Roles({ w }: { w: Workshop }) {
         <section className="mk-block" key={r.id}>
           <Rows>
             <Field
-              name="Classe"
+              name={translate('Classe')}
               value={r.name}
               set={(name) => change((w) => (w.roles[i].name = name))}
             />
             <Num
-              name="Ressources de départ"
+              name={translate('Ressources de départ')}
               max={100}
               value={r.gold}
               set={(n) => change((w) => (w.roles[i].gold = n))}
             />
             <Num
-              name="Expérience initiale"
+              name={translate('Expérience initiale')}
               max={999}
               value={r.xp}
               set={(n) => change((w) => (w.roles[i].xp = n))}
             />
             <Remove
-              label="Supprimer la classe"
+              label={translate('Supprimer la classe')}
               run={() =>
                 change((w) => {
                   w.roles.splice(i, 1)
@@ -1241,7 +1298,7 @@ function Roles({ w }: { w: Workshop }) {
           )
         }
       >
-        Ajouter une classe
+        {translate('Ajouter une classe')}
       </Add>
     </>
   )
@@ -1279,14 +1336,15 @@ function Skills({ w, d }: { w: Workshop; d: GameDefinition }) {
   return (
     <>
       <Hint>
-        Chaque talent s’apprend une fois. Un effet de trois tours s’applique immédiatement, puis au
-        début des deux prochains tours du joueur. La recharge compte les tours complets à attendre.
+        {translate(
+          'Chaque talent s’apprend une fois. Un effet de trois tours s’applique immédiatement, puis au début des deux prochains tours du joueur. La recharge compte les tours complets à attendre.',
+        )}
       </Hint>
       {(permitted(d).free ||
         ['citadels', 'rift', 'basalt', 'armada'].includes(d.settings.edition ?? '')) && (
         <section className="mk-block">
           <Toggle
-            label="Autoriser les ripostes hors tour"
+            label={translate('Autoriser les ripostes hors tour')}
             value={!!w.riposte}
             set={(v) =>
               change((w) => {
@@ -1298,19 +1356,20 @@ function Skills({ w, d }: { w: Workshop; d: GameDefinition }) {
           {w.riposte && (
             <>
               <p>
-                Après une attaque, la figurine visée peut riposter si elle est encore debout et à
-                portée. En campagne, la fenêtre se ferme au changement de manche.
+                {translate(
+                  'Après une attaque, la figurine visée peut riposter si elle est encore debout et à portée. En campagne, la fenêtre se ferme au changement de manche.',
+                )}
               </p>
               <Rows>
                 <Num
-                  name="Dégâts de riposte"
+                  name={translate('Dégâts de riposte')}
                   value={w.riposte.power}
                   min={1}
                   max={10}
                   set={(v) => change((w) => (w.riposte!.power = v))}
                 />
                 <Num
-                  name="Portée de riposte"
+                  name={translate('Portée de riposte')}
                   value={w.riposte.range}
                   min={1}
                   max={12}
@@ -1331,21 +1390,26 @@ function Skills({ w, d }: { w: Workshop; d: GameDefinition }) {
       </div>
       <div className="mk-list">
         <Add disabled={w.skills.length === 24} run={() => add()}>
-          Nouveau talent
+          {translate('Nouveau talent')}
         </Add>
         {s && (
           <Add disabled={w.skills.length === 24} run={() => add(s)}>
-            Prolonger cette branche
+            {translate('Prolonger cette branche')}
           </Add>
         )}
       </div>
       {s && (
         <section className="mk-block">
           <Rows>
-            <Field name="Nom du talent" value={s.name} set={(name) => patch({ name })} />
+            <Field
+              name={translate('Nom du talent')}
+              value={s.name}
+              set={(name) => patch({ name })}
+            />
             <Pick
-              name="Classe"
+              name={translate('Classe')}
               value={s.role ?? ''}
+              customNames
               choices={{ '': 'Toutes', ...Object.fromEntries(w.roles.map((x) => [x.id, x.name])) }}
               set={(role) =>
                 change((w) => {
@@ -1357,7 +1421,7 @@ function Skills({ w, d }: { w: Workshop; d: GameDefinition }) {
               }
             />
             <Remove
-              label="Supprimer le talent"
+              label={translate('Supprimer le talent')}
               run={() =>
                 change((w) => {
                   w.skills.splice(i, 1)
@@ -1368,7 +1432,8 @@ function Skills({ w, d }: { w: Workshop; d: GameDefinition }) {
           </Rows>
           <Rows>
             <Pick
-              name="Talent requis"
+              name={translate('Talent requis')}
+              customNames
               value={s.parent ?? ''}
               choices={{
                 '': 'Aucun',
@@ -1381,11 +1446,16 @@ function Skills({ w, d }: { w: Workshop; d: GameDefinition }) {
               }}
               set={(parent) => patch({ parent: parent || undefined })}
             />
-            <Num name="Coût en XP" max={999} value={s.xp} set={(xp) => patch({ xp })} />
+            <Num
+              name={translate('Coût en XP')}
+              max={999}
+              value={s.xp}
+              set={(xp) => patch({ xp })}
+            />
           </Rows>
           <Rows>
             <Pick
-              name="Effet"
+              name={translate('Effet')}
               value={s.effect}
               choices={filtered(skillTypes, [
                 'gain',
@@ -1397,7 +1467,7 @@ function Skills({ w, d }: { w: Workshop; d: GameDefinition }) {
               set={(effect) => patch({ effect })}
             />
             <Num
-              name="Puissance"
+              name={translate('Puissance')}
               min={1}
               max={30}
               value={s.power}
@@ -1407,20 +1477,41 @@ function Skills({ w, d }: { w: Workshop; d: GameDefinition }) {
           {areaSkill && (
             <>
               <Rows>
-                <Num name="Portée" max={12} value={s.range} set={(range) => patch({ range })} />
-                <Num name="Rayon" max={5} value={s.radius} set={(radius) => patch({ radius })} />
+                <Num
+                  name={translate('Portée')}
+                  max={12}
+                  value={s.range}
+                  set={(range) => patch({ range })}
+                />
+                <Num
+                  name={translate('Rayon')}
+                  max={5}
+                  value={s.radius}
+                  set={(radius) => patch({ radius })}
+                />
               </Rows>
               <p>
-                Le rayon s’étend autour de la figurine choisie. Les soins ciblent les alliés et les
-                dégâts touchent les adversaires.
+                {translate(
+                  'Le rayon s’étend autour de la figurine choisie. Les soins ciblent les alliés et les dégâts touchent les adversaires.',
+                )}
               </p>
             </>
           )}
           <Rows>
-            <Num name="Ressources par usage" value={s.cost} set={(cost) => patch({ cost })} />
-            <Num name="Durée" min={1} max={6} value={s.turns} set={(turns) => patch({ turns })} />
             <Num
-              name="Recharge"
+              name={translate('Ressources par usage')}
+              value={s.cost}
+              set={(cost) => patch({ cost })}
+            />
+            <Num
+              name={translate('Durée')}
+              min={1}
+              max={6}
+              value={s.turns}
+              set={(turns) => patch({ turns })}
+            />
+            <Num
+              name={translate('Recharge')}
               max={20}
               value={s.cooldown}
               set={(cooldown) => patch({ cooldown })}
@@ -1453,8 +1544,9 @@ function Stories({ w }: { w: Workshop }) {
   return (
     <>
       <Hint>
-        Chaque joueur démarre à la première scène. Ses réponses ouvrent des scènes différentes. Une
-        réponse sans condition évite de le bloquer.
+        {translate(
+          'Chaque joueur démarre à la première scène. Ses réponses ouvrent des scènes différentes. Une réponse sans condition évite de le bloquer.',
+        )}
       </Hint>
       <div className="mk-list">
         {w.stories.map((x, k) => (
@@ -1463,19 +1555,19 @@ function Stories({ w }: { w: Workshop }) {
           </button>
         ))}
         <Add run={() => add()} disabled={w.stories.length === 32}>
-          Nouvelle scène
+          {translate('Nouvelle scène')}
         </Add>
       </div>
       {s && (
         <>
           <Rows>
             <Field
-              name="Personnage"
+              name={translate('Personnage')}
               value={s.speaker}
               set={(v) => update((s) => (s.speaker = v))}
             />
             <Remove
-              label="Supprimer la scène"
+              label={translate('Supprimer la scène')}
               run={() =>
                 change((w) => {
                   w.stories.splice(i, 1)
@@ -1486,7 +1578,7 @@ function Stories({ w }: { w: Workshop }) {
             />
           </Rows>
           <Field
-            name="Texte du dialogue"
+            name={translate('Texte du dialogue')}
             max={400}
             large
             value={s.line}
@@ -1499,7 +1591,7 @@ function Stories({ w }: { w: Workshop }) {
               <section className="mk-block" key={k}>
                 <Rows>
                   <Field
-                    name={'Réponse ' + (k + 1)}
+                    name={translate('Réponse') + ' ' + (k + 1)}
                     value={x.title}
                     set={(title) => patch({ title })}
                   />
@@ -1512,7 +1604,8 @@ function Stories({ w }: { w: Workshop }) {
                 <Effect r={x.reward} set={(reward) => patch({ reward })} />
                 <Rows>
                   <Pick
-                    name="Suite du dialogue"
+                    name={translate('Suite du dialogue')}
+                    customNames
                     value={x.next ?? ''}
                     choices={{
                       '': 'Fin du dialogue',
@@ -1523,7 +1616,7 @@ function Stories({ w }: { w: Workshop }) {
                     set={(next) => patch({ next: next || undefined })}
                   />
                   <Add disabled={w.stories.length === 32} run={() => add(k)}>
-                    Créer la suite
+                    {translate('Créer la suite')}
                   </Add>
                 </Rows>
               </section>
@@ -1531,7 +1624,9 @@ function Stories({ w }: { w: Workshop }) {
           })}
           {s.choices.every((c) => c.tests.length > 0) && (
             <p role="status">
-              Toutes les réponses ont une condition. Prévoyez une issue accessible à tous.
+              {translate(
+                'Toutes les réponses ont une condition. Prévoyez une issue accessible à tous.',
+              )}
             </p>
           )}
           <Add
@@ -1542,7 +1637,7 @@ function Stories({ w }: { w: Workshop }) {
               )
             }
           >
-            Ajouter une réponse
+            {translate('Ajouter une réponse')}
           </Add>
         </>
       )}
@@ -1567,8 +1662,9 @@ export default function Workbench({ close }: { close: () => void }) {
               <>
                 {id === 'go' && (
                   <Hint>
-                    Choisissez la taille du plateau, la règle de capture et le décompte final. Le
-                    komi est ajouté aux points des blancs.
+                    {translate(
+                      'Choisissez la taille du plateau, la règle de capture et le décompte final. Le komi est ajouté aux points des blancs.',
+                    )}
                   </Hint>
                 )}
                 <Knobs id={template} />
@@ -1634,7 +1730,7 @@ export default function Workbench({ close }: { close: () => void }) {
     <dialog
       ref={dialog}
       className="mk"
-      aria-label="Mécaniques"
+      aria-label={translate('Mécaniques')}
       onCancel={(e) => {
         e.preventDefault()
         close()
@@ -1650,21 +1746,29 @@ export default function Workbench({ close }: { close: () => void }) {
             <Boxes />
           </span>
           <div>
-            <strong>Mécaniques</strong>
+            <strong>{translate('Mécaniques')}</strong>
             <small>{d.metadata.name}</small>
           </div>
-          <Tool label="Annuler la modification" disabled={!past.length} run={() => undo()}>
+          <Tool
+            label={translate('Annuler la modification')}
+            disabled={!past.length}
+            run={() => undo()}
+          >
             <Undo2 />
           </Tool>
-          <Tool label="Rétablir la modification" disabled={!future.length} run={() => undo(true)}>
+          <Tool
+            label={translate('Rétablir la modification')}
+            disabled={!future.length}
+            run={() => undo(true)}
+          >
             <Redo2 />
           </Tool>
-          <Tool label="Fermer les mécaniques" run={close}>
+          <Tool label={translate('Fermer les mécaniques')} run={close}>
             <X />
           </Tool>
         </div>
         <div className="mk-body">
-          <nav aria-label="Rubriques de création">
+          <nav aria-label={translate('Rubriques de création')}>
             {group.map(({ name, icon: Icon, count }) => (
               <button
                 key={name}
@@ -1675,23 +1779,23 @@ export default function Workbench({ close }: { close: () => void }) {
                 aria-pressed={panel.name === name}
               >
                 <Icon />
-                <span>{name}</span>
+                <span>{translate(name)}</span>
                 {!!count && <small aria-hidden>{count}</small>}
               </button>
             ))}
           </nav>
           <div className="mk-page" key={panel.name}>
-            <h2>{panel.name}</h2>
+            <h2>{translate(panel.name)}</h2>
             {panel.content}
           </div>
         </div>
         <div className="mk-footer">
           <span role="status">
             <Check />
-            {notice || status}
+            {translate(notice || status)}
           </span>
           <button className="mk-link" onClick={close}>
-            Retour à l’atelier
+            {translate('Retour à l’atelier')}
           </button>
           <button
             className="mk-test"
@@ -1700,7 +1804,7 @@ export default function Workbench({ close }: { close: () => void }) {
               play(true)
             }}
           >
-            Tester le jeu
+            {translate('Tester le jeu')}
           </button>
         </div>
       </div>

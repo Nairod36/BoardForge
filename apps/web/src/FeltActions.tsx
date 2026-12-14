@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Hand, Layers, Megaphone, Undo2, Zap, UsersRound, Send } from 'lucide-react'
 import type { Play } from '@tableverse/renderer'
@@ -70,13 +71,13 @@ export function GaleSignal({ view, play }: { view: RoomView; play: Play }) {
     <div className="gale-signal" data-exposed={target !== undefined}>
       {target !== undefined && (
         <div className="gale-warning" role="status" aria-live="assertive">
-          <strong>{recover ? 'Dernière carte !' : name}</strong>
+          <strong>{recover ? translate('Dernière carte !') : name}</strong>
           <div>
             {recover
-              ? 'Annoncez avant le contre'
+              ? translate('Annoncez avant le contre')
               : counter
                 ? 'Une carte · contre +' + value(m, 'counter', 2)
-                : 'Une carte sans annonce'}
+                : translate('Une carte sans annonce')}
           </div>
         </div>
       )}
@@ -84,22 +85,24 @@ export function GaleSignal({ view, play }: { view: RoomView; play: Play }) {
         <Button
           className="gale-challenge"
           aria-keyshortcuts="C"
-          aria-label="Contre-Rafale !"
+          aria-label={translate('Contre-Rafale !')}
           onClick={signal}
         >
           <Zap aria-hidden="true" />
-          Contre-Rafale !<kbd>C</kbd>
+          {translate('Contre-Rafale !')}
+          <kbd>C</kbd>
         </Button>
       )}
       {(recover || early) && (
         <Button
           className="gale-shout"
           aria-keyshortcuts="R"
-          aria-label="Rafale !"
+          aria-label={translate('Rafale !')}
           onClick={() => (early ? play.choose(early) : signal())}
         >
           <Megaphone aria-hidden="true" />
-          Rafale !<kbd>R</kbd>
+          {translate('Rafale !')}
+          <kbd>R</kbd>
         </Button>
       )}
     </div>
@@ -116,15 +119,16 @@ function cardText(m: Match, card: number) {
             value(m, 'matching', 0)
           ]
         : [
-            'Ajoute ' + amount + ' au cumul',
+            translate('Ajoute') + ' ' + amount + ' ' + translate('au cumul'),
             value(m, 'reverse', 1) ? 'Inverse le sens du jeu' : 'Fin du tour',
             value(m, 'barrier', 1) ? 'Saute le prochain joueur' : 'Fin du tour',
             m.classic?.debt
               ? value(m, 'reflect', 1)
-                ? 'Renvoie le cumul de +' +
+                ? translate('Renvoie le cumul de +') +
                   Math.min(250, m.classic.debt * value(m, 'multiplier', 1)) +
-                  ' au dernier expéditeur' +
-                  (value(m, 'flip', 1) ? ' et inverse le sens' : '')
+                  ' ' +
+                  translate('au dernier expéditeur') +
+                  (value(m, 'flip', 1) ? ' ' + translate('et inverse le sens') : '')
                 : 'Annule le cumul et vous fait rejouer'
               : 'Abri sans cumul · fin du tour',
             value(m, 'extra', 1) ? 'Permet de rejouer' : 'Fin du tour',
@@ -132,8 +136,11 @@ function cardText(m: Match, card: number) {
           ][rank - 5]
     return {
       ink: galeInk[suit] ?? '#d8b3ff',
-      label: (galeMarks[suit] ?? '✧') + ' ' + symbol,
-      effect,
+      label:
+        (galeMarks[suit] ?? '✧') +
+        ' ' +
+        (galeFace(card, m.variant).custom ? symbol : translate(symbol)),
+      effect: translate(effect),
     }
   }
   const label = m.id === 'masks' ? 'Mise ' + card : face(m.id, card, m.variant)
@@ -187,7 +194,7 @@ function HandStrip({ m, play }: { m: Match; play: Play }) {
           : 'Jouer'
   return (
     <div className="felt-hand">
-      <div className="felt-fan" role="group" aria-label="Mes cartes">
+      <div className="felt-fan" role="group" aria-label={translate('Mes cartes')}>
         {hand.map((card, i) => {
           const ok = legal.has(card)
           if (onlyLegal && !ok) return null
@@ -200,7 +207,8 @@ function HandStrip({ m, play }: { m: Match; play: Play }) {
               data-playable={ok}
               data-turn={play.can}
               aria-label={
-                (m.id === 'masks' ? label : face(m.id, card, m.variant)) + (ok ? ' · jouable' : '')
+                (m.id === 'masks' ? label : face(m.id, card, m.variant)) +
+                (ok ? ' ' + translate('· jouable') : '')
               }
               title={effect || label}
               style={{ '--card-ink': ink } as CSSProperties}
@@ -216,27 +224,30 @@ function HandStrip({ m, play }: { m: Match; play: Play }) {
           {count && count < hand.length ? (
             <Button variant="outline" aria-pressed={onlyLegal} onClick={() => filter(!onlyLegal)}>
               {onlyLegal
-                ? 'Toute la main'
-                : count + (count === 1 ? ' carte jouable' : ' cartes jouables')}
+                ? translate('Toute la main')
+                : count +
+                  (count === 1
+                    ? ' ' + translate('carte jouable')
+                    : ' ' + translate('cartes jouables'))}
             </Button>
           ) : count ? (
-            'Sélectionnez une carte'
+            translate('Sélectionnez une carte')
           ) : m.teams ? (
-            'Visible par votre équipe'
+            translate('Visible par votre équipe')
           ) : (
-            'Main privée'
+            translate('Main privée')
           )}
         </div>
       ) : (
         <div className="felt-help" role="status">
           <div>
             {play.can && !move
-              ? 'Carte indisponible'
+              ? translate('Carte indisponible')
               : cardText(m, selected).effect || face(m.id, selected, m.variant)}
           </div>
           {move && (
             <Button variant="default" onClick={() => play.choose(move)}>
-              {action} · {m.id === 'masks' ? selected : face(m.id, selected, m.variant)}
+              {translate(action)} · {m.id === 'masks' ? selected : face(m.id, selected, m.variant)}
             </Button>
           )}
         </div>
@@ -271,17 +282,21 @@ function TeamHands({ m, play, name }: TeamHandsProps) {
     select(undefined)
   }
   return (
-    <div className="felt-hand team-hands" aria-label="Mains de mon équipe" role="region">
+    <div
+      className="felt-hand team-hands"
+      aria-label={translate('Mains de mon équipe')}
+      role="region"
+    >
       {m.hands.map(
         (hand, i) =>
           allied(m, play.seat, i) && (
             <div key={i} className="team-row">
               <strong title={name(i)}>
-                {i === play.seat ? 'Vous' : name(i)} · {hand.length}
+                {i === play.seat ? translate('Vous') : name(i)} · {hand.length}
               </strong>
               <div className="felt-fan" role="group" aria-label={'Cartes de ' + name(i)}>
                 {hand.length === 0
-                  ? 'Main vide'
+                  ? translate('Main vide')
                   : hand.map((card, k) => {
                       const { label, ink, effect } = cardText(m, card)
                       const active = owner === i && mark?.index === k
@@ -291,7 +306,9 @@ function TeamHands({ m, play, name }: TeamHandsProps) {
                           key={k}
                           aria-pressed={active}
                           aria-label={
-                            'Signaler ' + (m.id === 'masks' ? label : face(m.id, card, m.variant))
+                            translate('Signaler') +
+                            ' ' +
+                            (m.id === 'masks' ? label : face(m.id, card, m.variant))
                           }
                           title={effect || label}
                           style={{ '--card-ink': ink } as CSSProperties}
@@ -308,7 +325,7 @@ function TeamHands({ m, play, name }: TeamHandsProps) {
       <div className="felt-help">
         {suggestion ? (
           <Button variant="default" onClick={signal}>
-            <Send size={14} /> Suggérer à l’équipe · {suggestion.label}
+            <Send size={14} /> {translate('Suggérer à l’équipe ·')} {suggestion.label}
           </Button>
         ) : (
           'Sélectionnez une carte pour la suggérer en privé.'
@@ -344,7 +361,7 @@ export function FeltActions({ m, play, revision, name }: TeamHandsProps & { revi
             onClick={() => setMode(open ? undefined : 'hand')}
           >
             <Hand aria-hidden="true" />
-            Ma main · {hand.length}
+            {translate('Ma main ·')} {hand.length}
           </Button>
         )}
         {share && (
@@ -354,7 +371,7 @@ export function FeltActions({ m, play, revision, name }: TeamHandsProps & { revi
             data-team={team}
             onClick={() => setMode(mode === 'team' ? undefined : 'team')}
           >
-            <UsersRound aria-hidden="true" /> Équipe · {team}
+            <UsersRound aria-hidden="true" /> {translate('Équipe ·')} {team}
           </Button>
         )}
         {actions.map((o) => {
@@ -369,7 +386,13 @@ export function FeltActions({ m, play, revision, name }: TeamHandsProps & { revi
               key={o.label}
               variant="default"
               data-gale={m.id === 'gale' ? o.label : undefined}
-              aria-label={draw ? 'Piocher une carte' : flip ? 'Retourner la carte' : undefined}
+              aria-label={
+                draw
+                  ? translate('Piocher une carte')
+                  : flip
+                    ? translate('Retourner la carte')
+                    : undefined
+              }
               data-action={
                 draw || flip
                   ? 'draw'
@@ -381,7 +404,11 @@ export function FeltActions({ m, play, revision, name }: TeamHandsProps & { revi
             >
               {draw && <Layers aria-hidden="true" />}
               {flip && <Undo2 aria-hidden="true" />}
-              {pass ? 'Passer et compter' : o.label}
+              {pass
+                ? translate('Passer et compter')
+                : o.label.startsWith('Encaisser +')
+                  ? translate('Encaisser') + o.label.slice('Encaisser'.length)
+                  : translate(o.label)}
               {o.detail && ' · ' + o.detail}
             </Button>
           )

@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { NowPlaying } from '@tableverse/networking'
 import { Button } from './controls'
@@ -52,7 +53,7 @@ export function Projection({ state, report }: ProjectionProps) {
     return (
       <iframe
         className="projection-image"
-        title="Projection YouTube"
+        title={translate('Projection YouTube')}
         ref={frame}
         src={'/cinema.html#' + state.source}
         allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
@@ -61,7 +62,9 @@ export function Projection({ state, report }: ProjectionProps) {
     )
   if (state.kind !== 'link') return null
   return error ? (
-    <p role="alert">Cette vidéo ne peut pas être lue. Vérifiez son lien ou partagez le fichier.</p>
+    <p role="alert">
+      {translate('Cette vidéo ne peut pas être lue. Vérifiez son lien ou partagez le fichier.')}
+    </p>
   ) : (
     <video
       className="projection-image"
@@ -83,12 +86,12 @@ export function ConsentPlayer({ state, report }: ProjectionProps) {
   ) : (
     <>
       <p>
-        Le lecteur se connectera à{' '}
-        <strong>{state.kind === 'youtube' ? 'YouTube' : state.label}</strong>. Utilisez les
-        commandes de la vidéo pour activer le son.
+        {translate('Le lecteur se connectera à')}{' '}
+        <strong>{state.kind === 'youtube' ? 'YouTube' : state.label}</strong>
+        {translate('. Utilisez les commandes de la vidéo pour activer le son.')}
       </p>
       <Button variant="default" onClick={() => start(true)}>
-        Regarder la projection
+        {translate('Regarder la projection')}
       </Button>
     </>
   )
