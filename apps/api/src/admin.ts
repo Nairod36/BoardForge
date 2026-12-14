@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { database as db } from '@tableverse/database'
 import { z } from 'zod'
 import { deleteAccountModels } from './models'
+import { Profile } from '@tableverse/game-schema'
 
 // Administrators come from the database role. ADMIN_USER_IDS is a recovery path for operators.
 export async function isAdmin(id?: string) {
@@ -112,6 +113,7 @@ export function admin(
               name: true,
               email: true,
               alias: true,
+              avatar: true,
               role: true,
               createdAt: true,
               _count: {
@@ -120,7 +122,14 @@ export function admin(
             },
           }),
         ])
-        return { total, size, users }
+        return {
+          total,
+          size,
+          users: users.map(({ avatar, ...user }) => ({
+            ...user,
+            display: user.alias || Profile.safeParse(avatar).data?.name || user.name,
+          })),
+        }
       })
 
       api.post<ById>('/users/:id/role', { bodyLimit: 256 }, async (req, rep) => {

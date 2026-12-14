@@ -33,6 +33,7 @@ type Stats = Record<
 >
 type Person = { id: string; name: string; alias: string | null }
 type User = Person & {
+  display: string
   email: string
   role: string
   createdAt: string
@@ -133,7 +134,7 @@ export function AdminPage() {
     ['reports', 'Signalements', Flag],
   ]
   return (
-    <div className="admin">
+    <div className="admin-page">
       <aside>
         <Logo />
         <strong className="admin-badge">
@@ -201,7 +202,7 @@ function Overview({ go }: { go: (tab: Tab) => void }) {
         {cards.map(([key, label, target]) => (
           <button key={key} disabled={!target} onClick={() => target && go(target)}>
             <span>{label}</span>
-            <strong>{stats ? stats[key].toLocaleString() : '—'}</strong>
+            <strong>{stats ? (stats[key] ?? 0).toLocaleString() : '—'}</strong>
           </button>
         ))}
       </div>
@@ -291,12 +292,12 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
           {items.map((u) => (
             <tr key={u.id}>
               <td>
-                <strong>{u.name}</strong>
-                {u.alias && u.alias !== u.name && <small>{u.alias}</small>}
+                <strong>{u.display}</strong>
+                {u.display !== u.name && <small>{u.name}</small>}
               </td>
               <td>{u.email}</td>
               <td>
-                <span className={'admin-role ' + u.role}>{u.role}</span>
+                <span className={'admin-role is-' + u.role}>{u.role}</span>
               </td>
               <td>{u._count.projects}</td>
               <td>{u._count.releases}</td>
@@ -310,7 +311,9 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
                   onClick={() => {
                     const role = u.role === 'admin' ? 'user' : 'admin'
                     if (
-                      confirm((role === 'admin' ? 'Promouvoir ' : 'Rétrograder ') + u.name + ' ?')
+                      confirm(
+                        (role === 'admin' ? 'Promouvoir ' : 'Rétrograder ') + u.display + ' ?',
+                      )
                     )
                       void act(
                         () =>
