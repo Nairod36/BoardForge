@@ -401,3 +401,46 @@
     flex-shrink: 1;
   }
 }
+
+.casebook {
+  margin-block: 15px;
+  border: 1px solid var(--rim);
+  border-radius: 12px;
+  background: #211e32;
+  padding: 12px;
+}
+.casebook button,
+.case-heading {
+  display: grid;
+  grid-template-columns: 1.45fr repeat(3, 1fr);
+  gap: 4px;
+  align-items: center;
+  font: inherit;
+  font-size: clamp(11px, 2.4vw, 14px);
+  color: #dfdceb;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  text-align: left;
+  padding: 9px 4px;
+  width: 100%;
+}
+.casebook button {
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--rim);
+}
+.casebook button:hover {
+  background: #373053;
+}
+.casebook button[aria-pressed='true'] {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.case-heading strong {
+  display: block;
+  color: #97eddc;
+}
+.case-heading {
+  color: var(--mist);
+}

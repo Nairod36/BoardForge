@@ -106,11 +106,28 @@ prepare() {
   "${dc[@]}" --profile maintenance config -q
 }
 
+# Docker can accept a connection before Nginx is ready to negotiate TLS.
+# curl's --retry-connrefused does not cover this handshake error (35).
+check_homepage() {
+  local body code attempt
+  for attempt in {1..5}; do
+    if body=$("$@" "https://$domain/"); then
+      [[ $body == *'<title>BoardForge'* ]] || return 1
+      return 0
+    else
+      code=$?
+    fi
+    if (( code != 35 || attempt == 5 )); then return "$code"; fi
+    echo "BoardForge — négociation TLS interrompue, nouvel essai dans une seconde ($attempt/4)." >&2
+    sleep 1
+  done
+}
+
 # Use the same checks for the candidate and for the last known good stack.
 check_stack() {
   local probe=(curl -fsS --retry 12 --retry-delay 2 --retry-connrefused --connect-timeout 5 --max-time 10
     --resolve "$domain:443:127.0.0.1")
-  "${probe[@]}" "https://$domain/" | grep -q '<title>BoardForge' || return 1
+  check_homepage "${probe[@]}" || return 1
   "${probe[@]}" "https://$domain/api/healthz" | grep -q '"ok":true' || return 1
   "${probe[@]}" "https://$domain/rooms/tables" | grep '^[[:space:]]*\[' >/dev/null || return 1
   # Older manual installations do not yet expose a release identifier.

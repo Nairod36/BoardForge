@@ -70,6 +70,17 @@ curl() {
     */api/healthz) if [[ ${problem:-} == api && $live == "$bad" ]]; then return 22; fi
       echo '{"ok":true}' ;;
     */rooms/tables) echo '[]' ;;
+    *https://*/)
+      if [[ $live == "${bad:-}" ]]; then
+        echo "$live" >> "$box/attempts"
+        case ${problem:-} in
+          warming) if [[ ! -f "$box/warming" ]]; then touch "$box/warming"; return 35; fi ;;
+          tls) return 35 ;;
+          certificate) return 60 ;;
+          wrongpage) echo '<title>Other</title>'; return 0 ;;
+        esac
+      fi
+      echo '<title>BoardForge</title>' ;;
     *) echo '<title>BoardForge</title>' ;;
   esac
 }
@@ -113,8 +124,10 @@ third=$(publish upgrade)
 (flock -n 8 && run "$updater" --auto) 8>"$box/lock"
 [[ ! -s "$box/docker" ]]
 active "$second"
-run "$updater" --auto
+bad=$third problem=warming run "$updater" --auto
 active "$third"
+[[ $(grep -cFx "$third" "$box/attempts") == 2 && ! -e "$site/failed" ]]
+echo 'PASS démarrage HTTPS après une première erreur de négociation TLS'
 dumps=("$site"/backups/automatic/*.dump)
 [[ -s "${dumps[0]}" ]]
 if grep -q 'certbot certonly' "$box/docker"; then exit 1; fi
@@ -129,7 +142,7 @@ grep -q 'report de la mise à jour' "$box/result"
 ! grep -qE 'pg_dump|up .*multiplayer|--no-deps migrate' "$box/docker"
 [[ ! -f "$site/failed" ]]
 echo 'PASS report sans interruption des parties ni migration'
-for problem in build lost changed migrate api version; do
+for problem in build lost changed migrate tls certificate wrongpage api version; do
   bad=$(publish "$problem")
   : > "$box/docker"
   reject "$updater" --auto
@@ -137,7 +150,13 @@ for problem in build lost changed migrate api version; do
   [[ $(<"$site/failed") == "$bad" ]]
   if [[ $problem == migrate || $problem == lost || $problem == changed ]]; then grep -q "drain.mjs cancel" "$box/docker"; fi
   case "$problem" in
-    api|version) grep -q 'version précédente vérifiée' "$box/result" ;;
+    tls|certificate|wrongpage|api|version)
+      grep -q 'version précédente vérifiée' "$box/result"
+      if [[ $problem == tls ]]; then
+        [[ $(grep -cFx "$bad" "$box/attempts") == 5 ]]
+      else
+        [[ $(grep -cFx "$bad" "$box/attempts") == 1 ]]
+      fi ;;
     *) if grep -q 'up .*multiplayer' "$box/docker"; then exit 1; fi ;;
   esac
   : > "$box/docker"

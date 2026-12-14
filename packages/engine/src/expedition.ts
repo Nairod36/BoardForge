@@ -7,6 +7,7 @@ import {
   prizes,
   skillNames,
   squads,
+  clues,
   suspect,
   sheet,
   tactics,
@@ -87,7 +88,7 @@ export function prepare(s: GameState, m: Match, book: Campaign) {
       add(m, -1, 5, book.throne)
       const boss = m.figures.at(-1)!
       boss.hp = boss.max += 4 * (s.players.length - 2)
-    } else m.mission.culprit = die(s, 4) - 1
+    } else m.mission.culprit = die(s, book.suspects.length) - 1
   }
 }
 
@@ -486,7 +487,7 @@ function encounter(s: GameState, m: Match, i: number, k: number): Option[] {
           s.players[i].points += 2
           const clue =
             b.mode === 'masque'
-              ? ['Masque', 'Broche', 'Parfum'][k] + ' · ' + suspect(c.culprit!)[k]
+              ? clues[k] + ' · ' + suspect(c.culprit!, b.suspects.length)[k]
               : 'Sceau ' + c.cleared.length + ' / 3'
           c.clues.push(clue)
           log(c, (alt ? scene.resolution : scene.success) + ' ' + clue + ' · ' + prizes[reward])
@@ -617,22 +618,32 @@ export function missionMoves(s: GameState, m: Match): Option[] {
       },
     }))
   if (c.phase === 'accuse')
-    return b.suspects.map((label, k) => ({
-      label,
-      detail: suspect(k).join(' · '),
-      apply() {
-        const won = k === c.culprit
-        complete(
-          s,
-          m,
-          won,
-          won
-            ? b.ending
-            : 'Fausse piste. ' + b.suspects[c.culprit!] + ' disparaît dans les coulisses.',
-        )
-        return 'Accusation · ' + label
-      },
-    }))
+    return b.suspects
+      .map((label, k) => ({
+        label,
+        detail: suspect(k, b.suspects.length).join(' · '),
+        apply() {
+          const won = k === c.culprit
+          complete(
+            s,
+            m,
+            won,
+            won
+              ? 'Coupable · ' + label + '. ' + b.ending
+              : 'Fausse piste. ' + b.suspects[c.culprit!] + ' disparaît dans les coulisses.',
+          )
+          return 'Accusation · ' + label
+        },
+      }))
+      .concat({
+        label: 'Poursuivre l’enquête',
+        detail: 'Retour sur le plateau · 1 action',
+        apply() {
+          c.phase = 'act'
+          spend(s, m, i)
+          return 'Le groupe suspend son accusation.'
+        },
+      })
   const choices: Option[] = []
   const action = (label: string, detail: string, perform: () => string | void) => {
     choices.push({

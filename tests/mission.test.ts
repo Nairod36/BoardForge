@@ -132,6 +132,28 @@ it('resolves a story test, shares XP, equips loot, unlocks the boss and awards a
   expect(match().mission!.outcome).toBe('won')
   expect(match().victors).toEqual([0, 1])
 })
+it('requires deduction and sometimes a third clue, independently of the order of discovery', () => {
+  const cast = edition('masque', 2).settings.campaign!.suspects
+  expect(cast.length).toBe(6)
+  const details = cast.map((_, i) => suspect(i))
+  expect(new Set(details.map((d) => d.join())).size).toBe(6)
+  for (const k of [0, 1, 2]) {
+    const pairs = details.map((d) => d.filter((_, i) => i !== k).join())
+    expect(new Set(pairs.map((p) => pairs.filter((q) => q === p).length))).toEqual(new Set([1, 2]))
+    for (const d of details) expect(details.filter((other) => other[k] === d[k])).toHaveLength(3)
+  }
+  const { match, state, pick, book } = launch('masque')
+  match().mission!.cleared = [0, 2]
+  match().figures[state().active].cell = book.throne
+  pick('Accuser')
+  pick('Poursuivre l’enquête')
+  expect(match().mission).toMatchObject({ phase: 'act', left: 1, cleared: [0, 2] })
+  expect(state().winner).toBeNull()
+  const previous = edition('masque', 2)
+  previous.settings.campaign!.suspects = cast.slice(0, 4)
+  expect(start(previous).match!.mission!.culprit).toBeLessThan(4)
+  expect(suspect(3, 4)[2]).toBe('rose')
+})
 it('keeps the culprit secret and resolves both correct and mistaken accusations', () => {
   for (const offset of [0, 1]) {
     const { state, match, pick, book } = launch('masque')
@@ -144,7 +166,7 @@ it('keeps the culprit secret and resolves both correct and mistaken accusations'
     c.clues = suspect(who).slice(0, 2)
     m.figures[state().active].cell = book.throne
     pick('Accuser')
-    pick((who + offset) % 4)
+    pick((who + offset) % book.suspects.length)
     expect(match().mission!.outcome).toBe(offset ? 'lost' : 'won')
     expect(project(state(), -1).match!.mission!.culprit).toBe(who)
   }
@@ -183,7 +205,7 @@ it('syncs a complete cooperative investigation over sockets while keeping the GM
       let index = 0
       if (c.phase === 'act') {
         index = m.choices.findIndex((o) => book.scenes.some((s) => s.action === o.label))
-        if (index < 0 && c.cleared.length >= 2) {
+        if (index < 0 && c.cleared.length === 3) {
           index = m.choices.findIndex((o) => o.label === 'Accuser')
           if (index < 0) index = m.choices.findIndex((o) => o.cell === 57 || o.cell === 58)
         }

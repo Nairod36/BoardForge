@@ -62,7 +62,7 @@ export const campaigns: Record<CampaignId, Edition> = {
       'Une disparition à l’opéra. Recoupez les témoignages, déjouez les fantômes et démasquez le coupable avant minuit.',
     rules: [
       'Enquête coopérative. Choisissez vos rôles. Approchez un témoin doré puis choisissez comment l’interroger. Le d20 et votre talent doivent atteindre le seuil.',
-      'Le coupable varie à chaque partie. Un témoignage révèle un détail de sa tenue. Comparez les indices avec les quatre portraits du dossier. Prudence, un premier détail peut correspondre à plusieurs suspects.',
+      'Le coupable varie à chaque partie. Un témoignage révèle un détail de sa tenue. Comparez les indices avec les suspects du dossier. Un même détail peut correspondre à plusieurs personnes.',
       'Évitez les spectres. Leur contact augmente le soupçon. Vous pouvez les apaiser ou dépenser votre énergie pour détourner l’attention. Les échecs rendent les témoins plus accessibles mais font monter le soupçon.',
       'Après deux témoignages, rejoignez la scène au centre pour accuser. Vous pouvez chercher le dernier indice pour plus de certitude. Une erreur, une équipe à terre ou un soupçon maximal fait perdre tout le groupe.',
     ],
@@ -188,7 +188,7 @@ export const Campaign = z
     enemy: sheetSchema,
     boss: sheetSchema,
     scenes: z.array(scene).length(3),
-    suspects: z.array(title).length(4),
+    suspects: z.union([z.array(title).length(4), z.array(title).length(6)]),
   })
   .superRefine((c, ctx) => {
     const error = (message: string) => ctx.addIssue({ code: 'custom', message })
@@ -199,7 +199,7 @@ export const Campaign = z
     if (c.terrain.filter((n) => n === 5).length > 2) error('Deux vortex au maximum.')
     if (!adventure && !squads(c.roster, c.budget).length)
       error('Le budget doit permettre de recruter trois unités.')
-    if (new Set(c.suspects.map((name) => name.toLowerCase())).size !== 4)
+    if (new Set(c.suspects.map((name) => name.toLowerCase())).size !== c.suspects.length)
       error('Donnez des noms distincts aux suspects.')
     const seen = new Set([c.bases[0]])
     for (const i of seen) for (const j of neighbours(i)) if (c.terrain[j] !== 1) seen.add(j)
@@ -257,7 +257,19 @@ export type Mission = {
   rolled: string
   log: string[]
 }
-export function suspect(i: number) {
+export const clues = ['Masque', 'Broche', 'Parfum'] as const
+export function suspect(i: number, count = 6) {
+  // Keep older four-person investigations consistent with their saved clues.
+  if (count === 6) {
+    // Six distinct three-bit patterns, omitting 000 and 111. Each value
+    // fits three people. A pair of clues can narrow it to one or two.
+    const pattern = i + 1
+    return [
+      pattern & 1 ? 'ivoire' : 'ébène',
+      pattern & 2 ? 'soleil' : 'lune',
+      pattern & 4 ? 'ambre' : 'iris',
+    ]
+  }
   return [
     i % 2 ? 'ivoire' : 'ébène',
     i < 2 ? 'lune' : 'soleil',

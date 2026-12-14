@@ -138,3 +138,24 @@ test('an active commander rejoins, activates and moves a miniature in front of a
     await Promise.allSettled(rooms.filter((r) => r.connection.isOpen).map((r) => r.leave()))
   }
 })
+
+test('a mobile investigator can cross out suspects in a private register', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openStudio(page, edition('masque', 2))
+  await page.getByText('Tester', { exact: true }).click()
+  await page.getByRole('button', { name: 'La Souffleuse', exact: true }).click()
+  await page.getByRole('button', { name: 'Le Machiniste', exact: true }).click()
+  await page.getByText('Dossier', { exact: true }).click()
+  const book = page.locator('.casebook')
+  await expect(book.locator('button')).toHaveCount(6)
+  const suspect = book.getByRole('button', { name: 'Écarter Ariane' })
+  await suspect.click()
+  await expect(suspect).toHaveAttribute('aria-pressed', 'true')
+  await book.scrollIntoViewIfNeeded()
+  expect(await book.evaluate((b) => b.scrollWidth <= b.clientWidth)).toBe(true)
+  await page.screenshot({ path: info.outputPath('hypotheses.png') })
+  await suspect.click()
+  await expect(suspect).toHaveAttribute('aria-pressed', 'false')
+})

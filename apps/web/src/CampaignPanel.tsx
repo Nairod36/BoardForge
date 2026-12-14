@@ -9,6 +9,7 @@ import {
   sheet,
   skillNames,
   squads,
+  clues,
   suspect,
   tactics,
   type Match,
@@ -112,6 +113,47 @@ export function instruction(m: Match) {
       )
   }
 }
+function Evidence({ m }: { m: Match }) {
+  const { book, cleared, clues: found } = m.mission!
+  const [marked, mark] = useState<number[]>([])
+  return (
+    <section className="casebook">
+      <h3>Registre des invités</h3>
+      <p>
+        Comparez les témoignages, puis touchez un nom pour le rayer de vos hypothèses. Ces marques
+        restent ici jusqu’à la fermeture du registre.
+      </p>
+      <div className="case-heading">
+        <b>Indice</b>
+        {clues.map((label, i) => {
+          const clue = found[cleared.indexOf(i)]
+          return (
+            <div key={label}>
+              {label}
+              <strong>{clue?.split(' · ')[1] ?? '?'}</strong>
+            </div>
+          )
+        })}
+      </div>
+      {book.suspects.map((name, i) => (
+        <button
+          key={i}
+          type="button"
+          aria-label={'Écarter ' + name}
+          aria-pressed={marked.includes(i)}
+          onClick={() =>
+            mark((old) => (old.includes(i) ? old.filter((v) => v !== i) : [...old, i]))
+          }
+        >
+          <b>{name}</b>
+          {suspect(i, book.suspects.length).map((value) => (
+            <span key={value}>{value}</span>
+          ))}
+        </button>
+      ))}
+    </section>
+  )
+}
 function Dossier({ m }: { m: Match }) {
   const c = m.mission!,
     b = c.book,
@@ -173,13 +215,11 @@ function Dossier({ m }: { m: Match }) {
           <p>
             {address(b.throne, 9)} · {b.mode === 'masque' ? 'Scène des accusations' : b.boss.name}
           </p>
-          {c.clues.length > 0 && <h3>{c.clues.join(' / ')}</h3>}
-          {b.mode === 'masque' &&
-            b.suspects.map((name, i) => (
-              <p key={i}>
-                {name} · {suspect(i).join(' · ')}
-              </p>
-            ))}
+          {b.mode === 'masque' ? (
+            <Evidence m={m} />
+          ) : (
+            c.clues.length > 0 && <h3>{c.clues.join(' / ')}</h3>
+          )}
         </>
       )}
       <h3>Journal de la table</h3>
@@ -312,7 +352,16 @@ export function MissionActions({
               <p>{draft ? b.intro : instruction(m)}</p>
               {draft && <h3>{objective(m)}</h3>}
               {c.phase === 'director' && b.notes && <p className="quest-note">{b.notes}</p>}
-              {c.phase === 'accuse' && <h3>{c.clues.join(' / ')}</h3>}
+              {c.phase === 'accuse' && (
+                <>
+                  <Evidence m={m} />
+                  <h3>Accusation définitive</h3>
+                  <p>
+                    Le choix d’une personne met fin à la partie. Si le doute persiste, poursuivez
+                    l’enquête pour une action.
+                  </p>
+                </>
+              )}
               {c.phase === 'orders' && (
                 <p>
                   Activez une unité pour jouer.{' '}
