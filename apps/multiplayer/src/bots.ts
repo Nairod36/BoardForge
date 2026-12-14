@@ -59,7 +59,6 @@ export function think(request: BotRequest): Promise<GameAction | undefined> {
   const quick = () =>
     decide({
       ...request,
-      level: request.level === 'hard' ? 'medium' : request.level,
       budgetMs: 100,
     })
   if (!w) return Promise.resolve(quick())

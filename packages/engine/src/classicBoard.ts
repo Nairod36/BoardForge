@@ -40,17 +40,18 @@ function ray(i: number, x: number, y: number, w: number, total: number) {
   const j = i + x + y * w
   return j >= 0 && j < total && j % w === (i % w) + x ? j : -1
 }
-function alignment(m: Match, a: number) {
+// The engine and the bot use the same winning segments, including custom
+// line lengths and the workshop option to disable diagonals.
+export function winningLines(m: Match) {
   const k = tune(m, 'line', m.id === 'four' ? 4 : 3)
+  const segments: number[][] = []
   for (let i = 0; i < m.tiles.length; i++)
-    if (m.tiles[i] === a) {
-      for (const [dx, dy] of line) {
-        if (dx && dy && !tune(m, 'diagonal', 1)) continue
-        const cells = range(k).map((n) => ray(i, n * dx, n * dy, m.width, m.tiles.length))
-        if (cells.every((j) => m.tiles[j] === a)) return cells
-      }
+    for (const [dx, dy] of line) {
+      if (dx && dy && !tune(m, 'diagonal', 1)) continue
+      const cells = range(k).map((n) => ray(i, n * dx, n * dy, m.width, m.tiles.length))
+      if (!cells.includes(-1)) segments.push(cells)
     }
-  return []
+  return segments
 }
 function lines(s: GameState, m: Match): Option[] {
   const a = s.active,
@@ -65,7 +66,7 @@ function lines(s: GameState, m: Match): Option[] {
             label: four ? 'Colonne ' + ((cell % 7) + 1) : address(cell, 3),
             apply() {
               m.tiles[cell] = a
-              m.winning = alignment(m, a)
+              m.winning = winningLines(m).find((line) => line.every((i) => m.tiles[i] === a)) ?? []
               if (m.winning.length) finish(s, [a])
               else if (!m.tiles.includes(-1)) finish(s, [0, 1])
               else s.active = 1 - a
@@ -130,7 +131,7 @@ function reversi(s: GameState, m: Match): Option[] {
 }
 
 const neighbors = new Map<number, number[][]>()
-function adjacentCells(n: number) {
+export function adjacentCells(n: number) {
   const w = Math.sqrt(n)
   let links = neighbors.get(w)
   if (!links) {
@@ -143,7 +144,7 @@ function adjacentCells(n: number) {
   }
   return links
 }
-function group(t: number[], start: number) {
+export function group(t: number[], start: number) {
   const near = adjacentCells(t.length)
   const members = new Set([start]),
     border = new Set<number>()
@@ -169,13 +170,12 @@ export function goScore(tiles: number[], komi = 6.5, mode = 0, captured: number[
   }
   return score
 }
-function go(s: GameState, m: Match): Option[] {
-  const c = m.classic!,
-    a = s.active
+export function goPlacements(m: Match, a: number) {
+  const c = m.classic!
   const near = adjacentCells(m.tiles.length),
     capture = tune(m, 'capture', 0)
   const seen = new Set(c.positions)
-  const result: Option[] = []
+  const result: { cell: number; next: number[]; captures: number; key: string }[] = []
   m.tiles.forEach((value, cell) => {
     if (value !== -1) return
     const next = m.tiles.slice()
@@ -193,21 +193,28 @@ function go(s: GameState, m: Match): Option[] {
     if (captures && capture === 1) return
     const key = next.join('')
     if (!group(next, cell).border.has(-1) || seen.has(key)) return
-    result.push({
-      cell,
-      label: address(cell, m.width),
-      kind: 'drop',
-      apply() {
-        c.positions!.push(key)
-        c.passes = 0
-        m.tiles = next
-        m.tricks[a] += captures
-        if (captures && capture === 2) finish(s, [a])
-        s.active = 1 - a
-        return address(cell, m.width) + (captures ? ' · ' + captures + ' prise(s)' : '')
-      },
-    })
+    result.push({ cell, next, captures, key })
   })
+  return result
+}
+function go(s: GameState, m: Match): Option[] {
+  const c = m.classic!,
+    a = s.active,
+    capture = tune(m, 'capture', 0)
+  const result: Option[] = goPlacements(m, a).map(({ cell, next, captures, key }) => ({
+    cell,
+    label: address(cell, m.width),
+    kind: 'drop',
+    apply() {
+      c.positions!.push(key)
+      c.passes = 0
+      m.tiles = next
+      m.tricks[a] += captures
+      if (captures && capture === 2) finish(s, [a])
+      s.active = 1 - a
+      return address(cell, m.width) + (captures ? ' · ' + captures + ' prise(s)' : '')
+    },
+  }))
   result.push({
     label: 'Passer',
     apply() {
