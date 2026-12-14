@@ -1,7 +1,9 @@
 .admin {
   display: grid;
   grid-template-columns: 220px 1fr;
+  grid-template-rows: 100dvh;
   height: 100dvh;
+  overflow: hidden;
   background: #121219;
   user-select: text;
 }
@@ -12,6 +14,9 @@
   padding: 18px 14px;
   background: var(--panel);
   border-right: 1px solid var(--line);
+  grid-column: 1;
+  grid-row: 1;
+  overflow: auto;
 }
 .admin aside nav {
   display: grid;
@@ -38,7 +43,12 @@
   height: 15px;
 }
 .admin main {
+  /* The studio styles every main as its 3D viewport: reset that here. */
+  grid-column: 2;
+  grid-row: 1;
   overflow: auto;
+  background: #121219;
+  isolation: auto;
   padding: 24px clamp(16px, 3vw, 36px);
 }
 .admin main header {
@@ -179,7 +189,14 @@
 @media (max-width: 760px) {
   .admin {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .admin aside,
+  .admin main {
+    grid-column: 1;
+  }
+  .admin main {
+    grid-row: 2;
   }
   .admin aside {
     flex-direction: row;
