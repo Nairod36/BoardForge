@@ -9,6 +9,7 @@ import {
   supportsTeams,
 } from '@tableverse/game-schema'
 import { z } from 'zod'
+import { isAdmin } from './admin'
 
 const profile = z
   .object({ alias: z.string().trim().min(2).max(32), bio: z.string().trim().max(240) })
@@ -58,8 +59,8 @@ function creator(user: { alias: string | null; avatar: unknown }, catalogEdition
     user.alias || Profile.safeParse(user.avatar).data?.name || (catalogEdition ? 'Dodo' : null)
   return { alias }
 }
-const moderator = (id?: string) =>
-  !!id && (process.env.MODERATOR_USER_IDS || '').split(',').includes(id)
+const moderator = async (id?: string) =>
+  !!id && ((process.env.MODERATOR_USER_IDS || '').split(',').includes(id) || (await isAdmin(id)))
 type ById = { Params: { id: string } }
 export async function avatarFor(id: string, includeSalon = false) {
   const user = await db.user.findUniqueOrThrow({
@@ -132,7 +133,8 @@ export function community(
         const id = await owner(req)
         if (!id) return { authenticated: false }
         const user = await db.user.findUnique({ where: { id }, select: { alias: true, bio: true } })
-        return { authenticated: true, moderator: moderator(id), ...user }
+        const admin = await isAdmin(id)
+        return { authenticated: true, moderator: admin || (await moderator(id)), admin, ...user }
       })
       api.post('/profile', async (req, rep) => {
         const id = await owner(req)
@@ -168,7 +170,7 @@ export function community(
         const { tab, q, page } = query.data,
           id = await owner(req)
         if (tab !== 'public' && !id) return rep.code(401).send()
-        if (tab === 'reports' && !moderator(id)) return rep.code(403).send()
+        if (tab === 'reports' && !(await moderator(id))) return rep.code(403).send()
         const size = Number(query.data.teamSize)
         const compatible = titles.filter((id) => supportsTeams(id, size))
         const releases = await db.release.findMany({
@@ -301,7 +303,7 @@ export function community(
                 select: { favorite: true, rating: true, comment: true },
               })
             : null,
-          moderator(userId)
+          (await moderator(userId))
             ? db.report.findMany({ where: { releaseId }, select: { reason: true }, take: 30 })
             : [],
           userId ? db.gem.findUnique({ where: { releaseId_userId: { releaseId, userId } } }) : null,
@@ -363,7 +365,7 @@ export function community(
       api.post<ById>('/releases/:id/withdraw', async (req, rep) => {
         const result = await access(req)
         if (!result) return rep.code(404).send()
-        if (!result.mine && !moderator(result.userId)) return rep.code(403).send()
+        if (!result.mine && !(await moderator(result.userId))) return rep.code(403).send()
         await db.release.update({ where: { id: result.info.id }, data: { hidden: true } })
         return { ok: true }
       })

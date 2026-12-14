@@ -100,3 +100,17 @@ Les volumes `boardforge_data`, `boardforge_rooms` et `boardforge_certs` contienn
 - Les petits modèles privés sont stockés en base pour éviter un service objet supplémentaire sur le VPS. S3 reste disponible dans les autres configurations. Redis n’est pas requis pour une instance Colyseus.
 - `BEHIND_PROXY=1` suppose un seul mandataire de confiance. Ne pas exposer directement les ports Node. Le processus de renouvellement vérifie le certificat deux fois par jour et recharge Nginx après validation.
 - Le test navigateur avec `BOARDFORGE_TLS_TEST=1` utilise uniquement un banc local sur `https://127.0.0.1:8443` avec certificat de test. `TEST_DATABASE=1` écrit des comptes et publications de test et doit être réservé à une base isolée.
+
+## Administration
+
+Le panneau d’administration est servi sur `https://<domaine>/#/admin`. Un bouton « Administration » apparaît aussi dans « Mon compte » pour les administrateurs. Il donne accès aux statistiques, aux comptes (rôle, déconnexion forcée, suppression), aux jeux publiés (masquer ou réafficher) et aux signalements.
+
+Le rôle est stocké dans la colonne `User.role` (`user` ou `admin`). La migration `0008_admin` promeut le plus ancien compte nommé `DODO`. Pour promouvoir un autre compte depuis le serveur :
+
+```bash
+cd /opt/boardforge/current
+docker compose -p boardforge --env-file /opt/boardforge/production.env --env-file release.env -f compose.production.yaml \
+  exec -T db psql -U postgres -d boardforge -c "UPDATE \"User\" SET role='admin' WHERE email='adresse@example.org';"
+```
+
+`ADMIN_USER_IDS` (identifiants séparés par des virgules) reste disponible comme accès de secours. Un administrateur est aussi modérateur.

@@ -1,8 +1,17 @@
 import { playerOnly } from './platform'
 import { LegalLinks } from './LegalLinks'
 import { Portrait } from './Portrait'
-import { useState, type CSSProperties } from 'react'
-import { Check, ChevronLeft, ChevronRight, Shuffle, RotateCcw, LogOut, Shirt } from 'lucide-react'
+import { useEffect, useState, type CSSProperties } from 'react'
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Shuffle,
+  RotateCcw,
+  LogOut,
+  Shirt,
+  Shield,
+} from 'lucide-react'
 import {
   Profile,
   cosmetics,
@@ -505,6 +514,7 @@ export function MemberDialog({
               <Shirt />
               {t('Mon avatar')}
             </Button>
+            <AdminLink />
           </>
         ) : (
           <>
@@ -572,5 +582,28 @@ export function MemberDialog({
         )}
       </form>
     </Modal>
+  )
+}
+
+// Only shown to administrators. The server checks the role again on every admin request.
+function AdminLink() {
+  const [admin, setAdmin] = useState(false)
+  useEffect(() => {
+    if (playerOnly) return
+    let live = true
+    fetch('/api/admin/me', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : { admin: false }))
+      .then((r: { admin?: boolean }) => live && setAdmin(!!r.admin))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
+  if (!admin) return null
+  return (
+    <Button type="button" variant="outline" onClick={() => window.open('/#/admin', '_blank')}>
+      <Shield />
+      Administration
+    </Button>
   )
 }

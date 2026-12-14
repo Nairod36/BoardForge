@@ -3,6 +3,7 @@ import { compile } from './macros'
 import { models, deleteAccountModels } from './models'
 import { activityProfile } from './activityProfile'
 import { community } from './community'
+import { admin } from './admin'
 import Fastify, { type FastifyRequest } from 'fastify'
 import rateLimit from '@fastify/rate-limit'
 import { betterAuth } from 'better-auth'
@@ -115,6 +116,7 @@ export async function createApi() {
   models(app, owner, new URL(baseURL).origin)
   community(app, owner, new URL(baseURL).origin)
   social(app, owner, new URL(baseURL).origin)
+  admin(app, owner, new URL(baseURL).origin)
   activityProfile(
     app,
     new URL(baseURL).origin,

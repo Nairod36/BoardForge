@@ -33,7 +33,7 @@ import { Projects } from './Projects'
 import { Rules } from './Rules'
 import { Commands } from './Commands'
 import { Workflow, Braces, Globe } from 'lucide-react'
-import { useEffect, useRef, useState, useMemo, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, useMemo, lazy, Suspense, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   RoomDialog,
@@ -1265,11 +1265,16 @@ function BaseStudio() {
     </div>
   )
 }
+const AdminPage = lazy(() => import('./Admin').then((m) => ({ default: m.AdminPage })))
 const companion = !inDiscord && /^#\/companion\/([a-f0-9]{48})$/.exec(location.hash)
 if (companion) history.replaceState(null, '', location.pathname)
 createRoot(document.getElementById('root')!).render(
   !inDiscord && location.hash === '#/discord-profile' ? (
     <ProfileCodePage />
+  ) : !inDiscord && location.hash === '#/admin' ? (
+    <Suspense fallback={null}>
+      <AdminPage />
+    </Suspense>
   ) : companion ? (
     <Companion ticket={companion[1]} />
   ) : (

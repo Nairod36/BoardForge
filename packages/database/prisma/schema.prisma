@@ -28,6 +28,7 @@ model User {
   reviews Review[]
   reports Report[]
   socialId String @unique @default(dbgenerated("gen_random_uuid()::text"))
+  role String @default("user")
   requestsOut Friendship[] @relation("sent")
   requestsIn Friendship[] @relation("received")
   blocking SocialBlock[] @relation("blocker")
