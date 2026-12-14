@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { Button } from './controls'
 import { Logo } from './Logo'
+import { AppVersion } from './Version'
 import './admin.css'
 
 type Stats = Record<
@@ -146,6 +147,7 @@ export function AdminPage() {
             </Button>
           ))}
         </nav>
+        <AppVersion detailed />
         <Button variant="outline" onClick={() => location.assign('/')}>
           <LogOut />
           Retour au studio

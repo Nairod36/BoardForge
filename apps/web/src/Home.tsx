@@ -1,6 +1,7 @@
 import { playerOnly } from './platform'
 import { edition } from '@tableverse/asset-library'
 import { LegalLinks } from './LegalLinks'
+import { AppVersion } from './Version'
 import { Customize, sizes, template } from './Club'
 import type { Decor } from '@tableverse/game-schema'
 import { Portrait } from './Portrait'
@@ -439,6 +440,7 @@ export function Home({ games }: { games: boolean }) {
           </>
         )}
         <LegalLinks />
+        <AppVersion />
         {!dialog && error && (
           <div role="alert" className="home-error">
             <span>{error}</span>

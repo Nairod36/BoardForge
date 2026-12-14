@@ -33,5 +33,7 @@ COPY --from=build /app/apps/web/dist/ /usr/share/nginx/html/
 COPY THIRD_PARTY_NOTICES.txt /usr/share/nginx/html/
 COPY deploy/nginx/ /etc/boardforge/
 ARG RELEASE
-RUN test -n "$RELEASE" && printf '%s\n' "$RELEASE" > /usr/share/nginx/html/version.txt
+RUN test -n "$RELEASE" && printf '%s\n' "$RELEASE" > /usr/share/nginx/html/version.txt \
+    && printf '{"release":"%s","builtAt":"%s"}\n' "$RELEASE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+       > /usr/share/nginx/html/version.json
 ENTRYPOINT ["sh","/etc/boardforge/start.sh"]

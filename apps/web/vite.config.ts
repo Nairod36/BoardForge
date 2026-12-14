@@ -3,6 +3,9 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
+const { version } = JSON.parse(
+  readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+) as { version: string }
 export default defineConfig(({ mode }) => {
   // Preview the two drafts locally without shipping draft contacts in a public build.
   const pages = ['conditions.html', 'confidentialite.html'].map((fileName) => ({
@@ -14,7 +17,11 @@ export default defineConfig(({ mode }) => {
     (mode === 'legal-preview' ||
       pages.every((page) => !/<mark>|Brouillon à valider/i.test(page.source)))
   return {
-    define: { 'import.meta.env.BOARDFORGE_LEGAL': JSON.stringify(enabled) },
+    define: {
+      'import.meta.env.BOARDFORGE_LEGAL': JSON.stringify(enabled),
+      // The product version comes from the root package.json. Deployments add the commit and date.
+      'import.meta.env.BOARDFORGE_VERSION': JSON.stringify(version),
+    },
     plugins: [
       react(),
       tailwind(),

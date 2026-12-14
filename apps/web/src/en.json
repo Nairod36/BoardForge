@@ -2144,5 +2144,7 @@
   "Sud": "South",
   "Ouest": "West",
   "Est": "East",
-  "Simple": "Single"
+  "Simple": "Single",
+  "Révision": "Revision",
+  "Mise à jour": "Updated"
 }
