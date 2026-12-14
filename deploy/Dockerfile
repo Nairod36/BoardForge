@@ -24,6 +24,7 @@ RUN --mount=type=cache,id=boardforge-pnpm,target=/pnpm/store pnpm install --froz
 COPY apps/web apps/web
 COPY docs/discord/*.html docs/discord/
 ENV VITE_ROOM_URL=/rooms
+ARG BOARDFORGE_VERSION
 RUN pnpm --filter @tableverse/web build \
     && cp apps/web/src/capture.js apps/web/dist/capture.js \
     && find apps/web/dist/assets -type f \( -name '*.js' -o -name '*.css' \) -exec gzip -9 -k '{}' +

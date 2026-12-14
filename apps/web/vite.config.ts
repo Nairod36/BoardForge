@@ -19,8 +19,8 @@ export default defineConfig(({ mode }) => {
   return {
     define: {
       'import.meta.env.BOARDFORGE_LEGAL': JSON.stringify(enabled),
-      // The product version comes from the root package.json. Deployments add the commit and date.
-      'import.meta.env.BOARDFORGE_VERSION': JSON.stringify(version),
+      // The VPS assigns a patch number. Local and portable builds use the release baseline.
+      'import.meta.env.BOARDFORGE_VERSION': JSON.stringify(process.env.BOARDFORGE_VERSION || version),
     },
     plugins: [
       react(),

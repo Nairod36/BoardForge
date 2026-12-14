@@ -36,6 +36,12 @@ Cette commande installe la tête de `main`, conserve la configuration existante,
 - Les migrations doivent rester compatibles avec la version précédente. Le retour arrière ne restaure ni la base ni les fichiers des salles. Une migration partiellement appliquée peut nécessiter une intervention. En cas d’erreur persistante, suspendre le minuteur et examiner le journal.
 - Le serveur garde les sept derniers exports automatiques dans `/opt/boardforge/backups/automatic`. Après une mise à jour réussie, il conserve la révision active et la précédente, et retire les anciennes copies automatiques non modifiées et leurs étiquettes d’images. Les installations et exports manuels sont conservés. Surveiller aussi la place prise par le cache de construction de Docker.
 
+### Version affichée sur le site
+
+L’accueil et l’administration affichent la version intégrée au site pendant la compilation. Sur chaque VPS, le premier déploiement utilise la version du `package.json` racine, par exemple `0.3.1`. À chaque nouvelle révision activée, le numéro de correctif augmente d’une unité (`0.3.2`, puis `0.3.3`). Plusieurs commits déployés ensemble comptent pour une seule mise à jour. Une réinstallation du même commit, un report ou un échec ne consomment aucun numéro.
+
+La valeur active se lit avec `grep '^BOARDFORGE_VERSION=' /opt/boardforge/current/release.env`. Si l’ancien installateur a effectué la première mise à jour, cette ligne apparaîtra à la suivante. Pour passer à une autre série, modifier la version racine, par exemple en `0.4.0`. Les compilations locales et autonomes utilisent cette version de base. Le fichier `/version.txt` conserve le SHA Git complet.
+
 ### Contrôle, pause et reprise
 
 ```bash

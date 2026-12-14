@@ -102,6 +102,7 @@ services:
       target: web
       args:
         RELEASE: ${RELEASE:?}
+        BOARDFORGE_VERSION: ${BOARDFORGE_VERSION:-}
     environment:
       DOMAIN: ${DOMAIN:?}
     ports: ['80:8080', '443:8443']
