@@ -40,6 +40,8 @@ export function fitTable(match?: Match, board?: Board): TableFit {
 // Only public starting pieces enter this calculation. Moving a unit mid-game
 // cannot switch a player's side or expose the position of a concealed piece.
 export function seatAngles(count: number, match?: Match, opening: Entity[] = []): number[] {
+  if (match?.mission && !['briar', 'masque'].includes(match.id))
+    return [-45, 135, -135, 45].slice(0, count)
   if (match && ['basalt', 'armada', 'courier'].includes(match.id))
     return [-135, 45, 135, -45].slice(0, count)
   if (count === 2 && opening.length) {

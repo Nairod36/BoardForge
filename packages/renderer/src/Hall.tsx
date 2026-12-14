@@ -473,7 +473,7 @@ export function Hall({
         active?.project?.facing ??
         seatAngles(active?.players.length ?? 0, match))[play.seat] ?? 0)
     : 0
-  const closeWidth = fit.width + 0.24
+  const closeWidth = match?.mission ? 4.24 : fit.width + 0.24
   return (
     <Canvas
       orthographic

@@ -63,3 +63,10 @@
   flex: none;
   color: #ffe8ae;
 }
+
+.illustration .quest-art img {
+  position: absolute;
+  filter: drop-shadow(0 7px 6px #130d29aa);
+  height: auto;
+  object-fit: contain;
+}

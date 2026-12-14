@@ -6,6 +6,10 @@ GameState est créé depuis une copie de la définition. GameAction représente 
 
 L'import vérifie la taille, décode le JSON, applique les migrations connues puis valide avec Zod avant le remplacement transactionnel du brouillon. Une version future inconnue doit être refusée. Pour une évolution, ajouter un convertisseur pur et une fixture de régression avant de changer la version courante.
 
+## Scénarios de JDR et de wargame
+
+Le [guide des scénarios](scenarios.md) présente les quatre modèles, les outils de création, les règles de table et la projection multijoueur.
+
 ## Contraintes de l’implémentation
 
 Le contrat exécutable est packages/game-schema/src/index.ts. Exemples complets dans apps/web/src/examples. L’éditeur limite le JSON à 2 Mo et les salles à 256 000 octets. Une définition utilise de 2 à 16 sièges, au plus 250 objets et un plateau de 2 à 24 cases par dimension. Le nom d’un objet ne sert jamais de clé.

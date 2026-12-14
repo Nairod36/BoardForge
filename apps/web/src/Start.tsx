@@ -1,3 +1,4 @@
+import { CampaignTemplates } from './CampaignTemplates'
 import { DuelDemo } from './Duel'
 import { entity, packs, pack, type Pack } from '@tableverse/asset-library'
 import { uid } from '@tableverse/shared'
@@ -173,6 +174,7 @@ export function Start({
                     'Choisissez un point de départ. Chaque modèle contient un plateau, des pièces et des règles modifiables.',
                   )}
             </p>
+            {!examples && <CampaignTemplates close={close} />}
             {examples && <DuelDemo close={close} online={onlineDuel} />}
             <div className="template-list">
               {templates

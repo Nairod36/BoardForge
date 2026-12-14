@@ -58,33 +58,39 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
   const { players, match: m } = game,
     me = view?.seat,
     result = view?.result
-  const winners = m?.victors.length ? m.victors : [game.winner!]
-  const tied = winners.length > 1,
-    first = winners[0]
+  const party = m?.mission?.outcome
+  const winners = (m?.victors.length ? m.victors : [game.winner!]).filter((i) => i >= 0)
+  const tied = !party && winners.length > 1,
+    first = winners[0] ?? 0
   const profile = (i: number) => result?.players[i] ?? view?.presence[i]
   const name = (i: number) => profile(i)?.name || t(players[i].name)
   const observing = me !== undefined && me < 0
-  const won = me === first
+  const won = party ? party === 'won' : me === first
   const invited = result?.ready.length ?? 0
   const requested = me !== undefined && !!result?.ready.includes(me)
   const full = !view || view.connected === players.length
   const offline = view && (retry || !room?.connection.isOpen)
   const host = view?.salon && view.salon.host === me
   const available = host || view?.playingAt !== undefined
-  const title = t(
-    tied
-      ? 'Égalité !'
-      : won
-        ? 'Victoire !'
-        : observing || !view
-          ? 'Partie terminée'
-          : 'Belle partie !',
-  )
+  const title = party
+    ? won
+      ? 'Victoire collective !'
+      : 'Mission échouée'
+    : t(
+        tied
+          ? 'Égalité !'
+          : won
+            ? 'Victoire !'
+            : observing || !view
+              ? 'Partie terminée'
+              : 'Belle partie !',
+      )
   const last = m?.id === 'gale' && m.handSizes[first] === 0 ? m.table[0] : undefined
-  const label = m
-    ? collection[m.id].name
-    : (view?.metadata.name ??
-      (useEditor.getState().preview ?? useEditor.getState().doc).metadata.name)
+  const label =
+    m && !m.mission
+      ? collection[m.id].name
+      : (view?.metadata.name ??
+        (useEditor.getState().preview ?? useEditor.getState().doc).metadata.name)
   useEffect(() => {
     if (!open) return
     const el = dialog.current!
@@ -125,21 +131,23 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
     >
       <div className="result-scroll">
         <header>
-          <div className="result-shimmer" aria-hidden="true">
-            {Array.from({ length: 42 }, (_, i) => (
-              <i
-                key={i}
-                style={
-                  {
-                    left: ((i * 37) % 100) + '%',
-                    animationDelay: ((i * 23) % 30) / 27 + 's',
-                    animationDuration: 1.55 + (i % 5) * 0.24 + 's',
-                    background: ['#ffda75', '#9284ff', '#65fada', '#ff91b7'][i % 4],
-                  } as CSSProperties
-                }
-              />
-            ))}
-          </div>
+          {party !== 'lost' && (
+            <div className="result-shimmer" aria-hidden="true">
+              {Array.from({ length: 42 }, (_, i) => (
+                <i
+                  key={i}
+                  style={
+                    {
+                      left: ((i * 37) % 100) + '%',
+                      animationDelay: ((i * 23) % 30) / 27 + 's',
+                      animationDuration: 1.55 + (i % 5) * 0.24 + 's',
+                      background: ['#ffda75', '#9284ff', '#65fada', '#ff91b7'][i % 4],
+                    } as CSSProperties
+                  }
+                />
+              ))}
+            </div>
+          )}
           <div className="result-kicker">
             {t(label)} <span>·</span> {t('Partie')} {result?.round ?? 1}
           </div>
@@ -152,23 +160,27 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
           >
             <X />
           </button>
-          <div className="result-medal">
-            <Laurels />
-            <div
-              className="result-winner"
-              style={{ backgroundColor: tied ? '#53428b' : players[first].color }}
-            >
-              {tied || !view ? (
-                <Trophy />
-              ) : (
-                <Portrait person={profile(first) ?? { animal: 'fox' }} />
-              )}
+          {party !== 'lost' && (
+            <div className="result-medal">
+              <Laurels />
+              <div
+                className="result-winner"
+                style={{ backgroundColor: tied ? '#53428b' : players[first].color }}
+              >
+                {party || tied || !view ? (
+                  <Trophy />
+                ) : (
+                  <Portrait person={profile(first) ?? { animal: 'fox' }} />
+                )}
+              </div>
+              <Crown className="result-crown" />
             </div>
-            <Crown className="result-crown" />
-          </div>
+          )}
           <h1 id="result-title">{title}</h1>
           <p>
-            {tied ? (
+            {party ? (
+              m?.mission?.reason
+            ) : tied ? (
               winners.map(name).join(' · ')
             ) : won ? (
               t('Vous remportez la partie !')
@@ -178,6 +190,7 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
               </>
             )}
           </p>
+          {!party && m?.mission?.reason && <p>{m.mission.reason}</p>}
         </header>
         {m && (
           <div className="result-recap">

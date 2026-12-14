@@ -1,4 +1,4 @@
-import { titles, collection, type Match } from './collection'
+import { Campaign, isCampaign, titles, collection, type Match } from './collection'
 export * from './collection'
 export * from './tableLayout'
 export * from './avatar'
@@ -329,6 +329,7 @@ export const GameDefinition = z
       turns: z.boolean(),
       duel: z.literal(true).optional(),
       edition: z.enum(titles).optional(),
+      campaign: Campaign.optional(),
       actions: z.int().min(1).max(10).optional(),
       gameMaster: z.boolean().optional(),
       phases: z.array(name).min(1).max(20).optional(),
@@ -341,6 +342,15 @@ export const GameDefinition = z
   })
   .strict()
   .superRefine((d, ctx) => {
+    if (
+      isCampaign(d.settings.edition)
+        ? d.settings.campaign?.mode !== d.settings.edition ||
+          d.board.grid !== 'square' ||
+          d.board.cols !== 9 ||
+          d.board.rows !== 9
+        : !!d.settings.campaign
+    )
+      ctx.addIssue({ code: 'custom', message: 'Scénario incompatible avec ce jeu' })
     if (
       d.settings.edition &&
       (d.settings.duel ||

@@ -5,6 +5,7 @@ import { CoverArt } from './CoverArt'
 import {
   titles,
   isClassic,
+  isCampaign,
   collection,
   type Title,
   parseProject,
@@ -182,7 +183,7 @@ export function GameShelf({
     ? games.filter((g) => ['gale', 'aurora', 'chess', 'four'].includes(g.id))
     : tab === 0
       ? games
-          .filter((g) => !g.edition || isClassic(g.edition))
+          .filter((g) => !g.edition || isClassic(g.edition) || isCampaign(g.edition))
           .filter(
             (g) =>
               category === 'Tous' ||
@@ -273,7 +274,7 @@ export function GameShelf({
       {login && <MemberDialog close={finishLogin} dress={finishLogin} />}
       {!compact && tab === 0 && (
         <nav className="ed-filters" aria-label="Types de jeux">
-          {['Tous', 'Classiques', 'Cartes', 'Plateau', 'Wargame'].map((label) => (
+          {['Tous', 'Classiques', 'Cartes', 'Plateau', 'Wargame', 'JDR'].map((label) => (
             <button key={label} aria-pressed={category === label} onClick={() => filter(label)}>
               {label}
             </button>

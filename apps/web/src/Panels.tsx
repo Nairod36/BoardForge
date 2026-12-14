@@ -297,7 +297,8 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
               name={
                 s.winner === null
                   ? s.players[s.active].name + ' ' + translate('joue')
-                  : s.players[s.winner].name + ' ' + translate('a gagné !')
+                  : (s.match?.mission?.reason ??
+                    s.players[s.winner].name + ' ' + translate('a gagné !'))
               }
             >
               {s.players.map((p, i) => (

@@ -51,6 +51,12 @@ import {
 import { act, project, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
 
+function seriesWin(game: GameState, index: number) {
+  const outcome = game.match?.mission?.outcome
+  return Number(
+    outcome ? outcome === 'won' : index === game.winner && (game.match?.victors.length ?? 0) < 2,
+  )
+}
 type Options = {
   personal?: string
   pass?: string
@@ -1030,13 +1036,10 @@ class Session {
       const next = { ...this.data, game }
       if (finished && this.data.game.winner === null) {
         const previous = this.data.series
-        // A shared first place is a tie, not an individual win.
-        const tied = (game.match?.victors.length ?? 0) > 1
+        // A cooperative victory belongs to the whole group. A competitive tie grants no win.
         next.series = {
           round: (previous?.round ?? 0) + 1,
-          wins: game.players.map(
-            (_, i) => (previous?.wins[i] ?? 0) + Number(!tied && i === game.winner),
-          ),
+          wins: game.players.map((_, i) => (previous?.wins[i] ?? 0) + seriesWin(game, i)),
         }
       }
       try {
@@ -1418,9 +1421,7 @@ class Session {
                 result: {
                   ...(this.data.series ?? {
                     round: 1,
-                    wins: game.players.map((_, i) =>
-                      Number(i === game.winner && (game.match?.victors.length ?? 0) < 2),
-                    ),
+                    wins: game.players.map((_, i) => seriesWin(game, i)),
                   }),
                   ready: [...this.ready],
                   players: this.finalists,
