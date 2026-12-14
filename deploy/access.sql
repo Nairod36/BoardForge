@@ -21,6 +21,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON "User", "Session", "Account", "Verificat
   "Project", "Release", "Report", "Review", "Gem", "SavedModel" TO boardforge;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO boardforge;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "PersonalSalon" TO boardforge;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "Friendship", "SocialBlock", "DirectMessage",
+  "SocialPost", "SocialLike", "SocialReport" TO boardforge;
 GRANT SELECT (id, decor, "passHash", expires), UPDATE (decor, "passHash") ON "PersonalSalon" TO room_reader;
 GRANT SELECT (id, definition, hidden, visibility, "catalogEdition") ON "Release" TO room_reader;
 ALTER TABLE "Release" ENABLE ROW LEVEL SECURITY;
