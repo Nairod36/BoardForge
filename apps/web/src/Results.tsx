@@ -2,6 +2,7 @@ import { playerOnly } from './platform'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Check, Crown, DoorOpen, House, RotateCcw, Trophy, X } from 'lucide-react'
 import { useEditor } from '@tableverse/editor'
+import { astra } from '@tableverse/engine'
 import {
   teamWin,
   totals,
@@ -71,9 +72,11 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
     me = view?.seat,
     result = view?.result
   const party = m?.mission?.outcome
-  const winners = (m?.victors.length ? m.victors : [game.winner!]).filter((i) => i >= 0)
-  const teamVictory = m && teamWin(m)
-  const tied = !party && !teamVictory && winners.length > 1,
+  const winners = game.astra
+    ? astra.victors(game)
+    : (m?.victors.length ? m.victors : [game.winner!]).filter((i) => i >= 0)
+  const teamVictory = game.astra ? winners.length > 1 : m && teamWin(m)
+  const tied = game.astra ? game.winner === -1 : !party && !teamVictory && winners.length > 1,
     first = winners[0] ?? 0
   const profile = (i: number) => result?.players[i] ?? view?.presence[i]
   const name = (i: number) => profile(i)?.name || t(players[i].name)
@@ -197,10 +200,15 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
               m?.mission?.reason
             ) : teamVictory ? (
               <>
-                {t('Équipe')} {m.teams![first]} · {winners.map(name).join(' et ')}
+                {t('Équipe')} {game.astra ? players[first].team : m!.teams![first]} ·{' '}
+                {winners.map(name).join(' et ')}
               </>
             ) : tied ? (
-              winners.map(name).join(' · ')
+              game.astra ? (
+                label
+              ) : (
+                winners.map(name).join(' · ')
+              )
             ) : won ? (
               t('Vous remportez la partie !')
             ) : (
@@ -211,6 +219,15 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
           </p>
           {!party && m?.mission?.reason && <p>{m.mission.reason}</p>}
         </header>
+        {game.astra && (
+          <div className="result-recap">
+            {astra.scoreSides(game).map(({ seat, points }) => (
+              <span key={seat}>
+                {players[seat].team || name(seat)} · {points} pts
+              </span>
+            ))}
+          </div>
+        )}
         {m && (
           <div className="result-recap">
             <span>

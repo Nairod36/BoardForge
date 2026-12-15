@@ -1,7 +1,7 @@
 import { locale, translate } from './i18n'
 import { useState } from 'react'
 import { titles, campaignIds, collection, isCampaign } from '@tableverse/game-schema'
-import { astraKit, duel, edition } from '@tableverse/asset-library'
+import { astraKit, beaconRun, duel, edition } from '@tableverse/asset-library'
 import { useEditor } from '@tableverse/editor'
 import { CoverArt } from './CoverArt'
 import './campaign.css'
@@ -83,6 +83,17 @@ export function AstraTemplates({ close }: { close: () => void }) {
           <small>{i ? 'Twin banners' : 'Mist crossing'}</small>
         </button>
       ))}
+      <button
+        onClick={() => {
+          useEditor.getState().load(beaconRun())
+          close()
+        }}
+      >
+        <b>Astra · Beacon run</b>
+        <small>
+          {locale === 'fr' ? 'Scénario de contrôle · 3 balises' : 'Control scenario · 3 beacons'}
+        </small>
+      </button>
     </div>
   )
 }

@@ -10,6 +10,9 @@ import type {
 } from '@tableverse/game-schema'
 import {
   actionCost,
+  matches,
+  footprint,
+  radius,
   collision,
   count,
   denied,
@@ -24,6 +27,7 @@ import {
   zones,
 } from './geometry'
 import { routes } from './routes'
+import { awardObjectives, finish } from './objectives'
 import { astraVisible, refreshPhase, resolve, traverse } from './effects'
 
 function spend(s: GameState, who: Entity[], group: Formation, price: number) {
@@ -57,6 +61,49 @@ export function interaction(b: Board, s: GameState, e: Entity, t: Entity, g: For
           ''))
   )
 }
+// An activated rule applies to the participating figures themselves.
+export function abilityPlan(b: Board, s: GameState, lead: Entity, g: Formation, index: number) {
+  const a = s.astra!.books,
+    rule = a.rules.rules[index]
+  if (!rule || rule.when !== 'ability') return []
+  const members = formation(s, lead, g)
+  if (members.length > a.army.maxMembers) return []
+  return members.map((e) => {
+    const p = profile(a, e),
+      local = zones(b, s, e, piece(e).at)
+    const tags = local.flatMap((z) => z.tags)
+    const cost = actionCost(s, e, g, 'ability')
+    const reason = !matches(rule, p, e)
+      ? 'Profile'
+      : cost.reason ||
+        (s.astra!.stats[e.id].abilities?.includes(index)
+          ? 'Already used'
+          : count(b, piece(e).at, piece(lead).at) > a.army.cohesion
+            ? 'Cohesion'
+            : rule.where && !tags.includes(rule.where)
+              ? 'Outside zone'
+              : rule.effect === 'heal' && e.components.Unit!.health >= p.health
+                ? 'Full health'
+                : (denied(local, 'interact') ?? ''))
+    return { e, tags, reason }
+  })
+}
+export function rangeBetween(b: Board, s: GameState, e: Entity, t: Entity) {
+  const a = s.astra!.books
+  if (a.rules.distance === 'cm') {
+    const [x, , z] = e.components.Transform.position,
+      [u, , v] = t.components.Transform.position
+    const radii = a.rules.fromBases ? radius(a, e) + radius(a, t) : 0
+    return Math.max(0, Math.hypot(x - u, z - v) / b.cellSize - radii) * (b.cmPerCell ?? 2.54)
+  }
+  if (!a.rules.fromBases) return count(b, piece(e).at, piece(t).at)
+  const occupied = (o: Entity) =>
+    footprint(b, piece(o).at, Math.max(0, radius(a, o) - a.rules.tolerance))
+  const target = occupied(t)
+  let min = Infinity
+  for (const n of occupied(e)) for (const m of target) min = Math.min(min, count(b, n, m))
+  return min
+}
 export function volley(
   b: Board,
   s: GameState,
@@ -75,7 +122,9 @@ export function volley(
   return members.map((e) => {
     const p = profile(a, e),
       t = piece(target).at,
-      z = zones(b, s, target, t),
+      z = footprint(b, t, Math.max(0, radius(a, target) - a.rules.tolerance)).flatMap((n) =>
+        zones(b, s, target, n),
+      ),
       price = actionCost(s, e, group, 'attack')
     const [x, y, w] = e.components.Transform.position,
       [u, v, j] = target.components.Transform.position
@@ -85,10 +134,7 @@ export function volley(
       v + profile(a, target).height * profile(a, target).scale * b.cellSize * 0.68,
       j,
     ]
-    const distance =
-      a.rules.distance === 'cm'
-        ? (Math.hypot(x - u, w - j) / b.cellSize) * (b.cmPerCell ?? 2.54)
-        : count(b, piece(e).at, t)
+    const distance = rangeBetween(b, s, e, target)
     const ix = gear[e.id] ?? p.gear.findIndex((q) => q.range >= distance)
     const item = p.gear[ix] ?? p.gear[0]
     const reason =
@@ -111,27 +157,6 @@ export function volley(
       Math.max(0, ...z.map((z) => z.cover))
     return { e, item, reason, bonus, distance, index: Math.max(0, ix) }
   })
-}
-function finish(s: GameState, actor: number) {
-  const { rules: r } = s.astra!.books
-  const remaining = s.players.map((_, i) =>
-    s.entities.filter((e) => live(e) && e.components.Ownership === i),
-  )
-  const standing = remaining.flatMap((v, i) => (v.length ? [i] : []))
-  if (!standing.length) s.winner = -1
-  else if (r.goal && s.players[actor].points >= r.goal) s.winner = actor
-  else if (standing.every((i) => team(s, i, standing[0]))) s.winner = standing[0]
-  else if (r.rounds && s.turn > r.rounds * s.players.length) {
-    const scores = standing
-      .map((i) => ({
-        i,
-        points: s.players[i].points,
-        hp: remaining[i].reduce((t, e) => t + e.components.Unit!.health, 0),
-      }))
-      .sort((a, b) => b.points - a.points || b.hp - a.hp)
-    s.winner =
-      scores[0].points === scores[1].points && scores[0].hp === scores[1].hp ? -1 : scores[0].i
-  }
 }
 export function playAstra(b: Board, prev: GameState, a: GameAction, actor: number) {
   if (prev.winner !== null || actor !== prev.active || !prev.players[actor]) throw Error('Inactive')
@@ -156,14 +181,16 @@ export function playAstra(b: Board, prev: GameState, a: GameAction, actor: numbe
       for (const e of s.entities)
         if (e.components.Ownership === actor && stats[e.id]) {
           const v = stats[e.id]
+          delete v.abilities
           v.status = v.status.filter((x) => !x.left || --x.left > 0)
         }
-      s.phase = 0
       for (let k = 0; k < s.players.length; k++) {
         s.active = (s.active + 1) % s.players.length
         s.turn++
+        if (s.active === 0) awardObjectives(s, ev.trace)
         if (s.entities.some((e) => e.components.Ownership === s.active && live(e))) break
       }
+      s.phase = 0
     }
     if (a.type === 'end' || phase.reset === 'phase')
       for (const v of Object.values(stats)) v.individual = v.unit = v.squad = 0
@@ -179,7 +206,26 @@ export function playAstra(b: Board, prev: GameState, a: GameAction, actor: numbe
     if (!members.length || members.length > books.army.maxMembers) throw Error('Composition')
     ev.pieceId = e.id
     involved(e)
-    if (a.kind === 'move') {
+    if (a.kind === 'ability') {
+      const index = a.ability
+      if (index === undefined) throw Error('Missing ability')
+      const ready = abilityPlan(b, s, e, g, index).filter((q) => !q.reason)
+      if (!ready.length) throw Error('Unavailable')
+      const rule = books.rules.rules[index]
+      spend(
+        s,
+        ready.map((q) => q.e),
+        g,
+        price.price,
+      )
+      for (const part of ready) {
+        involved(part.e)
+        const state = stats[part.e.id]
+        state.abilities = [...(state.abilities ?? []), index]
+        resolve(s, part.e, 'ability', ev.trace, part.tags, '', rule)
+      }
+      ev.message = rule.name + ' · ' + ready.map((q) => q.e.name).join(', ')
+    } else if (a.kind === 'move') {
       const dest = a.dest
       if (dest === undefined || dest >= 2 * b.rows * b.cols) throw Error('Destination')
       // Never pick a detour based on unseen units. Reject a blocked request atomically.
@@ -220,7 +266,13 @@ export function playAstra(b: Board, prev: GameState, a: GameAction, actor: numbe
       }
       ev.routes = path.positions
       spend(s, members, g, price.price)
-      ev.message = e.name + ' · ' + path.steps + ' steps · ' + path.cost + ' MP'
+      ev.message =
+        e.name +
+        ' · ' +
+        path.steps +
+        (path.steps === 1 ? ' step · ' : ' steps · ') +
+        path.cost +
+        ' MP'
     } else {
       const t = s.entities.find((o) => o.id === a.target && astraVisible(s, o, actor))
       if (!t) throw Error('Unavailable')
@@ -276,7 +328,7 @@ export function playAstra(b: Board, prev: GameState, a: GameAction, actor: numbe
             ...zones(b, s, t, piece(t).at).flatMap((z) => z.tags),
           ])
         }
-        if (!unit.health) s.players[actor].points++
+        if (!unit.health) s.players[actor].points += books.rules.eliminationPoints ?? 1
         const damage = before - unit.health
         ev.pulse = {
           from: list[0].e.components.Transform.position,
@@ -300,7 +352,7 @@ export function playAstra(b: Board, prev: GameState, a: GameAction, actor: numbe
     if (ev.routes && ev.trace.some((v) => v.endsWith('→ hide'))) ev.audience = [actor]
     else if (viewers.length !== s.players.length + 1) ev.audience = viewers
   } else throw Error('Use Astra controls')
-  finish(s, actor)
+  finish(s)
   ev.trace = ev.trace.slice(0, 100)
   s.revision++
   s.events = [ev, ...s.events.slice(0, 29)]

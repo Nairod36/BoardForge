@@ -1,7 +1,8 @@
 import type { Board, GameState, GameAction, AstraAction, Formation } from '@tableverse/game-schema'
 import { count, piece, profile, team, live, loc } from './geometry'
-import { interaction, volley } from './action'
+import { abilityPlan, interaction, volley } from './action'
 import { routes } from './routes'
+import { control } from './objectives'
 import { astraVisible } from './effects'
 
 // Estimate expected results from public profiles only. Never sample the server's next roll.
@@ -19,6 +20,10 @@ export function astraDecision(
   const a = s.astra!.books
   const own = s.entities.filter((e) => live(e) && e.components.Ownership === s.active)
   const enemies = s.entities.filter((e) => live(e) && !team(s, e.components.Ownership!, s.active))
+  const aims = a.field.zones
+    .filter((z) => z.objective && z.cells.length)
+    .map((z) => ({ z, held: control(s, z) }))
+    .filter(({ held }) => held.state !== 'held' || !team(s, held.seat, s.active))
   let score = -Infinity,
     action: GameAction = s.phase + 1 < s.phases.length ? { type: 'phase' } : { type: 'end' }
   const choose = (candidate: AstraAction, v: number) => {
@@ -40,6 +45,12 @@ export function astraDecision(
         group,
         id: e.id,
       }
+      a.rules.rules.forEach((r, index) => {
+        if (r.when !== 'ability' || !['heal', 'inspire'].includes(r.effect)) return
+        const parts = abilityPlan(b, s, e, group, index).filter((v) => !v.reason)
+        if (parts.length && (r.effect === 'heal' || enemies.length))
+          choose({ ...base, kind: 'ability', ability: index }, r.effect === 'heal' ? 14 : 6)
+      })
       for (const t of enemies) {
         const list = volley(b, s, e, t, group).filter((q) => !q.reason)
         if (!list.length) continue
@@ -71,7 +82,13 @@ export function astraDecision(
       const initial = distance(piece(e).at)
       for (const [dest, path] of plan.map) {
         if (plan.errors.has(dest)) continue
-        const v = initial - distance(loc(b, dest))
+        let v = initial - distance(loc(b, dest))
+        for (const { z } of aims) {
+          const steps = (n: number) =>
+            Math.max(0, Math.min(...z.cells.map((t) => count(b, n, t))) - z.radius)
+          const gain = steps(piece(e).at) - steps(loc(b, dest))
+          if (gain > 0) v = Math.max(v, gain + (steps(loc(b, dest)) === 0 ? 8 : 2))
+        }
         if (v > 0) choose({ ...base, kind: 'move', dest }, v - path.cost * 0.05)
       }
       if (performance.now() > limit) return action

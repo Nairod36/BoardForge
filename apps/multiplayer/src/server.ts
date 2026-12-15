@@ -51,7 +51,7 @@ import {
   type GameState,
   type GameAction,
 } from '@tableverse/game-schema'
-import { act, project, visible, master, onBoard } from '@tableverse/engine'
+import { act, astra, project, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
 import { accounts, claimAccount, recordPlay } from './accounts'
 import {
@@ -67,6 +67,7 @@ import {
 } from './bots'
 
 function seriesWin(game: GameState, index: number) {
+  if (game.astra) return Number(astra.victors(game).includes(index))
   if (game.match?.teams) return Number(teamWin(game.match) && game.match.victors.includes(index))
   const outcome = game.match?.mission?.outcome
   return Number(
@@ -259,6 +260,17 @@ class Session {
       revision: state.revision,
       facing: this.facing,
       duel: game.duel,
+      objectives: state.astra?.books.field.zones.flatMap((zone) => {
+        if (!zone.objective || !zone.cells.length) return []
+        const held = astra.control(state, zone)
+        return [
+          {
+            point: astra.center(definition.board, zone.cells[0]),
+            points: zone.objective.points,
+            color: held.state === 'held' ? state.players[held.seat].color : '#ffce72',
+          },
+        ]
+      }),
       deckSizes: Object.fromEntries(
         state.entities.flatMap((e) =>
           e.components.Deck ? [[e.id, e.components.Deck.cards.length]] : [],

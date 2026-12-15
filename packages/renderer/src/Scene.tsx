@@ -28,6 +28,7 @@ export type SceneProps = {
     select: (id: string, p: Vec, multi: boolean) => void
     drag?: (from: Vec, to: Vec, done: boolean) => void
     paths?: Vec[][]
+    objectives?: { point: Vec; color: string; name: string; points: number }[]
     badges?: Record<string, Badge>
     cells?: Vec[]
     volume?: { point: Vec; size: Vec; yaw: number; round: boolean }
@@ -966,7 +967,7 @@ type LayerProps = Pick<
   | 'tool'
   | 'targets'
 > &
-  Pick<import('@tableverse/game-schema').ProjectSurface, 'event' | 'deckSizes'>
+  Pick<import('@tableverse/game-schema').ProjectSurface, 'event' | 'deckSizes' | 'objectives'>
 export function BoardLayer({
   props,
   drag,
@@ -979,6 +980,26 @@ export function BoardLayer({
   return (
     <>
       <Table b={props.board} grid={props.grid} wide={wide} />
+      {(props.tactical?.objectives ?? props.objectives)?.map(({ point: [x, y, z], color }, i) => (
+        <mesh key={'objective-' + i} position={[x, y + 0.06, z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[props.board.cellSize * 0.395, props.board.cellSize * 0.46, 32]} />
+          <meshBasicMaterial color={color} transparent opacity={0.9} depthWrite={false} />
+        </mesh>
+      ))}
+      {props.tactical?.objectives?.map(({ point: [x, y, z], name, points, color }, i) => (
+        <group key={i} position={[x, y + 0.06, z]}>
+          <Html
+            center
+            position={[0, 0.16, -props.board.cellSize * 0.39]}
+            style={{ pointerEvents: 'none' }}
+            zIndexRange={[5, 1]}
+          >
+            <span className="as-marker" style={{ color }} aria-label={name}>
+              ⚑ +{points}
+            </span>
+          </Html>
+        </group>
+      ))}
       {props.tactical?.paths?.map(
         (path, i) =>
           path.length > 1 && (

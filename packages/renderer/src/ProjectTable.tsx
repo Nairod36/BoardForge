@@ -235,6 +235,7 @@ export function ProjectTable({
           path,
           entities,
           deckSizes: surface.deckSizes,
+          objectives: surface.objectives,
           animate,
           event,
           online: true,

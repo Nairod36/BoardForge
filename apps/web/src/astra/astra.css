@@ -294,8 +294,55 @@
 .as-templates.as-templates button:nth-child(2) {
   background: linear-gradient(120deg, #153d3a, #212939);
 }
+.as-templates.as-templates button:nth-child(3) {
+  grid-column: 1/-1;
+  background: linear-gradient(115deg, #49304a, #312338);
+}
 .as-templates small {
   color: #b8bed7;
+}
+.as-marker {
+  display: inline-block;
+  border-radius: 5px;
+  background: #16182deb;
+  white-space: nowrap;
+  padding: 2px 5px;
+  font: bold 11px/1.2 system-ui;
+  outline: 1px solid currentColor;
+}
+.as-panel .as-objective,
+.as-panel .as-power {
+  border-left: 3px solid #e7b15f;
+  background: #302b33;
+}
+.as-panel .as-objective .as-row {
+  justify-content: space-between;
+}
+.as-panel .as-power {
+  border-color: #9377ff;
+  background: #25233b;
+}
+.as-power small {
+  display: block;
+}
+.astra > header label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #b8bed7;
+  white-space: nowrap;
+  width: auto;
+}
+.astra > header label input {
+  width: clamp(160px, 18vw, 276px);
+}
+.astra > header select {
+  width: 148px;
+  flex-shrink: 0;
+  padding: 6px;
+  background: #262937;
+  color: inherit;
+  border-radius: 7px;
 }
 .as-badge {
   white-space: nowrap;

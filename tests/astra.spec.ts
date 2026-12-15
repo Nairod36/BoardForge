@@ -141,7 +141,12 @@ test('a multiplayer volley is visible once on the real room table', async ({ pag
     await panel.getByRole('button', { name: 'Escadron', exact: true }).click()
     await panel.getByText('Cibles et portes').click()
     await panel.getByRole('button', { name: 'Scout 50' }).click()
-    await panel.getByRole('button', { name: /Lancer 2d6 \+ 1d8/ }).click()
+    // The roll labels fade out after 2.2 s. Watch them as the throw starts,
+    // before checking the persistent log and the other clients' revisions.
+    await Promise.all([
+      expect(panel.locator('.as-rolls .die-result')).toHaveCount(3, { timeout: 16000 }),
+      panel.getByRole('button', { name: /Lancer 2d6 \+ 1d8/ }).click(),
+    ])
     await expect.poll(() => b.view().game.revision).toBe(1)
     await expect.poll(() => observer.view().game.revision).toBe(1)
     const rolls = b.view().game.events[0].rolls!
@@ -150,7 +155,6 @@ test('a multiplayer volley is visible once on the real room table', async ({ pag
     for (const [i, roll] of rolls.entries())
       await expect(panel.locator('.as-rolls p').nth(i)).toContainText(roll.values.join(' / '))
     await expect(page.locator('.hall-stage canvas')).toBeVisible()
-    await expect(panel.locator('.die-result')).toHaveCount(3)
     await page.screenshot({ path: info.outputPath('salon.png') })
     expect(errors).toEqual([])
   } finally {

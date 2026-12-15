@@ -55,6 +55,10 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
     b = doc.board
   const [tab, page] = useState('map'),
     [tool, choose] = useState('select'),
+    [watch, viewpoint] = useState('active'),
+    [pattern, setPattern] = useState(0),
+    [turns, spin] = useState(0),
+    [anchor, hoverAnchor] = useState<number>(),
     [view, look] = useState({ name: 'home' })
   const [modal, show] = useState(''),
     [version, publish] = useState<{ id: string; listed: boolean }>()
@@ -77,9 +81,11 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
     [measure, ruler] = useState<Measure>()
   const file = useRef<HTMLInputElement>(null)
   const close = () => show('')
+  const watching = watch !== 'active'
+  const who = game && watching ? Number(watch) : (game?.active ?? 0)
   const state = useMemo(
-    () => (game ? project(game, game.active) : start(doc, doc.settings.seed, true)),
-    [game, doc],
+    () => (game ? project(game, who) : start(doc, doc.settings.seed, true)),
+    [game, doc, who],
   )
   const issues = useMemo(() => builder.deployment(doc), [doc])
   const o = doc.entities.find((q) => q.id === selected[0]),
@@ -89,12 +95,19 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
   const p = a.army.profiles.find((q) => q.id === profile) ?? a.army.profiles[0]
   const z = a.field.zones[Math.min(index, a.field.zones.length - 1)]
   const measureMove = tool === 'route' && !game
-  const viewer = game ? state.active : (o?.components.Ownership ?? 0)
+  const template = a.army.formations?.[pattern]
+  const arranging = tool === 'formation' && !!template
+  const placement = useMemo(() => {
+    if (!arranging || !template || anchor === undefined || template.grid !== b.grid) return
+    const cells = builder.formationCells(b, template, anchor, turns)
+    return cells.filter((n) => n >= 0)
+  }, [arranging, b, template, anchor, turns])
+  const viewer = game ? who : (o?.components.Ownership ?? 0)
   const shown = useMemo(
-    () => (game ? state : measureMove ? { ...state, active: viewer } : undefined),
+    () => (game ? state : measureMove ? { ...project(state, viewer), active: viewer } : undefined),
     [game, state, measureMove, viewer],
   )
-  const session = useAstraPlay(b, shown, viewer, true, measureMove)
+  const session = useAstraPlay(b, shown, viewer, !game || !watching, measureMove)
   const update: Update = (f) => {
     previewSet(undefined)
     edit('Astra · ' + tab, (d) => {
@@ -104,6 +117,7 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
   }
   function mode(t: string) {
     choose(t)
+    hoverAnchor(undefined)
     ruler(undefined)
     mark([])
     ghostSet(undefined)
@@ -133,6 +147,18 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
     if (measureMove) {
       if (hit && A.live(hit)) select(id)
       else session?.tactical?.hover(pos)
+      return
+    }
+    if (tool === 'formation' && !template) return
+    if (arranging && template) {
+      try {
+        const group = builder.deployFormation(doc, template, n, seat, turns)
+        edit('Formation · ' + template.name, (d) => Object.assign(d, group.doc))
+        select(group.ids[0])
+        hoverAnchor(undefined)
+      } catch (err) {
+        notify(label((err as Error).message))
+      }
       return
     }
     if (type) {
@@ -224,19 +250,29 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
             : [s * model.width * e.span, s * model.height, s * model.depth]) as Vec,
         }
       : undefined
-  const highlights = brush
-    ? cells
-    : e && o && A.live(o)
-      ? A.footprint(b, e.at, Math.max(0, A.radius(a, o) - a.rules.tolerance))
-      : []
+  const highlights =
+    placement ??
+    (brush
+      ? cells
+      : e && o && A.live(o)
+        ? A.footprint(b, e.at, Math.max(0, A.radius(a, o) - a.rules.tolerance))
+        : [])
   const tactical: SceneProps['tactical'] = game
     ? session!.tactical
     : {
-        hover: (v) => session?.tactical?.hover(v),
+        hover: (v) => (arranging ? hoverAnchor(at(b, v)) : session?.tactical?.hover(v)),
+        objectives: a.field.zones
+          .filter((row) => row.objective && row.cells.length)
+          .map((row) => ({
+            point: A.center(b, row.cells[0]),
+            name: row.name,
+            color: '#ffce72',
+            points: row.objective!.points,
+          })),
         select: drop,
         drag: line || brush ? drag : undefined,
         cells: highlights.map((n) => A.center(b, n)),
-        volume: measureMove ? undefined : volume,
+        volume: measureMove || arranging || brush ? undefined : volume,
         paths: session?.tactical?.paths,
       }
   const tabs = [
@@ -250,12 +286,14 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
     ['select', l('Inspecter', 'Inspect')],
     ['figure', l('Figurines', 'Miniatures')],
     ['decor', l('Décors', 'Scenery')],
+    ...(a.mode === 'wargame' ? [['formation', l('Formations', 'Formations')]] : []),
     ['relief', l('Relief', 'Terrain')],
     ['zone', l('Zones', 'Zones')],
   ]
   function begin() {
     mode('select')
     page('map')
+    viewpoint('active')
     play(!game)
   }
   return (
@@ -270,6 +308,21 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
         {game ? (
           <>
             <strong>{doc.metadata.name}</strong>
+            <Select
+              name={l('Vue de', 'View as')}
+              value={watch}
+              items={['active', '-1', ...doc.players.map((_, i) => String(i))]}
+              names={[
+                l('Joueur actif', 'Active player'),
+                l('Spectateur', 'Spectator'),
+                ...doc.players.map((p) => p.name),
+              ]}
+              on={(v) => {
+                select('')
+                ruler(undefined)
+                viewpoint(v)
+              }}
+            />
             {timeline && (
               <>
                 <Icon
@@ -389,7 +442,7 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
       <div className="as-world">
         <Scene
           board={b}
-          entities={game ? state.entities : display.entities}
+          entities={game ? state.entities : measureMove ? shown!.entities : display.entities}
           selection={selected}
           grid
           tool="select"
@@ -479,7 +532,23 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
       </div>
       <aside className="as-panel">
         {game ? (
-          session?.panel
+          <>
+            {watching && (
+              <section className="as-objective">
+                <b>{l('Aperçu en lecture seule', 'Read-only preview')}</b>
+                <button
+                  onClick={() => {
+                    select('')
+                    viewpoint('active')
+                    ruler(undefined)
+                  }}
+                >
+                  {l('Reprendre la partie', 'Resume play')}
+                </button>
+              </section>
+            )}
+            {session?.panel}
+          </>
         ) : (
           <>
             {issues.length > 0 && (
@@ -524,6 +593,7 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
                       aria-pressed={tool === key}
                       onClick={() => {
                         mode(key)
+                        if (key === 'formation' && !template) setPattern(0)
                         if (key === 'figure' || key === 'decor') {
                           const q = a.army.profiles.find(
                             (x) => (key === 'figure') === (x.role === 'figure'),
@@ -546,6 +616,57 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
                       )}
                     </p>
                     {session?.panel}
+                  </>
+                ) : tool === 'formation' ? (
+                  <>
+                    {template ? (
+                      <>
+                        <Select
+                          name={l('Formation à déployer', 'Formation to place')}
+                          value={String(pattern)}
+                          items={a.army.formations!.map((_, i) => String(i))}
+                          names={a.army.formations!.map(
+                            (row) => row.name + ' · ' + row.members.length,
+                          )}
+                          on={(v) => setPattern(+v)}
+                        />
+                        <Select
+                          name={l('Camp', 'Side')}
+                          value={String(seat)}
+                          items={doc.players.map((_, i) => String(i))}
+                          names={doc.players.map((player) => player.name)}
+                          on={(v) => side(+v)}
+                        />
+                        <div className="as-row">
+                          <button onClick={() => spin((turns + 1) % (b.grid === 'hex' ? 6 : 4))}>
+                            ↻ {l('Pivoter', 'Rotate')} · {turns * (b.grid === 'hex' ? 60 : 90)}°
+                          </button>
+                          <button onClick={() => change('army')}>Army Book</button>
+                        </div>
+                        <small>
+                          {template.members
+                            .map((m) => a.army.profiles.find((x) => x.id === m.profile)!.name)
+                            .join(' · ')}
+                        </small>
+                        {template.grid !== b.grid ? (
+                          <p className="as-error">{label('Grid mismatch')}</p>
+                        ) : (
+                          <p>
+                            {l(
+                              'Survolez la carte puis cliquez pour poser toute la formation. Une seule annulation retire le groupe.',
+                              'Hover and click to place the formation. Undo removes the whole group.',
+                            )}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p>
+                        {l(
+                          'Sélectionnez une figurine dans Inspecter et enregistrez son unité ou son escadron.',
+                          'Inspect a miniature and save its unit or squad first.',
+                        )}
+                      </p>
+                    )}
                   </>
                 ) : type ? (
                   <>
@@ -773,23 +894,59 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
                           }
                         />
                         {model.role === 'figure' && a.mode === 'wargame' && (
-                          <div className="as-grid">
-                            {(['unit', 'squad'] as const).map((k) => (
-                              <Text
-                                key={k}
-                                empty
-                                max={32}
-                                name={label(k)}
-                                value={e[k]}
-                                on={(v) =>
-                                  update(
-                                    (_, d) =>
-                                      (A.piece(d.entities.find((q) => q.id === o.id)!)[k] = v),
-                                  )
-                                }
-                              />
-                            ))}
-                          </div>
+                          <>
+                            <div className="as-grid">
+                              {(['unit', 'squad'] as const).map((k) => (
+                                <Text
+                                  key={k}
+                                  empty
+                                  max={32}
+                                  name={label(k)}
+                                  value={e[k]}
+                                  on={(v) =>
+                                    update(
+                                      (_, d) =>
+                                        (A.piece(d.entities.find((q) => q.id === o.id)!)[k] = v),
+                                    )
+                                  }
+                                />
+                              ))}
+                            </div>
+                            <div className="as-row">
+                              {(['unit', 'squad'] as const).map(
+                                (kind) =>
+                                  e[kind] && (
+                                    <button
+                                      key={kind}
+                                      disabled={(a.army.formations?.length ?? 0) >= 32}
+                                      onClick={() => {
+                                        update((x, d) => {
+                                          ;(x.army.formations ??= []).push(
+                                            builder.captureFormation(
+                                              d,
+                                              d.entities.find((q) => q.id === o.id)!,
+                                              kind,
+                                            ),
+                                          )
+                                        })
+                                        if (useEditor.getState().doc !== doc) {
+                                          setPattern(a.army.formations?.length ?? 0)
+                                          spin(0)
+                                          mode('formation')
+                                        }
+                                      }}
+                                    >
+                                      {kind === 'unit'
+                                        ? l('Enregistrer l’unité', 'Save unit')
+                                        : l('Enregistrer l’escadron', 'Save squad')}
+                                    </button>
+                                  ),
+                              )}
+                            </div>
+                            {e.formationTags?.length ? (
+                              <small>{e.formationTags.join(' · ')}</small>
+                            ) : null}
+                          </>
                         )}
                       </>
                     )}
