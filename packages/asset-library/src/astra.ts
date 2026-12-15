@@ -99,6 +99,21 @@ export function fit(d: GameDefinition, e: Entity) {
     x = c.Astra!,
     p = d.settings.astra!.army.profiles.find((t) => t.id === x.profile)
   if (!p) return
+  const layout = x.layout
+  if (layout && (c.Mesh.kit ?? (c.Dice ? 'cube' : c.Mesh.kind)) === p.model) {
+    const center = cell(b, x.at % b.cols, Math.floor(x.at / b.cols))
+    const t = c.Transform
+    t.position = center.map(
+      (v, i) => Math.round((v + layout.offset[i]) * 1e9) / 1e9,
+    ) as typeof t.position
+    if (layout.scale !== p.scale) {
+      t.scale = t.scale.map((v) => v * (p.scale / layout.scale)) as typeof t.scale
+      layout.scale = p.scale
+    }
+    applyUnit(e, p)
+    return
+  }
+  delete x.layout
   const size = b.cellSize * p.scale
   e.name = p.name
   e.group = p.folder
@@ -143,15 +158,7 @@ export function fit(d: GameDefinition, e: Entity) {
   if (p.model === 'cube' && p.role !== 'bridge')
     t.scale = [size * p.width * x.span, size * p.height, size * p.depth]
   if (p.model === 'cube') t.scale = t.scale.map((v) => v / 0.8) as typeof t.scale
-  if (p.role === 'figure')
-    c.Unit = {
-      health: p.health,
-      steps: Math.min(p.speed, 8),
-      threshold: 4,
-      power: 1,
-      range: Math.min(p.gear[0]?.range ?? 1, 8),
-    }
-  else delete c.Unit
+  applyUnit(e, p)
   if (p.role === 'figure' && !x.level) {
     const steps = d.entities.find(
       (o) =>
@@ -174,6 +181,19 @@ export function fit(d: GameDefinition, e: Entity) {
       top && d.settings.astra!.army.profiles.find((q) => q.id === top.components.Astra!.profile)
     if (bridge) t.position[1] += bridge.clear * bridge.scale * b.cellSize
   }
+}
+function applyUnit(e: Entity, p: AstraProfile) {
+  const c = e.components
+  if (p.role === 'figure') {
+    c.Unit = {
+      ...c.Unit,
+      health: p.health,
+      steps: Math.min(p.speed, 8),
+      threshold: c.Astra?.layout ? Math.min(p.gear[0]?.threshold ?? 4, 6) : 4,
+      power: c.Astra?.layout ? Math.min(p.gear[0]?.damage ?? 1, 10) : 1,
+      range: Math.min(p.gear[0]?.range ?? 1, 8),
+    }
+  } else delete c.Unit
 }
 export function refit(d: GameDefinition) {
   for (const e of d.entities) fit(d, e)

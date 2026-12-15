@@ -12,7 +12,7 @@ import type {
 } from '@tableverse/game-schema'
 import { astra as A } from '@tableverse/engine'
 import { nearest } from '@tableverse/shared'
-import { locale } from '../i18n'
+import { locale, translate, sideLabel, templateLabel } from '../i18n'
 import { w, describeWords } from './wordLabels'
 import './astra.css'
 
@@ -93,8 +93,22 @@ const reasons: Record<string, string> = {
 export const label = (word: string) =>
   word
     .split(' · ')
-    .map((v) => describeWords(l(reasons[v] ?? v, v)))
+    .map((v) =>
+      describeWords(
+        l(Object.hasOwn(reasons, v) ? reasons[v] : templateLabel(v), translate(sideLabel(v))),
+      ),
+    )
     .join(' · ')
+function journal(message: string) {
+  const text = label(message)
+  if (locale !== 'fr') return text
+  return text
+    .replace(/(\d+) steps? · (\d+(?:\.\d+)?) MP$/, '$1 pas · $2 PM')
+    .replace(/(\d+) HP$/, '$1 PV')
+    .split(' → ')
+    .map(templateLabel)
+    .join(' → ')
+}
 function Rolls({ event }: { event: GameEvent }) {
   const dice = event.rolls!.flatMap((r) =>
     r.values.map((value) => ({ value, sides: r.sides, color: r.color })),
@@ -124,8 +138,8 @@ function Rolls({ event }: { event: GameEvent }) {
       )}
       {event.rolls!.map((roll, i) => (
         <p key={i}>
-          {roll.name} · {w(roll.item)} · d{roll.sides} <b>{roll.values.join(' / ')}</b>{' '}
-          {sign(roll.bonus)} ≥ {roll.threshold} → {roll.hits} ✓
+          {templateLabel(roll.name)} · {templateLabel(w(roll.item))} · d{roll.sides}{' '}
+          <b>{roll.values.join(' / ')}</b> {sign(roll.bonus)} ≥ {roll.threshold} → {roll.hits} ✓
         </p>
       ))}
     </section>
@@ -243,7 +257,13 @@ export function useAstraPlay(
                   ? l('Jusqu’à la sortie', 'Until exit')
                   : '∞'
               return (
-                describeWords(x.name) + ' · ' + label(x.kind) + ' ×' + x.amount + ' · ' + duration
+                describeWords(templateLabel(x.name)) +
+                ' · ' +
+                label(x.kind) +
+                ' ×' +
+                x.amount +
+                ' · ' +
+                duration
               )
             })
             .join('\n'),
@@ -270,7 +290,7 @@ export function useAstraPlay(
   const objectives = a.field.zones
     .filter((z) => z.objective && z.cells.length)
     .map((z) => ({ z, control: A.control(s, z) }))
-  const sideName = (i: number) => s.players[i].team || s.players[i].name
+  const sideName = (i: number) => s.players[i].team || sideLabel(s.players[i].name)
   const tactical: SceneProps['tactical'] = {
     objectives: objectives.map(({ z, control }) => ({
       point: A.center(b, z.cells[0]),
@@ -305,9 +325,11 @@ export function useAstraPlay(
   const panel = (
     <div className="as-panel">
       <div className="as-row">
-        <b style={{ color: s.players[s.active].color }}>{s.players[s.active].name}</b>
+        <b style={{ color: s.players[s.active].color }}>
+          {templateLabel(s.players[s.active].name)}
+        </b>
         <span>
-          {s.phases[s.phase]} · {l('Tour', 'Turn')} {s.turn}
+          {templateLabel(s.phases[s.phase])} · {l('Tour', 'Turn')} {s.turn}
         </span>
       </div>
       {scouting && (
@@ -324,7 +346,7 @@ export function useAstraPlay(
           {objectives.map(({ z, control }, i) => (
             <div key={i} className="as-row">
               <span>
-                ⚑ {z.name} · +{z.objective!.points}
+                ⚑ {templateLabel(z.name)} · +{z.objective!.points}
               </span>
               <b
                 style={{
@@ -381,7 +403,7 @@ export function useAstraPlay(
                 show(undefined)
               }}
             >
-              {o.name} · {o.components.Unit!.health} ♥
+              {templateLabel(o.name)} · {o.components.Unit!.health} ♥
             </button>
           ))}
       </div>
@@ -409,7 +431,7 @@ export function useAstraPlay(
                 })
               }
             >
-              {o.name} · {A.piece(o).at + 1} · {o.components.Unit!.health} ♥
+              {templateLabel(o.name)} · {A.piece(o).at + 1} · {o.components.Unit!.health} ♥
             </button>
           ))}
         </section>
@@ -428,7 +450,7 @@ export function useAstraPlay(
       {e && (
         <>
           <strong>
-            {e.name} · {e.components.Unit!.health} ♥
+            {templateLabel(e.name)} · {e.components.Unit!.health} ♥
           </strong>
           {a.rules.language && (
             <div className="kw-history">
@@ -445,7 +467,7 @@ export function useAstraPlay(
               ))}
               {flags?.flags?.map((f) => (
                 <span key={f.key}>
-                  {f.name} · {f.value ? '＋' : '−'} {w(f.key)}
+                  {templateLabel(f.name)} · {f.value ? '＋' : '−'} {w(f.key)}
                 </span>
               ))}
             </div>
@@ -523,7 +545,7 @@ export function useAstraPlay(
               return (
                 <section key={i} className="as-power">
                   <div className="as-row">
-                    <strong>{rule.name}</strong>
+                    <strong>{templateLabel(rule.name)}</strong>
                     <small>
                       {label(rule.effect)} ×{rule.amount}
                       {rule.duration ? ' · ' + rule.duration + l(' tour(s)', ' turn(s)') : ''}
@@ -531,7 +553,7 @@ export function useAstraPlay(
                   </div>
                   {options.map((x) => (
                     <small key={x.e.id}>
-                      {x.e.name} · {x.reason ? label(x.reason) : '✓'}
+                      {templateLabel(x.e.name)} · {x.reason ? label(x.reason) : '✓'}
                     </small>
                   ))}
                   <button
@@ -556,13 +578,13 @@ export function useAstraPlay(
                       show(undefined)
                     }}
                   >
-                    {t.name} {A.piece(t).at + 1}
+                    {templateLabel(t.name)} {A.piece(t).at + 1}
                   </button>
                 ))}
               </div>
               {opponent && (
                 <>
-                  <b>{opponent.name}</b>
+                  <b>{templateLabel(opponent.name)}</b>
                   {gate ? (
                     <>
                       <small>{label(doorError ?? '')}</small>
@@ -579,9 +601,9 @@ export function useAstraPlay(
                       {attacks.map(({ e: o, item, reason, index, bonus, distance, detail }) => (
                         <section key={o.id}>
                           <div className="as-row">
-                            <b>{o.name}</b>
+                            <b>{templateLabel(o.name)}</b>
                             <select
-                              aria-label={o.name}
+                              aria-label={templateLabel(o.name)}
                               value={index}
                               onChange={(v) =>
                                 equip({
@@ -592,7 +614,7 @@ export function useAstraPlay(
                             >
                               {A.profile(a, o).gear.map((q, i) => (
                                 <option key={i} value={i}>
-                                  {q.name}
+                                  {templateLabel(q.name)}
                                 </option>
                               ))}
                             </select>
@@ -650,7 +672,8 @@ export function useAstraPlay(
                         )
                         .map((r, i) => (
                           <small key={i}>
-                            {label(r.when)} · {r.name} → {label(r.effect)} ×{r.amount}
+                            {label(r.when)} · {templateLabel(r.name)} → {label(r.effect)} ×
+                            {r.amount}
                           </small>
                         ))}
                       <button
@@ -697,7 +720,7 @@ export function useAstraPlay(
               →
             </button>
           </div>
-          {event && <p>{describeWords(event.message)}</p>}
+          {event && <p>{journal(event.message)}</p>}
           {event?.type === 'end' && event.trace.map((line, i) => <small key={i}>{line}</small>)}
           <details>
             <summary>
@@ -706,7 +729,7 @@ export function useAstraPlay(
             {s.events.map((ev) => (
               <section key={ev.revision}>
                 <b>
-                  #{ev.revision} {describeWords(ev.message)}
+                  #{ev.revision} {journal(ev.message)}
                 </b>
                 {ev.rolls && (
                   <button onClick={() => show(ev.revision)}>

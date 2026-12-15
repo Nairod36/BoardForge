@@ -196,6 +196,15 @@ export type AstraRule = z.infer<typeof rule>
 export type AstraGear = z.infer<typeof item>
 export type Formation = 'individual' | 'unit' | 'squad'
 export const AstraPiece = z.strictObject({
+  // Preserve per-object art and offsets when attaching books to a composed scene.
+  layout: z
+    .strictObject({
+      scale: positive(),
+      offset: z
+        .tuple([z.number(), z.number(), z.number()])
+        .refine((v) => v.every((n) => Math.abs(n) <= 20000)),
+    })
+    .optional(),
   traits: traitMap([...figureWords, ...groundWords]).optional(),
   profile: key,
   at: integer(575),
@@ -341,9 +350,9 @@ export function astraDependencies(
     if (
       e.components.Deck ||
       e.components.Card ||
-      e.components.Dice ||
+      (e.components.Dice && !(x.layout && p.role === 'prop')) ||
       e.components.Zone ||
-      e.components.Visibility ||
+      (e.components.Visibility && e.components.Visibility !== 'public') ||
       e.hidden
     )
       errors.push('Invalid wargame component')

@@ -2,7 +2,7 @@ import { MechanicActions } from './MechanicActions'
 import { DuelPanel } from './Duel'
 import { PlayerList } from './Social'
 import { Face, rackFor } from './Cards'
-import { translate } from './i18n'
+import { gameText, sideLabel, templateLabel, translate } from './i18n'
 import { assetTitle, KitsButton, Library, Tile, type ShelfProps } from './Library'
 import { Squad } from './Squad'
 import { NumberBox } from './controls'
@@ -84,10 +84,11 @@ export function Tree({
       >
         <button onClick={(ev) => select(e.id, ev.shiftKey)}>
           <Glyph style={{ color: e.components.Mesh.color }} />
-          <span>{e.name}</span>
+          <span>{templateLabel(e.name)}</span>
         </button>
         {e.locked && <Lock />}
         <button
+          hidden={!!doc.settings.astra}
           title={e.hidden ? translate('Afficher') : translate('Masquer')}
           onClick={() =>
             edit(translate('Visibilité'), (d) => {
@@ -213,6 +214,7 @@ function ExpertShelf({ collapsed, collapse, openKits }: ShelfProps) {
             {kinds
               .filter(
                 (k) =>
+                  (!doc.settings.astra || (k !== 'deck' && k !== 'card')) &&
                   (category === 'Tout' || category === assets[k][2]) &&
                   assetTitle(k).toLowerCase().includes(search.toLowerCase()),
               )
@@ -311,14 +313,14 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
             <Section
               name={
                 s.winner === null
-                  ? s.players[s.active].name + ' ' + translate('joue')
+                  ? sideLabel(s.players[s.active].name) + ' ' + translate('joue')
                   : (s.match?.mission?.reason ??
-                    s.players[s.winner].name + ' ' + translate('a gagné !'))
+                    sideLabel(s.players[s.winner].name) + ' ' + translate('a gagné !'))
               }
             >
               {s.players.map((p, i) => (
                 <div className="player" key={i} style={{ color: p.color }}>
-                  {p.name}
+                  {sideLabel(p.name)}
                   {i === viewer ? ' ' + translate('(vous)') : ''}
                   {s.gameMaster && i === 0 ? ' ' + translate('· MJ') : ''}
                   {remote && !remote.online.includes(i) ? ' ' + translate('· absent') : ''}
@@ -528,7 +530,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
         <Section name={translate('Journal')}>
           {s.events.map((ev) => (
             <div key={ev.revision}>
-              {ev.revision} · {ev.message}
+              {ev.revision} · {gameText(ev.message)}
               <small>{ev.trace.join(' → ')}</small>
             </div>
           ))}

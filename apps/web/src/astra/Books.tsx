@@ -1,3 +1,4 @@
+import { templateLabel, translate } from '../i18n'
 import { useRef, useState } from 'react'
 import {
   Astra,
@@ -51,7 +52,7 @@ export function Files({ a, update }: { a: Astra; update: Update }) {
     )
     const el = document.createElement('a')
     el.href = url
-    el.download = x.name + '.boardforge.json'
+    el.download = templateLabel(x.name) + '.boardforge.json'
     el.click()
     setTimeout(() => URL.revokeObjectURL(url), 1500)
   }
@@ -62,7 +63,7 @@ export function Files({ a, update }: { a: Astra; update: Update }) {
       alert('')
       notify(l('Copie importée', 'Copy imported'))
     } catch (err) {
-      alert((err as Error).message.slice(0, 440))
+      alert(label((err as Error).message.slice(0, 440)))
     }
   }
   return (
@@ -75,10 +76,10 @@ export function Files({ a, update }: { a: Astra; update: Update }) {
         )}
       </p>
       <Select
-        name="Book"
+        name={translate('Book')}
         items={['rules', 'field', 'army'] as const}
         value={kind}
-        names={['Rule Book', 'Board Book', 'Army Book']}
+        names={['Rule Book', 'Board Book', 'Army Book'].map(translate)}
         on={pick}
       />
       <Text
@@ -117,8 +118,8 @@ export function Files({ a, update }: { a: Astra; update: Update }) {
       )}
       {list.map((x, i) => (
         <section key={i}>
-          <small>{heading[x.kind]}</small>
-          <b>{x.name}</b>
+          <small>{translate(heading[x.kind])}</small>
+          <b>{templateLabel(x.name)}</b>
           <div className="as-row">
             <button onClick={() => load(x)}>{l('Utiliser', 'Use')}</button>
             <button
@@ -153,7 +154,7 @@ export function Registry({ a, update }: Props) {
             key={t}
             onClick={() => update((x) => (x.keywords = x.keywords.filter((k) => k !== t)))}
           >
-            {t} ×
+            {templateLabel(t)} ×
           </button>
         ))}
       </div>
@@ -187,14 +188,14 @@ export function Rules({ a, update }: Props) {
   const patch = (v: Partial<typeof ph>) => update((x) => Object.assign(x.rules.phases[i], v))
   return (
     <>
-      <h3>{r.name}</h3>
+      <h3>{templateLabel(r.name)}</h3>
       <Registry {...{ a, update }} />
       <details open>
         <summary>{l('Phases et actions', 'Phases and actions')}</summary>
         <div className="as-row">
           {r.phases.map((p, j) => (
             <button key={j} aria-pressed={i === j} onClick={() => go(j)}>
-              {j + 1} · {p.name}
+              {j + 1} · {templateLabel(p.name)}
             </button>
           ))}
           <button
@@ -402,7 +403,7 @@ export function Rules({ a, update }: Props) {
           return (
             <details key={j} open={r.rules.length === 1 || v.when === 'ability'}>
               <summary>
-                {v.priority} · {v.name} {conflict ? '⚠' : ''}
+                {v.priority} · {templateLabel(v.name)} {conflict ? '⚠' : ''}
               </summary>
               {conflict && (
                 <p className="as-error">
@@ -523,6 +524,14 @@ const catalog = [
   ...kinds.filter((n) => !['die', 'deck', 'card'].includes(n)),
   ...Object.entries(kits).flatMap(([k, p]) => p.names.map((n) => k + ':' + n)),
 ]
+function modelLabel(model: string) {
+  const item = assets[model as keyof typeof assets]
+  if (item) return translate(item[0])
+  return model
+    .split(':')
+    .map((part) => part.replaceAll('_', ' '))
+    .join(' · ')
+}
 export function Army({ a, update, pick, id }: Props & { pick: (id: string) => void; id: string }) {
   const army = a.army,
     p = army.profiles.find((q) => q.id === id) ?? army.profiles[0]
@@ -537,7 +546,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
       (!category ||
         m.startsWith(category + ':') ||
         (!m.includes(':') && category === assets[m as keyof typeof assets]?.[2])) &&
-      m.toLowerCase().includes(term.toLowerCase()),
+      (m + ' ' + modelLabel(m)).toLowerCase().includes(term.toLowerCase()),
   )
   const add = (q: AstraProfile) => {
     update((x) => x.army.profiles.push(q))
@@ -547,7 +556,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
   }
   return (
     <>
-      <h3>{army.name}</h3>
+      <h3>{templateLabel(army.name)}</h3>
       <Registry {...{ a, update }} />
       <details>
         <summary>{l('Formation et cohésion', 'Formation and cohesion')}</summary>
@@ -661,7 +670,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
           .filter((o) => (!folder || o.folder === folder) && (!kind || o.role === kind))
           .map((o) => (
             <button key={o.id} aria-pressed={p === o} onClick={() => pick(o.id)}>
-              {o.name}
+              {templateLabel(o.name)}
             </button>
           ))}
       </div>
@@ -687,7 +696,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
       </div>
       <details>
         <summary>
-          {l('Bibliothèque 3D', '3D library')} · {p.model}
+          {l('Bibliothèque 3D', '3D library')} · {modelLabel(p.model)}
         </summary>
         <div className="as-grid">
           <label>
@@ -704,7 +713,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
         <div className="as-picker">
           {found.map((m) => (
             <button key={m} aria-pressed={m === p.model} onClick={() => put({ model: m })}>
-              {m}
+              {modelLabel(m)}
             </button>
           ))}
         </div>
@@ -798,7 +807,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
             return (
               <details key={i}>
                 <summary>
-                  {v.name} · {v.dice}d{v.sides}
+                  {templateLabel(v.name)} · {v.dice}d{v.sides}
                 </summary>
                 <Text name={l('Nom', 'Name')} value={v.name} on={(name) => gear({ name })} />
                 {a.rules.language?.combat && (
@@ -921,12 +930,12 @@ export function Field({
   }
   return (
     <>
-      <h3>{f.name}</h3>
+      <h3>{templateLabel(f.name)}</h3>
       <Registry {...{ a, update }} />
       <div className="as-row">
         {f.zones.map((v, j) => (
           <button key={j} aria-pressed={v === z} onClick={() => set(j)}>
-            {v.name} · {v.cells.length}
+            {templateLabel(v.name)} · {v.cells.length}
           </button>
         ))}
         <button

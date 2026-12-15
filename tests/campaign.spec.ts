@@ -59,15 +59,21 @@ test('both guests select roles and see moves on the same adventure table', async
     await b.goto('/?room=' + code)
     await b.getByRole('dialog').getByText('Rejoindre', { exact: true }).click()
     await expect(a.locator('.participants .seat')).toHaveCount(2, { timeout: 50000 })
+    await expect(b.getByRole('button', { name: 'Proposer un jeu', exact: true })).toBeVisible({
+      timeout: 50000,
+    })
     await a.getByText('Choisir un jeu', { exact: true }).click()
-    await a.getByRole('button', { name: 'Wargame', exact: true }).click()
+    await a.getByRole('button', { name: 'Jeu de guerre', exact: true }).click()
     await expect(a.locator('.game-shelf')).toContainText('Les Bastions d’ambre')
     await expect(a.locator('.game-shelf')).toContainText('Les Passeurs du Vide')
     await a.getByRole('button', { name: 'JDR', exact: true }).click()
     await expect(a.locator('.game-tile')).toHaveCount(2)
     await a.getByText('Les Veilleurs de Roncelune', { exact: true }).click()
+    await expect(b.locator('.mission-status')).toContainText('Choisissez votre héros', {
+      timeout: 50000,
+    })
     await a.getByRole('button', { name: 'Sylve', exact: true }).click()
-    await b.getByRole('button', { name: 'Brune', exact: true }).click()
+    await b.getByRole('button', { name: 'Brune', exact: true }).click({ timeout: 50000 })
     for (const p of [a, b])
       await expect(p.locator('.mission-status')).toContainText('Sceaux 0/3', { timeout: 50000 })
     const turn = (await a.locator('.mission-status').innerText()).includes('À vous de jouer')

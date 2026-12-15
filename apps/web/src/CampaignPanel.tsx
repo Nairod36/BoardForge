@@ -1,4 +1,4 @@
-import { translate } from './i18n'
+import { gameText, translate } from './i18n'
 import { useState } from 'react'
 import {
   abilities,
@@ -42,7 +42,7 @@ export function Profile({
     <div className="quest-profile">
       <img width="67" height="62" alt="" src={thumbnail(unit.model, tint)} />
       <div>
-        <strong>{unit.name}</strong> · {abilities[unit.ability]}
+        <strong>{translate(unit.name)}</strong> · {translate(abilities[unit.ability])}
         <small>
           {unit.hp} {translate('PV ·')} {unit.speed} {translate('pas · Portée')} {unit.range} ·{' '}
           {unit.dice}
@@ -50,15 +50,18 @@ export function Profile({
         </small>
         <small>
           {party
-            ? skillNames.map((name, i) => name + ' +' + unit.skills[i]).join(' · ')
-            : unit.cost + ' pts · Contrôle ' + unit.control}
+            ? skillNames.map((name, i) => translate(name) + ' +' + unit.skills[i]).join(' · ')
+            : unit.cost + ' pts · ' + translate('Contrôle') + ' ' + unit.control}
         </small>
-        <small>{powers[unit.ability]}</small>
+        <small>{translate(powers[unit.ability])}</small>
       </div>
     </div>
   )
 }
 export function objective(m: Match) {
+  return gameText(objectiveText(m))
+}
+function objectiveText(m: Match) {
   const c = m.mission!,
     b = c.book
   if (c.reason) return c.reason
@@ -79,6 +82,9 @@ export function objective(m: Match) {
   )
 }
 export function instruction(m: Match) {
+  return gameText(instructionText(m) ?? '')
+}
+function instructionText(m: Match) {
   const c = m.mission!,
     f = m.figures[c.selected]
   switch (c.phase) {
@@ -142,7 +148,7 @@ function Evidence({ m }: { m: Match }) {
         <button
           key={i}
           type="button"
-          aria-label={'Écarter ' + name}
+          aria-label={translate('Écarter') + ' ' + name}
           aria-pressed={marked.includes(i)}
           onClick={() =>
             mark((old) => (old.includes(i) ? old.filter((v) => v !== i) : [...old, i]))
@@ -163,12 +169,15 @@ function Dossier({ m }: { m: Match }) {
     rpg = isAdventure(b.mode)
   return (
     <div className="quest-paper">
-      <p>{b.intro}</p>
+      <p>{translate(b.intro)}</p>
       <h3>{objective(m)}</h3>
       <p>
         {translate('Manche')} {m.round} / {m.limit} · Initiative{' '}
         {c.order
-          .map((i) => 'J' + (i + 1) + (c.initiative.length ? ' (' + c.initiative[i] + ')' : ''))
+          .map(
+            (i) =>
+              translate('J') + (i + 1) + (c.initiative.length ? ' (' + c.initiative[i] + ')' : ''),
+          )
           .join(' → ')}
       </p>
       {!rpg && b.contracts && (
@@ -181,8 +190,10 @@ function Dossier({ m }: { m: Match }) {
           </p>
           {tactics.map((t, i) => (
             <p key={i}>
-              <strong>{t.name}</strong> · {t.text}{' '}
-              {c.contracts.flatMap((k, j) => (k === i ? ['J' + (j + 1)] : [])).join(', ')}
+              <strong>{translate(t.name)}</strong> · {translate(t.text)}{' '}
+              {c.contracts
+                .flatMap((k, j) => (k === i ? [translate('J') + (j + 1)] : []))
+                .join(', ')}
             </p>
           ))}
         </>
@@ -198,14 +209,22 @@ function Dossier({ m }: { m: Match }) {
           <br />
           {c.order
             .map(
-              (i) => 'J' + (i + 1) + ' · ' + address(b.bases[i], 9) + ' · ' + m.tokens[i] + ' PC',
+              (i) =>
+                translate('J') +
+                (i + 1) +
+                ' · ' +
+                address(b.bases[i], 9) +
+                ' · ' +
+                m.tokens[i] +
+                ' ' +
+                translate('PC'),
             )
             .join(' / ')}
         </p>
       )}
       {b.notes && (
         <p className="quest-note">
-          {translate('Notes du meneur ·')} {b.notes}
+          {translate('Notes du meneur ·')} {translate(b.notes)}
         </p>
       )}
       {rpg && (
@@ -213,27 +232,27 @@ function Dossier({ m }: { m: Match }) {
           {b.scenes.map((scene, k) => (
             <p key={k}>
               <strong>
-                {address(b.sites[k], 9)} · {scene.name}
+                {address(b.sites[k], 9)} · {translate(scene.name)}
               </strong>{' '}
               {c.cleared.includes(k)
-                ? '✓ ' + (scene.success || scene.resolution)
-                : scene.text || 'Approchez pour découvrir la rencontre.'}
+                ? '✓ ' + translate(scene.success || scene.resolution)
+                : translate(scene.text || 'Approchez pour découvrir la rencontre.')}
             </p>
           ))}
           <p>
             {address(b.throne, 9)} ·{' '}
-            {b.mode === 'masque' ? translate('Scène des accusations') : b.boss.name}
+            {b.mode === 'masque' ? translate('Scène des accusations') : translate(b.boss.name)}
           </p>
           {b.mode === 'masque' ? (
             <Evidence m={m} />
           ) : (
-            c.clues.length > 0 && <h3>{c.clues.join(' / ')}</h3>
+            c.clues.length > 0 && <h3>{c.clues.map(translate).join(' / ')}</h3>
           )}
         </>
       )}
       <h3>{translate('Journal de la table')}</h3>
       {c.log.map((line, i) => (
-        <p key={i}>{line}</p>
+        <p key={i}>{gameText(line)}</p>
       ))}
       <h3>{translate('Figurines')}</h3>
       <div className="quest-list">
@@ -258,12 +277,15 @@ function Dossier({ m }: { m: Match }) {
                   {skillNames
                     .map(
                       (name, k) =>
-                        name + ' +' + (sheet(b, f).skills[k] + t.rank[k] + Number(t.gear === 1)),
+                        translate(name) +
+                        ' +' +
+                        (sheet(b, f).skills[k] + t.rank[k] + Number(t.gear === 1)),
                     )
                     .join(' · ')}
                   <br />
-                  {translate('Sac ·')} {t.items.map((i) => prizes[i]).join(', ') || 'Vide'}
-                  {t.gear >= 0 ? ' · ' + prizes[t.gear] + ' équipé' : ''}
+                  {translate('Sac ·')}{' '}
+                  {t.items.map((i) => translate(prizes[i])).join(', ') || translate('Vide')}
+                  {t.gear >= 0 ? ' · ' + translate(prizes[t.gear]) + ' ' + translate('équipé') : ''}
                 </p>
               )}
             </article>
@@ -342,7 +364,7 @@ export function MissionActions({
         <Button onClick={() => set('book')}>{translate('Dossier')}</Button>
         {can && (
           <Button variant="default" onClick={() => set('options')}>
-            {special ? title : scene ? translate('Rencontre') : 'Actions'}
+            {special ? translate(title) : scene ? translate('Rencontre') : 'Actions'}
           </Button>
         )}
         {can &&
@@ -350,23 +372,25 @@ export function MissionActions({
           available
             .filter((o) => !o.label.startsWith('Contrat ·'))
             .map((o, k) => (
-              <Button key={k} title={o.detail} onClick={() => go(o)}>
-                {o.label}
+              <Button key={k} title={o.detail && gameText(o.detail)} onClick={() => go(o)}>
+                {gameText(o.label)}
               </Button>
             ))}
       </div>
       {panel && (
         <Modal
-          title={panel === 'book' ? translate('Dossier de mission') : title}
+          title={panel === 'book' ? translate('Dossier de mission') : translate(title)}
           close={() => set(null)}
         >
           {panel === 'book' ? (
             <Dossier m={m} />
           ) : (
             <div className="quest-paper">
-              <p>{draft ? b.intro : instruction(m)}</p>
+              <p>{draft ? translate(b.intro) : instruction(m)}</p>
               {draft && <h3>{objective(m)}</h3>}
-              {c.phase === 'director' && b.notes && <p className="quest-note">{b.notes}</p>}
+              {c.phase === 'director' && b.notes && (
+                <p className="quest-note">{translate(b.notes)}</p>
+              )}
               {c.phase === 'accuse' && (
                 <>
                   <Evidence m={m} />
@@ -382,25 +406,32 @@ export function MissionActions({
                 <p>
                   {translate('Activez une unité pour jouer.')}{' '}
                   {b.contracts &&
-                    'Un contrat facultatif engage votre escouade jusqu’à la fin de la manche.'}
+                    translate(
+                      'Un contrat facultatif engage votre escouade jusqu’à la fin de la manche.',
+                    )}
                 </p>
               )}
               {scene && (
                 <p className="quest-note">
-                  <b>{scene.name}</b> · {scene.text}
+                  <b>{translate(scene.name)}</b> · {translate(scene.text)}
                 </p>
               )}
               <div className="quest-list">
                 {available.map((o, k) => (
-                  <button type="button" key={k} onClick={() => go(o)} aria-label={o.label}>
+                  <button
+                    type="button"
+                    key={k}
+                    onClick={() => go(o)}
+                    aria-label={gameText(o.label)}
+                  >
                     {draft ? (
                       teams[k].map((j) => <Profile key={j} unit={b.roster[j]} party={party} />)
                     ) : (
-                      <strong>{o.label}</strong>
+                      <strong>{gameText(o.label)}</strong>
                     )}
                     <em>
                       {draft ? translate('Choisir ·') + ' ' : ''}
-                      {o.detail}
+                      {o.detail && gameText(o.detail)}
                       {o.cell !== undefined ? ' · ' + address(o.cell, 9) : ''}
                     </em>
                   </button>

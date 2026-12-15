@@ -76,7 +76,7 @@ function remap(d: GameDefinition, board: Board, keepTerrain: boolean) {
   }
   d.entities.forEach((e, i) => {
     const piece = A.piece(e)
-    if (e.components.CustomProperties?.free) {
+    if (e.components.CustomProperties?.free && !piece.layout) {
       const a = A.center(old, piece.at),
         b = A.center(board, pieces[i])
       const p = e.components.Transform.position
@@ -86,7 +86,10 @@ function remap(d: GameDefinition, board: Board, keepTerrain: boolean) {
   })
   d.board = board
 }
-export function resize(d: GameDefinition, change: Partial<Pick<Board, 'grid' | 'cols' | 'rows'>>) {
+export function resize(
+  d: GameDefinition,
+  change: Partial<Pick<Board, 'grid' | 'cols' | 'rows' | 'cellSize'>>,
+) {
   remap(d, boardSchema.parse({ ...d.board, ...change }), true)
   refit(d)
 }

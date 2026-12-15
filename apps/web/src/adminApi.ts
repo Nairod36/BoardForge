@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 export async function call<T>(route: string, body?: unknown): Promise<T> {
   const response = await fetch('/api/admin/' + route, {
     credentials: 'same-origin',
@@ -12,10 +13,10 @@ export async function call<T>(route: string, body?: unknown): Promise<T> {
   if (!response.ok)
     throw Error(
       response.status === 409
-        ? 'Action impossible sur ce compte.'
+        ? translate('Action impossible sur ce compte.')
         : response.status === 403
-          ? 'Accès refusé.'
-          : 'Erreur serveur (' + response.status + ').',
+          ? translate('Accès refusé.')
+          : translate('Erreur serveur (') + response.status + ').',
     )
   return response.json()
 }

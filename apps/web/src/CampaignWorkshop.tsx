@@ -1,4 +1,5 @@
-import { translate } from './i18n'
+import { LanguagePicker } from './LanguagePicker'
+import { gameText, translate } from './i18n'
 import { MechanicActions } from './MechanicActions'
 import { Mechanics } from './Mechanics'
 import { Knobs, Triggers, TeamSettings } from './VariantRules'
@@ -60,11 +61,11 @@ function TextField({
   const [draft, set] = useState<string>()
   const props = {
     'aria-label': label,
-    value: draft ?? value,
+    value: draft ?? translate(value),
     maxLength: max,
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set(e.target.value),
     onBlur: () => {
-      if (draft !== undefined) change(draft.trim())
+      if (draft !== undefined && draft.trim() !== translate(value)) change(draft.trim())
       set(undefined)
     },
   }
@@ -121,7 +122,7 @@ function Select({
       <select aria-label={label} value={value} onChange={(e) => change(+e.target.value)}>
         {options.map((name, i) => (
           <option key={i} value={i}>
-            {name}
+            {translate(name)}
           </option>
         ))}
       </select>
@@ -145,7 +146,9 @@ function Cast({ b, update }: { b: Campaign; update: Update }) {
     min = 1,
   ) => (
     <Num
-      {...{ label, min, max }}
+      label={translate(label)}
+      min={min}
+      max={max}
       value={a[key]}
       change={(v) => update((c) => (actor(c)[key] = v))}
     />
@@ -197,7 +200,7 @@ function Cast({ b, update }: { b: Campaign; update: Update }) {
           skillNames.map((label, k) => (
             <Num
               key={k}
-              label={label}
+              label={translate(label)}
               min={0}
               max={8}
               value={a.skills[k]}
@@ -225,7 +228,8 @@ function Scenes({ b, update }: { b: Campaign; update: Update }) {
     return (
       <TextField
         value={s[k]}
-        {...{ label, max }}
+        label={translate(label)}
+        max={max}
         change={(v) => update((c) => (c.scenes[index][k] = v))}
       />
     )
@@ -234,7 +238,7 @@ function Scenes({ b, update }: { b: Campaign; update: Update }) {
     <>
       <Select
         label={translate('Rencontre')}
-        options={b.scenes.map((v, k) => address(b.sites[k], 9) + ' · ' + v.name)}
+        options={b.scenes.map((v, k) => address(b.sites[k], 9) + ' · ' + translate(v.name))}
         value={index}
         change={set}
       />
@@ -289,7 +293,7 @@ function Scenes({ b, update }: { b: Campaign; update: Update }) {
             <TextField
               key={k}
               label={'Suspect ' + (k + 1)}
-              value={name}
+              value={translate(name)}
               change={(v) => update((c) => (c.suspects[k] = v))}
             />
           ))}
@@ -374,13 +378,19 @@ function MapGrid({
                   : '#73fdda'
                 : (color[base] ?? 'transparent'),
             }}
-            aria-label={spot + ' · ' + (o?.label ?? grounds[tile])}
+            aria-label={spot + ' · ' + gameText(o?.label ?? grounds[tile])}
             title={
-              o?.label ??
-              spot +
-                ' · ' +
-                grounds[tile] +
-                (site >= 0 ? ' · ' + (party ? b.scenes[site].name : 'Objectif ' + (site + 1)) : '')
+              o
+                ? gameText(o.label)
+                : spot +
+                  ' · ' +
+                  translate(grounds[tile]) +
+                  (site >= 0
+                    ? ' · ' +
+                      (party
+                        ? translate(b.scenes[site].name)
+                        : translate('Objectif') + ' ' + (site + 1))
+                    : '')
             }
             disabled={!!m && !o}
             onClick={() => (m ? o && choose(o) : paint(i))}
@@ -425,9 +435,9 @@ export function CampaignWorkshop({
   }
   const brushes = [
     ...grounds,
-    ...color.map((_, i) => 'Départ J' + (i + 1)),
+    ...color.map((_, i) => translate('Départ J') + (i + 1)),
     ...b.sites.map(
-      (_, i) => (party ? 'Lieu ' : b.mode === 'rift' ? 'Noyau ' : 'Bastion ') + (i + 1),
+      (_, i) => translate(party ? 'Lieu' : b.mode === 'rift' ? 'Noyau' : 'Bastion') + ' ' + (i + 1),
     ),
   ]
   if (party) brushes.push(b.mode === 'briar' ? 'Gardien' : 'Scène', 'Adversaire')
@@ -440,8 +450,9 @@ export function CampaignWorkshop({
           </a>
         )}
         <strong>
-          {translate('Atelier ·')} {collection[b.mode].category}
+          {translate('Atelier ·')} {translate(collection[b.mode].category)}
         </strong>
+        <LanguagePicker />
         {!game ? (
           <>
             <Icon title={translate('Nouveau projet')} onClick={() => show('new')}>
@@ -526,7 +537,7 @@ export function CampaignWorkshop({
       <div className="atlas-body">
         <section className="atlas-canvas">
           <div>
-            <h2>{meta.name}</h2>
+            <h2>{translate(meta.name)}</h2>
             <small>
               {m && game
                 ? translate('Joueur') + ' ' + (game.active + 1) + ' · ' + objective(m)
@@ -535,18 +546,24 @@ export function CampaignWorkshop({
                   translate('joueurs ·') +
                   ' ' +
                   b.rounds +
-                  ' manches · ' +
-                  status}
+                  ' ' +
+                  translate('manches') +
+                  ' · ' +
+                  translate(status)}
             </small>
           </div>
           <MapGrid {...{ b, m, brush, update, choose }} />
           <p role="status">
-            {notice ||
+            {(notice && gameText(notice)) ||
               (m
                 ? instruction(m)
                 : tab === 'Carte'
-                  ? 'Outil actif · ' + brushes[brush] + ' · Sélectionnez une case'
-                  : collection[b.mode].summary)}
+                  ? translate('Outil actif') +
+                    ' · ' +
+                    translate(brushes[brush]) +
+                    ' · ' +
+                    translate('Sélectionnez une case')
+                  : translate(collection[b.mode].summary))}
           </p>
         </section>
         <aside>
@@ -572,9 +589,9 @@ export function CampaignWorkshop({
                   'Jouez tous les rôles à tour de rôle. Les cases éclairées indiquent les choix possibles.',
                 )}
               </p>
-              {game.events[0] && <b>{game.events[0].message}</b>}
+              {game.events[0] && <b>{gameText(game.events[0].message)}</b>}
               {m.mission!.log.map((line, i) => (
-                <p key={i}>{line}</p>
+                <p key={i}>{gameText(line)}</p>
               ))}
             </>
           ) : (
@@ -583,7 +600,7 @@ export function CampaignWorkshop({
                 {['Carte', 'Règles', 'Figurines', ...(party ? ['Récit'] : [])].map((name) => (
                   <Button
                     variant={name === tab ? 'active' : 'ghost'}
-                    key={name}
+                    key={translate(name)}
                     onClick={() => select(name)}
                   >
                     {translate(name)}
@@ -602,26 +619,28 @@ export function CampaignWorkshop({
                         onClick={() => paint(i)}
                       >
                         <img src={thumbnail(terrain[i], '#c0e6d9')} alt="" />
-                        {name}
+                        {translate(name)}
                       </button>
                     ))}
                   </div>
                   <p>
-                    {[
-                      'Efface un terrain. Pour déplacer un repère, placez-le sur une autre plaine.',
-                      'Bloque la marche et la vue.',
-                      'Deux pas pour entrer, +1 en sauvegarde.',
-                      'Retire 1 PV à l’arrivée.',
-                      'Rend 2 PV au début de la manche.',
-                      'Placez deux vortex pour relier ces cases en un pas.',
-                    ][brush] ??
-                      'Choisissez une plaine libre. Conservez un chemin entre les objectifs.'}
+                    {translate(
+                      [
+                        'Efface un terrain. Pour déplacer un repère, placez-le sur une autre plaine.',
+                        'Bloque la marche et la vue.',
+                        'Deux pas pour entrer, +1 en sauvegarde.',
+                        'Retire 1 PV à l’arrivée.',
+                        'Rend 2 PV au début de la manche.',
+                        'Placez deux vortex pour relier ces cases en un pas.',
+                      ][brush] ??
+                        'Choisissez une plaine libre. Conservez un chemin entre les objectifs.',
+                    )}
                   </p>
                   <h3>{translate('Déplacer les repères')}</h3>
                   <div className="atlas-brushes">
                     {brushes.slice(6).map((name, k) => (
                       <button key={k} aria-pressed={brush === k + 6} onClick={() => paint(k + 6)}>
-                        {name}
+                        {translate(name)}
                       </button>
                     ))}
                   </div>
@@ -762,7 +781,7 @@ export function CampaignWorkshop({
                   <Knobs id={b.mode} />
                   <Triggers id={b.mode} />
                   {collection[b.mode].rules.map((r) => (
-                    <p key={r}>{r}</p>
+                    <p key={r}>{translate(r)}</p>
                   ))}
                 </>
               ) : tab === 'Figurines' ? (

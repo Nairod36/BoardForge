@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   Play,
@@ -9,15 +9,12 @@ import {
   Plus,
   Folder,
   UsersRound,
-  Map,
-  BookOpen,
-  Boxes,
-  Library,
   Scan,
-  Mountain,
-  Tags,
+  Save,
 } from 'lucide-react'
-import { useEditor, builder } from '@tableverse/editor'
+import { translate, templateLabel } from '../i18n'
+import { WorkshopNav } from '../WorkshopNav'
+import { useEditor, builder, type Workspace } from '@tableverse/editor'
 import { blank, placeAstra, refit } from '@tableverse/asset-library'
 import { astra as A, project, start } from '@tableverse/engine'
 import { Scene, type SceneProps } from '@tableverse/renderer'
@@ -35,10 +32,19 @@ import { KeywordLab, WordSlots } from './Keywords'
 import { Num, Select, Flag, Text, Size } from './Fields'
 import { l, label, at, useAstraPlay } from './Play'
 
-export function AstraStudio({ download }: { download: (name: string, d: GameDefinition) => void }) {
+export function AstraStudio({
+  download,
+  layout,
+}: {
+  layout: ReactNode
+  download: (name: string, d: GameDefinition) => void
+}) {
   const {
     doc,
     game,
+    workspace: tab,
+    goTo: page,
+    save,
     play,
     send,
     edit,
@@ -56,8 +62,7 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
   } = useEditor()
   const a = doc.settings.astra!,
     b = doc.board
-  const [tab, page] = useState('map'),
-    [tool, choose] = useState('select'),
+  const [tool, choose] = useState('select'),
     [watch, viewpoint] = useState('active'),
     [pattern, setPattern] = useState(0),
     [turns, spin] = useState(0),
@@ -65,7 +70,9 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
     [view, look] = useState({ name: 'home' })
   const [modal, show] = useState(''),
     [version, publish] = useState<{ id: string; listed: boolean }>()
-  const [profile, pick] = useState('scout'),
+  const [profile, pick] = useState(
+      () => doc.entities.find((e) => e.id === selected[0])?.components.Astra?.profile ?? 'scout',
+    ),
     [seat, side] = useState(0),
     [angle, rotate] = useState(0)
   const [height, rise] = useState(0.3),
@@ -94,6 +101,9 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
   const o = doc.entities.find((q) => q.id === selected[0]),
     e = o && A.piece(o),
     model = o && A.profile(a, o)
+  useEffect(() => {
+    if (tab === 'army' && model) pick(model.id)
+  }, [tab, o?.id])
   const display = preview?.doc ?? ghost ?? doc
   const p = a.army.profiles.find((q) => q.id === profile) ?? a.army.profiles[0]
   const z = a.field.zones[Math.min(index, a.field.zones.length - 1)]
@@ -126,7 +136,7 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
     ghostSet(undefined)
     previewSet(undefined)
   }
-  function change(key: string) {
+  function change(key: Workspace) {
     page(key)
     mode('select')
     if (key === 'army' && model) pick(model.id)
@@ -204,7 +214,8 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
         A.piece(q).generated = false
         A.piece(q).level = Number(deck && A.live(q))
         delete A.piece(q).support
-        delete q.components.CustomProperties
+        if (q.components.CustomProperties) delete q.components.CustomProperties.free
+        if (A.piece(q).layout) A.piece(q).layout!.offset = [0, 0, 0]
         refit(d)
         if (A.live(q)) {
           const s = start(d, d.settings.seed, true),
@@ -278,14 +289,11 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
         volume: measureMove || arranging || brush ? undefined : volume,
         paths: session?.tactical?.paths,
       }
-  const tabs = [
-    ['map', l('Carte', 'Map'), Map],
-    ['rules', 'Rule Book', BookOpen],
-    ['keywords', l('Mots-clés', 'Keywords'), Tags],
-    ['field', 'Board Book', Mountain],
-    ['army', 'Army Book', Boxes],
-    ['books', l('Livres', 'Books'), Library],
-  ] as const
+  const missing = doc.players
+    .map((_, i) => i)
+    .filter(
+      (i) => !doc.entities.some((o) => o.components.Ownership === i && o.components.Unit?.health),
+    )
   const tools = [
     ['select', l('Inspecter', 'Inspect')],
     ['figure', l('Figurines', 'Miniatures')],
@@ -301,7 +309,7 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
     play(!game)
   }
   return (
-    <main className="astra">
+    <section className="astra">
       <header>
         {hosted && (
           <a href="/#/" title={l('Salons', 'Rooms')}>
@@ -311,7 +319,7 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
         <Logo />
         {game ? (
           <>
-            <strong>{doc.metadata.name}</strong>
+            <strong>{templateLabel(doc.metadata.name)}</strong>
             <Select
               name={l('Vue de', 'View as')}
               value={watch}
@@ -425,667 +433,746 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
                 </Icon>
               </>
             )}
-            <small>{l(status, status === 'Enregistré' ? 'Saved' : status)}</small>
-          </>
-        )}
-        <button className="as-go" disabled={!game && !!issues.length} onClick={begin}>
-          <Play size={14} />
-          {game ? l('Retour à l’atelier', 'Back to editor') : l('Tester', 'Playtest')}
-        </button>
-      </header>
-      {!game && (
-        <nav>
-          {tabs.map(([key, title, I]) => (
-            <button key={key} aria-pressed={key === tab} onClick={() => change(key)}>
-              <I size={19} />
-              {title}
-            </button>
-          ))}
-        </nav>
-      )}
-      <div className="as-world">
-        <Scene
-          board={b}
-          entities={game ? state.entities : measureMove ? shown!.entities : display.entities}
-          selection={selected}
-          grid
-          tool="select"
-          playing={!!game}
-          snap
-          canMove={false}
-          animate={!!game}
-          tactical={tactical}
-          event={game ? state.events[0] : undefined}
-          destinations={session?.destinations}
-          targets={session?.targets}
-          path={[]}
-          orthographic={view.name === 'top'}
-          measure={measure}
-          onMeasure={ruler}
-          command={view}
-          onBox={() => {}}
-          onTransform={() => {}}
-          onView={() => {}}
-          onPaint={() => {}}
-          onMenu={() => {}}
-          onDrop={() => {}}
-          onPick={() => {}}
-        />
-        <div className="as-strip">
-          {['home', 'iso', 'top'].map((v, i) => (
-            <button key={v} aria-pressed={view.name === v} onClick={() => look({ name: v })}>
-              {['3D', 'Iso', l('Plan', 'Top')][i]}
-            </button>
-          ))}
-          <span />
-          <button
-            aria-pressed={!!measure && !measure.snap}
-            onClick={() =>
-              ruler(measure && !measure.snap ? undefined : { shape: 'line', snap: false })
-            }
-          >
-            cm
-          </button>
-          <button
-            aria-pressed={!!measure && measure.snap}
-            onClick={() => ruler(measure?.snap ? undefined : { shape: 'line', snap: true })}
-          >
-            {l('Cases', 'Cells')}
-          </button>
-          <button
-            aria-pressed={!measure && (!!game || measureMove)}
-            onClick={() => {
-              if (game) ruler(undefined)
-              else {
-                page('map')
-                mode(measureMove ? 'select' : 'route')
-              }
-            }}
-          >
-            <Scan size={15} />
-            {l('Trajet', 'Route')}
-          </button>
-        </div>
-        {measure && (
-          <MeasurePanel value={measure} set={ruler} board={b} entities={state.entities} />
-        )}
-        {notice && (
-          <output role="alert" className="as-toast">
-            {notice}
-          </output>
-        )}
-        {preview && (
-          <div className="as-strip as-confirm">
-            {preview.report.length > 0 && (
-              <small>
-                {l('Non placés', 'Unplaced')} · {preview.report.join(' · ')}
-              </small>
-            )}
-            <button onClick={() => previewSet(undefined)}>{l('Annuler', 'Cancel')}</button>
-            <button
-              className="as-go"
+            <small>{translate(status)}</small>
+            <Icon
+              title={l('Enregistrer', 'Save')}
               onClick={() => {
-                edit('Generation', (d) => Object.assign(d, preview.doc))
-                previewSet(undefined)
+                save()
+                notify(translate(useEditor.getState().status))
               }}
             >
-              {l('Appliquer', 'Apply')}
-            </button>
-          </div>
-        )}
-      </div>
-      <aside className="as-panel">
-        {game ? (
-          <>
-            {watching && (
-              <section className="as-objective">
-                <b>{l('Aperçu en lecture seule', 'Read-only preview')}</b>
-                <button
-                  onClick={() => {
-                    select('')
-                    viewpoint('active')
-                    ruler(undefined)
-                  }}
-                >
-                  {l('Reprendre la partie', 'Resume play')}
-                </button>
-              </section>
-            )}
-            {session?.panel}
+              <Save />
+            </Icon>
           </>
-        ) : (
-          <>
-            {issues.length > 0 && (
-              <div className="as-error">
-                {issues.slice(0, 4).map((v, i) => (
-                  <p key={i}>{label(v)}</p>
-                ))}
-              </div>
-            )}
-            {tab === 'keywords' ? (
-              <KeywordLab a={a} update={update} />
-            ) : tab === 'rules' ? (
-              <Rules {...{ a, update }} />
-            ) : tab === 'army' ? (
-              <Army {...{ a, update, pick }} id={p.id} />
-            ) : tab === 'field' ? (
-              <Field
-                {...{ a, update, index, set }}
-                paint={() => {
-                  page('map')
-                  mode('zone')
-                }}
-                generate={(seed) => {
-                  try {
-                    previewSet(builder.generate(doc, seed))
-                  } catch (e) {
-                    notify(String(e))
+        )}
+        <button
+          className="as-go"
+          disabled={!game && !!issues.length && tab !== 'layout'}
+          onClick={() => {
+            if (!game && issues.length) change('map')
+            else begin()
+          }}
+        >
+          <Play size={14} />
+          {game
+            ? l('Retour à l’atelier', 'Back to editor')
+            : tab === 'layout' && issues.length
+              ? l('Déployer', 'Deploy')
+              : l('Tester', 'Playtest')}
+        </button>
+      </header>
+      {!game && <WorkshopNav onChange={change} />}
+      {tab === 'layout' && !game ? (
+        layout
+      ) : (
+        <>
+          <div className="as-world">
+            <Scene
+              board={b}
+              entities={game ? state.entities : measureMove ? shown!.entities : display.entities}
+              selection={selected}
+              grid
+              tool="select"
+              playing={!!game}
+              snap
+              canMove={false}
+              animate={!!game}
+              tactical={tactical}
+              event={game ? state.events[0] : undefined}
+              destinations={session?.destinations}
+              targets={session?.targets}
+              path={[]}
+              orthographic={view.name === 'top'}
+              measure={measure}
+              onMeasure={ruler}
+              command={view}
+              onBox={() => {}}
+              onTransform={() => {}}
+              onView={() => {}}
+              onPaint={() => {}}
+              onMenu={() => {}}
+              onDrop={() => {}}
+              onPick={() => {}}
+            />
+            <div className="as-strip">
+              {['home', 'iso', 'top'].map((v, i) => (
+                <button key={v} aria-pressed={view.name === v} onClick={() => look({ name: v })}>
+                  {['3D', 'Iso', l('Plan', 'Top')][i]}
+                </button>
+              ))}
+              <span />
+              <button
+                aria-pressed={!!measure && !measure.snap}
+                onClick={() =>
+                  ruler(measure && !measure.snap ? undefined : { shape: 'line', snap: false })
+                }
+              >
+                cm
+              </button>
+              <button
+                aria-pressed={!!measure && measure.snap}
+                onClick={() => ruler(measure?.snap ? undefined : { shape: 'line', snap: true })}
+              >
+                {l('Cases', 'Cells')}
+              </button>
+              <button
+                aria-pressed={!measure && (!!game || measureMove)}
+                onClick={() => {
+                  if (game) ruler(undefined)
+                  else {
+                    page('map')
+                    mode(measureMove ? 'select' : 'route')
                   }
                 }}
-              />
-            ) : tab === 'books' ? (
-              <Files {...{ a, update }} />
-            ) : (
+              >
+                <Scan size={15} />
+                {l('Trajet', 'Route')}
+              </button>
+            </div>
+            {measure && (
+              <MeasurePanel value={measure} set={ruler} board={b} entities={state.entities} />
+            )}
+            {notice && (
+              <output role="alert" className="as-toast">
+                {label(notice)}
+              </output>
+            )}
+            {preview && (
+              <div className="as-strip as-confirm">
+                {preview.report.length > 0 && (
+                  <small>
+                    {l('Non placés', 'Unplaced')} · {preview.report.join(' · ')}
+                  </small>
+                )}
+                <button onClick={() => previewSet(undefined)}>{l('Annuler', 'Cancel')}</button>
+                <button
+                  className="as-go"
+                  onClick={() => {
+                    edit('Generation', (d) => Object.assign(d, preview.doc))
+                    previewSet(undefined)
+                  }}
+                >
+                  {l('Appliquer', 'Apply')}
+                </button>
+              </div>
+            )}
+          </div>
+          <aside className="as-panel">
+            {game ? (
               <>
-                <small>
-                  {a.mode === 'skirmish' ? l('Escarmouche', 'Skirmish') : 'Wargame'} · {b.cols} ×{' '}
-                  {b.rows}
-                </small>
-                <h3>{a.field.name}</h3>
-                <div className="as-row">
-                  {tools.map(([key, title]) => (
+                {watching && (
+                  <section className="as-objective">
+                    <b>{l('Aperçu en lecture seule', 'Read-only preview')}</b>
                     <button
-                      key={key}
-                      aria-pressed={tool === key}
                       onClick={() => {
-                        mode(key)
-                        if (key === 'formation' && !template) setPattern(0)
-                        if (key === 'figure' || key === 'decor') {
-                          const q = a.army.profiles.find(
-                            (x) => (key === 'figure') === (x.role === 'figure'),
-                          )
-                          if (q) pick(q.id)
-                          select('')
-                        }
+                        select('')
+                        viewpoint('active')
+                        ruler(undefined)
                       }}
                     >
-                      {title}
+                      {l('Reprendre la partie', 'Resume play')}
                     </button>
-                  ))}
-                </div>
-                {measureMove ? (
-                  <>
-                    <p>
+                  </section>
+                )}
+                {session?.panel}
+              </>
+            ) : (
+              <>
+                {missing.length > 0 && (
+                  <div className="book-deploy">
+                    <b>
                       {l(
-                        'Sélectionnez une figurine, puis survolez une destination.',
-                        'Select a miniature, then hover a destination.',
+                        'Une figurine par camp pour tester',
+                        'Place a miniature for each side to test',
                       )}
-                    </p>
-                    {session?.panel}
-                  </>
-                ) : tool === 'formation' ? (
-                  <>
-                    {template ? (
-                      <>
-                        <Select
-                          name={l('Formation à déployer', 'Formation to place')}
-                          value={String(pattern)}
-                          items={a.army.formations!.map((_, i) => String(i))}
-                          names={a.army.formations!.map(
-                            (row) => row.name + ' · ' + row.members.length,
-                          )}
-                          on={(v) => setPattern(+v)}
-                        />
-                        <Select
-                          name={l('Camp', 'Side')}
-                          value={String(seat)}
-                          items={doc.players.map((_, i) => String(i))}
-                          names={doc.players.map((player) => player.name)}
-                          on={(v) => side(+v)}
-                        />
-                        <div className="as-row">
-                          <button onClick={() => spin((turns + 1) % (b.grid === 'hex' ? 6 : 4))}>
-                            ↻ {l('Pivoter', 'Rotate')} · {turns * (b.grid === 'hex' ? 60 : 90)}°
-                          </button>
-                          <button onClick={() => change('army')}>Army Book</button>
-                        </div>
-                        <small>
-                          {template.members
-                            .map((m) => a.army.profiles.find((x) => x.id === m.profile)!.name)
-                            .join(' · ')}
-                        </small>
-                        {template.grid !== b.grid ? (
-                          <p className="as-error">{label('Grid mismatch')}</p>
-                        ) : (
-                          <p>
-                            {l(
-                              'Survolez la carte puis cliquez pour poser toute la formation. Une seule annulation retire le groupe.',
-                              'Hover and click to place the formation. Undo removes the whole group.',
-                            )}
-                          </p>
-                        )}
-                      </>
-                    ) : (
-                      <p>
-                        {l(
-                          'Sélectionnez une figurine dans Inspecter et enregistrez son unité ou son escadron.',
-                          'Inspect a miniature and save its unit or squad first.',
-                        )}
-                      </p>
-                    )}
-                  </>
-                ) : type ? (
-                  <>
+                    </b>
                     <div className="as-row">
-                      {a.army.profiles
-                        .filter((q) => (tool === 'figure') === (q.role === 'figure'))
-                        .map((q) => (
-                          <button key={q.id} aria-pressed={q === p} onClick={() => pick(q.id)}>
-                            {q.name}
-                          </button>
-                        ))}
+                      {missing.map((i) => (
+                        <button
+                          key={i}
+                          aria-pressed={tool === 'figure' && seat === i}
+                          onClick={() => {
+                            change('map')
+                            side(i)
+                            const first = a.army.profiles.find((v) => v.role === 'figure')
+                            if (first) {
+                              pick(first.id)
+                              mode('figure')
+                            } else change('army')
+                          }}
+                        >
+                          <i style={{ background: doc.players[i].color }} />
+                          {templateLabel(doc.players[i].name)}
+                        </button>
+                      ))}
                     </div>
-                    <Size
-                      value={p.scale}
-                      on={(v) =>
-                        update((x) => (x.army.profiles.find((q) => q.id === p.id)!.scale = v))
+                    {tool === 'figure' && (
+                      <small>
+                        {l(
+                          'Clique sur une case libre pour placer la figurine.',
+                          'Click a free tile to place the miniature.',
+                        )}
+                      </small>
+                    )}
+                  </div>
+                )}
+                {issues.length > missing.length && (
+                  <div className="as-error">
+                    {issues.slice(missing.length, missing.length + 4).map((v, i) => (
+                      <p key={i}>{label(v)}</p>
+                    ))}
+                  </div>
+                )}
+                {tab === 'keywords' ? (
+                  <KeywordLab a={a} update={update} />
+                ) : tab === 'rules' ? (
+                  <Rules {...{ a, update }} />
+                ) : tab === 'army' ? (
+                  <Army {...{ a, update, pick }} id={p.id} />
+                ) : tab === 'field' ? (
+                  <Field
+                    {...{ a, update, index, set }}
+                    paint={() => {
+                      page('map')
+                      mode('zone')
+                    }}
+                    generate={(seed) => {
+                      try {
+                        previewSet(builder.generate(doc, seed))
+                      } catch (e) {
+                        notify(String(e))
                       }
-                    />
-                    {line ? (
+                    }}
+                  />
+                ) : tab === 'books' ? (
+                  <Files {...{ a, update }} />
+                ) : (
+                  <>
+                    <small>
+                      {a.mode === 'skirmish'
+                        ? l('Escarmouche', 'Skirmish')
+                        : translate('Jeu de guerre')}{' '}
+                      · {b.cols} × {b.rows}
+                    </small>
+                    <h3>{templateLabel(a.field.name)}</h3>
+                    <div className="as-row">
+                      {tools.map(([key, title]) => (
+                        <button
+                          key={key}
+                          aria-pressed={tool === key}
+                          onClick={() => {
+                            mode(key)
+                            if (key === 'formation' && !template) setPattern(0)
+                            if (key === 'figure' || key === 'decor') {
+                              const q = a.army.profiles.find(
+                                (x) => (key === 'figure') === (x.role === 'figure'),
+                              )
+                              if (q) pick(q.id)
+                              select('')
+                            }
+                          }}
+                        >
+                          {title}
+                        </button>
+                      ))}
+                    </div>
+                    {measureMove ? (
                       <>
                         <p>
                           {l(
-                            'Tirez depuis une extrémité. Une annulation retire la série.',
-                            'Drag from an endpoint. Undo removes the entire run.',
+                            'Sélectionnez une figurine, puis survolez une destination.',
+                            'Select a miniature, then hover a destination.',
                           )}
                         </p>
-                        <Flag name={l('Accroche', 'Snap endpoints')} value={snap} on={magnet} />
-                        <Flag
-                          name={l('Étirer au lieu de répéter', 'Stretch instead of repeating')}
-                          value={stretch}
-                          on={extend}
-                        />
+                        {session?.panel}
                       </>
-                    ) : (
+                    ) : tool === 'formation' ? (
                       <>
-                        <p>
-                          {l(
-                            'Cliquez sur le plateau pour poser le modèle.',
-                            'Click the board to place a model.',
-                          )}
-                        </p>
-                        <Num
-                          name={l('Rotation (°)', 'Rotation (°)')}
-                          value={angle}
-                          max={360}
-                          on={rotate}
-                        />
-                        {tool === 'figure' ? (
+                        {template ? (
                           <>
+                            <Select
+                              name={l('Formation à déployer', 'Formation to place')}
+                              value={String(pattern)}
+                              items={a.army.formations!.map((_, i) => String(i))}
+                              names={a.army.formations!.map(
+                                (row) => templateLabel(row.name) + ' · ' + row.members.length,
+                              )}
+                              on={(v) => setPattern(+v)}
+                            />
                             <Select
                               name={l('Camp', 'Side')}
                               value={String(seat)}
                               items={doc.players.map((_, i) => String(i))}
-                              names={doc.players.map((v) => v.name)}
+                              names={doc.players.map((player) => player.name)}
                               on={(v) => side(+v)}
                             />
-                            <Flag name={l('Sur le pont', 'On deck')} value={deck} on={upper} />
+                            <div className="as-row">
+                              <button
+                                onClick={() => spin((turns + 1) % (b.grid === 'hex' ? 6 : 4))}
+                              >
+                                ↻ {l('Pivoter', 'Rotate')} · {turns * (b.grid === 'hex' ? 60 : 90)}°
+                              </button>
+                              <button onClick={() => change('army')}>
+                                {translate('Army Book')}
+                              </button>
+                            </div>
+                            <small>
+                              {template.members
+                                .map((m) =>
+                                  templateLabel(
+                                    a.army.profiles.find((x) => x.id === m.profile)!.name,
+                                  ),
+                                )
+                                .join(' · ')}
+                            </small>
+                            {template.grid !== b.grid ? (
+                              <p className="as-error">{label('Grid mismatch')}</p>
+                            ) : (
+                              <p>
+                                {l(
+                                  'Survolez la carte puis cliquez pour poser toute la formation. Une seule annulation retire le groupe.',
+                                  'Hover and click to place the formation. Undo removes the whole group.',
+                                )}
+                              </p>
+                            )}
                           </>
                         ) : (
-                          <Flag name={l('Empiler', 'Stack')} value={stack} on={attach} />
+                          <p>
+                            {l(
+                              'Sélectionnez une figurine dans Inspecter et enregistrez son unité ou son escadron.',
+                              'Inspect a miniature and save its unit or squad first.',
+                            )}
+                          </p>
                         )}
                       </>
-                    )}
-                  </>
-                ) : brush ? (
-                  <>
-                    <p>
-                      {l(
-                        'Cliquez ou faites glisser pour sélectionner des cases.',
-                        'Click or drag to select cells.',
-                      )}
-                    </p>
-                    {tool === 'zone' ? (
+                    ) : type ? (
                       <>
-                        <Select
-                          name="Zone"
-                          value={String(Math.min(index, a.field.zones.length - 1))}
-                          items={a.field.zones.map((_, i) => String(i))}
-                          names={a.field.zones.map((z) => z.name)}
-                          on={(v) => set(+v)}
+                        <div className="as-row">
+                          {a.army.profiles
+                            .filter((q) => (tool === 'figure') === (q.role === 'figure'))
+                            .map((q) => (
+                              <button key={q.id} aria-pressed={q === p} onClick={() => pick(q.id)}>
+                                {templateLabel(q.name)}
+                              </button>
+                            ))}
+                        </div>
+                        <Size
+                          value={p.scale}
+                          on={(v) =>
+                            update((x) => (x.army.profiles.find((q) => q.id === p.id)!.scale = v))
+                          }
                         />
-                        <Flag name={l('Gomme', 'Erase')} value={erase} on={clear} />
-                        <button onClick={() => change('field')}>Board Book</button>
+                        {line ? (
+                          <>
+                            <p>
+                              {l(
+                                'Tirez depuis une extrémité. Une annulation retire la série.',
+                                'Drag from an endpoint. Undo removes the entire run.',
+                              )}
+                            </p>
+                            <Flag name={l('Accroche', 'Snap endpoints')} value={snap} on={magnet} />
+                            <Flag
+                              name={l('Étirer au lieu de répéter', 'Stretch instead of repeating')}
+                              value={stretch}
+                              on={extend}
+                            />
+                          </>
+                        ) : (
+                          <>
+                            <p>
+                              {l(
+                                'Cliquez sur le plateau pour poser le modèle.',
+                                'Click the board to place a model.',
+                              )}
+                            </p>
+                            <Num
+                              name={l('Rotation (°)', 'Rotation (°)')}
+                              value={angle}
+                              max={360}
+                              on={rotate}
+                            />
+                            {tool === 'figure' ? (
+                              <>
+                                <Select
+                                  name={l('Camp', 'Side')}
+                                  value={String(seat)}
+                                  items={doc.players.map((_, i) => String(i))}
+                                  names={doc.players.map((v) => v.name)}
+                                  on={(v) => side(+v)}
+                                />
+                                <Flag name={l('Sur le pont', 'On deck')} value={deck} on={upper} />
+                              </>
+                            ) : (
+                              <Flag name={l('Empiler', 'Stack')} value={stack} on={attach} />
+                            )}
+                          </>
+                        )}
+                      </>
+                    ) : brush ? (
+                      <>
+                        <p>
+                          {l(
+                            'Cliquez ou faites glisser pour sélectionner des cases.',
+                            'Click or drag to select cells.',
+                          )}
+                        </p>
+                        {tool === 'zone' ? (
+                          <>
+                            <Select
+                              name="Zone"
+                              value={String(Math.min(index, a.field.zones.length - 1))}
+                              items={a.field.zones.map((_, i) => String(i))}
+                              names={a.field.zones.map((z) => z.name)}
+                              on={(v) => set(+v)}
+                            />
+                            <Flag name={l('Gomme', 'Erase')} value={erase} on={clear} />
+                            <button onClick={() => change('field')}>
+                              {translate('Board Book')}
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <div className="as-row">
+                              <button
+                                onClick={() => shapeSet('block')}
+                                aria-pressed={shape === 'block'}
+                              >
+                                {l('Rectangle', 'Rectangle')}
+                              </button>
+                              <button
+                                onClick={() => shapeSet('multi')}
+                                aria-pressed={shape === 'multi'}
+                              >
+                                Multi
+                              </button>
+                              <button onClick={() => mark([])}>
+                                {l('Effacer', 'Clear')} · {cells.length}
+                              </button>
+                            </div>
+                            <div className="as-grid">
+                              <Num
+                                name={l('Hauteur', 'Height')}
+                                max={3}
+                                step={0.1}
+                                value={height}
+                                on={rise}
+                              />
+                              <Num name={l('Rayon', 'Radius')} value={radius} on={spread} />
+                              <Num
+                                name={l('Pente', 'Slope')}
+                                max={3}
+                                step={0.05}
+                                value={slope}
+                                on={grade}
+                              />
+                            </div>
+                            <div className="as-row">
+                              {['raise', 'lower', 'flat', 'hill'].map((action, i) => (
+                                <button
+                                  key={action}
+                                  disabled={!cells.length}
+                                  onClick={() =>
+                                    update((_, d) =>
+                                      builder.terrain(d, cells, action, height, radius, slope),
+                                    )
+                                  }
+                                >
+                                  {
+                                    [
+                                      l('Monter', 'Raise'),
+                                      l('Abaisser', 'Lower'),
+                                      l('Aplanir', 'Flatten'),
+                                      l('Colline', 'Hill'),
+                                    ][i]
+                                  }
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
                       </>
                     ) : (
                       <>
-                        <div className="as-row">
-                          <button
-                            onClick={() => shapeSet('block')}
-                            aria-pressed={shape === 'block'}
-                          >
-                            {l('Rectangle', 'Rectangle')}
-                          </button>
-                          <button
-                            onClick={() => shapeSet('multi')}
-                            aria-pressed={shape === 'multi'}
-                          >
-                            Multi
-                          </button>
-                          <button onClick={() => mark([])}>
-                            {l('Effacer', 'Clear')} · {cells.length}
-                          </button>
-                        </div>
-                        <div className="as-grid">
-                          <Num
-                            name={l('Hauteur', 'Height')}
-                            max={3}
-                            step={0.1}
-                            value={height}
-                            on={rise}
-                          />
-                          <Num name={l('Rayon', 'Radius')} value={radius} on={spread} />
-                          <Num
-                            name={l('Pente', 'Slope')}
-                            max={3}
-                            step={0.05}
-                            value={slope}
-                            on={grade}
-                          />
-                        </div>
-                        <div className="as-row">
-                          {['raise', 'lower', 'flat', 'hill'].map((action, i) => (
+                        <p>
+                          {l(
+                            'Choisissez une pièce sur la carte ou dans la liste. Clic droit pour pivoter.',
+                            'Select a piece in the scene or list. Right-drag to orbit.',
+                          )}
+                        </p>
+                        <Select
+                          name={l('Sélection', 'Selection')}
+                          value={o?.id ?? ''}
+                          items={['', ...doc.entities.map((q) => q.id)]}
+                          names={[
+                            '—',
+                            ...doc.entities.map(
+                              (q) => templateLabel(q.name) + ' · ' + (A.piece(q).at + 1),
+                            ),
+                          ]}
+                          on={(id) => {
+                            select(id)
+                            if (id) pick(A.piece(doc.entities.find((q) => q.id === id)!).profile)
+                          }}
+                        />
+                        {o && e && model && (
+                          <>
+                            <div className="as-row">
+                              <button
+                                aria-pressed={tool === 'move'}
+                                onClick={() => mode(tool === 'move' ? 'select' : 'move')}
+                              >
+                                {l('Déplacer', 'Move')}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  pick(model.id)
+                                  page('army')
+                                }}
+                              >
+                                {l('Profil', 'Profile')}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  update(
+                                    (_x, d) =>
+                                      (d.entities = d.entities.filter((q) => q.id !== o.id)),
+                                  )
+                                  select('')
+                                }}
+                              >
+                                {l('Retirer', 'Remove')}
+                              </button>
+                            </div>
+                            {a.rules.language && (
+                              <WordSlots
+                                object
+                                kind={model.role === 'figure' ? 'figure' : 'terrain'}
+                                values={e.traits}
+                                set={(traits) =>
+                                  update((_, d) => {
+                                    d.entities.find(
+                                      (ent) => ent.id === o.id,
+                                    )!.components.Astra!.traits = traits
+                                  })
+                                }
+                              />
+                            )}
+                            {tool === 'move' && model.role === 'figure' && (
+                              <Flag name={l('Sur le pont', 'On deck')} value={deck} on={upper} />
+                            )}
+                            {tool === 'move' && (
+                              <p>{l('Cliquez sur la destination.', 'Click the destination.')}</p>
+                            )}
+                            <Size
+                              value={model.scale}
+                              on={(v) =>
+                                update(
+                                  (x) =>
+                                    (x.army.profiles.find((q) => q.id === model.id)!.scale = v),
+                                )
+                              }
+                            />
+                            <small>
+                              {l('Taille partagée par le profil', 'Size shared by this profile')} ·{' '}
+                              {highlights.length} {label('cells')}
+                            </small>
+                            <Num
+                              name={l('Rotation (°)', 'Rotation (°)')}
+                              min={-360}
+                              max={360}
+                              value={o.components.Transform.rotation[1]}
+                              on={(v) =>
+                                update(
+                                  (_, d) =>
+                                    (d.entities.find(
+                                      (q) => q.id === o.id,
+                                    )!.components.Transform.rotation[1] = v),
+                                )
+                              }
+                            />
+                            {model.role === 'figure' && a.mode === 'wargame' && (
+                              <>
+                                <div className="as-grid">
+                                  {(['unit', 'squad'] as const).map((k) => (
+                                    <Text
+                                      key={k}
+                                      empty
+                                      max={32}
+                                      name={label(k)}
+                                      value={e[k]}
+                                      on={(v) =>
+                                        update(
+                                          (_, d) =>
+                                            (A.piece(d.entities.find((q) => q.id === o.id)!)[k] =
+                                              v),
+                                        )
+                                      }
+                                    />
+                                  ))}
+                                </div>
+                                <div className="as-row">
+                                  {(['unit', 'squad'] as const).map(
+                                    (kind) =>
+                                      e[kind] && (
+                                        <button
+                                          key={kind}
+                                          disabled={(a.army.formations?.length ?? 0) >= 32}
+                                          onClick={() => {
+                                            update((x, d) => {
+                                              ;(x.army.formations ??= []).push(
+                                                builder.captureFormation(
+                                                  d,
+                                                  d.entities.find((q) => q.id === o.id)!,
+                                                  kind,
+                                                ),
+                                              )
+                                            })
+                                            if (useEditor.getState().doc !== doc) {
+                                              setPattern(a.army.formations?.length ?? 0)
+                                              spin(0)
+                                              mode('formation')
+                                            }
+                                          }}
+                                        >
+                                          {kind === 'unit'
+                                            ? l('Enregistrer l’unité', 'Save unit')
+                                            : l('Enregistrer l’escadron', 'Save squad')}
+                                        </button>
+                                      ),
+                                  )}
+                                </div>
+                                {e.formationTags?.length ? (
+                                  <small>{e.formationTags.join(' · ')}</small>
+                                ) : null}
+                              </>
+                            )}
+                          </>
+                        )}
+                        <details>
+                          <summary>{l('Camps et alliances', 'Sides and alliances')}</summary>
+                          {doc.players.map((player, i) => (
+                            <section key={i}>
+                              <Text
+                                name={l('Camp', 'Side') + ' ' + (i + 1)}
+                                value={player.name}
+                                on={(v) => update((_, d) => (d.players[i].name = v))}
+                              />
+                              <div className="as-row">
+                                <input
+                                  type="color"
+                                  aria-label={templateLabel(player.name)}
+                                  value={player.color}
+                                  onChange={(v) =>
+                                    update((_, d) => (d.players[i].color = v.target.value))
+                                  }
+                                />
+                                <Text
+                                  name={l('Alliance · facultatif', 'Alliance · optional')}
+                                  empty
+                                  value={player.team ?? ''}
+                                  on={(v) =>
+                                    update((_, d) => {
+                                      if (v) d.players[i].team = v
+                                      else delete d.players[i].team
+                                    })
+                                  }
+                                />
+                              </div>
+                            </section>
+                          ))}
+                          <div className="as-row">
                             <button
-                              key={action}
-                              disabled={!cells.length}
+                              disabled={doc.players.length >= 8}
                               onClick={() =>
                                 update((_, d) =>
-                                  builder.terrain(d, cells, action, height, radius, slope),
+                                  d.players.push({
+                                    name: 'Player ' + (doc.players.length + 1),
+                                    gold: 0,
+                                    health: 20,
+                                    color: [
+                                      '#67e6bf',
+                                      '#ffcd5b',
+                                      '#bd91f6',
+                                      '#e4f4ff',
+                                      '#f79edc',
+                                      '#94c556',
+                                    ][d.players.length - 2],
+                                  }),
                                 )
                               }
                             >
-                              {
-                                [
-                                  l('Monter', 'Raise'),
-                                  l('Abaisser', 'Lower'),
-                                  l('Aplanir', 'Flatten'),
-                                  l('Colline', 'Hill'),
-                                ][i]
-                              }
+                              +
                             </button>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <p>
-                      {l(
-                        'Choisissez une pièce sur la carte ou dans la liste. Clic droit pour pivoter.',
-                        'Select a piece in the scene or list. Right-drag to orbit.',
-                      )}
-                    </p>
-                    <Select
-                      name={l('Sélection', 'Selection')}
-                      value={o?.id ?? ''}
-                      items={['', ...doc.entities.map((q) => q.id)]}
-                      names={[
-                        '—',
-                        ...doc.entities.map((q) => q.name + ' · ' + (A.piece(q).at + 1)),
-                      ]}
-                      on={(id) => {
-                        select(id)
-                        if (id) pick(A.piece(doc.entities.find((q) => q.id === id)!).profile)
-                      }}
-                    />
-                    {o && e && model && (
-                      <>
-                        <div className="as-row">
-                          <button
-                            aria-pressed={tool === 'move'}
-                            onClick={() => mode(tool === 'move' ? 'select' : 'move')}
-                          >
-                            {l('Déplacer', 'Move')}
-                          </button>
-                          <button
-                            onClick={() => {
-                              pick(model.id)
-                              page('army')
-                            }}
-                          >
-                            {l('Profil', 'Profile')}
-                          </button>
-                          <button
-                            onClick={() => {
-                              update(
-                                (_x, d) => (d.entities = d.entities.filter((q) => q.id !== o.id)),
-                              )
-                              select('')
-                            }}
-                          >
-                            {l('Retirer', 'Remove')}
-                          </button>
-                        </div>
-                        {a.rules.language && (
-                          <WordSlots
-                            object
-                            kind={model.role === 'figure' ? 'figure' : 'terrain'}
-                            values={e.traits}
-                            set={(traits) =>
-                              update((_, d) => {
-                                d.entities.find(
-                                  (ent) => ent.id === o.id,
-                                )!.components.Astra!.traits = traits
-                              })
-                            }
-                          />
-                        )}
-                        {tool === 'move' && model.role === 'figure' && (
-                          <Flag name={l('Sur le pont', 'On deck')} value={deck} on={upper} />
-                        )}
-                        {tool === 'move' && (
-                          <p>{l('Cliquez sur la destination.', 'Click the destination.')}</p>
-                        )}
-                        <Size
-                          value={model.scale}
-                          on={(v) =>
-                            update(
-                              (x) => (x.army.profiles.find((q) => q.id === model.id)!.scale = v),
-                            )
-                          }
-                        />
-                        <small>
-                          {l('Taille partagée par le profil', 'Size shared by this profile')} ·{' '}
-                          {highlights.length} {label('cells')}
-                        </small>
-                        <Num
-                          name={l('Rotation (°)', 'Rotation (°)')}
-                          min={-360}
-                          max={360}
-                          value={o.components.Transform.rotation[1]}
-                          on={(v) =>
-                            update(
-                              (_, d) =>
-                                (d.entities.find(
-                                  (q) => q.id === o.id,
-                                )!.components.Transform.rotation[1] = v),
-                            )
-                          }
-                        />
-                        {model.role === 'figure' && a.mode === 'wargame' && (
-                          <>
-                            <div className="as-grid">
-                              {(['unit', 'squad'] as const).map((k) => (
-                                <Text
-                                  key={k}
-                                  empty
-                                  max={32}
-                                  name={label(k)}
-                                  value={e[k]}
-                                  on={(v) =>
-                                    update(
-                                      (_, d) =>
-                                        (A.piece(d.entities.find((q) => q.id === o.id)!)[k] = v),
-                                    )
-                                  }
-                                />
-                              ))}
-                            </div>
-                            <div className="as-row">
-                              {(['unit', 'squad'] as const).map(
-                                (kind) =>
-                                  e[kind] && (
-                                    <button
-                                      key={kind}
-                                      disabled={(a.army.formations?.length ?? 0) >= 32}
-                                      onClick={() => {
-                                        update((x, d) => {
-                                          ;(x.army.formations ??= []).push(
-                                            builder.captureFormation(
-                                              d,
-                                              d.entities.find((q) => q.id === o.id)!,
-                                              kind,
-                                            ),
-                                          )
-                                        })
-                                        if (useEditor.getState().doc !== doc) {
-                                          setPattern(a.army.formations?.length ?? 0)
-                                          spin(0)
-                                          mode('formation')
-                                        }
-                                      }}
-                                    >
-                                      {kind === 'unit'
-                                        ? l('Enregistrer l’unité', 'Save unit')
-                                        : l('Enregistrer l’escadron', 'Save squad')}
-                                    </button>
-                                  ),
-                              )}
-                            </div>
-                            {e.formationTags?.length ? (
-                              <small>{e.formationTags.join(' · ')}</small>
-                            ) : null}
-                          </>
-                        )}
-                      </>
-                    )}
-                    <details>
-                      <summary>{l('Camps et alliances', 'Sides and alliances')}</summary>
-                      {doc.players.map((player, i) => (
-                        <section key={i}>
-                          <Text
-                            name={l('Camp', 'Side') + ' ' + (i + 1)}
-                            value={player.name}
-                            on={(v) => update((_, d) => (d.players[i].name = v))}
-                          />
-                          <div className="as-row">
-                            <input
-                              type="color"
-                              aria-label={player.name}
-                              value={player.color}
-                              onChange={(v) =>
-                                update((_, d) => (d.players[i].color = v.target.value))
+                            <button
+                              disabled={
+                                doc.players.length <= 2 ||
+                                doc.entities.some(
+                                  (v) => v.components.Ownership === doc.players.length - 1,
+                                )
                               }
-                            />
-                            <Text
-                              name={l('Alliance · facultatif', 'Alliance · optional')}
-                              empty
-                              value={player.team ?? ''}
-                              on={(v) =>
-                                update((_, d) => {
-                                  if (v) d.players[i].team = v
-                                  else delete d.players[i].team
-                                })
-                              }
-                            />
+                              onClick={() => {
+                                side(0)
+                                update((_, d) => d.players.pop())
+                              }}
+                            >
+                              −
+                            </button>
                           </div>
-                        </section>
-                      ))}
-                      <div className="as-row">
-                        <button
-                          disabled={doc.players.length >= 8}
-                          onClick={() =>
-                            update((_, d) =>
-                              d.players.push({
-                                name: 'Player ' + (doc.players.length + 1),
-                                gold: 0,
-                                health: 20,
-                                color: [
-                                  '#67e6bf',
-                                  '#ffcd5b',
-                                  '#bd91f6',
-                                  '#e4f4ff',
-                                  '#f79edc',
-                                  '#94c556',
-                                ][d.players.length - 2],
-                              }),
-                            )
-                          }
-                        >
-                          +
-                        </button>
-                        <button
-                          disabled={
-                            doc.players.length <= 2 ||
-                            doc.entities.some(
-                              (v) => v.components.Ownership === doc.players.length - 1,
-                            )
-                          }
-                          onClick={() => {
-                            side(0)
-                            update((_, d) => d.players.pop())
-                          }}
-                        >
-                          −
-                        </button>
-                      </div>
-                    </details>
-                    <details>
-                      <summary>{l('Plateau et échelle', 'Board and scale')}</summary>
-                      <Select
-                        name={l('Grille', 'Grid')}
-                        items={['hex', 'square']}
-                        value={b.grid}
-                        on={(v) => {
-                          mode('select')
-                          update((_, d) => builder.resize(d, { grid: v }))
-                        }}
-                      />
-                      <div className="as-grid">
-                        {(['cols', 'rows'] as const).map((k) => (
-                          <Num
-                            key={k}
-                            name={k}
-                            value={b[k]}
-                            min={2}
+                        </details>
+                        <details>
+                          <summary>{l('Plateau et échelle', 'Board and scale')}</summary>
+                          <Select
+                            name={l('Grille', 'Grid')}
+                            items={['hex', 'square']}
+                            value={b.grid}
                             on={(v) => {
                               mode('select')
-                              update((_, d) => builder.resize(d, { [k]: v }))
+                              update((_, d) => builder.resize(d, { grid: v }))
                             }}
                           />
-                        ))}
-                        <Num
-                          name={l('cm / case', 'cm / tile')}
-                          value={b.cmPerCell ?? 2.54}
-                          step={0.1}
-                          min={0.1}
-                          max={1000}
-                          on={(v) => update((_, d) => (d.board.cmPerCell = v))}
-                        />
-                      </div>
-                    </details>
+                          <div className="as-grid">
+                            {(['cols', 'rows'] as const).map((k) => (
+                              <Num
+                                key={k}
+                                name={translate(k)}
+                                value={b[k]}
+                                min={2}
+                                on={(v) => {
+                                  mode('select')
+                                  update((_, d) => builder.resize(d, { [k]: v }))
+                                }}
+                              />
+                            ))}
+                            <Num
+                              name={l('cm / case', 'cm / tile')}
+                              value={b.cmPerCell ?? 2.54}
+                              step={0.1}
+                              min={0.1}
+                              max={1000}
+                              on={(v) => update((_, d) => (d.board.cmPerCell = v))}
+                            />
+                          </div>
+                        </details>
+                      </>
+                    )}
                   </>
                 )}
               </>
             )}
-          </>
-        )}
-      </aside>
+          </aside>
+        </>
+      )}
       {modal === 'new' && (
         <Modal title={l('Nouveau projet', 'New project')} close={close}>
           <CampaignTemplates close={close} />
-          <button onClick={() => load(blank())}>{l('Plateau libre', 'Free board')}</button>
+          <button
+            onClick={() => {
+              load(blank())
+              close()
+            }}
+          >
+            {l('Plateau libre', 'Free board')}
+          </button>
         </Modal>
       )}
       {modal === 'projects' && <Projects close={close} />}
@@ -1102,6 +1189,6 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
       {modal === 'room' && (
         <RoomDialog close={close} versionId={version?.id} listed={version?.listed} />
       )}
-    </main>
+    </section>
   )
 }

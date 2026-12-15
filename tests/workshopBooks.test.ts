@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest'
+import { astraKit, blank, entity, island, refit } from '../packages/asset-library/src'
+import {
+  assignSide,
+  attachBooks,
+  bookConflicts,
+  builder,
+  syncLayout,
+  useEditor,
+} from '../packages/editor/src'
+import { fromJSON } from '../packages/game-schema/src'
+import { start } from '../packages/engine/src'
+import { cell } from '../packages/shared/src'
+
+describe('one project for the 3D scene and the books', () => {
+  it('keeps the current board rather than loading a scenario, even on a tiny map', () => {
+    const d = blank()
+    d.board.cols = 2
+    d.board.rows = 2
+    d.board.grid = 'square'
+    d.board.terrain = { '0,1': { height: 1.5, color: '#11ffaa' } }
+    const before = structuredClone(d)
+    const result = attachBooks(d, 'wargame')
+    expect(d).toEqual(before)
+    expect(result.board).toEqual(before.board)
+    expect(result.metadata).toEqual(before.metadata)
+    expect(result.entities).toEqual([])
+    expect(result.players).toEqual(d.players)
+    expect(result.settings.astra?.field.zones).toEqual([])
+    expect(result.settings.astra?.rules.language).toBeDefined()
+    expect(builder.deployment(result)).toHaveLength(2)
+    expect(fromJSON(JSON.stringify(result))).toEqual(result)
+  })
+  it('preserves the example scene, including free offsets, names, appearances, rolls and terrain after a rules edit', () => {
+    const d = island()
+    const doc = attachBooks(d, 'skirmish')
+    doc.settings.astra!.rules.rounds = 10
+    refit(doc)
+    const reloaded = fromJSON(JSON.stringify(doc))
+    expect(reloaded.board).toEqual(d.board)
+    expect(reloaded.entities.length).toBe(d.entities.length)
+    for (const [i, e] of d.entities.entries()) {
+      expect(reloaded.entities[i]).toMatchObject(e)
+      expect(reloaded.entities[i].components.Astra).toBeDefined()
+    }
+    expect(reloaded.entities.slice(0, 2).map((e) => e.components.Ownership)).toEqual([0, 1])
+    expect(() => start(reloaded, reloaded.settings.seed, true)).not.toThrow()
+  })
+  it('keeps seats and existing unit stats, plays with the books and reuses saved rules', () => {
+    const d = blank()
+    d.entities = [entity('knight', cell(d.board, 1, 1)), entity('wizard', cell(d.board, 8, 6))]
+    d.entities[0].components.Ownership = 1
+    d.entities[0].components.Unit = { steps: 3, health: 12, power: 2, range: 1, threshold: 3 }
+    const doc = attachBooks(d, 'skirmish')
+    expect(doc.entities.map((e) => e.components.Ownership)).toEqual([1, 0])
+    const stats = doc.settings.astra!.army.profiles.find(
+      (p) => p.id === doc.entities[0].components.Astra!.profile,
+    )!
+    expect(stats).toMatchObject({
+      health: 12,
+      speed: 3,
+      gear: [{ threshold: 3, range: 1, damage: 2, dice: 1 }],
+    })
+    const rules = builder.extract(doc, 'rules')
+    const replay = builder.importBook(doc, rules)
+    expect(start(replay).astra).toBeDefined()
+    expect(replay.entities.map((e) => e.id)).toEqual(d.entities.map((e) => e.id))
+    assignSide(doc, d.entities[0].id, undefined)
+    expect(doc.entities[0].components.Ownership).toBeUndefined()
+    assignSide(doc, d.entities[0].id, 0)
+    expect(doc.entities[0].components.Ownership).toBe(0)
+  })
+  it('never replaces existing game rules, private objects, tracks, cards or the chosen grid silently', () => {
+    for (const kind of ['deck', 'card'] as const) {
+      const d = blank()
+      d.entities.push(entity(kind))
+      const snapshot = structuredClone(d)
+      expect(bookConflicts(d)[0].names).toEqual([d.entities[0].name])
+      expect(() => attachBooks(d, 'skirmish')).toThrow()
+      expect(d).toEqual(snapshot)
+    }
+    const d = blank()
+    d.entities = [entity('pawn')]
+    d.entities[0].components.Visibility = 'owner'
+    expect(bookConflicts(d)[0].kind).toBe('private')
+    d.entities = []
+    d.settings.path = [[0, 0, 0]]
+    expect(bookConflicts(d)[0].kind).toBe('path')
+    d.settings.path = []
+    d.settings.gameMaster = true
+    expect(bookConflicts(d)[0].kind).toBe('rules')
+    d.settings.gameMaster = false
+    d.board.grid = 'none'
+    d.settings.turns = false
+    expect(() => attachBooks(d, 'skirmish')).toThrow()
+    const next = attachBooks(d, 'skirmish', 'hex')
+    expect(next.settings.turns).toBe(true)
+    expect(next.board.grid).toBe('hex')
+    expect(d.board.grid).toBe('none')
+  })
+  it('keeps deployment in sync on edits and undo, including a pre-existing template', () => {
+    const doc = astraKit('wargame')
+    const store = useEditor.getState
+    store().load(doc)
+    store().goTo('layout')
+    store().add('tree', cell(doc.board, 2, 0))
+    const tree = store().doc.entities.at(-1)!
+    expect(tree.components.Astra?.at).toBe(2)
+    store().edit('move', (d) => {
+      d.entities.at(-1)!.components.Transform.position = cell(d.board, 5, 0)
+    })
+    expect(store().doc.entities.at(-1)!.components.Astra?.at).toBe(5)
+    store().goTo('rules')
+    store().undo()
+    expect(store().doc.entities.at(-1)!.components.Astra?.at).toBe(2)
+    store().undo()
+    expect(store().doc).toEqual(doc)
+    store().load(blank())
+    expect(store().workspace).toBe('layout')
+  })
+  it('keeps a custom model, rotates, resizes and remaps its cell without rebuilding the mesh', () => {
+    const d = blank()
+    d.entities = [entity('cube', cell(d.board, 4, 3))]
+    d.entities[0].components.Mesh.triangles = [0, 0, 0, 1, 0, 0, 0, 1, 0]
+    const before = attachBooks(d, 'wargame'),
+      doc = structuredClone(before)
+    const c = doc.entities[0].components
+    c.Transform.rotation[1] = 87
+    c.Transform.scale = [1.1, 1.4, 1.3]
+    c.Transform.position = cell(d.board, 5, 3)
+    syncLayout(before, doc)
+    builder.resize(doc, { cols: 12 })
+    expect(c.Astra!.at).toBe(41)
+    expect(c.Transform.position).toEqual(cell(doc.board, 5, 3))
+    expect(c.Transform.scale).toEqual([1.1, 1.4, 1.3])
+    expect(c.Transform.rotation[1]).toBe(87)
+    expect(c.Mesh).toEqual(d.entities[0].components.Mesh)
+  })
+})

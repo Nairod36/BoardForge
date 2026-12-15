@@ -1,3 +1,4 @@
+import { WorkshopNav } from './WorkshopNav'
 import { AstraStudio } from './astra/Studio'
 import { Mechanics } from './Mechanics'
 import { VariantWorkshop } from './VariantWorkshop'
@@ -21,7 +22,7 @@ import { emotes, ReactionFeed } from './Emotes'
 import { useVoice } from './voice'
 import { Ruler, Table2 } from 'lucide-react'
 import type { Measure } from '@tableverse/shared'
-import { translate, locale, changeLanguage, useLocale } from './i18n'
+import { gameText, translate, locale, changeLanguage, useLocale, templateLabel } from './i18n'
 import { project, options } from '@tableverse/engine'
 import { Start, demos } from './Start'
 import { Gamepad2, WandSparkles, Settings2, Sparkles } from 'lucide-react'
@@ -230,7 +231,7 @@ function Studio() {
       s.doc.settings.edition ??
       (s.doc.settings.duel && s.doc.settings.variant ? 'duel' : undefined),
   )
-  if (!remote && astra) return <AstraStudio download={exportJSON} />
+  if (!remote && astra) return <AstraStudio download={exportJSON} layout={<BaseStudio linked />} />
   if (!remote && !campaign && template)
     return <VariantWorkshop key={template} id={template} download={exportJSON} />
   return campaign && !remote ? (
@@ -239,7 +240,7 @@ function Studio() {
     <BaseStudio />
   )
 }
-function BaseStudio() {
+function BaseStudio({ linked = false }: { linked?: boolean }) {
   const route = useLocation()
   const navigate = useNavigate()
   const rulesOpen = route.pathname === '/rules'
@@ -362,7 +363,8 @@ function BaseStudio() {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
-        document.querySelector('dialog[open]') ||
+        document.querySelector('dialog[open], .book-setup') ||
+        (linked && document.querySelector('.shade')) ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLSelectElement ||
         e.target instanceof HTMLTextAreaElement
@@ -387,7 +389,7 @@ function BaseStudio() {
         if (k === 'c') copy()
         if (k === 'z' || k === 'y') undo(e.shiftKey || k === 'y')
       } else {
-        if (keys.includes(k)) actTool(tools[keys.indexOf(k)][0])
+        if (keys.includes(k) && !(linked && k === 'p')) actTool(tools[keys.indexOf(k)][0])
         if (k === 'delete' || k === 'backspace') remove()
         if (k === 'f') commandView('focus')
       }
@@ -490,275 +492,284 @@ function BaseStudio() {
           close()
       }}
     >
-      <header className="top">
-        {hosted && !game ? (
-          <a title={translate('Salons')} href="/">
-            <Logo />
-          </a>
-        ) : (
-          <Logo />
-        )}
-        {remote?.salon && <ReturnToSalon view={remote} />}
-        <span className="sep" />
-        <div className="relative">
-          <Button
-            className="project popup-trigger"
-            disabled={!!game}
-            onClick={() => pop(popup === 'file' ? '' : 'file')}
-          >
-            <span>{remote?.metadata.name ?? doc.metadata.name}</span>
-            <ChevronDown />
-          </Button>
-          {popup === 'file' && (
-            <div className="popup file-menu">
-              <Name
-                label={translate('Nom du projet')}
-                value={doc.metadata.name}
-                save={(v) => edit(translate('Nom du projet'), (d) => (d.metadata.name = v))}
-              />
-              <Button onClick={() => pop('campaigns')}>
-                <Gamepad2 />
-                {translate('Modèles de jeux · JDR & Wargames')}
-              </Button>
-              <Button onClick={create}>
-                <FilePlus />
-                {translate('Nouveau plateau')}
-              </Button>
-              {hosted && (
-                <Button onClick={() => pop('projects')}>
-                  <FolderOpen />
-                  {translate('Mes projets en ligne')}
-                </Button>
-              )}
+      <input
+        hidden
+        ref={modelFile}
+        aria-label={translate('Fichier 3D')}
+        accept=".glb,.gltf,.obj,.stl"
+        type="file"
+        onChange={async (ev) => {
+          const f = ev.target.files?.[0]
+          ev.target.value = ''
+          if (!f) return
+          try {
+            add('cube', undefined, await fileModel(f))
+            close()
+          } catch (err) {
+            notify(translate((err as Error).message))
+          }
+        }}
+      />
+      {!linked && (
+        <div className="studio-heading">
+          <header className="top">
+            {hosted && !game ? (
+              <a title={translate('Salons')} href="/">
+                <Logo />
+              </a>
+            ) : (
+              <Logo />
+            )}
+            {remote?.salon && <ReturnToSalon view={remote} />}
+            <span className="sep" />
+            <div className="relative">
               <Button
-                onClick={() => {
-                  load(island())
-                  reset()
-                }}
+                className="project popup-trigger"
+                disabled={!!game}
+                onClick={() => pop(popup === 'file' ? '' : 'file')}
               >
-                <Map />
-                Les Îles d’Astral
+                <span>{remote?.metadata.name ?? templateLabel(doc.metadata.name)}</span>
+                <ChevronDown />
               </Button>
-              <Button onClick={() => pop('kits')}>
-                <Box />
-                {translate('Bibliothèques 3D')}
-              </Button>
-              <Button
-                onClick={() => {
-                  modelFile.current?.click()
-                  close()
-                }}
-              >
-                <Box />
-                {translate('Importer un modèle 3D')}
-              </Button>
-              <Button onClick={() => pop('commands')}>
-                <Braces />
-                {translate('Commandes du projet')}
-              </Button>
-              <Button
-                onClick={() => {
-                  close()
-                  changeLanguage()
-                }}
-              >
-                <Globe />
-                {locale === 'fr' ? 'English' : 'Français'}
-              </Button>
-              <details className="examples">
-                <summary>{translate('Jeux de démonstration')}</summary>
-                {demos.map((d, i) => (
+              {popup === 'file' && (
+                <div className="popup file-menu">
+                  <Name
+                    label={translate('Nom du projet')}
+                    value={templateLabel(doc.metadata.name)}
+                    save={(v) => edit(translate('Nom du projet'), (d) => (d.metadata.name = v))}
+                  />
+                  <Button onClick={() => pop('campaigns')}>
+                    <Gamepad2 />
+                    {translate('Modèles de jeux · JDR & Wargames')}
+                  </Button>
+                  <Button onClick={create}>
+                    <FilePlus />
+                    {translate('Nouveau plateau')}
+                  </Button>
+                  {hosted && (
+                    <Button onClick={() => pop('projects')}>
+                      <FolderOpen />
+                      {translate('Mes projets en ligne')}
+                    </Button>
+                  )}
                   <Button
-                    key={i}
                     onClick={() => {
-                      load(parseProject(d))
+                      load(island())
                       reset()
                     }}
                   >
-                    {d.metadata.name} · {d.players.length} {translate('joueurs')}
+                    <Map />
+                    Les Îles d’Astral
                   </Button>
-                ))}
-              </details>
-              <hr />
-              <Button
-                onClick={() => {
-                  file.current?.click()
-                  close()
-                }}
-              >
-                <Upload />
-                {translate('Importer un JSON')}
-              </Button>
-              <Button
-                onClick={() => {
-                  exportJSON(doc.metadata.name, doc)
-                  close()
-                }}
-              >
-                <Download />
-                {translate('Exporter en JSON')}
-              </Button>
+                  <Button onClick={() => pop('kits')}>
+                    <Box />
+                    {translate('Bibliothèques 3D')}
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      modelFile.current?.click()
+                      close()
+                    }}
+                  >
+                    <Box />
+                    {translate('Importer un modèle 3D')}
+                  </Button>
+                  <Button onClick={() => pop('commands')}>
+                    <Braces />
+                    {translate('Commandes du projet')}
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      close()
+                      changeLanguage()
+                    }}
+                  >
+                    <Globe />
+                    {locale === 'fr' ? 'English' : 'Français'}
+                  </Button>
+                  <details className="examples">
+                    <summary>{translate('Jeux de démonstration')}</summary>
+                    {demos.map((d, i) => (
+                      <Button
+                        key={i}
+                        onClick={() => {
+                          load(parseProject(d))
+                          reset()
+                        }}
+                      >
+                        {d.metadata.name} · {d.players.length} {translate('joueurs')}
+                      </Button>
+                    ))}
+                  </details>
+                  <hr />
+                  <Button
+                    onClick={() => {
+                      file.current?.click()
+                      close()
+                    }}
+                  >
+                    <Upload />
+                    {translate('Importer un JSON')}
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      exportJSON(doc.metadata.name, doc)
+                      close()
+                    }}
+                  >
+                    <Download />
+                    {translate('Exporter en JSON')}
+                  </Button>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-        <input
-          hidden
-          ref={modelFile}
-          aria-label={translate('Fichier 3D')}
-          accept=".glb,.gltf,.obj,.stl"
-          type="file"
-          onChange={async (ev) => {
-            const f = ev.target.files?.[0]
-            ev.target.value = ''
-            if (!f) return
-            try {
-              add('cube', undefined, await fileModel(f))
-              close()
-            } catch (err) {
-              notify(translate((err as Error).message))
-            }
-          }}
-        />
-        <input
-          hidden
-          ref={file}
-          type="file"
-          accept=".json,application/json"
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (f)
-              try {
-                if (f.size > maxBytes) throw Error(translate('Maximum 2 Mo'))
-                load(fromJSON(await f.text()))
-                reset()
-                notify(translate('Projet importé'))
-              } catch (error) {
-                notify((error as Error).message)
-              }
-          }}
-        />
-        {!game && (
-          <>
-            <Button className="create-game" variant="active" onClick={() => pop('start')}>
-              <WandSparkles />
-              {translate('Créer un jeu')}
-            </Button>
-            <Button className="demos" onClick={() => pop('demos')}>
-              <Gamepad2 />
-              {translate('Démos')}
-            </Button>
-          </>
-        )}
-        {!remote && (
-          <div className="saved">
-            <CloudCheck />
-            {translate(status)}
-          </div>
-        )}
-        {!game && <Mechanics />}
-        {!game && (
-          <Button
-            title={translate('Éditeur de règles')}
-            className="rule-button"
-            onClick={() => navigate('/rules')}
-          >
-            <Workflow />
-            {translate('Règles')}
-          </Button>
-        )}
-        <div className="spacer" />
-        {!game && (
-          <>
-            <Icon
-              title={translate('Annuler · Ctrl Z')}
-              disabled={!past.length}
-              onClick={() => undo()}
-            >
-              <Undo2 />
-            </Icon>
-            <Icon
-              title={translate('Rétablir · Ctrl Shift Z')}
-              disabled={!future.length}
-              onClick={() => undo(true)}
-            >
-              <Redo2 />
-            </Icon>
-            <span className="sep" />
-            {!simple && (
-              <Icon
-                title={translate('Exporter en JSON')}
-                onClick={() => exportJSON(doc.metadata.name, doc)}
-              >
-                <Download />
-              </Icon>
-            )}
-            <Button
-              variant="outline"
-              className="save"
-              title={translate('Enregistrer · Ctrl S')}
-              onClick={saveLocal}
-            >
-              <Save />
-              <span>{translate('Enregistrer')}</span>
-            </Button>
-            {hosted && (
+            <input
+              hidden
+              ref={file}
+              type="file"
+              accept=".json,application/json"
+              onChange={async (e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f)
+                  try {
+                    if (f.size > maxBytes) throw Error(translate('Maximum 2 Mo'))
+                    load(fromJSON(await f.text()))
+                    reset()
+                    notify(translate('Projet importé'))
+                  } catch (error) {
+                    notify((error as Error).message)
+                  }
+              }}
+            />
+            {!game && (
               <>
-                <Icon title={translate('Galerie de jeux')} onClick={() => pop('gallery')}>
-                  <Compass />
-                </Icon>
-                <Icon
-                  title={translate('Multijoueur')}
-                  onClick={() => {
-                    setVersion(undefined)
-                    pop('room')
-                  }}
-                >
-                  <Users />
-                </Icon>
+                <Button className="create-game" variant="active" onClick={() => pop('start')}>
+                  <WandSparkles />
+                  {translate('Créer un jeu')}
+                </Button>
+                <Button className="demos" onClick={() => pop('demos')}>
+                  <Gamepad2 />
+                  {translate('Démos')}
+                </Button>
               </>
             )}
-          </>
-        )}
-        {(remote || game?.duel) && (
-          <>
-            {remote && <Social key={room?.roomId} />}
-            <Icon
-              title={translate('Panneau de partie')}
-              active={panel}
-              aria-pressed={panel}
-              onClick={() => setPanel(!panel)}
+            {!remote && (
+              <div className="saved">
+                <CloudCheck />
+                {translate(status)}
+              </div>
+            )}
+            {!game && <Mechanics />}
+            {!game && (
+              <Button
+                title={translate('Éditeur de règles')}
+                className="rule-button"
+                onClick={() => navigate('/rules')}
+              >
+                <Workflow />
+                {translate('Règles')}
+              </Button>
+            )}
+            <div className="spacer" />
+            {!game && (
+              <>
+                <Icon
+                  title={translate('Annuler · Ctrl Z')}
+                  disabled={!past.length}
+                  onClick={() => undo()}
+                >
+                  <Undo2 />
+                </Icon>
+                <Icon
+                  title={translate('Rétablir · Ctrl Shift Z')}
+                  disabled={!future.length}
+                  onClick={() => undo(true)}
+                >
+                  <Redo2 />
+                </Icon>
+                <span className="sep" />
+                {!simple && (
+                  <Icon
+                    title={translate('Exporter en JSON')}
+                    onClick={() => exportJSON(doc.metadata.name, doc)}
+                  >
+                    <Download />
+                  </Icon>
+                )}
+                <Button
+                  variant="outline"
+                  className="save"
+                  title={translate('Enregistrer · Ctrl S')}
+                  onClick={saveLocal}
+                >
+                  <Save />
+                  <span>{translate('Enregistrer')}</span>
+                </Button>
+                {hosted && (
+                  <>
+                    <Icon title={translate('Galerie de jeux')} onClick={() => pop('gallery')}>
+                      <Compass />
+                    </Icon>
+                    <Icon
+                      title={translate('Multijoueur')}
+                      onClick={() => {
+                        setVersion(undefined)
+                        pop('room')
+                      }}
+                    >
+                      <Users />
+                    </Icon>
+                  </>
+                )}
+              </>
+            )}
+            {(remote || game?.duel) && (
+              <>
+                {remote && <Social key={room?.roomId} />}
+                <Icon
+                  title={translate('Panneau de partie')}
+                  active={panel}
+                  aria-pressed={panel}
+                  onClick={() => setPanel(!panel)}
+                >
+                  <PanelRight />
+                </Icon>
+                <span className="sep" />
+              </>
+            )}
+            <Button
+              variant="default"
+              className="test"
+              aria-label={remote ? translate('Quitter la salle') : undefined}
+              onClick={() => {
+                if (remote) {
+                  leave()
+                  if (!inDiscord && (remote.salon || location.search)) window.location.assign('/')
+                } else play(!game)
+                setTool('select')
+                close()
+              }}
             >
-              <PanelRight />
-            </Icon>
-            <span className="sep" />
-          </>
-        )}
-        <Button
-          variant="default"
-          className="test"
-          aria-label={remote ? translate('Quitter la salle') : undefined}
-          onClick={() => {
-            if (remote) {
-              leave()
-              if (!inDiscord && (remote.salon || location.search)) window.location.assign('/')
-            } else play(!game)
-            setTool('select')
-            close()
-          }}
-        >
-          {game ? (
-            <>
-              <Square fill="currentColor" />{' '}
-              {remote ? <span>{translate('Quitter la salle')}</span> : translate('Quitter le test')}
-            </>
-          ) : (
-            <>
-              <Play fill="currentColor" /> {translate('Tester')}
-            </>
-          )}
-        </Button>
-      </header>
+              {game ? (
+                <>
+                  <Square fill="currentColor" />{' '}
+                  {remote ? (
+                    <span>{translate('Quitter la salle')}</span>
+                  ) : (
+                    translate('Quitter le test')
+                  )}
+                </>
+              ) : (
+                <>
+                  <Play fill="currentColor" /> {translate('Tester')}
+                </>
+              )}
+            </Button>
+          </header>
+          {!game && !remote && <WorkshopNav />}
+        </div>
+      )}
       {l && (
         <aside className="left">
           <Tree menu={context} create={create} />
@@ -937,28 +948,32 @@ function BaseStudio() {
                     ['paint', 'Peindre', Paintbrush],
                     ['path', 'Parcours', Route],
                   ] as const
-                ).map(([id, label, I]) => (
-                  <Button
-                    key={id}
-                    variant={id === tool ? 'active' : 'ghost'}
-                    onClick={() => actTool(id)}
-                  >
-                    <I />
-                    {translate(label)}
-                  </Button>
-                ))}
+                )
+                  .filter(([id]) => !linked || id !== 'path')
+                  .map(([id, label, I]) => (
+                    <Button
+                      key={id}
+                      variant={id === tool ? 'active' : 'ghost'}
+                      onClick={() => actTool(id)}
+                    >
+                      <I />
+                      {translate(label)}
+                    </Button>
+                  ))}
               </>
             ) : (
-              tools.map(([v, title, I]) => (
-                <Icon
-                  key={v}
-                  active={tool === v}
-                  title={translate(title)}
-                  onClick={() => actTool(v)}
-                >
-                  <I />
-                </Icon>
-              ))
+              tools
+                .filter(([v]) => !linked || v !== 'path')
+                .map(([v, title, I]) => (
+                  <Icon
+                    key={v}
+                    active={tool === v}
+                    title={translate(title)}
+                    onClick={() => actTool(v)}
+                  >
+                    <I />
+                  </Icon>
+                ))
             )}
             {!simple && (
               <>
@@ -1039,7 +1054,7 @@ function BaseStudio() {
         </div>
         {game && (
           <div className="banner">
-            {display?.events[0]?.message ??
+            {(display?.events[0]?.message && gameText(display.events[0].message)) ??
               (display?.duel ? translate('Duel des remparts') : translate('Mode jeu'))}
           </div>
         )}
@@ -1230,7 +1245,7 @@ function BaseStudio() {
       {popup === 'room' && (
         <RoomDialog close={reset} versionId={version?.id} listed={version?.listed} />
       )}
-      {rulesOpen && !game && <Rules close={() => navigate('/studio')} />}
+      {rulesOpen && !linked && !game && <Rules close={() => navigate('/studio')} />}
       {popup === 'new' && (
         <NewProject
           close={() => {

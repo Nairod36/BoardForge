@@ -76,3 +76,56 @@ test('English studio labels preserve creator text', async ({ page }) => {
     .toBe(2)
   expect(JSON.parse((await storedDraft(page))!).metadata.name).toBe('Les Îles du Vent')
 })
+
+test('administrator menus and store settings follow the selected language in place', async ({
+  page,
+}) => {
+  const writes: string[] = []
+  await page.route('**/api/admin/**', async (route) => {
+    const request = route.request()
+    if (request.method() !== 'GET') writes.push(request.url())
+    const endpoint = new URL(request.url()).pathname.split('/api/admin/')[1]
+    const json =
+      endpoint === 'me'
+        ? { admin: true }
+        : endpoint === 'shop/settings'
+          ? { enabled: false, payments: false, dailyPoints: 12 }
+          : endpoint === 'stats'
+            ? {}
+            : []
+    await route.fulfill({ json })
+  })
+  await page.goto('/#/admin')
+  await expect(page.getByRole('button', { name: 'Overview', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Shop', exact: true }).click()
+  await expect(page.getByText('Shop closed', { exact: true })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('fr')
+  await expect(page.getByText('Boutique fermée', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Vue d’ensemble', exact: true })).toBeVisible()
+  expect(writes).toEqual([])
+})
+
+test('built-in encounters, terrain and party sheets follow the workshop language without editing the campaign', async ({
+  page,
+}) => {
+  const d = edition('briar', 2)
+  d.settings.campaign!.roster[0].name = 'Rose de nuit'
+  await openStudio(page, d)
+  const select = page.locator('.atlas header select')
+  const first = page.locator('.atlas-map button').first()
+  await expect(first).toHaveAccessibleName('A1 · Plain')
+  const before = await storedDraft(page)
+  await page.getByRole('button', { name: 'Story', exact: true }).click()
+  await expect(page.getByLabel('Location', { exact: true })).toHaveValue(
+    'The Reflectionless Fountain',
+  )
+  await select.selectOption('fr')
+  await expect(page.getByLabel('Lieu', { exact: true })).toHaveValue('La fontaine sans reflet')
+  await expect(first).toHaveAccessibleName('A1 · Plaine')
+  await page.getByText('Figurines', { exact: true }).click()
+  await expect(page.getByLabel('Nom de la figurine')).toHaveValue('Rose de nuit')
+  await select.selectOption('en')
+  await expect(page.locator('.quest-profile')).toContainText('Rose de nuit')
+  await expect(page.locator('.quest-profile')).toContainText('Vigor')
+  expect(await storedDraft(page)).toEqual(before)
+})

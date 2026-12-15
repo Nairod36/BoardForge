@@ -1,11 +1,11 @@
 import { keywordNames } from '@tableverse/game-schema'
-import { locale } from '../i18n'
+import { locale, templateLabel } from '../i18n'
 export const w = (key: string): string => {
   const fr = locale === 'fr',
     pairs: Record<string, readonly string[]> = keywordNames
   if (key === 'STR04') return fr ? 'PHASE · n°' : 'PHASE · no.'
-  if (key.startsWith('area@')) return (fr ? 'DEDANS · ' : 'INSIDE · ') + key.slice(5)
-  if (key.startsWith('@')) return key.slice(1)
+  if (key.startsWith('area@')) return (fr ? 'DEDANS · ' : 'INSIDE · ') + templateLabel(key.slice(5))
+  if (key.startsWith('@')) return templateLabel(key.slice(1))
   if (key.startsWith('done.')) return (fr ? 'A FAIT' : 'DID') + ' [' + w(key.slice(5)) + ']'
   if (key.startsWith('phase.'))
     return (fr ? 'ACTION RÉALISÉE' : 'DONE THIS PHASE') + ' [' + w(key.slice(6)) + ']'

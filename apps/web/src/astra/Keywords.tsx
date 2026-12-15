@@ -1,3 +1,4 @@
+import { templateLabel } from '../i18n'
 import { useState } from 'react'
 import { BookOpenText, Search, Plus, Trash2, Copy, ChevronRight, Check } from 'lucide-react'
 import {
@@ -158,13 +159,14 @@ function locationFor(id: string) {
   )
     return l('Prise en charge partielle · voir le guide', 'Partial support · see guide')
   if (gearWords.some((k) => k === id) || ['STA07', 'STA08', 'STA09', 'STA12', 'ENT04'].includes(id))
-    return l('Army Book → Équipements', 'Army Book → Equipment')
+    return l('Livre d’armée → Équipements', 'Army Book → Equipment')
   if (figureWords.some((k) => k === id) || ['ENT10', 'STA01', 'STA04'].includes(id))
-    return l('Army Book → Profil et formation', 'Army Book → Profile and formation')
+    return l('Livre d’armée → Profil et formation', 'Army Book → Profile and formation')
   if (groundWords.some((k) => k === id))
-    return l('Board Book → Zone ou fiche du décor', 'Board Book → Zone or scenery profile')
+    return l('Livre de plateau → Zone ou fiche du décor', 'Board Book → Zone or scenery profile')
   if (/^(CND|EFF|DCL)/.test(id)) return l('Mots-clés → Composer', 'Keywords → Build')
-  if (/^STR/.test(id)) return l('Rule Book → Phases et actions', 'Rule Book → Phases and actions')
+  if (/^STR/.test(id))
+    return l('Livre de règles → Phases et actions', 'Rule Book → Phases and actions')
   return l('Résolution automatique en partie', 'Resolved automatically in play')
 }
 function Catalog() {
@@ -633,7 +635,7 @@ export function KeywordLab({ a, update }: Props) {
           />
           <small>
             {l(
-              'Par défaut, force et endurance valent 4, armure 4+. Le profil et les équipements se règlent dans Army Book.',
+              'Par défaut, force et endurance valent 4, armure 4+. Le profil et les équipements se règlent dans le livre d’armée.',
               'Defaults are strength 4, toughness 4 and armour 4+. Edit profiles and gear in Army Book.',
             )}
           </small>
@@ -682,7 +684,7 @@ export function KeywordLab({ a, update }: Props) {
         <>
           <small>
             {l(
-              'Ajoutez les mots-clés aux profils et équipements dans Army Book, aux zones dans Board Book ou à un objet dans Inspecter.',
+              'Ajoutez les mots-clés aux profils et équipements dans le livre d’armée, aux zones dans le livre de plateau ou à un objet dans Inspecter.',
               'Assign keywords in Army Book to profiles and gear, in Board Book to zones, or in Inspect to a single piece.',
             )}
           </small>
@@ -720,7 +722,7 @@ export function KeywordLab({ a, update }: Props) {
             >
               <b>
                 {r.enabled ? '' : '○ '}
-                {r.name}
+                {templateLabel(r.name)}
               </b>
               <small>{summary(r)}</small>
             </button>
@@ -776,7 +778,7 @@ export function KeywordLab({ a, update }: Props) {
           )}
           <small>
             {l(
-              'Les règles sont enregistrées dans le Rule Book. Les noms des règles qui bloquent une action sont visibles en jeu.',
+              'Les règles sont enregistrées dans le livre de règles. Les noms des règles qui bloquent une action sont visibles en jeu.',
               'Rules are saved in the Rule Book. Players see which rule prevents an action.',
             )}
           </small>

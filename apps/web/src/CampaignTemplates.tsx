@@ -42,7 +42,7 @@ export function CampaignTemplates({ close }: { close: () => void }) {
             <CoverArt bare id={id} />
             <span>
               <small style={{ color: collection[id].accent }}>
-                {collection[id].category} · {collection[id].minutes} min
+                {translate(collection[id].category)} · {collection[id].minutes} min
               </small>
               {translate(collection[id].name)}
             </span>
@@ -79,8 +79,8 @@ export function AstraTemplates({ close }: { close: () => void }) {
             close()
           }}
         >
-          <b>{i ? 'Wargame' : locale === 'fr' ? 'Escarmouche' : 'Skirmish'}</b>
-          <small>{i ? 'Twin banners' : 'Mist crossing'}</small>
+          <b>{i ? translate('Jeu de guerre') : locale === 'fr' ? 'Escarmouche' : 'Skirmish'}</b>
+          <small>{translate(i ? 'Twin banners' : 'Mist crossing')}</small>
         </button>
       ))}
       <button
@@ -89,7 +89,7 @@ export function AstraTemplates({ close }: { close: () => void }) {
           close()
         }}
       >
-        <b>Beacon run</b>
+        <b>{translate('Beacon run')}</b>
         <small>
           {locale === 'fr' ? 'Scénario de contrôle · 3 balises' : 'Control scenario · 3 beacons'}
         </small>
@@ -100,7 +100,7 @@ export function AstraTemplates({ close }: { close: () => void }) {
           close()
         }}
       >
-        <b>First light</b>
+        <b>{translate('First light')}</b>
         <small>
           {locale === 'fr' ? 'Mots-clés · éclaireurs et couvert' : 'Keywords · scouts and cover'}
         </small>

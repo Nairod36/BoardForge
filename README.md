@@ -151,9 +151,11 @@ Le micro fonctionne en HTTPS ou sur localhost. Le vocal reste désactivé à l�
 
 ## Créer une escarmouche ou un wargame avec BoardForge
 
-Dans **Créer un jeu**, ouvrez **Escarmouche** ou **Wargame**. Les deux cartes sont jouables immédiatement avec **Tester**. Dans un salon, recherchez **Mist crossing**, **Twin banners** ou **Beacon run** à la table. Ce dernier scénario propose trois balises à contrôler et une capacité collective. Le [guide des jeux de figurines](docs/astra.md) explique les trois livres, les formations, la visibilité et les jets.
+Sur un plateau existant, ouvrez **Livre de règles**, **Livre de plateau** ou **Livre d’armée** dans la barre de l’atelier. Vérifiez l’aperçu et confirmez pour attacher les trois livres au même projet. **Plateau 3D** permet de revenir à la scène sans fermer les livres.
 
-Pour essayer les [mots-clés de la vague 1](docs/mots-cles.md), lancez **First light** depuis l’atelier ou une table du salon. Dans les autres projets de figurines, ouvrez **Mots-clés → Composer** pour activer la vague sur le jeu courant.
+Pour essayer une partie préconfigurée, dans **Créer un jeu**, ouvrez **Escarmouche** ou **Jeu de guerre**. Les deux cartes sont jouables immédiatement avec **Tester**. Dans un salon, recherchez **Traversée des brumes**, **Bannières jumelles** ou **Course aux balises** à la table. Ce dernier scénario propose trois balises à contrôler et une capacité collective. Le [guide des jeux de figurines](docs/astra.md) explique les trois livres, les formations, la visibilité et les jets.
+
+Pour essayer les [mots-clés de la vague 1](docs/mots-cles.md), lancez **Première lueur** depuis l’atelier ou une table du salon. Dans les autres projets de figurines, ouvrez **Mots-clés → Composer** pour activer la vague sur le jeu courant.
 
 ## Créer et lancer un dé
 
