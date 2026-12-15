@@ -115,7 +115,7 @@ test('two browsers join and share authoritative dice and turns', async ({ page: 
     await a.getByText('Discussion', { exact: false }).click()
     await expect(a.locator('.chat')).toContainText('Bonjour !')
     await a.getByText('Quitter la salle').click()
-    await expect(a.getByText('Tester')).toBeVisible()
+    await expect(a.getByRole('button', { name: 'Tester', exact: true })).toBeVisible()
   } finally {
     await b.close()
   }
@@ -130,7 +130,7 @@ test('a visual rule scores on a die roll', async ({ page: p }) => {
   await p.getByLabel('Valeur').press('Tab')
   await p.screenshot({ path: 'test-results/rules.png' })
   await p.getByText('Retour à la scène').click()
-  await p.getByText('Tester').click()
+  await p.getByRole('button', { name: 'Tester', exact: true }).click()
   await p.getByText('Lancer D6', { exact: false }).click()
   await expect(p.getByText(/7 pts/)).toBeVisible()
 })

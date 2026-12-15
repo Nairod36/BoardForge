@@ -17,7 +17,7 @@ import {
   Pencil,
 } from 'lucide-react'
 import { Tint } from './Inspector'
-import { translate as t } from './i18n'
+import { sideLabel, templateLabel, translate as t } from './i18n'
 import { Button, Icon, NumberBox, Toggle, Name, Section } from './controls'
 type Change = (f: (e: Entity) => void) => void
 
@@ -82,7 +82,7 @@ export function TacticalFields({ e, change }: { e: Entity; change: Change }) {
               )}
               {doc.players.map((p, i) => (
                 <option value={i} key={i}>
-                  {p.name}
+                  {sideLabel(p.name)}
                 </option>
               ))}
             </select>
@@ -172,7 +172,7 @@ export function Quick({ e, change, expert }: { e: Entity; change: Change; expert
         <div>
           <Name
             label={t('Nom de l’objet')}
-            value={e.name}
+            value={templateLabel(e.name)}
             save={(name) => change((x) => (x.name = name))}
           />
           <small>
@@ -230,14 +230,16 @@ export function Quick({ e, change, expert }: { e: Entity; change: Change; expert
               </Icon>
             </div>
           </label>
-          <label>
-            {t('Déplaçable en jeu')}
-            <Toggle
-              label={t('Déplaçable en jeu')}
-              value={c.Draggable}
-              onChange={(v) => change((x) => (x.components.Draggable = v))}
-            />
-          </label>
+          {!c.Astra && (
+            <label>
+              {t('Déplaçable en jeu')}
+              <Toggle
+                label={t('Déplaçable en jeu')}
+                value={c.Draggable}
+                onChange={(v) => change((x) => (x.components.Draggable = v))}
+              />
+            </label>
+          )}
           <div className="row">
             <Button variant="outline" onClick={() => paste(true)}>
               <Copy />
@@ -249,7 +251,7 @@ export function Quick({ e, change, expert }: { e: Entity; change: Change; expert
             </Button>
           </div>
         </div>
-        {(c.Unit || c.Obstacle || c.Objective || doc.settings.actions) && (
+        {!c.Astra && (c.Unit || c.Obstacle || c.Objective || doc.settings.actions) && (
           <TacticalFields e={e} change={change} />
         )}
       </fieldset>

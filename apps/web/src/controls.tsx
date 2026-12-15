@@ -153,7 +153,7 @@ export function Name({
       }}
       onBlur={(e) => {
         const name = e.target.value.trim()
-        if (name) save(name)
+        if (name && name !== value) save(name)
         else e.target.value = value
       }}
     />

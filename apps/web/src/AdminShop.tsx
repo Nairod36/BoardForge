@@ -1,3 +1,4 @@
+import { translate, locale } from './i18n'
 import { useEffect, useState } from 'react'
 import { Coins, Crown, Lock, LockOpen, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import {
@@ -19,7 +20,7 @@ type GradeRow = Grade & { _count: { users: number } }
 type ItemRow = ShopItem & { grade: { name: string; color: string } | null }
 const kindLabel = { grade: 'Grade', cosmetic: 'Skin', points: 'Pack de points' } as const
 const date = (value: string) =>
-  new Date(value).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
+  new Date(value).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
 
 function useLoad<T>(route: string) {
   const [data, setData] = useState<T>()
@@ -77,11 +78,11 @@ export function ShopTab({ flash }: { flash: Flash }) {
   }, [settings.data])
   const s = settings.data
   const saveSettings = (next: ShopSettings) =>
-    run(flash, () => call('shop/settings', next), 'Réglages enregistrés.', settings.load)
+    run(flash, () => call('shop/settings', next), translate('Réglages enregistrés.'), settings.load)
   return (
     <>
       <header>
-        <h1>Boutique</h1>
+        <h1>{translate('Boutique')}</h1>
       </header>
       {(settings.error || items.error) && (
         <p className="admin-error">{settings.error || items.error}</p>
@@ -90,27 +91,33 @@ export function ShopTab({ flash }: { flash: Flash }) {
         <div className="admin-panel">
           <div className="admin-switch">
             <div>
-              <strong>{s.enabled ? 'Boutique ouverte' : 'Boutique fermée'}</strong>
+              <strong>
+                {s.enabled ? translate('Boutique ouverte') : translate('Boutique fermée')}
+              </strong>
               <small>
                 {s.enabled
-                  ? 'Les joueurs connectés voient la boutique et peuvent acheter.'
-                  : 'Seuls les administrateurs voient la boutique (aperçu).'}
+                  ? translate('Les joueurs connectés voient la boutique et peuvent acheter.')
+                  : translate('Seuls les administrateurs voient la boutique (aperçu).')}
               </small>
             </div>
             <Button
               variant={s.enabled ? 'danger' : 'default'}
               onClick={() => {
                 if (
-                  confirm(s.enabled ? 'Fermer la boutique ?' : 'Ouvrir la boutique aux joueurs ?')
+                  confirm(
+                    s.enabled
+                      ? translate('Fermer la boutique ?')
+                      : translate('Ouvrir la boutique aux joueurs ?'),
+                  )
                 )
                   void saveSettings({ enabled: !s.enabled, dailyPoints: s.dailyPoints })
               }}
             >
-              {s.enabled ? 'Fermer' : 'Ouvrir'}
+              {s.enabled ? translate('Fermer') : translate('Ouvrir')}
             </Button>
           </div>
           <label className="admin-inline">
-            Bonus quotidien (points / jour, 0 = désactivé)
+            {translate('Bonus quotidien (points / jour, 0 = désactivé)')}
             <input type="number" min={0} value={daily} onChange={(e) => setDaily(e.target.value)} />
             <Button
               variant="outline"
@@ -122,19 +129,22 @@ export function ShopTab({ flash }: { flash: Flash }) {
                 })
               }
             >
-              <Save /> Enregistrer
+              <Save /> {translate('Enregistrer')}
             </Button>
           </label>
           <small className="admin-note">
-            Paiement en argent réel : {s.payments ? 'actif' : 'non configuré'}. Les packs de points
-            restent affichés « Bientôt » tant qu’aucun moyen de paiement n’est branché.
+            {translate('Paiement en argent réel :')}{' '}
+            {s.payments ? translate('actif') : translate('non configuré')}
+            {translate(
+              '. Les packs de points restent affichés « Bientôt » tant qu’aucun moyen de paiement n’est branché.',
+            )}
           </small>
         </div>
       )}
       <header>
-        <h2>Articles</h2>
+        <h2>{translate('Articles')}</h2>
         <Button variant="default" onClick={() => setEdit({ ...emptyItem })}>
-          <Plus /> Nouvel article
+          <Plus /> {translate('Nouvel article')}
         </Button>
       </header>
       {edit && (
@@ -146,7 +156,7 @@ export function ShopTab({ flash }: { flash: Flash }) {
             run(
               flash,
               () => call('shop/items', item),
-              'Article enregistré.',
+              translate('Article enregistré.'),
               async () => {
                 setEdit(undefined)
                 await items.load()
@@ -159,18 +169,20 @@ export function ShopTab({ flash }: { flash: Flash }) {
         <thead>
           <tr>
             <th />
-            <th>Article</th>
+            <th>{translate('Article')}</th>
             <th>Type</th>
-            <th>Contenu</th>
-            <th>Prix</th>
-            <th>État</th>
+            <th>{translate('Contenu')}</th>
+            <th>{translate('Prix')}</th>
+            <th>{translate('État')}</th>
             <th />
           </tr>
         </thead>
         <tbody>
           {items.data?.length === 0 && (
             <tr>
-              <td colSpan={7}>Aucun article. Créez des grades et choisissez des skins d’abord.</td>
+              <td colSpan={7}>
+                {translate('Aucun article. Créez des grades et choisissez des skins d’abord.')}
+              </td>
             </tr>
           )}
           {items.data?.map((item) => (
@@ -188,33 +200,37 @@ export function ShopTab({ flash }: { flash: Flash }) {
                 <strong>{item.name}</strong>
                 {item.description && <small>{item.description}</small>}
               </td>
-              <td>{kindLabel[item.kind]}</td>
+              <td>{translate(kindLabel[item.kind])}</td>
               <td>
                 {item.kind === 'grade' && item.grade ? (
                   <>
                     <GradeBadge grade={item.grade} />{' '}
-                    <small>{item.durationDays ? item.durationDays + ' jours' : 'permanent'}</small>
+                    <small>
+                      {item.durationDays
+                        ? item.durationDays + ' ' + translate('jours')
+                        : 'permanent'}
+                    </small>
                   </>
                 ) : item.kind === 'cosmetic' ? (
                   <code>{item.cosmeticKey}</code>
                 ) : (
-                  (item.points?.toLocaleString() ?? 0) + ' points'
+                  (item.points?.toLocaleString(locale) ?? 0) + ' points'
                 )}
               </td>
               <td>
                 {item.kind === 'points'
-                  ? ((item.priceCents ?? 0) / 100).toLocaleString(undefined, {
+                  ? ((item.priceCents ?? 0) / 100).toLocaleString(locale, {
                       style: 'currency',
                       currency: item.currency,
                     })
-                  : (item.pricePoints ?? 0).toLocaleString() + ' pts'}
+                  : (item.pricePoints ?? 0).toLocaleString(locale) + ' pts'}
               </td>
-              <td>{item.active ? 'En vente' : 'Brouillon'}</td>
+              <td>{item.active ? translate('En vente') : translate('Brouillon')}</td>
               <td className="admin-actions">
                 <Button
                   size="small"
                   variant="outline"
-                  title="Modifier"
+                  title={translate('Modifier')}
                   onClick={() => setEdit(item)}
                 >
                   <Pencil />
@@ -222,13 +238,13 @@ export function ShopTab({ flash }: { flash: Flash }) {
                 <Button
                   size="small"
                   variant="danger"
-                  title="Supprimer"
+                  title={translate('Supprimer')}
                   onClick={() =>
-                    confirm('Supprimer « ' + item.name + ' » ?') &&
+                    confirm(translate('Supprimer «') + ' ' + item.name + ' ' + translate('» ?')) &&
                     void run(
                       flash,
                       () => call(`shop/items/${item.id}/delete`, {}),
-                      'Article supprimé.',
+                      translate('Article supprimé.'),
                       items.load,
                     )
                   }
@@ -272,13 +288,13 @@ function ItemForm({
           value={item.kind}
           onChange={(e) => set({ kind: e.target.value as ShopItem['kind'] })}
         >
-          <option value="cosmetic">Skin (payé en points)</option>
-          <option value="grade">Grade (payé en points)</option>
-          <option value="points">Pack de points (argent réel)</option>
+          <option value="cosmetic">{translate('Skin (payé en points)')}</option>
+          <option value="grade">{translate('Grade (payé en points)')}</option>
+          <option value="points">{translate('Pack de points (argent réel)')}</option>
         </select>
       </label>
       <label>
-        Nom
+        {translate('Nom')}
         <input
           required
           maxLength={60}
@@ -301,16 +317,16 @@ function ItemForm({
       )}
       {item.kind === 'cosmetic' && (
         <label>
-          Skin
+          {translate('Skin')}
           <select
             required
             value={item.cosmeticKey ?? ''}
             onChange={(e) => set({ cosmeticKey: e.target.value || null })}
           >
-            <option value="">— choisir —</option>
+            <option value="">{translate('— choisir —')}</option>
             {cosmeticCatalog.map((k) => (
               <option key={k} value={k}>
-                {cosmeticName(k)} · {k}
+                {translate(cosmeticName(k))} · {k}
               </option>
             ))}
           </select>
@@ -319,13 +335,13 @@ function ItemForm({
       {item.kind === 'grade' && (
         <>
           <label>
-            Grade
+            {translate('Grade')}
             <select
               required
               value={item.gradeId ?? ''}
               onChange={(e) => set({ gradeId: e.target.value || null })}
             >
-              <option value="">— choisir —</option>
+              <option value="">{translate('— choisir —')}</option>
               {grades.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
@@ -334,7 +350,7 @@ function ItemForm({
             </select>
           </label>
           <label>
-            Durée en jours (vide = permanent)
+            {translate('Durée en jours (vide = permanent)')}
             <input
               type="number"
               min={1}
@@ -347,7 +363,7 @@ function ItemForm({
       {item.kind === 'points' ? (
         <>
           <label>
-            Points crédités
+            {translate('Points crédités')}
             <input
               required
               type="number"
@@ -357,7 +373,7 @@ function ItemForm({
             />
           </label>
           <label>
-            Prix (centimes)
+            {translate('Prix (centimes)')}
             <input
               required
               type="number"
@@ -367,7 +383,7 @@ function ItemForm({
             />
           </label>
           <label>
-            Devise
+            {translate('Devise')}
             <select
               value={item.currency}
               onChange={(e) => set({ currency: e.target.value as ShopItem['currency'] })}
@@ -379,7 +395,7 @@ function ItemForm({
         </>
       ) : (
         <label>
-          Prix en points
+          {translate('Prix en points')}
           <input
             required
             type="number"
@@ -390,7 +406,7 @@ function ItemForm({
         </label>
       )}
       <label>
-        Ordre d’affichage
+        {translate('Ordre d’affichage')}
         <input
           type="number"
           min={0}
@@ -404,14 +420,14 @@ function ItemForm({
           checked={item.active}
           onChange={(e) => set({ active: e.target.checked })}
         />
-        En vente
+        {translate('En vente')}
       </label>
       <div className="admin-actions wide">
         <Button type="button" variant="ghost" onClick={cancel}>
-          Annuler
+          {translate('Annuler')}
         </Button>
         <Button type="submit" variant="default">
-          <Save /> Enregistrer
+          <Save /> {translate('Enregistrer')}
         </Button>
       </div>
     </form>
@@ -434,15 +450,15 @@ export function GradesTab({ flash }: { flash: Flash }) {
   return (
     <>
       <header>
-        <h1>Grades</h1>
+        <h1>{translate('Grades')}</h1>
         <Button variant="default" onClick={() => setEdit({ ...emptyGrade, isNew: true })}>
-          <Plus /> Nouveau grade
+          <Plus /> {translate('Nouveau grade')}
         </Button>
       </header>
       <p className="admin-note">
-        Un grade affiche un badge coloré à côté du pseudo et donne des avantages : un bonus en % sur
-        les points gagnés et des points en plus chaque jour. Le rang décide du grade le plus élevé :
-        un joueur ne peut pas acheter un grade de rang inférieur au sien.
+        {translate(
+          'Un grade affiche un badge coloré à côté du pseudo et donne des avantages : un bonus en % sur les points gagnés et des points en plus chaque jour. Le rang décide du grade le plus élevé : un joueur ne peut pas acheter un grade de rang inférieur au sien.',
+        )}
       </p>
       {grades.error && <p className="admin-error">{grades.error}</p>}
       {edit && (
@@ -454,7 +470,7 @@ export function GradesTab({ flash }: { flash: Flash }) {
             void run(
               flash,
               () => call('grades', grade),
-              'Grade enregistré.',
+              translate('Grade enregistré.'),
               async () => {
                 setEdit(undefined)
                 await grades.load()
@@ -463,7 +479,7 @@ export function GradesTab({ flash }: { flash: Flash }) {
           }}
         >
           <label>
-            Identifiant (a-z, 0-9, -)
+            {translate('Identifiant (a-z, 0-9, -)')}
             <input
               required
               pattern="[a-z0-9\-]{2,32}"
@@ -473,7 +489,7 @@ export function GradesTab({ flash }: { flash: Flash }) {
             />
           </label>
           <label>
-            Nom affiché
+            {translate('Nom affiché')}
             <input
               required
               maxLength={24}
@@ -482,7 +498,7 @@ export function GradesTab({ flash }: { flash: Flash }) {
             />
           </label>
           <label>
-            Couleur
+            {translate('Couleur')}
             <input
               type="color"
               value={edit.color}
@@ -490,7 +506,7 @@ export function GradesTab({ flash }: { flash: Flash }) {
             />
           </label>
           <label>
-            Rang
+            {translate('Rang')}
             <input
               type="number"
               min={0}
@@ -500,7 +516,7 @@ export function GradesTab({ flash }: { flash: Flash }) {
             />
           </label>
           <label>
-            Bonus de points (%)
+            {translate('Bonus de points (%)')}
             <input
               type="number"
               min={0}
@@ -510,7 +526,7 @@ export function GradesTab({ flash }: { flash: Flash }) {
             />
           </label>
           <label>
-            Points en plus par jour
+            {translate('Points en plus par jour')}
             <input
               type="number"
               min={0}
@@ -520,13 +536,14 @@ export function GradesTab({ flash }: { flash: Flash }) {
           </label>
           <div className="admin-actions wide">
             <span>
-              Aperçu : <GradeBadge grade={{ name: edit.name || 'Grade', color: edit.color }} />
+              {translate('Aperçu :')}{' '}
+              <GradeBadge grade={{ name: edit.name || 'Grade', color: edit.color }} />
             </span>
             <Button type="button" variant="ghost" onClick={() => setEdit(undefined)}>
-              Annuler
+              {translate('Annuler')}
             </Button>
             <Button type="submit" variant="default">
-              <Save /> Enregistrer
+              <Save /> {translate('Enregistrer')}
             </Button>
           </div>
         </form>
@@ -534,19 +551,19 @@ export function GradesTab({ flash }: { flash: Flash }) {
       <table className="admin-table">
         <thead>
           <tr>
-            <th>Grade</th>
-            <th>Identifiant</th>
-            <th>Rang</th>
+            <th>{translate('Grade')}</th>
+            <th>{translate('Identifiant')}</th>
+            <th>{translate('Rang')}</th>
             <th>Bonus</th>
-            <th>Bonus / jour</th>
-            <th>Membres</th>
+            <th>{translate('Bonus / jour')}</th>
+            <th>{translate('Membres')}</th>
             <th />
           </tr>
         </thead>
         <tbody>
           {grades.data?.length === 0 && (
             <tr>
-              <td colSpan={7}>Aucun grade pour l’instant.</td>
+              <td colSpan={7}>{translate('Aucun grade pour l’instant.')}</td>
             </tr>
           )}
           {grades.data?.map((g) => (
@@ -562,23 +579,30 @@ export function GradesTab({ flash }: { flash: Flash }) {
               <td>+{g.dailyBonus}</td>
               <td>{g._count.users}</td>
               <td className="admin-actions">
-                <Button size="small" variant="outline" title="Modifier" onClick={() => setEdit(g)}>
+                <Button
+                  size="small"
+                  variant="outline"
+                  title={translate('Modifier')}
+                  onClick={() => setEdit(g)}
+                >
                   <Pencil />
                 </Button>
                 <Button
                   size="small"
                   variant="danger"
-                  title="Supprimer"
+                  title={translate('Supprimer')}
                   onClick={() =>
                     confirm(
-                      'Supprimer le grade « ' +
+                      translate('Supprimer le grade «') +
+                        ' ' +
                         g.name +
-                        ' » ? Les membres le perdent et ses articles sont retirés.',
+                        ' ' +
+                        translate('» ? Les membres le perdent et ses articles sont retirés.'),
                     ) &&
                     void run(
                       flash,
                       () => call(`grades/${g.id}/delete`, {}),
-                      'Grade supprimé.',
+                      translate('Grade supprimé.'),
                       grades.load,
                     )
                   }
@@ -606,7 +630,7 @@ export function SkinsTab({ flash }: { flash: Flash }) {
     void run(
       flash,
       () => call('cosmetics', { key: next.key, locked: next.locked, gradeIds: next.gradeIds }),
-      next.locked ? 'Skin verrouillé.' : 'Skin gratuit.',
+      next.locked ? translate('Skin verrouillé.') : translate('Skin gratuit.'),
       skins.load,
     )
   }
@@ -617,27 +641,28 @@ export function SkinsTab({ flash }: { flash: Flash }) {
   return (
     <>
       <header>
-        <h1>Skins</h1>
+        <h1>{translate('Skins')}</h1>
         <select
-          aria-label="Accès aux skins"
+          aria-label={translate('Accès aux skins')}
           value={category}
           onChange={(e) => setCategory(e.target.value)}
         >
           {['Tout', 'Gratuits', 'Verrouillés'].map((c) => (
-            <option key={c}>{c}</option>
+            <option key={c} value={c}>
+              {translate(c)}
+            </option>
           ))}
         </select>
       </header>
       <p className="admin-note">
-        Un skin libre est disponible pour tout le monde. Un skin verrouillé s’obtient en l’achetant
-        (créez un article dans Boutique), s’il est offert depuis la fiche d’un joueur, ou s’il est
-        inclus dans un grade coché ici. Les nouveaux skins devront d’abord être dessinés dans le
-        rendu 3D avant d’apparaître dans cette liste.
+        {translate(
+          'Un skin libre est disponible pour tout le monde. Un skin verrouillé s’obtient en l’achetant (créez un article dans Boutique), s’il est offert depuis la fiche d’un joueur, ou s’il est inclus dans un grade coché ici. Les nouveaux skins devront d’abord être dessinés dans le rendu 3D avant d’apparaître dans cette liste.',
+        )}
       </p>
       {skins.error && <p className="admin-error">{skins.error}</p>}
       {slots.map((slot) => (
         <div key={slot}>
-          <h2>{labels[slot as keyof typeof labels] ?? slot}</h2>
+          <h2>{translate(labels[slot as keyof typeof labels] ?? slot)}</h2>
           <div className="admin-skins">
             {visible
               ?.filter((s) => s.key.startsWith(slot + ':'))
@@ -645,15 +670,15 @@ export function SkinsTab({ flash }: { flash: Flash }) {
                 <article key={s.key} className={s.locked ? 'locked' : ''}>
                   <CosmeticPreview value={s.key} />
                   <div>
-                    <strong title={s.key}>{cosmeticName(s.key)}</strong>
+                    <strong title={s.key}>{translate(cosmeticName(s.key))}</strong>
                     <small>
-                      {s.locked ? 'Verrouillé' : 'Libre'}
-                      {s.owners ? ' · ' + s.owners + ' possesseur(s)' : ''}
+                      {s.locked ? translate('Verrouillé') : translate('Libre')}
+                      {s.owners ? ' · ' + s.owners + ' ' + translate('possesseur(s)') : ''}
                     </small>
                     {s.locked && !!grades.data?.length && (
                       <div className="admin-grades">
                         {grades.data.map((g) => (
-                          <label key={g.id} title="Inclus avec ce grade">
+                          <label key={g.id} title={translate('Inclus avec ce grade')}>
                             <input
                               type="checkbox"
                               checked={s.gradeIds.includes(g.id)}
@@ -674,7 +699,7 @@ export function SkinsTab({ flash }: { flash: Flash }) {
                   <Button
                     size="small"
                     variant={s.locked ? 'active' : 'outline'}
-                    title={s.locked ? 'Rendre libre' : 'Verrouiller'}
+                    title={s.locked ? translate('Rendre libre') : translate('Verrouiller')}
                     onClick={() => save(s, { locked: !s.locked })}
                   >
                     {s.locked ? <Lock /> : <LockOpen />}
@@ -751,7 +776,7 @@ export function UserPanel({
             <h2>{display}</h2>
             {u && <small>{u.email}</small>}
           </div>
-          <Button variant="ghost" size="icon" title="Fermer" onClick={close}>
+          <Button variant="ghost" size="icon" title={translate('Fermer')} onClick={close}>
             <X />
           </Button>
         </header>
@@ -760,7 +785,7 @@ export function UserPanel({
           <>
             <section>
               <h3>
-                <Coins /> {u.points.toLocaleString()} points
+                <Coins /> {u.points.toLocaleString(locale)} points
               </h3>
               <form
                 className="admin-inline"
@@ -771,7 +796,7 @@ export function UserPanel({
                   void run(
                     flash,
                     () => call(base + '/points', { delta: n, note }),
-                    'Points mis à jour.',
+                    translate('Points mis à jour.'),
                     () => {
                       setDelta('')
                       setNote('')
@@ -782,35 +807,37 @@ export function UserPanel({
               >
                 <input
                   type="number"
-                  placeholder="+100 ou -50"
+                  placeholder={translate('+100 ou -50')}
                   value={delta}
                   onChange={(e) => setDelta(e.target.value)}
                 />
                 <input
-                  placeholder="Motif (optionnel)"
+                  placeholder={translate('Motif (optionnel)')}
                   maxLength={200}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                 />
                 <Button type="submit" size="small" variant="default">
-                  Appliquer
+                  {translate('Appliquer')}
                 </Button>
               </form>
             </section>
             <section>
               <h3>
-                <Crown /> Grade{' '}
+                <Crown /> {translate('Grade')}{' '}
                 {u.grade && u.activeGrade ? (
                   <>
                     <GradeBadge grade={u.grade} />{' '}
                     <small>
                       {u.gradeExpires
-                        ? 'jusqu’au ' + new Date(u.gradeExpires).toLocaleDateString()
+                        ? translate('jusqu’au') +
+                          ' ' +
+                          new Date(u.gradeExpires).toLocaleDateString(locale)
                         : 'permanent'}
                     </small>
                   </>
                 ) : (
-                  <small>aucun</small>
+                  <small>{translate('aucun')}</small>
                 )}
               </h3>
               <form
@@ -824,13 +851,13 @@ export function UserPanel({
                         gradeId: grade || null,
                         days: grade && Number(days) > 0 ? Math.round(Number(days)) : null,
                       }),
-                    'Grade mis à jour.',
+                    translate('Grade mis à jour.'),
                     user.load,
                   )
                 }}
               >
                 <select value={grade} onChange={(e) => setGrade(e.target.value)}>
-                  <option value="">Aucun grade</option>
+                  <option value="">{translate('Aucun grade')}</option>
                   {grades.data?.map((g) => (
                     <option key={g.id} value={g.id}>
                       {g.name}
@@ -840,44 +867,62 @@ export function UserPanel({
                 <input
                   type="number"
                   min={1}
-                  placeholder="Jours (vide = permanent)"
+                  placeholder={translate('Jours (vide = permanent)')}
                   value={days}
                   disabled={!grade}
                   onChange={(e) => setDays(e.target.value)}
                 />
                 <Button type="submit" size="small" variant="default">
-                  Appliquer
+                  {translate('Appliquer')}
                 </Button>
               </form>
             </section>
             <section>
               <h3>
-                Niveau {levelOf(u.xp).level} <small>{u.xp.toLocaleString()} XP</small>
+                {translate('Niveau')} {levelOf(u.xp).level}{' '}
+                <small>{u.xp.toLocaleString(locale)} XP</small>
               </h3>
               <div className="admin-owned">
                 {u.progress.map((g) => (
-                  <span key={g.gameKey} title={g.played + ' parties · ' + g.won + ' victoires'}>
+                  <span
+                    key={g.gameKey}
+                    title={
+                      g.played +
+                      ' ' +
+                      translate('parties ·') +
+                      ' ' +
+                      g.won +
+                      ' ' +
+                      translate('victoires')
+                    }
+                  >
                     <span className="admin-level">{levelOf(g.xp).level}</span>
                     {g.name}
                   </span>
                 ))}
-                {!u.progress.length && <small>Aucune partie récompensée.</small>}
+                {!u.progress.length && <small>{translate('Aucune partie récompensée.')}</small>}
               </div>
             </section>
             <section>
-              <h3>Skins possédés ({u.cosmetics.length})</h3>
+              <h3>
+                {translate('Skins possédés (')}
+                {u.cosmetics.length})
+              </h3>
               <div className="admin-owned">
                 {u.cosmetics.map((c) => (
-                  <span key={c.key} title={'Source : ' + c.source + ' · ' + date(c.createdAt)}>
+                  <span
+                    key={c.key}
+                    title={translate('Source :') + ' ' + c.source + ' · ' + date(c.createdAt)}
+                  >
                     <CosmeticPreview value={c.key} />
                     {c.key}
                     <button
-                      title="Retirer"
+                      title={translate('Retirer')}
                       onClick={() =>
                         void run(
                           flash,
                           () => call(base + '/cosmetics', { key: c.key, owned: false }),
-                          'Skin retiré.',
+                          translate('Skin retiré.'),
                           user.load,
                         )
                       }
@@ -886,7 +931,7 @@ export function UserPanel({
                     </button>
                   </span>
                 ))}
-                {!u.cosmetics.length && <small>Aucun.</small>}
+                {!u.cosmetics.length && <small>{translate('Aucun.')}</small>}
               </div>
               <form
                 className="admin-inline"
@@ -896,13 +941,13 @@ export function UserPanel({
                     void run(
                       flash,
                       () => call(base + '/cosmetics', { key: skin, owned: true }),
-                      'Skin offert.',
+                      translate('Skin offert.'),
                       user.load,
                     )
                 }}
               >
                 <select value={skin} onChange={(e) => setSkin(e.target.value)}>
-                  <option value="">— offrir un skin —</option>
+                  <option value="">{translate('— offrir un skin —')}</option>
                   {cosmeticCatalog
                     .filter((k) => !u.cosmetics.some((c) => c.key === k))
                     .map((k) => (
@@ -912,12 +957,12 @@ export function UserPanel({
                     ))}
                 </select>
                 <Button type="submit" size="small" variant="outline" disabled={!skin}>
-                  Offrir
+                  {translate('Offrir')}
                 </Button>
               </form>
             </section>
             <section>
-              <h3>Historique des points</h3>
+              <h3>{translate('Historique des points')}</h3>
               <table className="admin-table">
                 <tbody>
                   {u.pointsLog.map((l) => (
@@ -929,14 +974,14 @@ export function UserPanel({
                       </td>
                       <td>{l.balance}</td>
                       <td>
-                        {reasons[l.reason] ?? l.reason}
+                        {translate(reasons[l.reason] ?? l.reason)}
                         {l.note && <small>{l.note}</small>}
                       </td>
                     </tr>
                   ))}
                   {!u.pointsLog.length && (
                     <tr>
-                      <td>Aucun mouvement.</td>
+                      <td>{translate('Aucun mouvement.')}</td>
                     </tr>
                   )}
                 </tbody>
@@ -985,13 +1030,12 @@ export function ProgressTab({ flash }: { flash: Flash }) {
   return (
     <>
       <header>
-        <h1>Progression</h1>
+        <h1>{translate('Progression')}</h1>
       </header>
       <p className="admin-note">
-        Chaque compte a un niveau global et un niveau par jeu, gagnés à la fin des parties en ligne.
-        Seuls les jeux publiés (catalogue ou communauté publique) comptent, avec un nombre minimum
-        de joueurs connectés, pour éviter les parties jouées seul. Les points gagnés profitent du
-        bonus de grade. Un niveau coûte 100 XP, puis 50 XP de plus à chaque niveau.
+        {translate(
+          'Chaque compte a un niveau global et un niveau par jeu, gagnés à la fin des parties en ligne. Seuls les jeux publiés (catalogue ou communauté publique) comptent, avec un nombre minimum de joueurs connectés, pour éviter les parties jouées seul. Les points gagnés profitent du bonus de grade. Un niveau coûte 100 XP, puis 50 XP de plus à chaque niveau.',
+        )}
       </p>
       {settings.error && <p className="admin-error">{settings.error}</p>}
       {form && (
@@ -1002,7 +1046,7 @@ export function ProgressTab({ flash }: { flash: Flash }) {
             void run(
               flash,
               () => call('progress/settings', form),
-              'Réglages enregistrés.',
+              translate('Réglages enregistrés.'),
               settings.load,
             )
           }}
@@ -1013,11 +1057,11 @@ export function ProgressTab({ flash }: { flash: Flash }) {
               checked={form.enabled}
               onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
             />
-            Récompenser les parties (XP, niveaux et points)
+            {translate('Récompenser les parties (XP, niveaux et points)')}
           </label>
           {settingFields.map(([key, label]) => (
             <label key={key}>
-              {label}
+              {translate(label)}
               <input
                 type="number"
                 min={key === 'minPlayers' ? 1 : 0}
@@ -1030,18 +1074,18 @@ export function ProgressTab({ flash }: { flash: Flash }) {
           ))}
           <div className="admin-actions wide">
             <Button type="submit" variant="default">
-              <Save /> Enregistrer
+              <Save /> {translate('Enregistrer')}
             </Button>
           </div>
         </form>
       )}
       <header>
-        <h2>Classement</h2>
+        <h2>{translate('Classement')}</h2>
         <select value={game} onChange={(e) => setGame(e.target.value)}>
-          <option value="">Niveau global</option>
+          <option value="">{translate('Niveau global')}</option>
           {board.data?.games.map((g) => (
             <option key={g.gameKey} value={g.gameKey}>
-              {g.name} ({g.played} parties)
+              {g.name} ({g.played} {translate('parties')})
             </option>
           ))}
         </select>
@@ -1050,13 +1094,13 @@ export function ProgressTab({ flash }: { flash: Flash }) {
         <thead>
           <tr>
             <th>#</th>
-            <th>Joueur</th>
-            <th>Niveau</th>
+            <th>{translate('Joueur')}</th>
+            <th>{translate('Niveau')}</th>
             <th>XP</th>
             {game && (
               <>
-                <th>Parties</th>
-                <th>Victoires</th>
+                <th>{translate('Parties')}</th>
+                <th>{translate('Victoires')}</th>
               </>
             )}
           </tr>
@@ -1064,7 +1108,7 @@ export function ProgressTab({ flash }: { flash: Flash }) {
         <tbody>
           {board.data?.rows.length === 0 && (
             <tr>
-              <td colSpan={6}>Personne n’a encore gagné d’expérience.</td>
+              <td colSpan={6}>{translate('Personne n’a encore gagné d’expérience.')}</td>
             </tr>
           )}
           {board.data?.rows.map((r, i) => (
@@ -1074,7 +1118,7 @@ export function ProgressTab({ flash }: { flash: Flash }) {
               <td>
                 <span className="admin-level">{r.level}</span>
               </td>
-              <td>{r.xp.toLocaleString()}</td>
+              <td>{r.xp.toLocaleString(locale)}</td>
               {game && (
                 <>
                   <td>{r.played}</td>

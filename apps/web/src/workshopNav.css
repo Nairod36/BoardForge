@@ -1,0 +1,326 @@
+.studio-heading {
+  grid-column: 1/-1;
+  min-width: 0;
+  position: relative;
+  z-index: 7;
+}
+.studio-heading > .top {
+  height: 56px;
+}
+.workshop-nav {
+  display: flex;
+  align-items: center;
+  grid-column: 1/-1;
+  grid-row: 2;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 16px;
+  overflow-x: auto;
+  background: #191a24;
+  border-bottom: 1px solid #323444;
+  scrollbar-width: thin;
+}
+.workshop-nav button,
+.workshop-mode {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  flex: none;
+  font-size: 12px;
+  font-weight: 550;
+  color: #c1c3d5;
+}
+.workshop-nav button {
+  border-radius: 8px;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+}
+.workshop-nav button:hover {
+  background: #2c2c3c;
+  color: #fff;
+}
+.workshop-nav button[aria-pressed='true'],
+.astra .workshop-nav button[aria-pressed='true'] {
+  border-color: #645095;
+  background: #392d56;
+  color: #e5d9ff;
+}
+.workshop-nav button svg {
+  color: #bfa4ff;
+}
+.workshop-nav button:nth-child(3) {
+  margin-left: 9px;
+}
+.workshop-nav label.language-picker {
+  min-height: 32px;
+}
+.workshop-mode {
+  margin-left: auto;
+  color: #aeafc3;
+  font-size: 11px;
+  padding: 0 4px;
+}
+.workshop-mode svg {
+  color: #64d6b1;
+}
+.dialog:has(.book-setup) {
+  width: min(540px, 94vw);
+  gap: 12px;
+}
+.book-setup {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+  font-size: 13px;
+}
+.book-setup p,
+.book-setup small,
+.book-contents span {
+  line-height: 1.55;
+  color: #bbbdce;
+  font-size: 12px;
+}
+.book-board,
+.book-options button,
+.book-contents > div,
+.book-setup label,
+.book-sides span,
+.book-warning strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.book-board {
+  padding: 11px 14px;
+  background: #242532;
+  border-radius: 9px;
+}
+.book-board strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.book-board span {
+  color: #bcbfd1;
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.book-setup svg {
+  flex: none;
+  color: #bba6fc;
+}
+.book-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.book-options button {
+  position: relative;
+  align-items: flex-start;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid #464755;
+  padding: 14px;
+  background: #21232f;
+  gap: 4px;
+  text-align: left;
+  white-space: normal;
+}
+.book-options button > svg:first-child {
+  margin-bottom: 5px;
+  width: 21px;
+}
+.book-options button > svg:last-child {
+  position: absolute;
+  right: 13px;
+  top: 12px;
+}
+.book-options button:hover {
+  border-color: #9678df;
+}
+.book-options button[aria-pressed='true'] {
+  border-color: #ac8afb;
+  background: #33294f;
+}
+.book-contents {
+  display: grid;
+  gap: 10px;
+}
+.book-contents b {
+  min-width: 85px;
+  font-weight: 600;
+}
+.book-contents span {
+  flex: 1;
+}
+.book-warning {
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.book-sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.book-sides p {
+  width: 100%;
+}
+.book-sides span {
+  background: #272938;
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.book-sides i,
+.book-deploy i {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.book-deploy {
+  display: grid;
+  gap: 7px;
+  border: 1px solid #4b406c;
+  background: #2a253f;
+  border-radius: 10px;
+  padding: 10px;
+}
+.book-deploy b {
+  font-size: 12px;
+}
+.book-setup .return-actions {
+  padding-top: 12px;
+  border-top: 1px solid #393949;
+}
+.book-setup .return-actions svg {
+  color: inherit;
+}
+.book-setup label select {
+  width: auto;
+}
+@media (max-width: 1050px) {
+  .workshop-mode {
+    display: none;
+  }
+  .workshop-nav label.language-picker {
+    margin-left: auto;
+  }
+  .workshop-nav {
+    gap: 2px;
+    padding: 5px 8px;
+  }
+  .workshop-nav button {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+}
+@media (max-width: 910px) {
+  .workshop-nav button {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .workshop-nav button:nth-child(3) {
+    margin-left: 0;
+  }
+  .workshop-nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .studio-heading > .top {
+    height: 49px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .studio-heading > .top > * {
+    flex-shrink: 0;
+  }
+
+  .workshop-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 4px;
+    gap: 2px;
+  }
+  .workshop-nav button {
+    justify-content: center;
+    gap: 4px;
+    height: 29px;
+    padding: 3px 1px;
+    font-size: 11px;
+  }
+  .workshop-nav button {
+    height: auto;
+    min-height: 34px;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  .workshop-nav button svg {
+    display: none;
+  }
+  .workshop-nav label.language-picker {
+    min-height: 32px;
+    display: flex;
+    padding: 2px;
+    gap: 5px;
+  }
+  .workshop-nav label.language-picker svg {
+    width: 12px;
+  }
+  .studio:not(.playing) > :is(.right, .left) {
+    top: 128px;
+  }
+}
+@media (max-width: 440px) {
+  .workshop-nav button svg {
+    display: none;
+  }
+  .book-board {
+    padding: 10px;
+  }
+  .book-setup .return-actions > .btn {
+    flex: 1 0 100%;
+  }
+  .book-options button {
+    padding: 10px;
+  }
+}
+.astra:has(> .studio) {
+  grid-template-rows: 56px auto minmax(0, 1fr);
+}
+.astra > .studio {
+  grid-column: 1/-1;
+  grid-row: 3;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+.astra > .studio > main {
+  grid-column: 2;
+}
+.studio .actions [hidden],
+.studio .tree-row [hidden] {
+  display: none;
+}
+@media (max-width: 850px) {
+  .astra:has(> .studio) {
+    grid-template-rows: 49px auto minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .workshop-nav label.language-picker {
+    margin: 0;
+  }
+}
+.astra > .studio > :is(.left, .right) {
+  top: 0;
+}

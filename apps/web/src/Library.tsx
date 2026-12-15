@@ -100,9 +100,10 @@ export function Library({
 }: ShelfProps) {
   const [group, set] = useState('Tout'),
     [search, query] = useState('')
-  const { add } = useEditor()
+  const { add, doc } = useEditor()
   const matches = all.filter(
     (k) =>
+      (!doc.settings.astra || (k !== 'deck' && k !== 'card')) &&
       (group === 'Tout' || group === assets[k][2]) &&
       normalized(assetTitle(k) + ' ' + t(assets[k][2])).includes(normalized(search)),
   )

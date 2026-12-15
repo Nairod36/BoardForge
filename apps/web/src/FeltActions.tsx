@@ -1,4 +1,4 @@
-import { translate } from './i18n'
+import { gameText, translate } from './i18n'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Hand, Layers, Megaphone, Undo2, Zap, UsersRound, Send } from 'lucide-react'
 import type { Play } from '@tableverse/renderer'
@@ -325,7 +325,7 @@ function TeamHands({ m, play, name }: TeamHandsProps) {
       <div className="felt-help">
         {suggestion ? (
           <Button variant="default" onClick={signal}>
-            <Send size={14} /> {translate('Suggérer à l’équipe ·')} {suggestion.label}
+            <Send size={14} /> {translate('Suggérer à l’équipe ·')} {gameText(suggestion.label)}
           </Button>
         ) : (
           'Sélectionnez une carte pour la suggérer en privé.'
@@ -408,8 +408,8 @@ export function FeltActions({ m, play, revision, name }: TeamHandsProps & { revi
                 ? translate('Passer et compter')
                 : o.label.startsWith('Encaisser +')
                   ? translate('Encaisser') + o.label.slice('Encaisser'.length)
-                  : translate(o.label)}
-              {o.detail && ' · ' + o.detail}
+                  : gameText(o.label)}
+              {o.detail && ' · ' + gameText(o.detail)}
             </Button>
           )
         })}

@@ -1,3 +1,5 @@
+import { LanguagePicker } from './LanguagePicker'
+import { translate, locale, useLocale } from './i18n'
 import { useCallback, useEffect, useState } from 'react'
 import {
   ArrowLeft,
@@ -79,17 +81,20 @@ type Tab = 'overview' | 'users' | 'releases' | 'reports' | 'progress' | 'shop' |
 
 const who = (p: Person) => p.alias || p.name
 const date = (value: string) =>
-  new Date(value).toLocaleString(undefined, {
+  new Date(value).toLocaleString(locale, {
     dateStyle: 'short',
     timeStyle: 'short',
   })
 
 export function AdminPage() {
+  const language = useLocale()
+  useEffect(() => {
+    document.title = 'BoardForge · Admin'
+  }, [language])
   const [state, setState] = useState<'loading' | 'denied' | 'ready'>('loading')
   const [tab, setTab] = useState<Tab>('overview')
   const [notice, setNotice] = useState('')
   useEffect(() => {
-    document.title = 'BoardForge · Admin'
     call<{ admin: boolean }>('me')
       .then((r) => setState(r.admin ? 'ready' : 'denied'))
       .catch(() => setState('denied'))
@@ -103,15 +108,18 @@ export function AdminPage() {
       <main className="link-window">
         <section>
           <Logo />
+          <LanguagePicker />
           <h1>Administration</h1>
           <p>
             {state === 'loading'
-              ? 'Vérification de votre compte…'
-              : 'Accès réservé aux administrateurs. Connectez-vous avec un compte administrateur sur le studio, puis rechargez cette page.'}
+              ? translate('Vérification de votre compte…')
+              : translate(
+                  'Accès réservé aux administrateurs. Connectez-vous avec un compte administrateur sur le studio, puis rechargez cette page.',
+                )}
           </p>
           <Button variant="outline" onClick={() => location.assign('/')}>
             <ArrowLeft />
-            Retour au studio
+            {translate('Retour au studio')}
           </Button>
         </section>
       </main>
@@ -137,14 +145,15 @@ export function AdminPage() {
           {tabs.map(([id, label, Icon]) => (
             <Button key={id} variant={tab === id ? 'active' : 'ghost'} onClick={() => setTab(id)}>
               <Icon />
-              {label}
+              {translate(label)}
             </Button>
           ))}
         </nav>
+        <LanguagePicker />
         <AppVersion detailed />
         <Button variant="outline" onClick={() => location.assign('/')}>
           <LogOut />
-          Retour au studio
+          {translate('Retour au studio')}
         </Button>
       </aside>
       <main>
@@ -189,17 +198,17 @@ function Overview({ go }: { go: (tab: Tab) => void }) {
   return (
     <>
       <header>
-        <h1>Vue d’ensemble</h1>
+        <h1>{translate('Vue d’ensemble')}</h1>
         <Button variant="outline" onClick={() => void load()}>
-          <RefreshCw /> Actualiser
+          <RefreshCw /> {translate('Actualiser')}
         </Button>
       </header>
       {error && <p className="admin-error">{error}</p>}
       <div className="admin-stats">
         {cards.map(([key, label, target]) => (
           <button key={key} disabled={!target} onClick={() => target && go(target)}>
-            <span>{label}</span>
-            <strong>{stats ? (stats[key] ?? 0).toLocaleString() : '—'}</strong>
+            <span>{translate(label)}</span>
+            <strong>{stats ? (stats[key] ?? 0).toLocaleString(locale) : '—'}</strong>
           </button>
         ))}
       </div>
@@ -232,22 +241,22 @@ function usePaged<T>(route: string, key: string) {
     <div className="admin-tools">
       <input
         type="search"
-        placeholder="Rechercher…"
+        placeholder={translate('Rechercher…')}
         value={q}
         onChange={(e) => {
           setQ(e.target.value)
           setPage(0)
         }}
       />
-      <span>{data ? data.total + ' résultat(s)' : '…'}</span>
+      <span>{data ? data.total + ' ' + translate('résultat(s)') : '…'}</span>
       <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
-        Précédent
+        {translate('Précédent')}
       </Button>
       <span>
         {page + 1} / {pages}
       </span>
       <Button variant="outline" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>
-        Suivant
+        {translate('Suivant')}
       </Button>
     </div>
   )
@@ -269,22 +278,22 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
   return (
     <>
       <header>
-        <h1>Utilisateurs</h1>
+        <h1>{translate('Utilisateurs')}</h1>
       </header>
       {search}
       {error && <p className="admin-error">{error}</p>}
       <table className="admin-table">
         <thead>
           <tr>
-            <th>Nom</th>
-            <th>E-mail</th>
-            <th>Rôle</th>
-            <th>Niv.</th>
+            <th>{translate('Nom')}</th>
+            <th>{translate('E-mail')}</th>
+            <th>{translate('Rôle')}</th>
+            <th>{translate('Niv.')}</th>
             <th>Points</th>
-            <th>Projets</th>
-            <th>Jeux</th>
+            <th>{translate('Projets')}</th>
+            <th>{translate('Jeux')}</th>
             <th>Sessions</th>
-            <th>Inscription</th>
+            <th>{translate('Inscription')}</th>
             <th />
           </tr>
         </thead>
@@ -299,13 +308,15 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
               </td>
               <td>{u.email}</td>
               <td>
-                <span className={'admin-role is-' + u.role}>{u.role}</span>{' '}
+                <span className={'admin-role is-' + u.role}>
+                  {u.role === 'user' ? translate('Utilisateur') : u.role}
+                </span>{' '}
                 {u.grade && <GradeBadge grade={u.grade} />}
               </td>
               <td>
                 <span className="admin-level">{u.level}</span>
               </td>
-              <td>{u.points.toLocaleString()}</td>
+              <td>{u.points.toLocaleString(locale)}</td>
               <td>{u._count.projects}</td>
               <td>{u._count.releases}</td>
               <td>{u._count.sessions}</td>
@@ -314,12 +325,20 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
                 <Button
                   size="small"
                   variant="outline"
-                  title={u.role === 'admin' ? 'Retirer les droits admin' : 'Passer administrateur'}
+                  title={
+                    u.role === 'admin'
+                      ? translate('Retirer les droits admin')
+                      : translate('Passer administrateur')
+                  }
                   onClick={() => {
                     const role = u.role === 'admin' ? 'user' : 'admin'
                     if (
                       confirm(
-                        (role === 'admin' ? 'Promouvoir ' : 'Rétrograder ') + u.display + ' ?',
+                        (role === 'admin'
+                          ? translate('Promouvoir') + ' '
+                          : translate('Rétrograder') + ' ') +
+                          u.display +
+                          ' ?',
                       )
                     )
                       void act(
@@ -327,7 +346,7 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
                           call(`users/${encodeURIComponent(u.id)}/role`, {
                             role,
                           }),
-                        'Rôle mis à jour.',
+                        translate('Rôle mis à jour.'),
                       )
                   }}
                 >
@@ -336,12 +355,12 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
                 <Button
                   size="small"
                   variant="outline"
-                  title="Déconnecter partout"
+                  title={translate('Déconnecter partout')}
                   disabled={!u._count.sessions}
                   onClick={() =>
                     void act(
                       () => call(`users/${encodeURIComponent(u.id)}/sessions/revoke`, {}),
-                      'Sessions révoquées.',
+                      translate('Sessions révoquées.'),
                     )
                   }
                 >
@@ -350,11 +369,14 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
                 <Button
                   size="small"
                   variant="danger"
-                  title="Supprimer le compte"
+                  title={translate('Supprimer le compte')}
                   disabled={u.role === 'admin'}
                   onClick={() => {
                     const confirmEmail = prompt(
-                      'Suppression définitive du compte, de ses projets et jeux publiés.\nTapez l’e-mail du compte pour confirmer : ' +
+                      translate(
+                        'Suppression définitive du compte, de ses projets et jeux publiés. Tapez l’e-mail du compte pour confirmer :',
+                      ) +
+                        ' ' +
                         u.email,
                     )
                     if (confirmEmail)
@@ -363,7 +385,7 @@ function UsersTab({ flash }: { flash: (t: string) => void }) {
                           call(`users/${encodeURIComponent(u.id)}/delete`, {
                             confirm: confirmEmail.trim(),
                           }),
-                        'Compte supprimé.',
+                        translate('Compte supprimé.'),
                       )
                   }}
                 >
@@ -394,7 +416,7 @@ function ReleasesTab({ flash }: { flash: (t: string) => void }) {
   const toggle = async (r: Release) => {
     try {
       await call(`releases/${r.id}/hidden`, { hidden: !r.hidden })
-      flash(r.hidden ? 'Jeu de nouveau visible.' : 'Jeu masqué.')
+      flash(r.hidden ? translate('Jeu de nouveau visible.') : translate('Jeu masqué.'))
       await load()
     } catch (e) {
       flash((e as Error).message)
@@ -403,20 +425,20 @@ function ReleasesTab({ flash }: { flash: (t: string) => void }) {
   return (
     <>
       <header>
-        <h1>Jeux publiés</h1>
+        <h1>{translate('Jeux publiés')}</h1>
       </header>
       {search}
       {error && <p className="admin-error">{error}</p>}
       <table className="admin-table">
         <thead>
           <tr>
-            <th>Jeu</th>
-            <th>Auteur</th>
-            <th>Visibilité</th>
-            <th>Gemmes</th>
-            <th>Avis</th>
-            <th>Signal.</th>
-            <th>Publié</th>
+            <th>{translate('Jeu')}</th>
+            <th>{translate('Auteur')}</th>
+            <th>{translate('Visibilité')}</th>
+            <th>{translate('Gemmes')}</th>
+            <th>{translate('Avis')}</th>
+            <th>{translate('Signal.')}</th>
+            <th>{translate('Publié')}</th>
             <th />
           </tr>
         </thead>
@@ -427,12 +449,12 @@ function ReleasesTab({ flash }: { flash: (t: string) => void }) {
                 <a href={'/?game=' + r.id} target="_blank" rel="noreferrer">
                   {r.name}
                 </a>
-                {r.catalogEdition && <small>Catalogue</small>}
+                {r.catalogEdition && <small>{translate('Catalogue')}</small>}
               </td>
               <td>{who(r.owner)}</td>
               <td>
-                {r.visibility}
-                {r.hidden && <small>masqué</small>}
+                {translate(r.visibility)}
+                {r.hidden && <small>{translate('masqué')}</small>}
               </td>
               <td>{r._count.gems}</td>
               <td>{r._count.reviews}</td>
@@ -442,7 +464,7 @@ function ReleasesTab({ flash }: { flash: (t: string) => void }) {
                 <Button
                   size="small"
                   variant="outline"
-                  title={r.hidden ? 'Rendre visible' : 'Masquer'}
+                  title={r.hidden ? translate('Rendre visible') : translate('Masquer')}
                   onClick={() => void toggle(r)}
                 >
                   {r.hidden ? <Eye /> : <EyeOff />}
@@ -476,22 +498,26 @@ function ReportsTab({ flash }: { flash: (t: string) => void }) {
   return (
     <>
       <header>
-        <h1>Signalements</h1>
+        <h1>{translate('Signalements')}</h1>
         <Button variant="outline" onClick={() => void load()}>
-          <RefreshCw /> Actualiser
+          <RefreshCw /> {translate('Actualiser')}
         </Button>
       </header>
       {error && <p className="admin-error">{error}</p>}
-      <h2>Jeux ({data?.games.length ?? '…'})</h2>
+      <h2>
+        {translate('Jeux (')}
+        {data?.games.length ?? '…'})
+      </h2>
       <div className="admin-list">
-        {data?.games.length === 0 && <p>Aucun signalement.</p>}
+        {data?.games.length === 0 && <p>{translate('Aucun signalement.')}</p>}
         {data?.games.map((r) => (
           <article key={r.release.id + r.reporter.id}>
             <div>
-              <strong>{r.release.name}</strong> {r.release.hidden && <small>masqué</small>}
+              <strong>{r.release.name}</strong>{' '}
+              {r.release.hidden && <small>{translate('masqué')}</small>}
               <p>{r.reason}</p>
               <small>
-                par {who(r.reporter)} · {date(r.createdAt)}
+                {translate('par')} {who(r.reporter)} · {date(r.createdAt)}
               </small>
             </div>
             <div className="admin-actions">
@@ -504,12 +530,12 @@ function ReportsTab({ flash }: { flash: (t: string) => void }) {
                       call(`releases/${r.release.id}/hidden`, {
                         hidden: !r.release.hidden,
                       }),
-                    r.release.hidden ? 'Jeu visible.' : 'Jeu masqué.',
+                    r.release.hidden ? translate('Jeu visible.') : translate('Jeu masqué.'),
                   )
                 }
               >
                 {r.release.hidden ? <Eye /> : <EyeOff />}
-                {r.release.hidden ? 'Réafficher' : 'Masquer'}
+                {r.release.hidden ? translate('Réafficher') : translate('Masquer')}
               </Button>
               <Button
                 size="small"
@@ -521,11 +547,11 @@ function ReportsTab({ flash }: { flash: (t: string) => void }) {
                         releaseId: r.release.id,
                         userId: r.reporter.id,
                       }),
-                    'Signalement classé.',
+                    translate('Signalement classé.'),
                   )
                 }
               >
-                Classer
+                {translate('Classer')}
               </Button>
             </div>
           </article>
@@ -533,7 +559,7 @@ function ReportsTab({ flash }: { flash: (t: string) => void }) {
       </div>
       <h2>Social ({data?.social.length ?? '…'})</h2>
       <div className="admin-list">
-        {data?.social.length === 0 && <p>Aucun signalement.</p>}
+        {data?.social.length === 0 && <p>{translate('Aucun signalement.')}</p>}
         {data?.social.map((r) => {
           const target = r.post
             ? {
@@ -555,15 +581,17 @@ function ReportsTab({ flash }: { flash: (t: string) => void }) {
               <div>
                 <strong>
                   {target
-                    ? (target.kind === 'posts' ? 'Publication' : 'Message') +
-                      ' de ' +
+                    ? (target.kind === 'posts' ? translate('Publication') : 'Message') +
+                      ' ' +
+                      translate('de') +
+                      ' ' +
                       who(target.author)
-                    : 'Contenu supprimé'}
+                    : translate('Contenu supprimé')}
                 </strong>
                 {target && <blockquote>{target.body}</blockquote>}
                 <p>{r.reason}</p>
                 <small>
-                  par {who(r.reporter)} · {date(r.createdAt)}
+                  {translate('par')} {who(r.reporter)} · {date(r.createdAt)}
                 </small>
               </div>
               <div className="admin-actions">
@@ -572,14 +600,14 @@ function ReportsTab({ flash }: { flash: (t: string) => void }) {
                     size="small"
                     variant="danger"
                     onClick={() =>
-                      confirm('Supprimer ce contenu ?') &&
+                      confirm(translate('Supprimer ce contenu ?')) &&
                       void act(
                         () => call(`${target.kind}/${target.id}/delete`, {}),
-                        'Contenu supprimé.',
+                        translate('Contenu supprimé.'),
                       )
                     }
                   >
-                    <Trash2 /> Supprimer
+                    <Trash2 /> {translate('Supprimer')}
                   </Button>
                 )}
                 <Button
@@ -588,11 +616,11 @@ function ReportsTab({ flash }: { flash: (t: string) => void }) {
                   onClick={() =>
                     void act(
                       () => call('reports/dismiss', { socialReportId: r.id }),
-                      'Signalement classé.',
+                      translate('Signalement classé.'),
                     )
                   }
                 >
-                  Classer
+                  {translate('Classer')}
                 </Button>
               </div>
             </article>

@@ -2,11 +2,13 @@
 
 ## Commencer par un jeu
 
-Dans **Atelier → Créer un jeu → First light**, ouvrez **Mots-clés**. Deux règles sont déjà assemblées. **Grove veil** rend un éclaireur discret tant qu’il reste dans la forêt. **Heavy stride** interdit aux figurines marquées Heavy d’avancer à moins de voler. Modifiez les conditions ou désactivez une règle puis choisissez **Tester**. Une copie prête à jouer est disponible dans la catégorie **Wargame** du salon.
+Sur un plateau libre, ouvrez **Mots-clés** dans la barre de l’atelier, choisissez le mode de figurines et confirmez l’activation. Les trois livres se rattachent à ce plateau.
 
-Chaque camp peut déplacer gratuitement ses éclaireurs de deux cases ou passer. Le premier tour commence ensuite. Tenez les balises latérales sans opposition pour un point chacune ou le relais en supériorité pour deux points. Le Guardian vaut deux points de contrôle. La victoire se joue à cinq points, à l’élimination ou après six manches.
+Dans **Atelier → Créer un jeu → Première lueur**, ouvrez **Mots-clés**. Deux règles sont déjà assemblées. **Voile du bosquet** rend un éclaireur discret tant qu’il reste dans la forêt. **Pas lourd** interdit aux figurines marquées Lourd d’avancer à moins de voler. Modifiez les conditions ou désactivez une règle puis choisissez **Tester**. Une copie prête à jouer est disponible dans la catégorie **Jeu de guerre** du salon.
 
-Pour ajouter ces fonctionnalités à un jeu de figurines existant, utilisez **Mots-clés → Composer → Activer dans ce jeu**. Le Rule Book reçoit les réglages de la vague. Les autres projets conservent leurs jets et quotas. Les jeux de cartes et les autres moteurs ne changent pas.
+Chaque camp peut déplacer gratuitement ses éclaireurs de deux cases ou passer. Le premier tour commence ensuite. Tenez les balises latérales sans opposition pour un point chacune ou le relais en supériorité pour deux points. Le Gardien vaut deux points de contrôle. La victoire se joue à cinq points, à l’élimination ou après six manches.
+
+Pour ajouter ces fonctionnalités à un jeu de figurines existant, utilisez **Mots-clés → Composer → Activer dans ce jeu**. Le Livre de règles reçoit les réglages de la vague. Les autres projets conservent leurs jets et quotas. Les jeux de cartes et les autres moteurs ne changent pas.
 
 ## Lire et composer
 
@@ -16,12 +18,12 @@ Le lexique se recherche par nom français ou anglais, identifiant et liens. Les 
 | --- | --- |
 | Mots-clés → Composer | Nom affiché, porteur, priorité, verbe, cible de l’effet, déclencheur et durée si le verbe les utilise, conditions et exceptions |
 | Mots-clés → Réglages | Quota de répétition, résolution à trois jets, limites et cumul des modificateurs |
-| Rule Book | Phases, autorisations et points d’action, registre des étiquettes personnalisées, règles et pouvoirs classiques |
-| Army Book | Taille des groupes, chef, profils, gabarit, statistiques, capacités, nombre d’exemplaires et propriétés des équipements |
-| Board Book → Zone | Cases, rayon, restrictions et mots-clés de terrain |
+| Livre de règles | Phases, autorisations et points d’action, registre des étiquettes personnalisées, règles et pouvoirs classiques |
+| Livre d’armée | Taille des groupes, chef, profils, gabarit, statistiques, capacités, nombre d’exemplaires et propriétés des équipements |
+| Livre de plateau → Zone | Cases, rayon, restrictions et mots-clés de terrain |
 | Carte → Inspecter | Valeurs propres à un seul objet, prioritaires sur son profil |
 
-Les règles s’enregistrent dans le Rule Book. Les valeurs des profils suivent l’Army Book et les zones suivent le Board Book. Les trois livres se copient et s’importent indépendamment. Une règle attachée à un objet précis exige que cet identifiant existe dans le jeu de destination.
+Les règles s’enregistrent dans le Livre de règles. Les valeurs des profils suivent le Livre d’armée et les zones suivent le Livre de plateau. Les trois livres se copient et s’importent indépendamment. Une règle attachée à un objet précis exige que cet identifiant existe dans le jeu de destination.
 
 ### Interdire un mouvement après un tir
 
@@ -34,7 +36,7 @@ Les règles s’enregistrent dans le Rule Book. Les valeurs des profils suivent 
 
 ### Créer un effet réutilisable
 
-Dans le registre du Rule Book, ajoutez une étiquette. Créez une règle **DONNE** cette étiquette à l’entrée dans une zone, condition **DEDANS · Forest**, durée **Sortie de zone**. Créez ensuite une règle **MODIFIE** le jet de touche de −1 si la cible porte cette étiquette. Vous pouvez aussi utiliser directement **DISCRET**. Les durées de phase et de tour expirent à la fin de la phase ou du tour du porteur. La traversée se déclenche une seule fois par zone et par mouvement, même avec plusieurs entrées.
+Dans le registre du Livre de règles, ajoutez une étiquette. Créez une règle **DONNE** cette étiquette à l’entrée dans une zone, condition **DEDANS · Forêt**, durée **Sortie de zone**. Créez ensuite une règle **MODIFIE** le jet de touche de −1 si la cible porte cette étiquette. Vous pouvez aussi utiliser directement **DISCRET**. Les durées de phase et de tour expirent à la fin de la phase ou du tour du porteur. La traversée se déclenche une seule fois par zone et par mouvement, même avec plusieurs entrées.
 
 ## Ce que résout le moteur
 

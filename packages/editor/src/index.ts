@@ -1,3 +1,5 @@
+import { syncLayout, type Workspace } from './workshop'
+export * from './workshop'
 import { create } from 'zustand'
 import {
   fromJSON,
@@ -26,6 +28,7 @@ export function openDraft(id: string | undefined) {
   const doc = id ? savedDraft(id) : island()
   useEditor.setState({
     doc,
+    workspace: doc.settings.astra ? 'map' : 'layout',
     past: [],
     future: [],
     clipboard: [],
@@ -40,6 +43,8 @@ export function openDraft(id: string | undefined) {
 type Entry = { doc: GameDefinition; label: string }
 type Model = { name: string } & ({ kit: string } | { triangles: number[] })
 type State = {
+  workspace: Workspace
+  goTo: (next: Workspace) => void
   doc: GameDefinition
   selected: string[]
   past: Entry[]
@@ -78,6 +83,10 @@ const doc = initial(storageKey)
 let timeout: ReturnType<typeof setTimeout>
 export const useEditor = create<State>((set, get) => ({
   doc,
+  workspace: doc.settings.astra ? 'map' : 'layout',
+  goTo(workspace) {
+    if (workspace === 'layout' || get().doc.settings.astra) set({ workspace })
+  },
   selected: doc.entities.length ? [doc.entities[0].id] : [],
   past: [],
   future: [],
@@ -94,7 +103,10 @@ export const useEditor = create<State>((set, get) => ({
     if (game) return
     try {
       const draft = structuredClone(doc)
+      const books = draft.settings.astra
       f(draft)
+      if (books && books === draft.settings.astra && get().workspace === 'layout')
+        syncLayout(doc, draft)
       const next = parseProject(draft)
       if (JSON.stringify(doc) === JSON.stringify(next)) return
       if (JSON.stringify(doc.board) === JSON.stringify(next.board)) next.board = doc.board
@@ -194,6 +206,11 @@ export const useEditor = create<State>((set, get) => ({
     const entry = { doc, label: item.label }
     set({
       doc: item.doc,
+      workspace: !item.doc.settings.astra
+        ? 'layout'
+        : !doc.settings.astra
+          ? 'map'
+          : get().workspace,
       past: forward ? [...past, entry] : past.slice(0, -1),
       future: forward ? future.slice(1) : [entry, ...future],
       selected: get().selected.filter((id) => item.doc.entities.some((e) => e.id === id)),
@@ -212,7 +229,10 @@ export const useEditor = create<State>((set, get) => ({
   load(doc) {
     const next = parseProject(doc)
     get().edit('Ouverture du projet', (d) => Object.assign(d, next))
-    set({ selected: next.entities.length ? [next.entities[0].id] : [] })
+    set({
+      selected: next.entities.length ? [next.entities[0].id] : [],
+      workspace: next.settings.astra ? 'map' : 'layout',
+    })
   },
   play(on, preview = get().preview) {
     set({

@@ -1,3 +1,4 @@
+import { templateLabel } from '../i18n'
 import { useState } from 'react'
 import { NumberBox } from '../controls'
 import { l, label } from './Play'
@@ -19,7 +20,7 @@ export function Text({
     <label>
       {name}
       <input
-        value={draft ?? value}
+        value={draft ?? templateLabel(value)}
         maxLength={max}
         onChange={(e) => set(e.target.value)}
         onBlur={() => {
@@ -82,7 +83,7 @@ export function Select<T extends string>({
       <select aria-label={name} value={value} onChange={(e) => on(e.target.value as T)}>
         {items.map((v, i) => (
           <option key={v} value={v}>
-            {names?.[i] ?? (v ? label(v) : l('Tous', 'Any'))}
+            {names?.[i] !== undefined ? templateLabel(names[i]) : v ? label(v) : l('Tous', 'Any')}
           </option>
         ))}
       </select>

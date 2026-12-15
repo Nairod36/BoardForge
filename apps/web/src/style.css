@@ -226,12 +226,12 @@ p {
   height: 100dvh;
   display: grid;
   grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
-  grid-template-rows: 60px minmax(0, 1fr) 171px 32px;
+  grid-template-rows: auto minmax(0, 1fr) 171px 32px;
   background: #13141b;
   overflow: hidden;
 }
 .studio.compact {
-  grid-template-rows: 60px minmax(0, 1fr) 43px 32px;
+  grid-template-rows: auto minmax(0, 1fr) 43px 32px;
 }
 .top {
   grid-column: 1/-1;
@@ -1067,7 +1067,7 @@ footer .sep {
 }
 @media (max-height: 760px) {
   .studio:not(.compact) {
-    grid-template-rows: 54px minmax(0, 1fr) 143px 29px;
+    grid-template-rows: auto minmax(0, 1fr) 143px 29px;
   }
   .shelf {
     padding: 7px 13px;
@@ -1475,7 +1475,7 @@ footer .sep {
   transform: translateY(-3px) scale(1.06);
 }
 .studio.simple.expanded {
-  grid-template-rows: 60px minmax(0, 1fr) min(48vh, 440px) 32px;
+  grid-template-rows: auto minmax(0, 1fr) min(48vh, 440px) 32px;
 }
 .expanded .library .shelf {
   display: grid;

@@ -5,7 +5,7 @@ import type { GameState } from '@tableverse/game-schema'
 import { duel } from '@tableverse/asset-library'
 import { useEditor } from '@tableverse/editor'
 import { canRecharge, duelCard } from '@tableverse/engine'
-import { translate as t } from './i18n'
+import { gameText, translate as t } from './i18n'
 import { Button } from './controls'
 import { Invitation, useRoom, copyInvite } from './Rooms'
 import { PlayerList } from './Social'
@@ -193,7 +193,8 @@ export function DuelPanel({ game: s }: { game: GameState }) {
           {!!s.events.length && <h3>{t('Derniers coups')}</h3>}
           {s.events.slice(0, 6).map((e) => (
             <p key={e.revision}>
-              <b style={{ color: s.players[e.player].color }}>{name(e.player)}</b> · {e.message}
+              <b style={{ color: s.players[e.player].color }}>{name(e.player)}</b> ·{' '}
+              {gameText(e.message)}
             </p>
           ))}
         </div>

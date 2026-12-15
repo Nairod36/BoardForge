@@ -2,7 +2,7 @@ import { DieFields } from './DieFields'
 import { CardFields, DeckFields } from './Cards'
 import { assetTitle } from './Library'
 import { ExportMiniature, Quick, TacticalFields } from './Quick'
-import { translate } from './i18n'
+import { sideLabel, templateLabel, translate, locale } from './i18n'
 import { Body } from './Lab'
 import { configureCourse } from './course'
 import { useState, useRef } from 'react'
@@ -17,7 +17,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react'
-import { useEditor } from '@tableverse/editor'
+import { useEditor, assignSide, builder } from '@tableverse/editor'
 import { palette, readTexture } from '@tableverse/asset-library'
 import type { Entity, Board } from '@tableverse/game-schema'
 import { place } from '@tableverse/shared'
@@ -50,7 +50,15 @@ export function Tint({ color, set }: { color: string; set: (c: string) => void }
     </>
   )
 }
-export function BoardFields({ board: b, set }: { board: Board; set: (b: Board) => void }) {
+export function BoardFields({
+  board: b,
+  set,
+  linked = false,
+}: {
+  board: Board
+  set: (b: Board) => void
+  linked?: boolean
+}) {
   return (
     <>
       <label>
@@ -62,7 +70,7 @@ export function BoardFields({ board: b, set }: { board: Board; set: (b: Board) =
         >
           <option value="hex">{translate('Hexagonale')}</option>
           <option value="square">{translate('Carrée')}</option>
-          <option value="none">{translate('Aucune')}</option>
+          {!linked && <option value="none">{translate('Aucune')}</option>}
         </select>
       </label>
       {(['cols', 'rows', 'cellSize', 'thickness'] as const).map((k, i) => {
@@ -136,7 +144,7 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
         <div>
           <Name
             label={translate('Nom de l’objet')}
-            value={e.name}
+            value={templateLabel(e.name)}
             save={(n) => change((x) => (x.name = n))}
           />
           <small>
@@ -294,95 +302,103 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
             </label>
           </Section>
         )}
-        <TacticalFields e={e} change={change} />
-        <Body e={e} change={change} />
-        <Section name={translate('Accès et zones')} closed>
-          <label>
-            {translate('Visible par')}
-            <select
-              value={e.components.Visibility ?? 'public'}
-              onChange={(ev) =>
-                change(
-                  (x) =>
-                    (x.components.Visibility = ev.target
-                      .value as Entity['components']['Visibility']),
-                )
-              }
-            >
-              <option value="public">{translate('Tout le monde')}</option>
-              <option value="owner">{translate('Propriétaire')}</option>
-              <option value="team">{translate('Équipe')}</option>
-              <option value="gm">{translate('Maître du jeu')}</option>
-            </select>
-          </label>
-          {['team', 'owner'].includes(e.components.Visibility ?? '') &&
-            e.components.Ownership === undefined && (
-              <p>
-                {translate(
-                  'Choisissez un propriétaire dans Interactions. Sans propriétaire, seul le maître du jeu voit cet objet.',
+        {!doc.settings.astra && (
+          <>
+            <TacticalFields e={e} change={change} />
+            <Body e={e} change={change} />
+            <Section name={translate('Accès et zones')} closed>
+              <label>
+                {translate('Visible par')}
+                <select
+                  value={e.components.Visibility ?? 'public'}
+                  onChange={(ev) =>
+                    change(
+                      (x) =>
+                        (x.components.Visibility = ev.target
+                          .value as Entity['components']['Visibility']),
+                    )
+                  }
+                >
+                  <option value="public">{translate('Tout le monde')}</option>
+                  <option value="owner">{translate('Propriétaire')}</option>
+                  <option value="team">{translate('Équipe')}</option>
+                  <option value="gm">{translate('Maître du jeu')}</option>
+                </select>
+              </label>
+              {['team', 'owner'].includes(e.components.Visibility ?? '') &&
+                e.components.Ownership === undefined && (
+                  <p>
+                    {translate(
+                      'Choisissez un propriétaire dans Interactions. Sans propriétaire, seul le maître du jeu voit cet objet.',
+                    )}
+                  </p>
                 )}
-              </p>
-            )}
-          <label>
-            {translate('Étendre à une zone')}
-            <Toggle
-              label={translate('Étendre à une zone')}
-              value={!!e.components.Zone}
-              onChange={(v) =>
-                change((x) => {
-                  if (v) x.components.Zone = { width: 2, depth: 2 }
-                  else delete x.components.Zone
-                })
-              }
-            />
-          </label>
-          {e.components.Zone &&
-            (['width', 'depth'] as const).map((k, i) => (
-              <label key={k}>
-                {i ? translate('Profondeur') : translate('Largeur')}
-                <NumberBox
-                  label={k}
-                  value={e.components.Zone![k]}
-                  min={0.1}
-                  max={100}
-                  onChange={(v) => change((x) => (x.components.Zone![k] = v))}
+              <label>
+                {translate('Étendre à une zone')}
+                <Toggle
+                  label={translate('Étendre à une zone')}
+                  value={!!e.components.Zone}
+                  onChange={(v) =>
+                    change((x) => {
+                      if (v) x.components.Zone = { width: 2, depth: 2 }
+                      else delete x.components.Zone
+                    })
+                  }
                 />
               </label>
-            ))}
-        </Section>
-        <Section name="Interactions">
-          <label>
-            {translate('Déplaçable en jeu')}
-            <Toggle
-              label={translate('Déplaçable en jeu')}
-              value={e.components.Draggable}
-              onChange={(v) => change((x) => (x.components.Draggable = v))}
-            />
-          </label>
-          <label>
-            {translate('Propriétaire')}
-            <select
-              value={e.components.Ownership ?? ''}
-              onChange={(ev) =>
-                change((x) => {
-                  if (ev.target.value === '') delete x.components.Ownership
-                  else x.components.Ownership = +ev.target.value
-                })
-              }
-            >
-              <option value="">{translate('Tous')}</option>
-              {doc.players.map((p, i) => (
-                <option key={i} value={i}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Collection
-            <Name label="Collection" value={e.group} save={(v) => change((x) => (x.group = v))} />
-          </label>
-        </Section>
+              {e.components.Zone &&
+                (['width', 'depth'] as const).map((k, i) => (
+                  <label key={k}>
+                    {i ? translate('Profondeur') : translate('Largeur')}
+                    <NumberBox
+                      label={k}
+                      value={e.components.Zone![k]}
+                      min={0.1}
+                      max={100}
+                      onChange={(v) => change((x) => (x.components.Zone![k] = v))}
+                    />
+                  </label>
+                ))}
+            </Section>
+            <Section name="Interactions">
+              <label>
+                {translate('Déplaçable en jeu')}
+                <Toggle
+                  label={translate('Déplaçable en jeu')}
+                  value={e.components.Draggable}
+                  onChange={(v) => change((x) => (x.components.Draggable = v))}
+                />
+              </label>
+              <label>
+                {translate('Propriétaire')}
+                <select
+                  value={e.components.Ownership ?? ''}
+                  onChange={(ev) =>
+                    change((x) => {
+                      if (ev.target.value === '') delete x.components.Ownership
+                      else x.components.Ownership = +ev.target.value
+                    })
+                  }
+                >
+                  <option value="">{translate('Tous')}</option>
+                  {doc.players.map((p, i) => (
+                    <option key={i} value={i}>
+                      {sideLabel(p.name)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Collection
+                <Name
+                  label="Collection"
+                  value={e.group}
+                  save={(v) => change((x) => (x.group = v))}
+                />
+              </label>
+            </Section>
+          </>
+        )}
       </fieldset>
       <ExportMiniature e={e} />
       <div className="row actions">
@@ -390,6 +406,7 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
           <Copy /> {translate('Dupliquer')}
         </Button>
         <Icon
+          hidden={!!doc.settings.astra}
           title={e.hidden ? translate('Afficher') : translate('Masquer')}
           onClick={() => change((x) => (x.hidden = !x.hidden))}
         >
@@ -435,6 +452,37 @@ export function Inspector({
         )}
       </h2>
       <div className="scroll">
+        {doc.settings.astra && e && selected.length === 1 && !brush && !e.components.Dice && (
+          <Section name={locale === 'fr' ? 'Rôle sur la carte' : 'Role on the map'}>
+            <label>
+              {locale === 'fr' ? 'Camp' : 'Side'}
+              <select
+                aria-label={locale === 'fr' ? 'Camp' : 'Side'}
+                disabled={e.locked}
+                value={e.components.Ownership ?? ''}
+                onChange={(ev) =>
+                  edit('Army Book', (d) =>
+                    assignSide(
+                      d,
+                      e.id,
+                      ev.target.value === '' ? undefined : Number(ev.target.value),
+                    ),
+                  )
+                }
+              >
+                <option value="">{locale === 'fr' ? 'Décor' : 'Scenery'}</option>
+                {doc.players.map((p, i) => (
+                  <option key={i} value={i}>
+                    {sideLabel(p.name)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button variant="outline" onClick={() => useEditor.getState().goTo('army')}>
+              {locale === 'fr' ? 'Modifier le profil' : 'Edit profile'}
+            </Button>
+          </Section>
+        )}
         {path ? (
           <Section name={translate('Parcours')}>
             <p>
@@ -529,8 +577,32 @@ export function Inspector({
             <Section name={translate('Plateau')}>
               <BoardFields
                 board={doc.board}
+                linked={!!doc.settings.astra}
                 set={(b) =>
                   edit(translate('Configuration du plateau'), (d) => {
+                    if (d.settings.astra) {
+                      const {
+                        cols,
+                        rows,
+                        grid,
+                        cellSize,
+                        thickness,
+                        color,
+                        cmPerCell,
+                        blockSight,
+                      } = b
+                      if (
+                        cols !== d.board.cols ||
+                        rows !== d.board.rows ||
+                        grid !== d.board.grid ||
+                        cellSize !== d.board.cellSize
+                      )
+                        builder.resize(d, { cols, rows, grid, cellSize })
+                      Object.assign(d.board, { thickness, color, cmPerCell, blockSight })
+                      if (blockSight !== doc.board.blockSight)
+                        d.settings.astra.rules.blockSight = !!blockSight
+                      return
+                    }
                     d.board = b
                     for (const {
                       components: { Transform: t },
@@ -540,145 +612,158 @@ export function Inspector({
                 }
               />
             </Section>
-            <Section name={translate('Tours et équipes')} closed>
-              <label>
-                {translate('Joueur 1 maître du jeu')}
-                <Toggle
-                  label={translate('Maître du jeu')}
-                  value={!!doc.settings.gameMaster}
-                  onChange={(v) =>
-                    edit(translate('Maître du jeu'), (d) => (d.settings.gameMaster = v))
-                  }
-                />
-              </label>
-              <p>
-                {translate(
-                  'Le maître peut déplacer et révéler les objets privés. Les mains de cartes restent personnelles.',
-                )}
-              </p>
-              <label>
-                Phases
-                <input
-                  disabled={!!doc.settings.workshop?.steps.length}
-                  title={translate('Réglez les actions dans Mécaniques → Phases')}
-                  key={doc.settings.phases?.join(',')}
-                  placeholder={translate('Pioche, Action')}
-                  defaultValue={doc.settings.phases?.join(', ')}
-                  onBlur={(ev) =>
-                    edit('Phases', (d) => {
-                      const list = ev.target.value
-                        .split(',')
-                        .map((s) => s.trim())
-                        .filter(Boolean)
-                      if (list.length) d.settings.phases = list
-                      else delete d.settings.phases
-                    })
-                  }
-                />
-              </label>
-              {doc.players.map((p, i) => (
-                <label key={i}>
-                  {p.name}
-                  <input
-                    key={p.team}
-                    maxLength={70}
-                    placeholder={translate('Équipe')}
-                    defaultValue={p.team}
-                    onBlur={(ev) =>
-                      edit(translate('Équipe'), (d) => {
-                        const value = ev.target.value.trim()
-                        if (value) d.players[i].team = value
-                        else delete d.players[i].team
-                      })
-                    }
-                  />
-                </label>
-              ))}
-            </Section>
-            <Section name={translate('Partie')}>
-              {doc.settings.actions && (
-                <label>
-                  {translate('Actions par tour')}
-                  <NumberBox
-                    label={translate('Actions par tour')}
-                    min={1}
-                    max={10}
-                    step={1}
-                    value={doc.settings.actions}
-                    onChange={(n) =>
-                      edit(
-                        translate('Actions par tour'),
-                        (d) => (d.settings.actions = Math.round(n)),
+            {doc.settings.astra ? (
+              <Section name={translate('Partie')}>
+                <Button variant="outline" onClick={() => useEditor.getState().goTo('map')}>
+                  {locale === 'fr' ? 'Camps et déploiement' : 'Sides and deployment'}
+                </Button>
+                <Button variant="outline" onClick={() => useEditor.getState().goTo('rules')}>
+                  {locale === 'fr' ? 'Phases et victoire' : 'Phases and victory'}
+                </Button>
+              </Section>
+            ) : (
+              <>
+                <Section name={translate('Tours et équipes')} closed>
+                  <label>
+                    {translate('Joueur 1 maître du jeu')}
+                    <Toggle
+                      label={translate('Maître du jeu')}
+                      value={!!doc.settings.gameMaster}
+                      onChange={(v) =>
+                        edit(translate('Maître du jeu'), (d) => (d.settings.gameMaster = v))
+                      }
+                    />
+                  </label>
+                  <p>
+                    {translate(
+                      'Le maître peut déplacer et révéler les objets privés. Les mains de cartes restent personnelles.',
+                    )}
+                  </p>
+                  <label>
+                    Phases
+                    <input
+                      disabled={!!doc.settings.workshop?.steps.length}
+                      title={translate('Réglez les actions dans Mécaniques → Phases')}
+                      key={doc.settings.phases?.join(',')}
+                      placeholder={translate('Pioche, Action')}
+                      defaultValue={doc.settings.phases?.join(', ')}
+                      onBlur={(ev) =>
+                        edit('Phases', (d) => {
+                          const list = ev.target.value
+                            .split(',')
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                          if (list.length) d.settings.phases = list
+                          else delete d.settings.phases
+                        })
+                      }
+                    />
+                  </label>
+                  {doc.players.map((p, i) => (
+                    <label key={i}>
+                      {sideLabel(p.name)}
+                      <input
+                        key={p.team}
+                        maxLength={70}
+                        placeholder={translate('Équipe')}
+                        defaultValue={p.team}
+                        onBlur={(ev) =>
+                          edit(translate('Équipe'), (d) => {
+                            const value = ev.target.value.trim()
+                            if (value) d.players[i].team = value
+                            else delete d.players[i].team
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                </Section>
+                <Section name={translate('Partie')}>
+                  {doc.settings.actions && (
+                    <label>
+                      {translate('Actions par tour')}
+                      <NumberBox
+                        label={translate('Actions par tour')}
+                        min={1}
+                        max={10}
+                        step={1}
+                        value={doc.settings.actions}
+                        onChange={(n) =>
+                          edit(
+                            translate('Actions par tour'),
+                            (d) => (d.settings.actions = Math.round(n)),
+                          )
+                        }
+                      />
+                    </label>
+                  )}
+                  <label>
+                    {translate('Tour par tour')}
+                    <Toggle
+                      label={translate('Tour par tour')}
+                      value={doc.settings.turns}
+                      onChange={(v) =>
+                        edit(translate('Tours'), (d) => {
+                          d.settings.turns = v
+                          if (!v && d.settings.workshop) d.settings.workshop.steps = []
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    {translate('Graine')}
+                    <NumberBox
+                      label={translate('Graine')}
+                      min={1}
+                      max={2147483647}
+                      step={1}
+                      value={doc.settings.seed}
+                      onChange={(v) =>
+                        edit(translate('Graine'), (d) => (d.settings.seed = Math.round(v)))
+                      }
+                    />
+                  </label>
+                  {doc.players.map((p, i) => (
+                    <label key={i}>
+                      <input
+                        type="color"
+                        value={p.color}
+                        onChange={(e) =>
+                          edit(translate('Joueur'), (d) => (d.players[i].color = e.target.value))
+                        }
+                      />
+                      <Name
+                        label={translate('Joueur') + ' ' + (i + 1)}
+                        value={sideLabel(p.name)}
+                        save={(v) => edit(translate('Joueur'), (d) => (d.players[i].name = v))}
+                      />
+                    </label>
+                  ))}
+                  <Button
+                    variant="outline"
+                    disabled={doc.players.length === 16}
+                    onClick={() =>
+                      edit(translate('Joueur'), (d) =>
+                        d.players.push({
+                          name: translate('Joueur') + ' ' + (d.players.length + 1),
+                          color: palette[d.players.length % 8],
+                          gold: 3,
+                          health: 20,
+                        }),
                       )
                     }
-                  />
-                </label>
-              )}
-              <label>
-                {translate('Tour par tour')}
-                <Toggle
-                  label={translate('Tour par tour')}
-                  value={doc.settings.turns}
-                  onChange={(v) =>
-                    edit(translate('Tours'), (d) => {
-                      d.settings.turns = v
-                      if (!v && d.settings.workshop) d.settings.workshop.steps = []
-                    })
-                  }
-                />
-              </label>
-              <label>
-                {translate('Graine')}
-                <NumberBox
-                  label={translate('Graine')}
-                  min={1}
-                  max={2147483647}
-                  step={1}
-                  value={doc.settings.seed}
-                  onChange={(v) =>
-                    edit(translate('Graine'), (d) => (d.settings.seed = Math.round(v)))
-                  }
-                />
-              </label>
-              {doc.players.map((p, i) => (
-                <label key={i}>
-                  <input
-                    type="color"
-                    value={p.color}
-                    onChange={(e) =>
-                      edit(translate('Joueur'), (d) => (d.players[i].color = e.target.value))
-                    }
-                  />
-                  <Name
-                    label={translate('Joueur') + ' ' + (i + 1)}
-                    value={p.name}
-                    save={(v) => edit(translate('Joueur'), (d) => (d.players[i].name = v))}
-                  />
-                </label>
-              ))}
-              <Button
-                variant="outline"
-                disabled={doc.players.length === 16}
-                onClick={() =>
-                  edit(translate('Joueur'), (d) =>
-                    d.players.push({
-                      name: translate('Joueur') + ' ' + (d.players.length + 1),
-                      color: palette[d.players.length % 8],
-                      gold: 3,
-                      health: 20,
-                    }),
-                  )
-                }
-              >
-                {translate('Ajouter un joueur')}
-              </Button>
-              <Button
-                disabled={doc.players.length <= 2}
-                onClick={() => edit(translate('Joueur'), (d) => d.players.pop())}
-              >
-                {translate('Retirer le dernier')}
-              </Button>
-            </Section>
+                  >
+                    {translate('Ajouter un joueur')}
+                  </Button>
+                  <Button
+                    disabled={doc.players.length <= 2}
+                    onClick={() => edit(translate('Joueur'), (d) => d.players.pop())}
+                  >
+                    {translate('Retirer le dernier')}
+                  </Button>
+                </Section>
+              </>
+            )}
           </>
         )}
       </div>

@@ -1,4 +1,5 @@
-import { translate } from './i18n'
+import { LanguagePicker } from './LanguagePicker'
+import { gameText, sideLabel, translate } from './i18n'
 import { MechanicActions } from './MechanicActions'
 import { Mechanics } from './Mechanics'
 import { useState, useRef, useMemo } from 'react'
@@ -107,7 +108,7 @@ function Preview({
       <div className="variant-scores">
         {game.players.map((p, i) => (
           <span key={i} data-active={seat === i} style={{ borderColor: p.color }}>
-            {p.name} {m?.teams?.[i]} ·{' '}
+            {sideLabel(p.name)} {m?.teams?.[i]} ·{' '}
             {game.duel
               ? p.health + ' ' + translate('PV ·') + ' ' + p.points + ' pts'
               : p.points + ' pts'}{' '}
@@ -126,10 +127,11 @@ function TestPanel({ game }: { game: GameState }) {
   const target = m?.classic?.exposed
   return (
     <section className="variant-test">
-      <h2>{doc.metadata.name}</h2>
+      <h2>{translate(doc.metadata.name)}</h2>
       <MechanicActions game={projected} seat={a} board={doc.board} />
       <p>
-        {translate('Test local ·')} {game.players[a].name} {translate('· Coup')} {game.turn}
+        {translate('Test local ·')} {sideLabel(game.players[a].name)} {translate('· Coup')}{' '}
+        {game.turn}
       </p>
       {m?.teams &&
         m.hands.map(
@@ -137,7 +139,8 @@ function TestPanel({ game }: { game: GameState }) {
             i !== a &&
             h.length > 0 && (
               <p key={i}>
-                {game.players[i].name} · {h.map((c) => face(m.id, c, m.variant)).join(', ')}
+                {sideLabel(game.players[i].name)} ·{' '}
+                {h.map((c) => face(m.id, c, m.variant)).join(', ')}
               </p>
             ),
         )}
@@ -183,11 +186,11 @@ function TestPanel({ game }: { game: GameState }) {
         )}
         {m?.choices.map((o, i) => (
           <button key={i} onClick={() => send({ type: 'choose', index: i })}>
-            {translate(o.label)}
+            {gameText(o.label)}
             {o.cell !== undefined
               ? ' · ' + (o.from !== undefined ? o.from + 1 + ' → ' : '') + (o.cell + 1)
               : ''}
-            {o.detail && <small>{o.detail}</small>}
+            {o.detail && <small>{gameText(o.detail)}</small>}
           </button>
         ))}
       </div>
@@ -195,7 +198,7 @@ function TestPanel({ game }: { game: GameState }) {
       {game.events.slice(0, 6).map((e) => (
         <p key={e.revision}>
           {translate('J')}
-          {e.player + 1} · {e.message}
+          {e.player + 1} · {gameText(e.message)}
         </p>
       ))}
     </section>
@@ -241,8 +244,9 @@ export function VariantWorkshop({
           </a>
         )}
         <strong>
-          {translate('Atelier ·')} {source?.name ?? translate('Duel des remparts')}
+          {translate('Atelier ·')} {translate(source?.name ?? 'Duel des remparts')}
         </strong>
+        <LanguagePicker />
         {game ? (
           <>
             <Icon
@@ -341,24 +345,29 @@ export function VariantWorkshop({
                   <label>
                     {translate('Nom du projet')}
                     <input
-                      key={meta.name}
-                      defaultValue={meta.name}
+                      key={translate(meta.name)}
+                      defaultValue={translate(meta.name)}
                       maxLength={70}
-                      onBlur={(e) =>
-                        edit('Nom', (d) => (d.metadata.name = e.target.value.trim() || meta.name))
-                      }
+                      onBlur={(e) => {
+                        const name = e.target.value.trim()
+                        if (name && name !== translate(meta.name))
+                          edit('Nom', (d) => (d.metadata.name = name))
+                        else e.target.value = translate(meta.name)
+                      }}
                     />
                   </label>
                   <label>
                     Description
                     <textarea
-                      key={meta.description}
+                      key={translate(meta.description)}
                       rows={3}
                       maxLength={1000}
-                      defaultValue={meta.description}
-                      onBlur={(e) =>
-                        edit('Description', (d) => (d.metadata.description = e.target.value))
-                      }
+                      defaultValue={translate(meta.description)}
+                      onBlur={(e) => {
+                        const text = e.target.value
+                        if (text !== translate(meta.description))
+                          edit('Description', (d) => (d.metadata.description = text))
+                      }}
                     />
                   </label>
                   {id !== 'duel' && (
@@ -392,7 +401,7 @@ export function VariantWorkshop({
                     {doc.players.map((p, i) => (
                       <div key={i}>
                         <input
-                          aria-label={'Couleur J' + (i + 1)}
+                          aria-label={translate('Couleur J') + (i + 1)}
                           type="color"
                           value={p.color}
                           onChange={(e) =>
@@ -400,16 +409,16 @@ export function VariantWorkshop({
                           }
                         />
                         <input
-                          aria-label={'Nom J' + (i + 1)}
-                          key={p.name}
-                          defaultValue={p.name}
+                          aria-label={translate('Nom J') + (i + 1)}
+                          key={sideLabel(p.name)}
+                          defaultValue={sideLabel(p.name)}
                           maxLength={40}
-                          onBlur={(e) =>
-                            edit(
-                              'Joueur',
-                              (d) => (d.players[i].name = e.target.value.trim() || p.name),
-                            )
-                          }
+                          onBlur={(e) => {
+                            const name = e.target.value.trim()
+                            if (name && name !== sideLabel(p.name))
+                              edit('Joueur', (d) => (d.players[i].name = name))
+                            else e.target.value = sideLabel(p.name)
+                          }}
                         />
                       </div>
                     ))}
@@ -455,18 +464,18 @@ export function VariantWorkshop({
                       'Rechargez votre bouclier ou frappez votre adversaire. Le premier à perdre tous ses points de vie est éliminé.',
                     ]
                   ).map((r) => (
-                    <p key={r}>{r}</p>
+                    <p key={r}>{translate(r)}</p>
                   ))}
                 </>
               )}
-              <small>{status}</small>
+              <small>{translate(status)}</small>
             </>
           )}
         </div>
       </div>
       {notice && (
         <div className="toast" role="status">
-          {notice}
+          {gameText(notice)}
         </div>
       )}
       {modal === 'new' && (

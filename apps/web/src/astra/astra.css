@@ -4,12 +4,11 @@
   background: #101118;
   color: #f2f3ff;
   display: grid;
-  grid-template-columns: 86px 1fr clamp(316px, 26vw, 412px);
-  grid-template-rows: 58px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(316px, 26vw, 412px);
+  grid-template-rows: 56px auto minmax(0, 1fr);
   font-size: 13px;
 }
 .astra > header,
-.astra > nav,
 .as-strip,
 .as-row,
 .as-templates {
@@ -36,39 +35,17 @@
 .astra > header > .as-go {
   margin-left: auto;
 }
-.astra > nav {
-  flex-direction: column;
-  padding: 16px 6px;
-  border-right: 1px solid #303341;
-  background: #171923;
-  overflow: auto;
-}
-.astra > nav button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 5px;
-  width: 100%;
-  min-height: 64px;
-  color: #b0b2c5;
-  font-size: 11px;
-  border-radius: 10px;
-}
-.astra > nav button svg {
-  height: 20px;
-  width: 20px;
-}
 .as-world {
   position: relative;
-  grid-column: 2;
+  grid-column: 1;
+  grid-row: 3;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
   background: radial-gradient(ellipse at 50% 45%, #2c3640, #131720 72%);
 }
-.astra:not(:has(> nav)) > .as-world {
-  grid-column: 1/3;
+.astra:not(:has(> nav)) {
+  grid-template-rows: 56px 0 minmax(0, 1fr);
 }
 .as-strip,
 .as-toast {
@@ -116,7 +93,8 @@
   font-size: 13px;
 }
 .astra > aside {
-  grid-column: 3;
+  grid-column: 2;
+  grid-row: 3;
   background: #1c1e29;
   overflow-y: auto;
   border-left: 1px solid #333746;
@@ -248,7 +226,6 @@
 }
 .as-panel button:hover,
 .as-strip button:hover,
-.astra > nav button:hover,
 .as-templates.as-templates button:hover {
   background: #36344a;
   color: white;
@@ -385,18 +362,8 @@
   .astra > header {
     grid-row: 1;
   }
-  .astra > nav {
-    grid-row: 2;
-    flex-direction: row;
-    padding: 3px;
-  }
-  .astra > nav button {
-    flex-direction: row;
-    min-height: 36px;
-    min-width: 68px;
-  }
-  .astra > nav button svg {
-    width: 14px;
+  .astra:not(:has(> nav)) {
+    grid-template-rows: 49px 0 minmax(0, 1fr) 40%;
   }
   .astra .as-world,
   .astra:not(:has(> nav)) > .as-world {

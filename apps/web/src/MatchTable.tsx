@@ -1,5 +1,5 @@
 import { BotLauncher } from './Bots'
-import { translate } from './i18n'
+import { gameText, translate } from './i18n'
 import { MechanicMenu } from './MechanicActions'
 import { VariantSummary } from './VariantRules'
 import { playerOnly } from './platform'
@@ -487,7 +487,7 @@ export function TableTools({
           <>
             {event?.type === 'gale' && (
               <small className="gale-report" role="status">
-                {name(event.player)} · {event.message}
+                {name(event.player)} · {gameText(event.message)}
               </small>
             )}
             <Button
@@ -528,7 +528,7 @@ export function TableTools({
                 className={event.type === 'gale' ? 'gale-report' : undefined}
                 role={event.type === 'gale' ? 'status' : undefined}
               >
-                {name(event.player)} · {event.message}
+                {name(event.player)} · {gameText(event.message)}
               </small>
             )}
             {!won && !m.mission && !waiting && !retrying && (
@@ -620,7 +620,7 @@ export function TableTools({
                 {game.events.map((e) => (
                   <p key={e.revision}>
                     <b>{e.revision}</b>
-                    {name(e.player)} · {e.message}
+                    {name(e.player)} · {gameText(e.message)}
                   </p>
                 ))}
               </>

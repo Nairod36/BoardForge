@@ -1,26 +1,35 @@
 # Jeux de figurines dans BoardForge
 
-Le scénario **First light** présente les [mots-clés de la vague 1](mots-cles.md), les mouvements avant le premier tour, les jets de blessure et d’armure et le choix du défenseur. Les règles classiques ci-dessous restent les valeurs par défaut pour les projets sans la vague 1.
+Le scénario **Première lueur** présente les [mots-clés de la vague 1](mots-cles.md), les mouvements avant le premier tour, les jets de blessure et d’armure et le choix du défenseur. Les règles classiques ci-dessous restent les valeurs par défaut pour les projets sans la vague 1.
+
+## Ouvrir les livres depuis son plateau
+
+1. Dans l’atelier, ouvrez **Livre de règles**, **Livre de plateau** ou **Livre d’armée** sous la barre du projet. Les mêmes onglets en anglais sont **Rule Book**, **Board Book** et **Army Book**. Le sélecteur **FR / EN** se trouve à droite.
+2. À la première ouverture, choisissez **Escarmouche** ou **Jeu de guerre**. Si le plateau est libre, choisissez une grille. Contrôlez l’aperçu, puis cliquez sur **Activer et ouvrir**. L’activation se fait en une seule modification annulable et laisse un plateau vide sans figurines de démonstration.
+3. Dans **Plateau 3D**, sélectionnez une figurine pour modifier son camp ou ouvrir son profil. Les figurines sans propriétaire sont réparties automatiquement. **Carte** montre le déploiement sur la même grille. Ajoutez des adversaires avant de tester la partie.
+4. Ouvrez **Mots-clés** pour composer des règles ou **Livres** pour réutiliser une création. Un changement de langue conserve les données saisies.
+
+Si des règles classiques, un parcours, des zones, des unités spécifiques, des cartes ou des objets privés empêchent l’activation, l’atelier indique les incompatibilités et laisse votre projet intact. Les dés déjà placés restent décoratifs. Les jets de la partie se règlent depuis les livres.
 
 ## Jouer à deux
 
-Dans un salon, asseyez-vous à la même table et choisissez l’un des jeux de la catégorie **Wargame**. Pour le modifier, ouvrez **Atelier → Créer un jeu** et choisissez le préréglage correspondant. **Tester** démarre une simulation locale. **Reculer** revient sur la dernière action de cette simulation. **Multijoueur** ouvre une salle avec le projet actuel.
+Dans un salon, asseyez-vous à la même table et choisissez l’un des jeux de la catégorie **Jeu de guerre**. Pour le modifier, ouvrez **Atelier → Créer un jeu** et choisissez le préréglage correspondant. **Tester** démarre une simulation locale. **Reculer** revient sur la dernière action de cette simulation. **Multijoueur** ouvre une salle avec le projet actuel.
 
 | Préréglage | Jeu | Premier essai |
 | --- | --- | --- |
-| Escarmouche | Mist crossing | Chaque camp dispose d’un Scout et d’un Guardian à 150 %. Comparez leurs passages possibles au centre de la carte. Amenez le Scout dans le bosquet pour déclencher Camouflage. |
-| Wargame | Twin banners | Chaque camp dispose aussi d’un Oracle. Sélectionnez le Scout, puis **Unité** pour déplacer le binôme. **Escadron** inclut le Guardian. Avant le jet, vérifiez la portée de chaque membre. |
-| Scénario de wargame | Beacon run | Tenez les balises ouest et est sans opposition pour un point chacune. Le relais au sud rapporte deux points au camp qui y a le plus de figurines. Activez Resonance sur une unité pour améliorer ses jets pendant le tour. |
+| Escarmouche | Traversée des brumes | Chaque camp dispose d’un éclaireur et d’un Gardien à 150 %. Comparez leurs passages possibles au centre de la carte. Amenez l’Éclaireur dans le bosquet pour déclencher Camouflage. |
+| Jeu de guerre | Bannières jumelles | Chaque camp dispose aussi d’un Oracle. Sélectionnez l’Éclaireur, puis **Unité** pour déplacer le binôme. **Escadron** inclut le Gardien. Avant le jet, vérifiez la portée de chaque membre. |
+| Scénario de wargame | Course aux balises | Tenez les balises ouest et est sans opposition pour un point chacune. Le relais au sud rapporte deux points au camp qui y a le plus de figurines. Activez Résonance sur une unité pour améliorer ses jets pendant le tour. |
 
-Dans **Mist crossing** et **Twin banners**, chaque figurine a deux actions au début de son tour. Éliminer une figurine rapporte un point. Éliminer tous les adversaires donne la victoire. À la fin de la huitième manche, les points puis les points de vie restants départagent les joueurs encore en lice. Une égalité complète donne une partie nulle. Le nombre de manches, l’objectif de points et les profils sont modifiables. Les deux jeux partagent volontairement la même carte initiale pour comparer l’activation individuelle et les formations.
+Dans **Traversée des brumes** et **Bannières jumelles**, chaque figurine a deux actions au début de son tour. Éliminer une figurine rapporte un point. Éliminer tous les adversaires donne la victoire. À la fin de la huitième manche, les points puis les points de vie restants départagent les joueurs encore en lice. Une égalité complète donne une partie nulle. Le nombre de manches, l’objectif de points et les profils sont modifiables. Les deux jeux partagent volontairement la même carte initiale pour comparer l’activation individuelle et les formations.
 
-Dans **Beacon run**, la première alliance ou le premier joueur à cinq points gagne. À défaut, la partie s’arrête après six manches. Les éliminations ne rapportent pas de points mais éliminer tous les adversaires donne toujours la victoire. Les trois cartes se modifient dans l’atelier.
+Dans **Course aux balises**, la première alliance ou le premier joueur à cinq points gagne. À défaut, la partie s’arrête après six manches. Les éliminations ne rapportent pas de points mais éliminer tous les adversaires donne toujours la victoire. Les trois cartes se modifient dans l’atelier.
 
 ## Personnaliser sans code
 
-- **Rule Book** règle les phases, les quotas, le coût des actions, la réinitialisation, le relief franchissable, la portée, la visibilité et les effets. Un coût d’action nul désactive cette action dans la phase. Choisissez si chaque participant paie l’action collective et si le plafond de groupe s’applique aussi aux actions individuelles.
-- **Board Book** contient la grille, le relief, les décors placés, les zones et le générateur. Une zone peut interdire séparément déploiement, entrée, traversée, arrêt ou interaction. Les filtres limitent son application selon le camp, la phase, le profil ou un mot-clé. Le rayon étend la zone autour de chaque case peinte.
-- **Army Book** contient les profils de figurines et de décors. Dupliquez un profil pour réutiliser le même modèle avec une autre taille, un autre socle ou un autre équipement. Classez les profils par dossier et retrouvez les modèles par recherche ou catégorie. Pour composer une formation, donnez le même nom d’unité ou d’escadron aux figurines d’un même joueur dans **Carte**. Le livre définit les limites et le mode d’activation. Les positions initiales appartiennent au projet. Les dispositions enregistrées sont incluses dans l’Army Book.
+- **Livre de règles** règle les phases, les quotas, le coût des actions, la réinitialisation, le relief franchissable, la portée, la visibilité et les effets. Un coût d’action nul désactive cette action dans la phase. Choisissez si chaque participant paie l’action collective et si le plafond de groupe s’applique aussi aux actions individuelles.
+- **Livre de plateau** contient la grille, le relief, les décors placés, les zones et le générateur. Une zone peut interdire séparément déploiement, entrée, traversée, arrêt ou interaction. Les filtres limitent son application selon le camp, la phase, le profil ou un mot-clé. Le rayon étend la zone autour de chaque case peinte.
+- **Livre d’armée** contient les profils de figurines et de décors. Dupliquez un profil pour réutiliser le même modèle avec une autre taille, un autre socle ou un autre équipement. Classez les profils par dossier et retrouvez les modèles par recherche ou catégorie. Pour composer une formation, donnez le même nom d’unité ou d’escadron aux figurines d’un même joueur dans **Carte**. Le livre définit les limites et le mode d’activation. Les positions initiales appartiennent au projet. Les dispositions enregistrées sont incluses dans le Livre d’armée.
 - **Livres** permet de nommer, enregistrer, dupliquer, exporter et importer chaque livre. Partez d’un livre fourni, modifiez-le et enregistrez une copie. **Utiliser** copie les données dans le brouillon. La copie d’origine et les autres jeux restent indépendants. Les modèles enregistrés sont locaux au navigateur, séparés par compte. Exportez un fichier `.boardforge.json` pour les transférer. Le projet entier contient ses trois livres et reste compatible avec les brouillons, versions et exports JSON de BoardForge.
 
 Une importation fusionne les mots-clés, vérifie les références et signale les dépendances manquantes avant de remplacer le brouillon. Importez d’abord les profils dont les décors dépendent. Augmenter le nombre de colonnes conserve les coordonnées des objets et des zones. Une réduction qui supprimerait un élément ou une case de terrain renseignée est refusée.
@@ -28,27 +37,27 @@ Une importation fusionne les mots-clés, vérifie les références et signale le
 ### Réutiliser une formation
 
 1. Dans **Carte → Inspecter**, sélectionnez une figurine d’une unité ou d’un escadron existant. Cliquez sur **Enregistrer l’unité** ou **Enregistrer l’escadron**. Cette figurine devient le point d’ancrage.
-2. Dans **Army Book → Formations enregistrées**, nommez la formation, remplacez les profils si besoin et choisissez les mots-clés hérités par ses membres. Les filtres de zone et les règles peuvent cibler ces mots-clés.
+2. Dans **Livre d’armée → Formations enregistrées**, nommez la formation, remplacez les profils si besoin et choisissez les mots-clés hérités par ses membres. Les filtres de zone et les règles peuvent cibler ces mots-clés.
 3. Dans **Carte → Formations**, sélectionnez le modèle, le camp et l’orientation. Le survol matérialise la disposition. Le clic valide l’ensemble, y compris les limites de carte, les socles, les niveaux, les zones et la cohésion autour de l’ancre. Si un membre est bloqué, aucune pièce n’est ajoutée. **Annuler** retire tout le déploiement.
 4. Chaque nouvelle formation garde ses sous-groupes et reçoit des noms disponibles. Ses quotas sont donc indépendants des exemplaires précédents. Une grille hexagonale tourne par pas de 60°, une grille carrée par pas de 90°. Un modèle reste lié à sa géométrie de grille. Un livre peut contenir jusqu’à 32 modèles.
 
 ### Proposer un objectif de contrôle
 
-Dans **Board Book**, choisissez ou peignez une zone puis activez **Objectif de contrôle**. Indiquez les points par manche et le mode de contrôle. **Seul sur zone** exige un unique camp présent. **Supériorité numérique** récompense le camp qui compte le plus de figurines. Les alliés comptent ensemble, un ex æquo ne marque rien. La première case peinte porte le drapeau. Le rayon et toutes les cases peintes participent au décompte.
+Dans **Livre de plateau**, choisissez ou peignez une zone puis activez **Objectif de contrôle**. Indiquez les points par manche et le mode de contrôle. **Seul sur zone** exige un unique camp présent. **Supériorité numérique** récompense le camp qui compte le plus de figurines. Les alliés comptent ensemble, un ex æquo ne marque rien. La première case peinte porte le drapeau. Le rayon et toutes les cases peintes participent au décompte.
 
 Le serveur attribue les points une fois à la fin de chaque manche, au passage du dernier siège au premier, y compris si un siège éliminé est sauté. Les restrictions de la zone sont évaluées dans la phase où la manche se termine. Chaque figurine vivante compte une fois par son centre. Une figurine masquée ne compte pas, même si un allié ou un adversaire proche la distingue. Un effet de révélation publique la rend de nouveau éligible. Cela empêche le score public de dévoiler une présence secrète. Le journal indique les points attribués. En alliance, un seul membre présent reçoit les points de la zone, le score est additionné pour toute l’alliance et tous ses joueurs reçoivent la victoire.
 
-Dans **Rule Book → Terrain, visibilité et victoire**, réglez le nombre de points par élimination, le seuil et les manches. La portée est mesurée de centre à centre par défaut. **Mesurer la portée entre les socles** utilise les cases occupées les plus proches, ou la distance entre bords des socles si la portée est exprimée en centimètres.
+Dans **Livre de règles → Terrain, visibilité et victoire**, réglez le nombre de points par élimination, le seuil et les manches. La portée est mesurée de centre à centre par défaut. **Mesurer la portée entre les socles** utilise les cases occupées les plus proches, ou la distance entre bords des socles si la portée est exprimée en centimètres.
 
 ### Créer une capacité et vérifier le brouillard de guerre
 
-**Rule Book → Créer une capacité** crée un soin modifiable. Choisissez les profils éligibles, une éventuelle zone, l’effet et sa durée. Réglez son coût dans **Phases et actions**. Chaque participant applique l’effet à lui-même une fois par tour et par capacité. Le passage à la phase suivante ne réactive pas une capacité consommée. Les membres exclus sont indiqués avant l’activation. Un soin à pleine santé ne consomme aucun point.
+**Livre de règles → Créer une capacité** crée un soin modifiable. Choisissez les profils éligibles, une éventuelle zone, l’effet et sa durée. Réglez son coût dans **Phases et actions**. Chaque participant applique l’effet à lui-même une fois par tour et par capacité. Le passage à la phase suivante ne réactive pas une capacité consommée. Les membres exclus sont indiqués avant l’activation. Un soin à pleine santé ne consomme aucun point.
 
 Pendant **Tester**, utilisez **Vue de** pour observer la carte depuis un camp ou comme spectateur. Cette vue locale en lecture seule utilise le même filtrage des figurines, statuts et événements qu’en salon. **Reprendre la partie** restaure les commandes du joueur actif. Aucun changement de point de vue n’est offert aux joueurs en ligne.
 
 ### Exemple de règle
 
-Dans **Rule Book**, ouvrez **Camouflage**. Quand une figurine entre dans une zone marquée **Forest**, si son profil possède le mot-clé **Scout**, elle reçoit l’effet de masquage. La durée zéro d’un effet d’entrée ou de passage le lie à la zone jusqu’à sa sortie. Sur les autres événements, zéro donne un effet sans échéance. Les durées positives diminuent à la fin du tour du propriétaire. L’option de cumul additionne les valeurs d’un même effet de même source. La révélation prévaut sur le masquage.
+Dans **Livre de règles**, ouvrez **Camouflage**. Quand une figurine entre dans une zone marquée **Forêt**, si son profil possède le mot-clé **Éclaireur**, elle reçoit l’effet de masquage. La durée zéro d’un effet d’entrée ou de passage le lie à la zone jusqu’à sa sortie. Sur les autres événements, zéro donne un effet sans échéance. Les durées positives diminuent à la fin du tour du propriétaire. L’option de cumul additionne les valeurs d’un même effet de même source. La révélation prévaut sur le masquage.
 
 Les règles s’exécutent dans l’ordre décroissant de priorité, puis dans l’ordre de création. Un avertissement indique les superpositions possibles. L’entrée, le passage intérieur et la sortie sont évalués sur le chemin validé, une fois par traversée continue. Les images de l’animation ne déclenchent aucun effet.
 
@@ -57,7 +66,7 @@ Les règles s’exécutent dans l’ordre décroissant de priorité, puis dans l
 1. Dans **Carte → Relief**, cliquez sur une case, tirez un rectangle ou utilisez **Multi**. Montez, abaissez ou aplanissez. **Colline** applique une hauteur centrale et une décroissance selon le rayon et la pente.
 2. Placez séparément figurines et décors. Réglez la taille du profil par curseur ou saisie en pourcentage. Vérifiez sur la carte l’emprise, le volume et les erreurs de déploiement. Une figurine utilise son socle. Un décor peut s’empiler sur un support compatible.
 3. Choisissez **Dungeon · Barrier** et tirez depuis une extrémité. La pose répétée ou étirée est prévisualisée puis validée en une opération annulable. L’accroche utilise les extrémités du modèle et l’orientation de la grille. Elle peut être désactivée.
-4. Dans **Board Book**, créez ou peignez les zones, puis réglez le générateur par profil. La graine reproduit les choix pour une carte et des contraintes identiques. L’aperçu signale les quantités manquantes. Appliquez ou annulez, puis retouchez. Déplacer manuellement un objet généré le conserve lors de la génération suivante.
+4. Dans **Livre de plateau**, créez ou peignez les zones, puis réglez le générateur par profil. La graine reproduit les choix pour une carte et des contraintes identiques. L’aperçu signale les quantités manquantes. Appliquez ou annulez, puis retouchez. Déplacer manuellement un objet généré le conserve lors de la génération suivante.
 
 ## Comprendre une action
 
@@ -79,7 +88,7 @@ Choisissez une cible par clic ou dans **Cibles et portes**. Chaque membre peut c
 
 ## Validation
 
-Les scénarios de `tests/astra.test.ts` vérifient les six voisins, le détour de cinq pas pour une distance de trois et un coût de six, le refus avec cinq points, les tailles de socle, le passage sur et sous le pont, les escaliers, le relief, la continuité des barrières Donjon après rotation, les formations, les quotas, les portes, les déclenchements de proximité, la durée des statuts, la dissimulation, le jet mixte 2d6 et 1d8 avec exclusion du troisième membre, la copie des livres, le redimensionnement et la génération reproductible. Les deux préréglages et Beacon run sont joués jusqu’à leur terme par des bots.
+Les scénarios de `tests/astra.test.ts` vérifient les six voisins, le détour de cinq pas pour une distance de trois et un coût de six, le refus avec cinq points, les tailles de socle, le passage sur et sous le pont, les escaliers, le relief, la continuité des barrières Donjon après rotation, les formations, les quotas, les portes, les déclenchements de proximité, la durée des statuts, la dissimulation, le jet mixte 2d6 et 1d8 avec exclusion du troisième membre, la copie des livres, le redimensionnement et la génération reproductible. Les deux préréglages et Course aux balises sont joués jusqu’à leur terme par des bots.
 
 `tests/astraRoom.test.ts` connecte deux joueurs et un spectateur à un serveur Colyseus local. Il vérifie les reconnexions des deux camps, les demandes en double et l’identité des jets. `tests/astra.spec.ts` couvre dans Chromium la création, l’import local, le brouillon, la pose et l’annulation, un déplacement de groupe, le retour arrière et les dés dans l’atelier et le salon.
 
@@ -87,9 +96,9 @@ Les tests `astraScenario` couvrent la réutilisation de groupes, la portée entr
 
 ```sh
 pnpm typecheck
-pnpm exec vitest run tests/astra.test.ts tests/astraScenario.test.ts tests/astraRoom.test.ts
+pnpm exec vitest run tests/workshopBooks.test.ts tests/astra.test.ts tests/astraScenario.test.ts tests/astraRoom.test.ts
 pnpm --filter @tableverse/web build
-pnpm exec playwright test tests/astra.spec.ts tests/astraScenario.spec.ts tests/dice.spec.ts tests/projectInteraction.spec.ts
+pnpm exec playwright test tests/workshopBooks.spec.ts tests/language.spec.ts tests/astra.spec.ts tests/astraScenario.spec.ts tests/dice.spec.ts tests/projectInteraction.spec.ts
 ```
 
 ## Limites à connaître
@@ -97,5 +106,5 @@ pnpm exec playwright test tests/astra.spec.ts tests/astraScenario.spec.ts tests/
 - La carte accepte jusqu’à 24 × 24 cases, 250 objets, huit joueurs dans l’interface et douze membres par formation. La limite réseau de 256 000 octets pour une table peut être atteinte avant la limite du fichier de projet de 2 Mo.
 - Il existe deux niveaux de circulation par case au maximum. Les socles sont circulaires et les obstacles utilisent des volumes orientés. Les collisions ne suivent pas chaque triangle d’un modèle. Les formations se déplacent en bloc, sans éclatement ni réorganisation automatique.
 - Les rôles physiques sont prédéfinis. Les mots-clés et profils sont libres. Les règles classiques combinent sept déclencheurs et huit effets fournis. La vague 1 propose en complément dix verbes et des conditions composées. Ajouter un nouveau type de déclencheur ou un effet inédit demande encore une extension du moteur. Les conditions de fin disponibles sont l’élimination, le score cible et la limite de manches.
-- La bibliothèque de livres indépendants ne se synchronise pas entre appareils. Les libellés des exemples et certaines traces du moteur sont en anglais. Le journal conserve les trente derniers événements avant filtrage. Le retour en arrière est réservé au test local.
+- La bibliothèque de livres indépendants ne se synchronise pas entre appareils. La langue de l’interface ne modifie ni le fichier du projet ni les identifiants de ses règles. Le journal conserve les trente derniers événements avant filtrage. Le retour en arrière est réservé au test local.
 - Les tests locaux ne couvrent pas tous les assemblages de modèles, les performances aux limites de taille, une longue session en production, les appareils physiques ou le client Discord.

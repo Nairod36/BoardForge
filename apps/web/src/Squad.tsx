@@ -96,7 +96,9 @@ export function Squad({
                 {t('Portée')} {unit.range}
               </small>
               <small>D6 ≥ {unit.threshold}</small>
-              <small>−{unit.power} PV</small>
+              <small>
+                −{unit.power} {t('PV')}
+              </small>
             </div>
           )}
           <p>
@@ -112,7 +114,7 @@ export function Squad({
           </p>
           {other && (
             <small>
-              {other.name} · {other.components.Unit!.health} PV
+              {other.name} · {other.components.Unit!.health} {t('PV')}
             </small>
           )}
           {ready &&

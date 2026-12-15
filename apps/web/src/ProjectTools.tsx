@@ -16,7 +16,7 @@ import { CardRack } from './Cards'
 import { DuelControls } from './Duel'
 import { MeasurePanel } from './MeasurePanel'
 import { PlayPanel } from './Panels'
-import { translate as t } from './i18n'
+import { gameText, translate as t } from './i18n'
 
 type Controls = ProjectControls & { panel?: ReactNode }
 export function useProjectControls(view: RoomView, play?: Play): Controls | undefined {
@@ -227,7 +227,7 @@ export function ProjectTools({
               {!rack && (
                 <div className="felt-status" role="status">
                   <strong>{turn}</strong>
-                  {game.events[0] && <small>{game.events[0].message}</small>}
+                  {game.events[0] && <small>{gameText(game.events[0].message)}</small>}
                   {!open && (
                     <Button variant="default" onClick={() => show(true)}>
                       {t('Actions de jeu')}
