@@ -465,6 +465,15 @@ export function project(s: GameState, viewer: number): GameState {
       return e
     })
   if (result.astra) {
+    if (result.astra.allocation) {
+      if (viewer !== s.active) delete result.astra.allocation
+      else {
+        // Only the defender receives the remaining saves. Never expose an unseen source.
+        const shown = new Set(result.entities.map((e) => e.id))
+        for (const v of [result.astra.allocation, ...result.astra.allocation.pool])
+          if (!shown.has(v.source)) v.source = ''
+      }
+    }
     const shown = new Set(result.entities.map((e) => e.id))
     for (const id of Object.keys(result.astra.stats))
       if (!shown.has(id)) delete result.astra.stats[id]

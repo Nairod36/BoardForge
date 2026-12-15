@@ -2,6 +2,7 @@ import type { AstraZone, GameState } from '@tableverse/game-schema'
 import { applies, contains, live, piece, profile, team } from './geometry'
 import { gridOf } from './effects'
 
+import { fact, modified } from './language'
 export function scoreSides(s: GameState) {
   const sides: { seat: number; points: number; hp: number; seats: number[] }[] = []
   s.players.forEach((p, i) => {
@@ -35,10 +36,16 @@ export function control(s: GameState, zone: AstraZone) {
     if (!applies(zone, profile(a.books, e), e, s.phase)) continue
     const seat = e.components.Ownership!
     const side = sides.find((t) => team(s, t.seat, seat))
+    const ctx = { s, self: e, areas: [zone] }
+    const weight =
+      zone.objective?.mode === 'majority'
+        ? Math.max(0, modified(ctx, 'STA06', fact(ctx, 'STA06')))
+        : 1
+    if (!weight) continue
     if (side) {
-      side.count++
+      side.count += weight
       side.seat = Math.min(side.seat, seat)
-    } else sides.push({ seat, count: 1 })
+    } else sides.push({ seat, count: weight })
   }
   if (!sides.length) return { state: 'vacant' as const }
   sides.sort((x, y) => y.count - x.count)

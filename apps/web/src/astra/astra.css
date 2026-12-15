@@ -295,8 +295,20 @@
   background: linear-gradient(120deg, #153d3a, #212939);
 }
 .as-templates.as-templates button:nth-child(3) {
-  grid-column: 1/-1;
   background: linear-gradient(115deg, #49304a, #312338);
+}
+.as-templates.as-templates button:nth-child(4) {
+  background: linear-gradient(115deg, #453425, #292537);
+}
+@media (max-width: 560px) {
+  .as-templates.as-templates {
+    grid-template-columns: 1fr;
+  }
+}
+.kw-loc {
+  font-size: 12px;
+  color: #99e3d3;
+  font-weight: 600;
 }
 .as-templates small {
   color: #b8bed7;
@@ -418,4 +430,135 @@
 }
 .as-rolls .die-result {
   transform: scale(0.72);
+}
+.kw-stack,
+.kw-definition,
+.kw-conditions,
+.kw-predicate,
+.kw-index,
+.kw-conditions article {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.kw-heading,
+.kw-search,
+.kw-chip,
+.kw-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.kw-heading svg,
+.kw-definition > small:first-child,
+.kw-conditions article > b {
+  color: #c4adff;
+}
+.kw-chip,
+.kw-line {
+  justify-content: space-between;
+}
+.kw-chip label,
+.kw-search input,
+.kw-line label {
+  flex: 1;
+  min-width: 0;
+}
+.kw-stack input,
+.kw-stack select,
+.kw-slots select,
+.kw-chip input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.kw-definition,
+.kw-conditions article {
+  padding: 12px;
+  background: #202232;
+  border: 1px solid #444961;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.kw-definition .kw-conditions article {
+  background: #171925;
+  border-left: 3px solid #9974ff;
+}
+.kw-definition > strong {
+  font-size: 17px;
+}
+.kw-definition p {
+  line-height: 1.5;
+}
+.kw-definition p b {
+  display: block;
+  color: #e7e6ff;
+}
+.kw-index {
+  max-height: 320px;
+  overflow: auto;
+  gap: 5px;
+}
+.as-panel .kw-index button,
+.as-panel .kw-rule {
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.kw-index button small {
+  font-variant-numeric: tabular-nums;
+  min-width: 52px;
+}
+.kw-index svg {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.kw-stack .kw-rule {
+  align-items: stretch;
+  flex-direction: column;
+  line-height: 1.45;
+  padding: 10px;
+}
+.kw-conditions:empty {
+  display: none;
+}
+.kw-conditions .kw-predicate button {
+  align-self: end;
+}
+.kw-chip {
+  padding: 6px 0;
+  border-bottom: 1px solid #41435a;
+}
+.kw-chip > b {
+  font-size: 12px;
+  color: #bdeee5;
+}
+
+.kw-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.kw-history span,
+.kw-preview span {
+  display: block;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: #262e43;
+  color: #bfe6ff;
+  font-size: 11px;
+}
+.kw-preview {
+  display: block;
+  line-height: 1.7;
+  padding-top: 4px;
+}
+.kw-preview b {
+  display: block;
+  color: #ebe2ff;
+}
+.kw-preview span {
+  margin-top: 3px;
 }

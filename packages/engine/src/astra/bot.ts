@@ -5,6 +5,7 @@ import { routes } from './routes'
 import { control } from './objectives'
 import { astraVisible } from './effects'
 
+import { candidates } from './resolution'
 // Estimate expected results from public profiles only. Never sample the server's next roll.
 export function astraDecision(
   b: Board,
@@ -17,6 +18,15 @@ export function astraDecision(
     ...raw,
     entities: raw.entities.filter((e) => astraVisible(raw, e, raw.active)),
   }
+  const pick = candidates(s)[0]
+  if (pick)
+    return {
+      type: 'astra',
+      kind: 'allocate',
+      group: 'individual',
+      id: pick.id,
+      revision: s.revision,
+    }
   const a = s.astra!.books
   const own = s.entities.filter((e) => live(e) && e.components.Ownership === s.active)
   const enemies = s.entities.filter((e) => live(e) && !team(s, e.components.Ownership!, s.active))
@@ -24,6 +34,29 @@ export function astraDecision(
     .filter((z) => z.objective && z.cells.length)
     .map((z) => ({ z, held: control(s, z) }))
     .filter(({ held }) => held.state !== 'held' || !team(s, held.seat, s.active))
+  if (s.astra!.scouting) {
+    for (const e of own)
+      if (s.astra!.stats[e.id].memory?.free) {
+        const plan = routes(b, s, e, 'individual')
+        const dest = [...plan.map.keys()]
+          .filter((n) => !plan.errors.has(n))
+          .sort(
+            (i, j) =>
+              count(b, loc(b, i), Math.floor((b.cols * b.rows) / 2)) -
+              count(b, loc(b, j), Math.floor((b.cols * b.rows) / 2)),
+          )[0]
+        if (dest !== undefined)
+          return {
+            type: 'astra',
+            kind: 'move',
+            id: e.id,
+            group: 'individual',
+            revision: s.revision,
+            dest,
+          }
+      }
+    return { type: 'end' }
+  }
   let score = -Infinity,
     action: GameAction = s.phase + 1 < s.phases.length ? { type: 'phase' } : { type: 'end' }
   const choose = (candidate: AstraAction, v: number) => {

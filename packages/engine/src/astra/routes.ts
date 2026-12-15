@@ -20,6 +20,9 @@ import {
   radius,
 } from './geometry'
 
+import { ground, land } from './land'
+import { fact, gate, modified, repeatReason } from './language'
+
 export type Route = {
   nodes: number[]
   cost: number
@@ -44,22 +47,30 @@ export function routes(
   const map = new Map<number, Route>(),
     errors = new Map<number, string>()
   const surface = geometry(b, a, s.entities)
-  const budget = Math.max(
-    0,
-    Math.min(
-      ...members.map(
-        (e) =>
-          profile(a, e).speed -
-          s.astra!.stats[e.id].status.reduce((t, x) => t + (x.kind === 'slow' ? x.amount : 0), 0),
+  const free = group === 'individual' ? s.astra!.stats[lead.id]?.memory?.free : undefined
+  const budget =
+    free ??
+    Math.max(
+      0,
+      Math.min(
+        ...members.map(
+          (e) =>
+            (s.astra!.stats[e.id].memory?.advance ?? 0) +
+            modified({ s, self: e }, 'STA01', profile(a, e).speed) -
+            s.astra!.stats[e.id].status.reduce((t, x) => t + (x.kind === 'slow' ? x.amount : 0), 0),
+        ),
       ),
-    ),
-  )
+    )
   const fail = (reason: string) => ({ map, errors, budget, reason })
   if (!members.length || members.length > a.army.maxMembers) return fail('Composition')
   if (!deploy) {
+    if (s.astra!.scouting && !free) return fail('CAP01')
     for (const e of members) {
       const { reason } = actionCost(s, e, group, 'move')
-      if (reason) return fail(e.name + ' · ' + reason)
+      const ctx = { s, self: e }
+      const why = gate(ctx, 'ACT01', free ? '' : repeatReason(ctx, 'ACT01'))
+      if (why && !s.astra!.scouting) return fail(e.name + ' · ' + why)
+      if (reason && (!free || reason === 'Inactive')) return fail(e.name + ' · ' + reason)
       if (count(b, start, piece(e).at) > a.army.cohesion) return fail('Cohesion')
     }
   }
@@ -78,7 +89,8 @@ export function routes(
       p,
       r: radius(a, e),
       height: p.height * p.scale,
-      zones: a.field.zones.filter((z) => applies(z, p, e, s.phase)),
+      zones: land(s, e),
+      flying: !deploy && !!fact({ s, self: e }, 'PRO04'),
     }
   })
   // Rigid formations translate in axial coordinates. The most expensive member
@@ -89,7 +101,7 @@ export function routes(
     let reason = '',
       stop = '',
       cross = ''
-    for (const { e, p, r, height, zones } of plans) {
+    for (const { e, p, r, height, zones, flying } of plans) {
       const k = offset(b, piece(e).at, start, loc(b, n))
       if (k < 0) {
         reason = 'Board edge'
@@ -111,14 +123,15 @@ export function routes(
           reason = 'Width'
           break
         }
-        if (deck && !tile.stop) stop = 'Bridge · stop'
+        if (deck && !tile.stop && !(surf.e && fact({ s, self: surf.e }, 'TER02')))
+          stop = 'Bridge · stop'
       }
       const cells = footprint(b, k, Math.max(0, r - a.rules.tolerance))
       if (r > 0.5 && !within(b, k, r - a.rules.tolerance)) {
         reason = 'Board edge'
         break
       }
-      if (cells.some((c) => center(b, c)[1] > y + a.rules.step * b.cellSize + 0.001)) {
+      if (!flying && cells.some((c) => center(b, c)[1] > y + a.rules.step * b.cellSize + 0.001)) {
         reason = 'Relief'
         break
       }
@@ -137,9 +150,18 @@ export function routes(
       if (reason) break
       stop ||= denied(active, 'stop') ?? ''
       cross ||= denied(active, 'cross') ?? ''
-      if (blocks.some((o) => collision(b, a, o, point, point, r, height))) {
-        reason = 'Occupied'
+      const rules = ground(s, e, active, cells, deploy, n === src)
+      if (rules.reason) {
+        reason = rules.reason
         break
+      }
+      stop ||= rules.stop
+      if (blocks.some((o) => collision(b, a, o, point, point, r, height))) {
+        if (flying) stop = 'TER01'
+        else {
+          reason = 'Occupied'
+          break
+        }
       }
       if (
         spots.some(
@@ -151,7 +173,7 @@ export function routes(
         reason = 'Bases overlap'
         break
       }
-      costs.push(Math.max(1, ...active.map((z) => z.cost)))
+      costs.push(rules.cost)
       spots.push(point)
     }
     return { spots, cost: Math.max(1, ...costs), reason, stop, cross }
@@ -182,6 +204,7 @@ export function routes(
         }
         let reason = ''
         for (let i = 0; i < plans.length; i++) {
+          if (plans[i].flying) continue
           const { e, r, height } = plans[i],
             u = here.spots[i],
             v = there.spots[i]
@@ -246,7 +269,14 @@ export function routes(
     const path = [n]
     while (path[0] !== src) path.unshift(prev.get(path[0])!)
     const positions = Object.fromEntries(
-      plans.map(({ e }, i) => [e.id, path.map((k) => get(k).spots[i])]),
+      plans.map(({ e, flying }, i) => [
+        e.id,
+        path.map((k, j) => {
+          const pt = get(k).spots[i]
+          if (!flying || j === 0 || j === path.length - 1) return pt
+          return [pt[0], pt[1] + 3 * b.cellSize, pt[2]] as Vec
+        }),
+      ]),
     )
     const levels = Object.fromEntries(
       plans.map(({ e }) => [e.id, Number(surfaceNode(e, n) >= area)]),
@@ -286,6 +316,8 @@ export function deploymentIssues(b: Board, s: GameState) {
     if (a.mode === 'wargame')
       for (const group of ['unit', 'squad'] as const) {
         const members = formation(s, e, group)
+        if (group === 'unit' && piece(e).unit && members.length < (a.army.minUnit ?? 1))
+          issues.push(e.name + ' · ENT10')
         if (members.length > a.army.maxMembers || (a.army.activation === group && !members.length))
           issues.push(e.name + ' · Composition')
       }

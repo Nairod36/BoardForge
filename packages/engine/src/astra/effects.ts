@@ -1,5 +1,6 @@
 import type {
   Astra,
+  Board,
   Entity,
   GameState,
   AstraRule,
@@ -18,6 +19,8 @@ import {
   profile,
   team,
 } from './geometry'
+import { boundary, fire, fact, beginScouts } from './language'
+import { land, inside, occupied, proximity } from './land'
 export const gridOf = (s: GameState) => ({
   cols: s.astra!.cols,
   grid: s.astra!.hex ? ('hex' as const) : ('square' as const),
@@ -34,6 +37,7 @@ export function astraVisible(s: GameState, e: Entity, seat: number) {
     return true
   const status = stats[e.id]?.status ?? []
   if (!status.some((x) => x.kind === 'hide') || status.some((x) => x.kind === 'reveal')) return true
+  if (status.some((v) => v.source.startsWith('conceal-') && v.kind === 'hide')) return false
   return (
     seat >= 0 &&
     a.rules.reveal > 0 &&
@@ -97,11 +101,63 @@ function change(
 ) {
   const source = 'zone-' + i,
     v = s.astra!.stats[e.id]
+  if (z.traits?.TER12 !== undefined) {
+    const id = 'conceal-' + i
+    if (when === 'enter') {
+      v.status = v.status.filter((x) => x.source !== id && x.source !== 'conceal-public')
+      v.status.push({
+        kind: 'hide',
+        left: 0,
+        name: z.name + ' · TER12',
+        amount: z.traits.TER12,
+        source: id,
+      })
+      trace.push(z.name + ' → hide')
+    } else if (when === 'leave') v.status = v.status.filter((x) => x.source !== id)
+  }
+  if (when === 'leave' && v.memory?.flags)
+    v.memory.flags = v.memory.flags.filter((f) => f.zone !== i)
   if (when === 'leave') v.status = v.status.filter((x) => x.source !== source || x.left !== 0)
+  if (when === 'enter') fire({ s, self: e, areas: [z], zone: i }, 'DCL05', trace)
   trace.push(when + ' · ' + z.name)
   resolve(s, e, when, trace, z.tags, when === 'leave' ? '' : source)
 }
-export function traverse(s: GameState, e: Entity, cells: number[], trace: string[]) {
+export function traverse(s: GameState, e: Entity, cells: number[], trace: string[], b?: Board) {
+  if (b) {
+    const list = land(s, e),
+      steps = cells.map((n) => occupied(b, s, e, n)),
+      visited = new Set<number>()
+    for (let k = 1; k < steps.length; k++) {
+      list.forEach((z) => {
+        const i = s.astra!.books.field.zones.indexOf(z)
+        const index = i < 0 ? 48 + list.indexOf(z) : i
+        const now = inside(b, steps[k], z),
+          prev = inside(b, steps[k - 1], z),
+          ctx = { s, self: e, areas: [z], zone: index }
+        if (!prev && now) change(s, e, z, index, 'enter', trace)
+        const crossing =
+          now &&
+          k < steps.length - 1 &&
+          (s.astra!.books.rules.language
+            ? steps.slice(k + 1).some((step) => !inside(b, step, z))
+            : true)
+        if (crossing && !visited.has(index)) {
+          visited.add(index)
+          change(s, e, z, index, 'pass', trace)
+          fire(ctx, 'DCL06', trace)
+          if (z.traits?.TER08 && !fact(ctx, 'PRO04')) {
+            s.seed = (Math.imul(1664525, s.seed) + 1013904223) >>> 0
+            const die = 1 + Math.floor((s.seed / 4294967296) * 6)
+            trace.push(z.name + ' · TER08 · d6 ' + die)
+            if (die === 1) e.components.Unit!.health = Math.max(0, e.components.Unit!.health - 1)
+          }
+        }
+        if (prev && !now) change(s, e, z, index, 'leave', trace)
+      })
+    }
+    fire({ s, self: e, areas: list.filter((z) => inside(b, steps.at(-1)!, z)) }, 'DCL07', trace)
+    return
+  }
   const a = s.astra!.books,
     p = profile(a, e),
     grid = gridOf(s)
@@ -123,17 +179,22 @@ export function traverse(s: GameState, e: Entity, cells: number[], trace: string
     })
   }
 }
-export function refreshPhase(s: GameState, prev: number) {
+export function refreshPhase(s: GameState, prev: number, b?: Board) {
   const a = s.astra!.books,
     grid = gridOf(s)
   for (const e of s.entities.filter(live)) {
     const p = profile(a, e)
+    const cells = b ? occupied(b, s, e) : [piece(e).at]
     a.field.zones.forEach((z, i) => {
-      if (!contains(grid, z, piece(e).at)) return
+      if (!cells.some((n) => contains(grid, z, n))) return
       const was = prev !== -1 && applies(z, p, e, prev),
         now = applies(z, p, e, s.phase)
       if (was !== now) change(s, e, z, i, now ? 'enter' : 'leave', [])
     })
+    if (prev === -1 && b)
+      land(s, e).forEach((z, i) => {
+        if (!a.field.zones.includes(z) && inside(b, cells, z)) change(s, e, z, 48 + i, 'enter', [])
+      })
   }
 }
 export function setup(s: GameState, d: GameDefinition) {
@@ -162,5 +223,8 @@ export function setup(s: GameState, d: GameDefinition) {
       s.astra.stats[e.id] = { individual: 0, unit: 0, squad: 0, status: [] }
     } else delete c.Unit
   }
-  refreshPhase(s, -1)
+  refreshPhase(s, -1, d.board)
+  boundary(s, 'DCL02')
+  beginScouts(s)
+  proximity(s)
 }

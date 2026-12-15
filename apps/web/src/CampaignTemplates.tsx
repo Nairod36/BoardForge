@@ -1,7 +1,7 @@
 import { locale, translate } from './i18n'
 import { useState } from 'react'
 import { titles, campaignIds, collection, isCampaign } from '@tableverse/game-schema'
-import { astraKit, beaconRun, duel, edition } from '@tableverse/asset-library'
+import { astraKit, beaconRun, firstLight, duel, edition } from '@tableverse/asset-library'
 import { useEditor } from '@tableverse/editor'
 import { CoverArt } from './CoverArt'
 import './campaign.css'
@@ -92,6 +92,17 @@ export function AstraTemplates({ close }: { close: () => void }) {
         <b>Astra · Beacon run</b>
         <small>
           {locale === 'fr' ? 'Scénario de contrôle · 3 balises' : 'Control scenario · 3 beacons'}
+        </small>
+      </button>
+      <button
+        onClick={() => {
+          useEditor.getState().load(firstLight())
+          close()
+        }}
+      >
+        <b>Astra · First light</b>
+        <small>
+          {locale === 'fr' ? 'Mots-clés · éclaireurs et couvert' : 'Keywords · scouts and cover'}
         </small>
       </button>
     </div>

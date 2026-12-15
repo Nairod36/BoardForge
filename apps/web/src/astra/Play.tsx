@@ -13,6 +13,7 @@ import type {
 import { astra as A } from '@tableverse/engine'
 import { nearest } from '@tableverse/shared'
 import { locale } from '../i18n'
+import { w, describeWords } from './wordLabels'
 import './astra.css'
 
 export const l = (fr: string, en: string) => (locale === 'fr' ? fr : en)
@@ -92,7 +93,7 @@ const reasons: Record<string, string> = {
 export const label = (word: string) =>
   word
     .split(' · ')
-    .map((v) => l(reasons[v] ?? v, v))
+    .map((v) => describeWords(l(reasons[v] ?? v, v)))
     .join(' · ')
 function Rolls({ event }: { event: GameEvent }) {
   const dice = event.rolls!.flatMap((r) =>
@@ -123,7 +124,7 @@ function Rolls({ event }: { event: GameEvent }) {
       )}
       {event.rolls!.map((roll, i) => (
         <p key={i}>
-          {roll.name} · {roll.item} · d{roll.sides} <b>{roll.values.join(' / ')}</b>{' '}
+          {roll.name} · {w(roll.item)} · d{roll.sides} <b>{roll.values.join(' / ')}</b>{' '}
           {sign(roll.bonus)} ≥ {roll.threshold} → {roll.hits} ✓
         </p>
       ))}
@@ -155,9 +156,15 @@ export function useAstraPlay(
   const a = s?.astra?.books,
     e = s?.entities.find((o) => o.id === selected && A.live(o)),
     active =
-      !!e && e.components.Ownership === seat && enabled && s?.active === seat && s.winner === null
+      !!e &&
+      !s?.astra?.allocation &&
+      e.components.Ownership === seat &&
+      enabled &&
+      s?.active === seat &&
+      s.winner === null
+  const scouting = s?.astra?.scouting
   const g =
-    a?.mode === 'skirmish'
+    scouting || a?.mode === 'skirmish'
       ? 'individual'
       : a?.army.activation === 'choice'
         ? mode !== 'individual' && e && !A.piece(e)[mode]
@@ -181,7 +188,8 @@ export function useAstraPlay(
   if (!s?.astra || !a) return
   const { select, send } = useEditor.getState(),
     area = b.cols * b.rows
-  const price = (kind: AstraAction['kind']) => e && A.actionCost(s, e, g, kind)
+  const price = (kind: Exclude<AstraAction['kind'], 'allocate' | 'advance'>) =>
+    e && A.actionCost(s, e, g, kind)
   const action = (kind: AstraAction['kind'], extra: Partial<AstraAction> = {}) => {
     if (!e || !active) return
     send({
@@ -213,7 +221,7 @@ export function useAstraPlay(
   const pool = new Map<number, number>()
   for (const x of allowed) pool.set(x.item.sides, (pool.get(x.item.sides) ?? 0) + x.item.dice)
   const available =
-    e && active
+    e && active && !scouting
       ? s.entities.filter(
           (t) =>
             (A.live(t) && !A.team(s, seat, t.components.Ownership!)) ||
@@ -234,7 +242,9 @@ export function useAstraPlay(
                 : x.source
                   ? l('Jusqu’à la sortie', 'Until exit')
                   : '∞'
-              return x.name + ' · ' + label(x.kind) + ' ×' + x.amount + ' · ' + duration
+              return (
+                describeWords(x.name) + ' · ' + label(x.kind) + ' ×' + x.amount + ' · ' + duration
+              )
             })
             .join('\n'),
         },
@@ -288,6 +298,10 @@ export function useAstraPlay(
           )
           .sort()[0]
       : ''
+  const sprint = e ? A.advanceReason(s, e, g) : ''
+  const pending = s.astra.allocation
+  const allocation = pending ? A.candidates(s) : []
+  const flags = e ? s.astra.stats[e.id]?.memory : undefined
   const panel = (
     <div className="as-panel">
       <div className="as-row">
@@ -296,6 +310,14 @@ export function useAstraPlay(
           {s.phases[s.phase]} · {l('Tour', 'Turn')} {s.turn}
         </span>
       </div>
+      {scouting && (
+        <section className="as-objective">
+          <b>{l('Éclaireurs · avant le premier tour', 'Scouts · before turn one')}</b>
+          <p>
+            {l('Déplacez un éclaireur gratuitement ou passez.', 'Move a scout for free or pass.')}
+          </p>
+        </section>
+      )}
       {!preview && objectives.length > 0 && (
         <section className="as-objective">
           <strong>{l('Contrôle en fin de manche', 'Control at round end')}</strong>
@@ -343,7 +365,12 @@ export function useAstraPlay(
       )}
       <div className="as-row">
         {s.entities
-          .filter((o) => A.live(o) && o.components.Ownership === seat)
+          .filter(
+            (o) =>
+              A.live(o) &&
+              o.components.Ownership === seat &&
+              (!scouting || s.astra!.stats[o.id].memory?.free),
+          )
           .map((o) => (
             <button
               key={o.id}
@@ -358,7 +385,36 @@ export function useAstraPlay(
             </button>
           ))}
       </div>
-      {!active && (
+      {pending && (
+        <section className="as-power">
+          <b>{l('Allocation · choisissez la figurine', 'Allocation · choose a miniature')}</b>
+          <p>
+            {pending.pool.reduce((n, v) => n + v.count, 0)}{' '}
+            {l(
+              'blessure(s) à résoudre. Priorité aux blessés, chef en dernier.',
+              'wound(s) left. Wounded models first, leader last.',
+            )}
+          </p>
+          {allocation.map((o) => (
+            <button
+              key={o.id}
+              disabled={!enabled || seat !== s.active}
+              onClick={() =>
+                send({
+                  type: 'astra',
+                  kind: 'allocate',
+                  group: 'individual',
+                  id: o.id,
+                  revision: s.revision,
+                })
+              }
+            >
+              {o.name} · {A.piece(o).at + 1} · {o.components.Unit!.health} ♥
+            </button>
+          ))}
+        </section>
+      )}
+      {!pending && !active && (
         <p>
           {s.winner !== null
             ? s.winner < 0
@@ -374,12 +430,32 @@ export function useAstraPlay(
           <strong>
             {e.name} · {e.components.Unit!.health} ♥
           </strong>
+          {a.rules.language && (
+            <div className="kw-history">
+              {Object.entries(A.traitsOf(s, e)).map(([k, v]) => (
+                <span key={k}>{w(k).replace(/\bX\b/, String(v))}</span>
+              ))}
+              {flags?.free && (
+                <span>
+                  {l('Déplacement gratuit', 'Free move')} · {flags.free}
+                </span>
+              )}
+              {[...new Set(flags?.turn)].map((k) => (
+                <span key={k}>{w('done.' + k)}</span>
+              ))}
+              {flags?.flags?.map((f) => (
+                <span key={f.key}>
+                  {f.name} · {f.value ? '＋' : '−'} {w(f.key)}
+                </span>
+              ))}
+            </div>
+          )}
           {badges[e.id] && <small style={{ whiteSpace: 'pre-line' }}>{badges[e.id].text}</small>}
         </>
       )}
       {active && e && cost && (
         <>
-          {a.army.activation === 'choice' && (
+          {!scouting && a.army.activation === 'choice' && (
             <div className="as-row">
               {groups.map((x) => (
                 <button key={x} aria-pressed={g === x} onClick={() => toggle(x)}>
@@ -394,9 +470,17 @@ export function useAstraPlay(
               ' · ' + label('unit') + ' ' + cost.unit + ' · ' + label('squad') + ' ' + cost.squad}
           </small>
           <p>
-            {l('Déplacement', 'Move')} · {cost.price} {l('PA', 'AP')} · {plan?.budget}{' '}
-            {l('points de mouvement', 'movement points')}
+            {l('Déplacement', 'Move')} · {g === 'individual' && flags?.free ? 0 : cost.price}{' '}
+            {l('PA', 'AP')} · {plan?.budget} {l('points de mouvement', 'movement points')}
           </p>
+          {a.rules.language && !preview && !flags?.free && (
+            <div className="as-row">
+              <button disabled={!!sprint} onClick={() => action('advance')}>
+                {l('Avance', 'Advance')} · {flags?.advance ? '+' + flags.advance : '+1d6'}
+              </button>
+              {sprint && !flags?.advance && <small>{label(sprint)}</small>}
+            </div>
+          )}
           {a.army.profiles.some((p) => p.role === 'bridge' && p.under) && (
             <button onClick={() => level(!upper)}>
               {upper ? l('Sur le pont', 'On deck') : l('Sous le pont', 'Underpass')} ⇅
@@ -430,6 +514,7 @@ export function useAstraPlay(
             </div>
           )}
           {!preview &&
+            !scouting &&
             a.rules.rules.map((rule, i) => {
               if (rule.when !== 'ability') return null
               const options = A.abilityPlan(b, s, e, g, i)
@@ -458,7 +543,7 @@ export function useAstraPlay(
                 </section>
               )
             })}
-          {!preview && (
+          {!preview && !scouting && (
             <details open={!!opponent}>
               <summary>{l('Cibles et portes', 'Targets and gates')}</summary>
               <div className="as-row">
@@ -491,7 +576,7 @@ export function useAstraPlay(
                     </>
                   ) : (
                     <>
-                      {attacks.map(({ e: o, item, reason, index, bonus, distance }) => (
+                      {attacks.map(({ e: o, item, reason, index, bonus, distance, detail }) => (
                         <section key={o.id}>
                           <div className="as-row">
                             <b>{o.name}</b>
@@ -516,6 +601,31 @@ export function useAstraPlay(
                             {+distance.toFixed(1)}/{item.range} {label(a.rules.distance)} ·{' '}
                             {reason ? (
                               label(reason)
+                            ) : detail ? (
+                              <span className="kw-preview">
+                                <b>
+                                  {detail.dice}d6 · {w('JET01')}{' '}
+                                  {detail.autoHit ? '✓' : item.threshold + '+ ' + sign(bonus)}
+                                </b>
+                                {w('JET02')}{' '}
+                                {detail.autoWound
+                                  ? '✓'
+                                  : detail.wound + '+ ' + sign(detail.woundBonus)}{' '}
+                                · {detail.strength} / {detail.toughness}
+                                <br />
+                                {w('JET03')}{' '}
+                                {detail.autoSave || detail.save === 1 ? '✓' : detail.save + '+'} · −
+                                {detail.ignore ? 0 : item.damage} ♥
+                                {(detail.pen > 0 || detail.cover > 0) && (
+                                  <span>
+                                    {w('STA11').replace(/\bX\b/, String(detail.pen))} · {w('TER11')}{' '}
+                                    {detail.cover}
+                                  </span>
+                                )}
+                                {detail.notes.map((n, i) => (
+                                  <span key={i}>{label(n)}</span>
+                                ))}
+                              </span>
                             ) : (
                               <>
                                 {item.dice}d{item.sides} {sign(bonus)} ≥ {item.threshold} → −
@@ -571,7 +681,7 @@ export function useAstraPlay(
             </>
           )}
           <div className="as-row">
-            {s.phase + 1 < s.phases.length && (
+            {!scouting && !pending && s.phase + 1 < s.phases.length && (
               <button
                 disabled={!enabled || s.winner !== null}
                 onClick={() => send({ type: 'phase' })}
@@ -579,11 +689,15 @@ export function useAstraPlay(
                 {l('Phase suivante', 'Next phase')}
               </button>
             )}
-            <button disabled={!enabled || s.winner !== null} onClick={() => send({ type: 'end' })}>
-              {l('Fin du tour', 'End turn')} →
+            <button
+              disabled={!!pending || !enabled || s.winner !== null}
+              onClick={() => send({ type: 'end' })}
+            >
+              {scouting ? l('Passer les éclaireurs', 'Skip scouts') : l('Fin du tour', 'End turn')}{' '}
+              →
             </button>
           </div>
-          {event && <p>{event.message}</p>}
+          {event && <p>{describeWords(event.message)}</p>}
           {event?.type === 'end' && event.trace.map((line, i) => <small key={i}>{line}</small>)}
           <details>
             <summary>
@@ -592,7 +706,7 @@ export function useAstraPlay(
             {s.events.map((ev) => (
               <section key={ev.revision}>
                 <b>
-                  #{ev.revision} {ev.message}
+                  #{ev.revision} {describeWords(ev.message)}
                 </b>
                 {ev.rolls && (
                   <button onClick={() => show(ev.revision)}>

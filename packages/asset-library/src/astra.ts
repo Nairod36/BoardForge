@@ -6,6 +6,7 @@ import type {
   Kind,
   Entity,
 } from '@tableverse/game-schema'
+import { newKeywordBook } from '@tableverse/game-schema'
 import { cell, uid } from '@tableverse/shared'
 import { blank, entity } from './index'
 
@@ -436,5 +437,58 @@ export function beaconRun() {
         color,
       }
   }
+  return d
+}
+
+// A separate scenario keeps classic kits and existing saves on their original dice rules.
+export function firstLight() {
+  const d = beaconRun(),
+    a = d.settings.astra!
+  d.metadata = {
+    name: 'Astra · First light',
+    description:
+      'Move your scouts before the first round. Use the grove to hide, protect your leader and hold the relay. Reach five points or lead after six rounds.',
+  }
+  a.rules.name = 'First light'
+  a.rules.language = newKeywordBook()
+  a.rules.rules = a.rules.rules.filter((r) => r.name !== 'Camouflage')
+  a.rules.language.rules.push(
+    {
+      name: 'Grove veil',
+      verb: 'EFF01',
+      key: 'CAP02',
+      at: 'DCL05',
+      to: 'self',
+      lifetime: 'zone',
+      value: 1,
+      by: 'tag',
+      who: 'Scout',
+      priority: 10,
+      enabled: true,
+      conditions: [[{ key: 'area@Forest', on: 'self', op: 'yes', value: 1 }]],
+      except: [],
+    },
+    {
+      name: 'Heavy stride',
+      verb: 'EFF06',
+      key: 'ACT02',
+      by: 'tag',
+      who: 'Heavy',
+      priority: 10,
+      enabled: true,
+      conditions: [],
+      except: [[{ on: 'self', key: 'PRO04', op: 'yes', value: 1 }]],
+    },
+  )
+  const [scout, oracle, guardian] = a.army.profiles
+  scout.traits = { PRO01: 1, CAP01: 2, STA02: 3, STA03: 5 }
+  scout.gear[0].traits = { STA10: 4, ARM02: 1, ARM01: 1 }
+  oracle.traits = { PRO01: 1, ENT11: 1, STA03: 4 }
+  oracle.gear[0].traits = { ARM03: 1, STA10: 5, STA11: 1 }
+  oracle.gear[0].sides = 6
+  guardian.traits = { PRO03: 1, PRO06: 2, STA02: 5, STA03: 3, STA06: 2 }
+  guardian.gear[0].traits = { STA10: 6, STA11: 2 }
+  a.field.zones[0].traits = { TER11: 1, TER12: 1 }
+  a.field.zones.push({ ...zone('Narrows', '#449988', [49]), traits: { TER07: 1, TER06: 1 } })
   return d
 }

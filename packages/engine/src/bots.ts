@@ -239,7 +239,7 @@ export function decide(
   const deadline = performance.now() + budget
   if (state.astra) {
     if (state.active !== seat) return
-    if (turnActions >= 18) return { type: 'end' }
+    if (!state.astra.allocation && turnActions >= 18) return { type: 'end' }
     const choice = astraDecision(d.board, state, level, rng, deadline)
     try {
       act(d, state, choice, seat)
