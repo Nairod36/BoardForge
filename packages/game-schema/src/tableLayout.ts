@@ -33,7 +33,9 @@ export function fitTable(match?: Match, board?: Board): TableFit {
     }
   }
   if (match?.width) {
-    const square = ['chess', 'go', 'noughts', 'reversi', 'draughts'].includes(match.id)
+    const square = ['chess', 'mills', 'boxes', 'go', 'noughts', 'reversi', 'draughts'].includes(
+      match.id,
+    )
     return { width: square ? 4.24 : 6.94, depth: 4.15, scale: 1, top: 0.11 }
   }
   return { width: 7.73, depth: 4.15, scale: 1, top: 0.05 }

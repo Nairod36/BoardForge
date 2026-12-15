@@ -10,7 +10,7 @@ import { inDiscord } from './DiscordActivity'
 import './club.css'
 import { useState } from 'react'
 import { TablePicker } from './TablePicker'
-import type { Decor, Team } from '@tableverse/game-schema'
+import { isCommunityEdition, type Decor, type Team } from '@tableverse/game-schema'
 import { useEditor } from '@tableverse/editor'
 import { type RoomView, spectatorLimit } from '@tableverse/networking'
 import {
@@ -36,6 +36,7 @@ import { useRoom, leave, copy, copyInvite, sendTable } from './Rooms'
 import { Chat, PlayerList, Social } from './Social'
 import {
   games as catalog,
+  useVotedReleases,
   definitionFor,
   GameShelf,
   canChoosePlacement,
@@ -139,7 +140,10 @@ export function Salon({ view }: { view: RoomView }) {
   const mine = view.presence[view.seat]?.vote
   const ready = group.filter((i) => view.presence[i]?.vote?.ready).length
   const count = (id: string) => group.filter((i) => view.presence[i]?.vote?.choice === id).length
-  const picks = catalog
+  const releases = useVotedReleases(
+    group.some((i) => isCommunityEdition(view.presence[i]?.vote?.choice ?? '')),
+  )
+  const picks = [...catalog, ...releases]
     .filter((g) => count(g.id) > 0 && g.players >= group.length)
     .sort((a, b) => count(b.id) - count(a.id))
   const next = picks[0]

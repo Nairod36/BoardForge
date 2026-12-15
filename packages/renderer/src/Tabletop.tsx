@@ -2,6 +2,8 @@ import { useRef, useCallback, useState, useEffect, type PointerEvent } from 'rea
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import { feltBasis, unproject, type Lens, type Steer, type Shot } from './tableCamera'
+import { TraditionalBoard, kalahAt } from './TraditionalBoard'
+import { useTableBeat, Transfer, Arrival, type Beat } from './TableMotion'
 import { MissionBoard } from './MissionBoard'
 import { sheet } from '@tableverse/game-schema'
 import { Mini, Rest, Disc, Print, Card, Contact } from './FeltObjects'
@@ -43,7 +45,10 @@ export type LiveTable = {
   grips?: import('./ProjectTable').ProjectControls['grips']
   motion?: Lift
 }
+type Inspection = { revision: number; card?: number; source?: number }
 export type Play = {
+  inspection?: Inspection
+  inspect?: (value: Inspection | undefined) => void
   padding?: { top: number; bottom: number }
   index: number
   seat: number
@@ -98,7 +103,7 @@ function handAt(i: number, total: number, seat: number, count: number, paging: b
 
 const proofAt = (i: number) => ({ x: 2.03 + (i % 2) * 0.75, z: -0.5 + Math.floor(i / 2) })
 const palmAt = (i: number) => ({ x: [-2.1, 0, 2.1, 0][i], z: [0, -1.46, 0, 1.46][i] })
-function PartyFelt({ m, art, play }: { m: Match; art: Art; play?: Play }) {
+function PartyFelt({ m, art, play, beat }: { m: Match; art: Art; play?: Play; beat?: Beat }) {
   const p = m.social!,
     ink = collection[m.id].accent
   if (m.id === 'pyramid') {
@@ -121,13 +126,25 @@ function PartyFelt({ m, art, play }: { m: Match; art: Art; play?: Play }) {
                 ]}
               >
                 {current && <Disc r={0.424} c={gold} y={0.01} />}
-                <Card
-                  id={m.id}
-                  art={art}
-                  w={0.49}
-                  tint={current ? gold : ink}
-                  card={m.table[slot]}
-                />
+                {beat?.played === slot ? (
+                  <Arrival key={beat.revision} flip>
+                    <Card
+                      id={m.id}
+                      art={art}
+                      w={0.49}
+                      tint={current ? gold : ink}
+                      card={m.table[slot]}
+                    />
+                  </Arrival>
+                ) : (
+                  <Card
+                    id={m.id}
+                    art={art}
+                    w={0.49}
+                    tint={current ? gold : ink}
+                    card={m.table[slot]}
+                  />
+                )}
               </group>
             )
           })
@@ -168,14 +185,27 @@ function PartyFelt({ m, art, play }: { m: Match; art: Art; play?: Play }) {
       <Disc c={gold} r={0.26} ring={0.04} y={0.39} />
       {p.pile.map((v, i) => (
         <group key={i} position={[v.x / 100, 0.41 + i * 0.059, v.z / 100]}>
-          <Card
-            id={m.id}
-            art={art}
-            w={0.76}
-            card={v.card}
-            tint={ink}
-            angle={-Math.PI / 2 + (v.direction * Math.PI) / 2}
-          />
+          {beat?.stacked && i === p.pile.length - 1 ? (
+            <Arrival key={beat.revision} dx={palmAt(v.direction).x} dz={palmAt(v.direction).z}>
+              <Card
+                id={m.id}
+                art={art}
+                w={0.76}
+                card={v.card}
+                tint={ink}
+                angle={-Math.PI / 2 + (v.direction * Math.PI) / 2}
+              />
+            </Arrival>
+          ) : (
+            <Card
+              id={m.id}
+              art={art}
+              w={0.76}
+              card={v.card}
+              tint={ink}
+              angle={-Math.PI / 2 + (v.direction * Math.PI) / 2}
+            />
+          )}
         </group>
       ))}
       {p.phase === 'draw' &&
@@ -193,7 +223,16 @@ function PartyFelt({ m, art, play }: { m: Match; art: Art; play?: Play }) {
     </>
   )
 }
+function backAt(i: number, total: number) {
+  const cols = Math.min(9, total)
+  const row = Math.floor(i / cols)
+  return {
+    x: center(i % cols, Math.min(cols, total - row * cols), 0.58),
+    z: center(row, Math.ceil(total / cols), 0.66),
+  }
+}
 function Deck({
+  beat,
   paging,
   m,
   art,
@@ -204,6 +243,7 @@ function Deck({
   selected,
   animate,
 }: {
+  beat?: Beat
   paging: boolean
   m: Match
   art: Art
@@ -218,14 +258,23 @@ function Deck({
     hand = m.hands[me] ?? [],
     yaw = me > 0 && me % 2 ? Math.PI : 0,
     id = m.id
-  const exposed = m.table.length ? m.table : id === 'tides' || id === 'fireflies' ? m.history : []
+  const backs = id === 'oldmaid' && play?.can ? m.choices : []
+  const exposed = backs.length
+    ? []
+    : m.table.length
+      ? m.table
+      : id === 'hearts' || id === 'tides' || id === 'fireflies'
+        ? m.history
+        : []
   const hue = id === 'gale' ? galeInk[m.wind] : collection[id].accent
   const auction = id === 'masks'
   const secret = auction || id === 'fireflies'
   const holding = motion?.kind === 'card'
   const privatePick = selected?.hand !== undefined && holding ? hand[selected.hand] : undefined
   const drawPile =
-    id === 'elixir' || id === 'tides' || (!!m.classic && !['president', 'poker'].includes(id))
+    id === 'elixir' ||
+    id === 'tides' ||
+    (!!m.classic && !['hearts', 'oldmaid', 'president', 'poker'].includes(id))
   const chips = id === 'tides' && m.bids.includes(-1)
   const width = Math.min(0.83, 4.98 / Math.max(exposed.length, 1) - 0.04)
   return (
@@ -247,7 +296,7 @@ function Deck({
             color={gold}
           />
         )}
-        {!exposed.length && !chips && !m.stakes && (
+        {!backs.length && !exposed.length && !chips && !m.stakes && (
           <Print
             w={1.3}
             h={0.37}
@@ -257,14 +306,38 @@ function Deck({
           />
         )}
       </group>
+      {beat?.draw && (
+        <Transfer key={beat.revision} from={beat.origin ?? stockAt} to={beat.draw}>
+          <Card art={art} id={id} w={0.62} tint={colors[beat.seat]} />
+        </Transfer>
+      )}
+      {backs.map((o, i) => {
+        const p = backAt(i, backs.length)
+        return (
+          <group key={i} position={[p.x, 0.04, p.z]} rotation-y={yaw}>
+            <Card id={id} art={art} w={0.47} tint={colors[m.classic!.target!]} />
+            <Print label={String(i + 1)} y={0.081} w={0.21} h={0.23} />
+          </group>
+        )
+      })}
       {exposed.map((c, i) => (
         <group
           key={i + '-' + c}
           rotation-y={yaw}
           position={[center(i, exposed.length, width + 0.047), 0.035, secret ? 0.19 : 0]}
         >
-          <Card variant={m.variant} art={art} card={c} tint={hue} id={id} w={width} />
-          {id === 'tides' && m.table.length > 0 && (
+          {beat?.played === i && beat.origin ? (
+            <Arrival
+              key={beat.revision}
+              dx={(beat.origin.x - center(i, exposed.length, width + 0.047)) * Math.cos(yaw)}
+              dz={beat.origin.z * Math.cos(yaw)}
+            >
+              <Card variant={m.variant} art={art} card={c} tint={hue} id={id} w={width} />
+            </Arrival>
+          ) : (
+            <Card variant={m.variant} art={art} card={c} tint={hue} id={id} w={width} />
+          )}
+          {(id === 'hearts' || id === 'tides') && m.table.length > 0 && (
             <Print
               w={0.36}
               h={0.181}
@@ -276,6 +349,15 @@ function Deck({
           )}
         </group>
       ))}
+      {beat?.stake && (
+        <Transfer
+          key={'stake' + beat.revision}
+          from={beat.stake}
+          to={{ x: center(beat.seat, colors.length, 0.72), z: -1.05 }}
+        >
+          <Mini kind="clubSeal" tint={colors[beat.seat]} wide={0.4} />
+        </Transfer>
+      )}
       {m.stakes?.paid.map(
         (paid, i) =>
           paid > 0 && (
@@ -405,12 +487,17 @@ function Deck({
         )}
       {hand.map((card, i) => {
         const chosen = selected?.hand === i
+        const playable = play?.can && m.choices.some((o) => o.card === card)
         if (holding && chosen) return null
         const at = handAt(i, hand.length, me, colors.length, paging)
         return (
           <group
             key={card + '-' + i}
-            position={[at.x, chosen ? 0.285 : 0.04 + i * 0.005, at.z]}
+            position={[
+              at.x,
+              chosen ? 0.285 : 0.04 + i * 0.005,
+              at.z - (chosen ? 0.21 : playable ? 0.065 : 0) * at.sign,
+            ]}
             rotation={[0.136, yaw, 0, 'YXZ']}
           >
             <Card
@@ -422,8 +509,11 @@ function Deck({
               tint={colors[me]}
               angle={hand.length > 8 ? 0 : center(i, hand.length, -0.021)}
             />
-            {play?.can && m.choices.some((o) => o.card === card) && (
-              <Disc r={0.04} y={0.067} c="#74ffe7" />
+            {playable && (
+              <mesh position={[0, 0.002, -0.54]}>
+                <boxGeometry args={[0.69, 0.022, 0.048]} />
+                <meshBasicMaterial toneMapped={false} color={chosen ? gold : '#73ffe4'} />
+              </mesh>
             )}
           </group>
         )
@@ -541,6 +631,8 @@ function Ground({
   return tile === 2 ? <Print label="★" w={0.245} h={0.19} y={0.02} color={gold} /> : null
 }
 function Board({
+  beat,
+  flip,
   m,
   colors,
   active,
@@ -557,12 +649,17 @@ function Board({
   legal: Move[]
   motion?: Lift
   animate: boolean
+  beat?: Beat
+  flip: boolean
   detail: boolean
 }) {
   const size = boardSize / m.width
-  if (m.mission) return <MissionBoard {...{ m, colors, legal, motion, animate, detail }} />
+  if (m.mission)
+    return <MissionBoard beat={beat} {...{ m, colors, legal, motion, animate, detail }} />
+  if (['mills', 'boxes', 'kalah'].includes(m.id))
+    return <TraditionalBoard {...{ m, colors, legal, selected, motion, animate, beat, flip }} />
   if (m.classic)
-    return <ClassicBoard {...{ m, colors, active, selected, legal, motion, animate }} />
+    return <ClassicBoard {...{ m, colors, active, selected, legal, motion, animate, beat }} />
   const base =
     m.id === 'basalt'
       ? '#584149'
@@ -844,6 +941,7 @@ function Touch({
             title={t.label}
             data-source={t.drag?.kind}
             data-cell={t.cell}
+            data-column={(t.cell !== undefined && t.d > t.w * 4) || undefined}
             style={{
               width: (t.w / 7.76) * 100 + '%',
               height: (t.d / 4.16) * 100 + '%',
@@ -888,6 +986,7 @@ function Touch({
 }
 
 export function Tabletop({ surface, play, scale, motion, art, animate }: Props) {
+  const beat = useTableBeat(surface, animate)
   const { match: original, active, revision, colors } = surface
   const width = useThree((s) => s.size.width)
   const [page, setPage] = useState(0)
@@ -898,6 +997,13 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
   const pages = Math.max(1, Math.ceil(full.length / pageSize))
   const pageX = (d: number) => lane.x + d * lane.sign * (lane.span / 2 - 0.32)
   const current = Math.min(pages - 1, page)
+  // Open at a playable card when the turn changes. Manual paging stays free.
+  const legalIndex = play?.can
+    ? full.findIndex((c) => original.choices.some((o) => o.card === c))
+    : -1
+  useEffect(() => {
+    if (legalIndex >= 0) setPage(Math.floor(legalIndex / pageSize))
+  }, [revision, legalIndex, pageSize])
   const m =
     pages === 1
       ? original
@@ -910,6 +1016,18 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
   const [pick, mark] = useState<{ revision: number; drag: Drag }>()
   const chosen = pick?.revision === revision ? pick.drag : undefined
   const hand = m.hands[play?.seat ?? -1] ?? []
+  const inspect = play?.inspect
+  const inspecting = play?.can && play.camera !== 'room' && !motion
+  const card = chosen?.hand !== undefined ? hand[chosen.hand] : undefined
+  const sourceCell = chosen?.kind === 'unit' ? chosen.source : undefined
+  // Only the local controls see what the player is considering.
+  useEffect(() => {
+    inspect?.(
+      inspecting && (card !== undefined || sourceCell !== undefined)
+        ? { revision, card, source: sourceCell }
+        : undefined,
+    )
+  }, [inspecting, inspect, card, sourceCell, revision])
   const available = play?.can ? m.choices : []
   const first = m.classic ? undefined : available.find((o) => o.from !== undefined)
   const selected: Drag | undefined =
@@ -982,6 +1100,16 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
           tap: () => act(o),
         }),
       )
+    } else if (m.id === 'oldmaid') {
+      available.forEach((o, i) =>
+        targets.push({
+          ...backAt(i, available.length),
+          w: 0.57,
+          d: 0.65,
+          label: o.label,
+          tap: () => act(o),
+        }),
+      )
     } else if (m.width) {
       const side = boardSize / m.width
       m.tiles.forEach((_, i) => {
@@ -990,7 +1118,11 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
         const source = available.some((o) => o.from === i)
         if (!source && !move) return
         const label = [
-          m.classic ? cellLabel(m, i) : address(i, m.width),
+          m.id === 'kalah'
+            ? String((i % 7) + 1)
+            : m.classic
+              ? cellLabel(m, i)
+              : address(i, m.width),
           f &&
             (m.mission ? sheet(m.mission.book, f).name : units[m.id as keyof typeof units][f.role]),
           f && m.id !== 'courier' && f.hp + ' PV',
@@ -1000,11 +1132,18 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
           .filter(Boolean)
           .join(' · ')
         targets.push({
-          ...cellOf(i, m.width),
+          ...(m.id === 'kalah' ? kalahAt(i) : cellOf(i, m.width)),
           ...(m.id === 'four' ? { z: 0 } : {}),
           cell: i,
-          w: side,
-          d: m.id === 'four' ? side * 6 : side,
+          w: m.id === 'kalah' ? 0.72 : m.id === 'boxes' && (i % m.width) % 2 ? 1.85 * side : side,
+          d:
+            m.id === 'kalah'
+              ? 1.18
+              : m.id === 'boxes' && !((i % m.width) % 2)
+                ? 1.85 * side
+                : m.id === 'four'
+                  ? side * 6
+                  : side,
           label,
           drag: source ? { kind: 'unit', source: i } : undefined,
           tap: move ? () => act(move) : undefined,
@@ -1053,6 +1192,7 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
             w,
             d: 1.12,
             drag: { kind: 'card', hand: i },
+            tap: chosen?.hand === i ? () => act(opt) : undefined,
           })
       })
       if (m.id === 'tides' && m.bids.includes(-1))
@@ -1093,6 +1233,8 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
     <>
       {m.width ? (
         <Board
+          beat={beat}
+          flip={me % 2 === 1}
           detail={!!play && (play.camera === 'mini' || play.lens.pitch < 38)}
           m={m}
           colors={colors}
@@ -1103,9 +1245,13 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
           animate={animate}
         />
       ) : m.social ? (
-        <PartyFelt m={m} art={art} play={play} />
+        <PartyFelt beat={beat} m={m} art={art} play={play} />
       ) : (
-        <Deck paging={!!paging} {...{ m, art, colors, active, play, motion, selected, animate }} />
+        <Deck
+          beat={beat}
+          paging={!!paging}
+          {...{ m, art, colors, active, play, motion, selected, animate }}
+        />
       )}
       {paging && (
         <>

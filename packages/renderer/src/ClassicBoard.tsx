@@ -1,3 +1,4 @@
+import { Arrival, type Beat } from './TableMotion'
 import { useMemo, useEffect } from 'react'
 import * as T from 'three'
 import {
@@ -186,6 +187,7 @@ function Piece({
   )
 }
 type Props = {
+  beat?: Beat
   m: Match
   colors: string[]
   active: number
@@ -194,7 +196,7 @@ type Props = {
   motion?: Lift
   animate: boolean
 }
-export function ClassicBoard({ m, colors, active, selected, legal, motion, animate }: Props) {
+export function ClassicBoard({ beat, m, colors, active, selected, legal, motion, animate }: Props) {
   const n = m.width,
     size = boardSize / n
   const hasUnits = m.id === 'chess' || m.id === 'draughts'
@@ -211,9 +213,17 @@ export function ClassicBoard({ m, colors, active, selected, legal, motion, anima
         const highlight = m.winning.includes(i) || i === m.lastCell
         const checked = m.id === 'chess' && m.classic?.check && v === (active ? -6 : 6)
         const chosen = i === selected?.source
+        const from =
+          beat?.source !== undefined
+            ? cellOf(beat.source, n)
+            : m.id === 'four'
+              ? { x: p.x, z: -1.87 }
+              : p
+        const piece = occupied ? <Piece value={v} size={size} colors={colors} id={m.id} /> : null
         return (
           <group key={i}>
             <group position={[p.x, 0.092, p.z]}>
+              {beat?.source === i && <Disc r={size * 0.36} c="#ffce67" y={0.002} opacity={0.38} />}
               {(highlight || chosen || checked) && (
                 <Disc
                   r={size * 0.49}
@@ -244,7 +254,22 @@ export function ClassicBoard({ m, colors, active, selected, legal, motion, anima
                 {!held && m.id !== 'noughts' && (
                   <Contact size={size * (m.id === 'chess' && Math.abs(v) === 1 ? 0.8 : 1)} />
                 )}
-                <Piece value={v} size={size} colors={colors} id={m.id} />
+                {beat?.flip?.includes(i) ? (
+                  <Arrival key={beat.revision} flip>
+                    {piece}
+                  </Arrival>
+                ) : beat?.target === i ? (
+                  <Arrival
+                    key={beat.revision}
+                    dx={from.x - p.x}
+                    dz={from.z - p.z}
+                    drop={m.id === 'four'}
+                  >
+                    {piece}
+                  </Arrival>
+                ) : (
+                  piece
+                )}
               </Rest>
             )}
           </group>

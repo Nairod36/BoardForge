@@ -29,7 +29,13 @@ export function applyExtras(
       case 'guard':
         return r.event === duelAction
       case 'drop':
-        return move.kind === 'drop' || (m.id === 'garden' && move.cell !== undefined)
+        return (
+          move.kind === 'drop' ||
+          (['garden', 'boxes', 'mills'].includes(m.id) &&
+            move.from === undefined &&
+            !move.kind &&
+            move.cell !== undefined)
+        )
       case 'card':
         return move.card !== undefined
       case 'round':

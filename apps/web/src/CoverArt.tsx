@@ -1,6 +1,8 @@
 import { translate } from './i18n'
 import {
   titles,
+  millLines,
+  millRings,
   type Title,
   collection,
   isClassic,
@@ -92,6 +94,9 @@ function drawGaleCover(canvas: HTMLCanvasElement | null) {
 }
 
 const fans: Partial<Record<Classic, string[]>> = {
+  hearts: ['A♥', 'D♠', '2♣'],
+  oldmaid: ['V♦', 'V♠', 'V♥'],
+  gofish: ['7♣', '7♦', '7♠', '7♥'],
   eight: ['8♣', '8♥', '8♠'],
   president: ['R♠', 'A♦', '2♣'],
   battle: ['D♣', 'D♦', '★'],
@@ -132,7 +137,107 @@ function ClassicArt({ id }: { id: Classic }) {
     <i className="classic-art" style={{ background }}>
       <svg viewBox="0 0 300 200" width="100%" height="100%" aria-hidden="true">
         <circle cx="150" cy="109" r="86" fill="none" stroke={ink} strokeDasharray="2 5" />
-        {cards ? (
+        {id === 'mills' ? (
+          <g transform="translate(78 30) rotate(-8 72 72)">
+            <rect
+              x="-10"
+              y="-10"
+              width="164"
+              height="164"
+              rx="10"
+              fill="#175053"
+              stroke={ink}
+              strokeWidth="5"
+            />
+            {millLines.map(([a, b, c]) => (
+              <line
+                key={a + '-' + c}
+                x1={(a % 7) * 24}
+                y1={Math.floor(a / 7) * 24}
+                x2={(c % 7) * 24}
+                y2={Math.floor(c / 7) * 24}
+                stroke={ink}
+                strokeWidth="2"
+              />
+            ))}
+            {millRings.flat().map((i) => (
+              <circle
+                key={i}
+                cx={(i % 7) * 24}
+                cy={Math.floor(i / 7) * 24}
+                r={i % 3 === 0 ? 9 : 3}
+                stroke={ink}
+                fill={i % 2 ? '#f89c74' : '#162637'}
+              />
+            ))}
+          </g>
+        ) : id === 'boxes' ? (
+          <g transform="translate(78 27) rotate(9 72 72)">
+            <rect
+              x="-10"
+              y="-10"
+              width="164"
+              height="164"
+              rx="10"
+              fill="#122341"
+              stroke="#5db2cf"
+              strokeWidth="4"
+            />
+            <path d="M0 0h72v36H36v36H0ZM108 72h36v72H72v-36h36Z" fill="#21829e" />
+            <path
+              d="M0 0h72v36H36v36H0ZM108 72h36v72H72v-36h36Z M108 36V0h36"
+              fill="none"
+              stroke="#79e7ff"
+              strokeWidth="6"
+            />
+            <path
+              d="M36 0v36H0M108 36H72v72H36V72M0 108v36h72M108 144v-36h36"
+              stroke="#ff9477"
+              strokeWidth="6"
+              fill="none"
+            />
+            {Array.from({ length: 25 }, (_, i) => (
+              <circle key={i} cx={(i % 5) * 36} cy={Math.floor(i / 5) * 36} r="4" fill="#fff1cc" />
+            ))}
+          </g>
+        ) : id === 'kalah' ? (
+          <g transform="rotate(-12 150 100)">
+            <rect x="22" y="45" width="256" height="113" rx="29" fill="#66352c" />
+            <rect
+              x="22"
+              y="40"
+              width="256"
+              height="110"
+              rx="29"
+              fill="#ba6745"
+              stroke={ink}
+              strokeWidth="4"
+            />
+            {Array.from({ length: 14 }, (_, i) => (
+              <g
+                key={i}
+                transform={
+                  'translate(' +
+                  (i < 12 ? 75 + (i % 6) * 30 : i === 12 ? 44 : 256) +
+                  ' ' +
+                  (i < 6 ? 72 : i < 12 ? 118 : 95) +
+                  ')'
+                }
+              >
+                <ellipse rx="13" ry={i < 12 ? 16 : 38} fill="#3c2330" stroke={ink} />
+                {Array.from({ length: i < 12 ? 1 + (i % 4) : 8 }, (_, j) => (
+                  <circle
+                    key={j}
+                    cx={j % 2 ? 5 : -4}
+                    cy={i < 12 ? (j - 1.5) * 5 : j * 8 - 28}
+                    r="4.8"
+                    fill={['#8ef3e0', '#f7c867', '#fc8665'][j % 3]}
+                  />
+                ))}
+              </g>
+            ))}
+          </g>
+        ) : cards ? (
           cards.map((card, i) => {
             const k = i - (cards.length - 1) / 2
             const color = id === 'aurora' ? skyInk[i] : /[♥♦]/.test(card) ? '#ae253a' : '#282344'

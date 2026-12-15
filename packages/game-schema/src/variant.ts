@@ -127,6 +127,12 @@ export const knobs: Record<Title | 'duel', Record<string, Field>> = {
     tokens: num('Antidotes', 2, 0, 10),
     bonus: num('Prime de quatre essences', 5, 0, 16),
   },
+  hearts: { rounds: num('Manches', 4, 1, 6), exchange: flag('Passer trois cartes') },
+  oldmaid: { first: flag('Victoire dès la première main vide', 0) },
+  gofish: { hand: num('Cartes par joueur', 5, 5, 7) },
+  mills: { fly: flag('Saut avec trois pions') },
+  kalah: { seeds: num('Graines par creux', 4, 3, 6), replay: flag('Rejouer au grenier') },
+  boxes: { side: num('Carrés par côté', 4, 3, 5) },
   chess: {
     repeat,
     castle: flag('Autoriser le roque'),
@@ -289,10 +295,13 @@ export function enabledEvents(id: Title | 'duel') {
   if (['gale', 'eight', 'aurora', 'president'].includes(id)) res.push('last')
   if (['gale', 'eight', 'aurora', 'elixir', 'rummy', 'blackjack'].includes(id)) res.push('draw')
   if (['gale', 'eight', 'aurora', 'president', 'go'].includes(id)) res.push('pass')
-  if (['four', 'noughts', 'go', 'reversi', 'prism', 'atolls', 'garden'].includes(id))
+  if (
+    ['four', 'noughts', 'mills', 'boxes', 'go', 'reversi', 'prism', 'atolls', 'garden'].includes(id)
+  )
     res.push('drop')
   if (
     [
+      'mills',
       'chess',
       'draughts',
       'armada',
@@ -310,6 +319,7 @@ export function enabledEvents(id: Title | 'duel') {
   if (['basalt', 'armada', 'briar', 'masque', 'citadels', 'rift'].includes(id)) res.push('heal')
   if (
     [
+      'hearts',
       'tides',
       'thirteen',
       'palm',
@@ -339,17 +349,21 @@ export function enabledEffects(id: Title | 'duel') {
   return res
 }
 export const cellCount = (id: Title | 'duel') =>
-  id === 'four'
-    ? 42
-    : id === 'noughts'
-      ? 9
-      : id === 'garden' || id === 'atolls'
-        ? 36
-        : ['prism', 'armada', 'basalt', 'courier'].includes(id)
-          ? 49
-          : ['chess', 'draughts', 'reversi'].includes(id)
-            ? 64
-            : 81
+  id === 'boxes'
+    ? 121
+    : id === 'mills'
+      ? 49
+      : id === 'four'
+        ? 42
+        : id === 'noughts'
+          ? 9
+          : id === 'garden' || id === 'atolls'
+            ? 36
+            : ['prism', 'armada', 'basalt', 'courier'].includes(id)
+              ? 49
+              : ['chess', 'draughts', 'reversi'].includes(id)
+                ? 64
+                : 81
 export function cardIds(id: Title | 'duel') {
   const count =
     id === 'gale' ? 68 : id === 'tides' ? 40 : id === 'rummy' || id === 'thirteen' ? 52 : 54

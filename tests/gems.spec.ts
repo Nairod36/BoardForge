@@ -1,3 +1,4 @@
+import { communityEditions, collection } from '../packages/game-schema/src'
 import { test, expect } from '@playwright/test'
 import { blank } from '../packages/asset-library/src'
 test('community cards show a creator and a persistent, reversible gem', async ({
@@ -36,7 +37,10 @@ test('community cards show a creator and a persistent, reversible gem', async ({
   try {
     await page.goto('/#/games')
     await expect(page.getByText('Rafale', { exact: true })).toBeVisible()
-    await expect(page.locator('.game-shelf .illustration > i:not(.classic-art)')).toHaveCount(0)
+    for (const id of communityEditions)
+      await expect(
+        page.locator('.game-shelf').getByText(collection[id].name, { exact: true }),
+      ).toHaveCount(0)
     await page.getByRole('button', { name: 'Communauté', exact: true }).click()
     await page.getByLabel('Chercher un jeu').fill(name)
     const tile = page.locator('article.game-release').filter({ hasText: name })

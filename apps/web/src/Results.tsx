@@ -49,14 +49,26 @@ function score(game: GameState, i: number) {
   if (game.series === 'arcane') return game.players[i].health + ' ' + t('PV')
   if (game.series === 'path') return game.players[i].progress + '/' + game.variables.finish
   const m = game.match
-  if (m && ['gale', 'eight', 'aurora', 'president'].includes(m.id)) {
+  if (m && ['oldmaid', 'gale', 'eight', 'aurora', 'president'].includes(m.id)) {
     const n = m.handSizes[i]
     return n + ' ' + t(n > 1 ? 'cartes' : 'carte')
   }
   if (
     (m &&
       m.id !== 'prism' &&
-      (!m.classic || ['poker', 'reversi', 'blackjack', 'battle', 'go', 'rummy'].includes(m.id))) ||
+      (!m.classic ||
+        [
+          'hearts',
+          'boxes',
+          'kalah',
+          'gofish',
+          'poker',
+          'reversi',
+          'blackjack',
+          'battle',
+          'go',
+          'rummy',
+        ].includes(m.id))) ||
     (!m && game.players.some((p) => p.points !== 0))
   )
     return Number(game.players[i].points.toFixed(2)) + ' pts'
@@ -78,7 +90,9 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
     ? astra.victors(game)
     : (m?.victors.length ? m.victors : [game.winner!]).filter((i) => i >= 0)
   const teamVictory = game.astra ? winners.length > 1 : m && teamWin(m)
-  const tied = game.astra ? game.winner === -1 : !party && !teamVictory && winners.length > 1,
+  const tied = game.astra
+      ? game.winner === -1
+      : !party && m?.id !== 'oldmaid' && !teamVictory && winners.length > 1,
     first = winners[0] ?? 0
   const profile = (i: number) => result?.players[i] ?? view?.presence[i]
   const name = (i: number) => profile(i)?.name || t(players[i].name)
@@ -200,6 +214,12 @@ export function Results({ game, view }: { game: GameState; view?: RoomView }) {
           <p>
             {party ? (
               m?.mission?.reason
+            ) : m?.id === 'oldmaid' &&
+              winners.length === players.length - 1 &&
+              !m.variant?.values.first ? (
+              <>
+                {t('Pouilleux')} · {name(players.findIndex((_, i) => !winners.includes(i)))}
+              </>
             ) : teamVictory ? (
               <>
                 {t('Équipe')} {game.astra ? players[first].team : m!.teams![first]} ·{' '}

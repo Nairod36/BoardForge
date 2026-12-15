@@ -8,6 +8,7 @@ import {
   isAdventure,
   collection,
 } from '@tableverse/game-schema'
+import { Arrival, type Beat } from './TableMotion'
 import { Mini, Rest, Disc, Contact } from './FeltObjects'
 import { cellOf, boardSize } from './ClassicBoard'
 import { Billboard } from '@react-three/drei'
@@ -37,6 +38,7 @@ function Health({ hp, max, color }: { hp: number; max: number; color: string }) 
   )
 }
 export function MissionBoard({
+  beat,
   m,
   colors,
   legal,
@@ -46,6 +48,7 @@ export function MissionBoard({
 }: {
   m: Match
   colors: string[]
+  beat?: Beat
   legal: Move[]
   motion?: Lift
   animate: boolean
@@ -167,6 +170,11 @@ export function MissionBoard({
           <Rest key={i} at={held ? motion : here} y={held ? 0.53 : 0.155} animate={animate}>
             {!held && <Contact size={size} />}
             <Disc c={color} r={0.155} y={0.006} ring={0.035} opacity={f.spent ? 0.55 : 1} />
+            {beat?.hurt?.includes(i) && (
+              <Arrival key={beat.revision}>
+                <Disc r={0.245} ring={0.023} c="#ff7758" y={0.023} />
+              </Arrival>
+            )}
             {(active || t.guard || t.boost) && (
               <Disc
                 c={active ? '#fff8bf' : t.guard ? '#80bdff' : '#baff65'}

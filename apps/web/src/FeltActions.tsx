@@ -1,10 +1,12 @@
 import { gameText, translate } from './i18n'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Hand, Layers, Megaphone, Undo2, Zap, UsersRound, Send } from 'lucide-react'
-import type { Play } from '@tableverse/renderer'
+import { cardInk, type Play } from '@tableverse/renderer'
 import type { RoomView } from '@tableverse/networking'
 import {
   type Match,
+  chessNames,
+  address,
   allied,
   value,
   face,
@@ -174,6 +176,74 @@ function cardText(m: Match, card: number) {
   return { ink, label, effect }
 }
 
+function PocketCard({ m, card }: { m: Match; card: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const ctx = canvas.current?.getContext('2d')
+    if (!ctx) return
+    ctx.clearRect(0, 0, 256, 352)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    cardInk(ctx, m.id, card, m.variant)
+  }, [m.id, m.variant, card])
+  return <canvas ref={canvas} aria-hidden width={256} height={352} />
+}
+function cardVerb(m: Match) {
+  return m.id === 'gofish'
+    ? 'Demander'
+    : m.id === 'hearts' && m.classic?.outgoing
+      ? 'Transmettre'
+      : m.id === 'poker'
+        ? 'Échanger'
+        : m.id === 'rummy'
+          ? 'Défausser'
+          : m.id === 'masks'
+            ? 'Miser'
+            : 'Jouer'
+}
+export function SelectionHint({ m, play, fallback }: { m: Match; play: Play; fallback?: string }) {
+  const { card, source } = play.inspection ?? {}
+  if (card !== undefined && m.classic) {
+    const move = m.choices.find((o) => o.card === card)
+    const text = cardText(m, card)
+    if (move)
+      return (
+        <div className="play-inspect" key={card}>
+          <PocketCard m={m} card={card} />
+          {text.effect && <div>{gameText(text.effect)}</div>}
+          <Button variant="default" onClick={() => play.choose(move)}>
+            {translate(cardVerb(m))} · {text.label}
+          </Button>
+        </div>
+      )
+  }
+  if (source !== undefined && ['chess', 'draughts', 'mills'].includes(m.id)) {
+    const moves = m.choices.filter((o) => o.from === source && o.cell !== undefined)
+    const square = (cell: number) =>
+      m.id === 'chess' ? 'abcdefgh'[cell % 8] + (8 - Math.floor(cell / 8)) : address(cell, m.width)
+    const title =
+      m.id === 'chess'
+        ? translate(chessNames[Math.abs(m.tiles[source])] ?? 'Pièce')
+        : translate('Pion')
+    if (moves.length)
+      return (
+        <div className="piece-inspect" key={source}>
+          <strong>
+            {title} {square(source)}
+          </strong>{' '}
+          <span aria-hidden>→</span>
+          <div role="group" aria-label={translate('Destinations possibles')}>
+            {moves.map((move, k) => (
+              <button type="button" key={k} onClick={() => play.choose(move)}>
+                {square(move.cell!)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )
+  }
+  return <div className="felt-tip">{fallback}</div>
+}
 function HandStrip({ m, play }: { m: Match; play: Play }) {
   const hand = m.hands[play.seat]
   const [held, select] = useState<number>()
@@ -184,14 +254,7 @@ function HandStrip({ m, play }: { m: Match; play: Play }) {
   const count = hand.filter((card) => legal.has(card)).length
   const selected = held === undefined ? undefined : hand[held]
   const move = play.can && selected !== undefined && m.choices.find((o) => o.card === selected)
-  const action =
-    m.id === 'poker'
-      ? 'Échanger'
-      : m.id === 'rummy'
-        ? 'Défausser'
-        : m.id === 'masks'
-          ? 'Miser'
-          : 'Jouer'
+  const action = cardVerb(m)
   return (
     <div className="felt-hand">
       <div className="felt-fan" role="group" aria-label={translate('Mes cartes')}>
@@ -214,7 +277,14 @@ function HandStrip({ m, play }: { m: Match; play: Play }) {
               style={{ '--card-ink': ink } as CSSProperties}
               onClick={() => select(held === i ? undefined : i)}
             >
-              {label}
+              {m.classic ? (
+                <>
+                  <PocketCard m={m} card={card} />
+                  <span>{label}</span>
+                </>
+              ) : (
+                label
+              )}
             </button>
           )
         })}
@@ -394,6 +464,7 @@ export function FeltActions({ m, play, revision, name }: TeamHandsProps & { revi
           o.card === undefined &&
           o.cell === undefined &&
           m.id !== 'tides' &&
+          m.id !== 'oldmaid' &&
           o.label !== 'Rafale !',
       )
     : []
@@ -401,6 +472,20 @@ export function FeltActions({ m, play, revision, name }: TeamHandsProps & { revi
   return (
     <>
       <div className="felt-extra">
+        {play.can && m.id === 'oldmaid' && (
+          <div className="blind-fan" role="group" aria-label={translate('Cartes cachées')}>
+            {m.choices.map((o, i) => (
+              <button
+                key={i}
+                aria-label={translate('Carte') + ' ' + (i + 1)}
+                type="button"
+                onClick={() => play.choose(o)}
+              >
+                {i + 1}
+              </button>
+            ))}
+          </div>
+        )}
         {play.can && m.stakes && <StakeControl key={revision} m={m} choose={play.choose} />}
         {hasHand && (
           <Button
@@ -458,7 +543,9 @@ export function FeltActions({ m, play, revision, name }: TeamHandsProps & { revi
                   ? translate('Encaisser') + o.label.slice('Encaisser'.length)
                   : m.social?.phase === 'claim' && o.label.startsWith('Défier J')
                     ? translate('Défier') + ' ' + name(Number(o.label.slice(-1)) - 1)
-                    : gameText(o.label)}
+                    : m.id === 'gofish' && o.slot !== undefined
+                      ? name(o.slot)
+                      : gameText(o.label)}
               {o.detail && ' · ' + gameText(o.detail)}
               {o.label === 'Suivre' &&
                 m.stakes &&
