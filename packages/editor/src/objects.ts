@@ -1,38 +1,14 @@
-import { cell, dimensions, gridDistance, nearest, uid } from '@tableverse/shared'
+import { dimensions, uid } from '@tableverse/shared'
 import type { Entity, GameDefinition, Vec } from '@tableverse/game-schema'
 
-export type Bounds = { min: Vec; max: Vec }
+import { scenery } from '@tableverse/engine'
+const { add, vector, copy } = scenery
+export const { footprint, parentOf, detach, pin, scatterObjects, isScenery } = scenery
+export type Bounds = scenery.Bounds
+export type Axis = scenery.Axis
+export type ScatterRule = scenery.ScatterRule
+type Sizes = scenery.Sizes
 type Transform = Entity['components']['Transform']
-type Sizes = ReadonlyMap<string, Bounds>
-export type Axis = 0 | 2
-const add = (a: Vec, b: Vec, factor = 1) => a.map((v, i) => v + b[i] * factor) as Vec
-// Same XYZ Euler order as the rendered mesh. Anchors use the mesh's own
-// bounds, including its pivot, rather than assuming one square per piece.
-function vector(t: Transform, axis: number): Vec {
-  const [x, y, z] = t.rotation.map((a) => (a * Math.PI) / 180)
-  const a = Math.cos(x),
-    b = Math.sin(x),
-    c = Math.cos(y),
-    d = Math.sin(y),
-    f = Math.cos(z),
-    g = Math.sin(z)
-  if (axis === 0) return [c * f, a * g + b * d * f, b * g - a * d * f]
-  if (axis === 1) return [-c * g, a * f - b * d * g, b * f + a * d * g]
-  return [d, -b * c, a * c]
-}
-export function footprint(t: Transform, box: Bounds) {
-  let center = t.position
-  const radii = box.max.map((v, i) => ((v - box.min[i]) * t.scale[i]) / 2)
-  const extent = [0, 0, 0]
-  for (let i = 0; i < 3; i++) {
-    const u = vector(t, i)
-    center = add(center, u, (box.min[i] + box.max[i]) * 0.5 * t.scale[i])
-    for (let j = 0; j < 3; j++) extent[j] += Math.abs(u[j]) * radii[i]
-  }
-  const ends = (axis: Axis) =>
-    [-1, 1].map((sign) => add(center, vector(t, axis), sign * radii[axis]))
-  return { center, extent, radii, ends }
-}
 export function align(d: GameDefinition, e: Entity, t: Transform, sizes: Sizes) {
   const box = sizes.get(e.id)
   if (!box) return t
@@ -58,44 +34,6 @@ export function align(d: GameDefinition, e: Entity, t: Transform, sizes: Sizes) 
 function inside(d: GameDefinition, p: Vec) {
   const [w, h] = dimensions(d.board)
   return Math.abs(p[0]) <= w / 2 && Math.abs(p[2]) <= h / 2
-}
-export function parentOf(e: Entity) {
-  return e.components.Astra?.support ?? e.components.CustomProperties?.bfStackOn
-}
-export function pin(e: Entity) {
-  if (e.components.CustomProperties) delete e.components.CustomProperties.bfScatter
-  if (e.components.Astra) e.components.Astra.generated = false
-}
-export function detach(e: Entity) {
-  if (e.components.Astra) delete e.components.Astra.support
-  const props = e.components.CustomProperties
-  if (props) {
-    delete props.bfStackOn
-    delete props.bfStackX
-    delete props.bfStackY
-    delete props.bfStackZ
-  }
-}
-function copy(e: Entity, id: string, position: Vec) {
-  // Share the immutable vertex buffer during previews. The checked document
-  // is cloned on commit, so later editing a copy never mutates its source.
-  const c = e.components
-  const next = {
-    ...e,
-    id,
-    locked: false,
-    components: {
-      ...c,
-      Transform: { ...c.Transform, position },
-      ...(c.Astra ? { Astra: { ...c.Astra } } : {}),
-      ...(c.CustomProperties ? { CustomProperties: { ...c.CustomProperties } } : {}),
-    },
-  }
-  detach(next)
-  if (id !== e.id && next.components.CustomProperties)
-    delete next.components.CustomProperties.bfGroup
-  pin(next)
-  return next
 }
 export function extendObject(
   d: GameDefinition,
@@ -237,85 +175,6 @@ export function syncObjects(before: GameDefinition, d: GameDefinition) {
       )
   }
   for (const q of d.entities) visit(q)
-}
-export type ScatterRule = {
-  id: string
-  count: number
-  frequency: number
-  spacing: number
-  maxHeight: number
-}
-export function scatterObjects(
-  d: GameDefinition,
-  rules: ScatterRule[],
-  seed: number,
-  sizes: Sizes,
-) {
-  const b = d.board
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const sources = new Set(rules.map((r) => r.id))
-  const supports = new Set(d.entities.map(parentOf))
-  const kept = d.entities.filter(
-    (e) =>
-      e.locked ||
-      sources.has(e.id) ||
-      supports.has(e.id) ||
-      !sources.has(String(e.components.CustomProperties?.bfScatter ?? '')),
-  )
-  const entities = kept.slice()
-  const occupied = kept.map((e) => {
-    const t = e.components.Transform,
-      box = sizes.get(e.id)
-    return {
-      cell: nearest(b, t.position[0], t.position[2]),
-      shape: box ? footprint(t, box) : undefined,
-      spacing: 1,
-    }
-  })
-  let missing = 0
-  for (const r of rules) {
-    const source = kept.find((e) => e.id === r.id),
-      box = sizes.get(r.id)
-    if (!source || !box) continue
-    const points = Array.from({ length: b.cols * b.rows }, (_, n) => ({
-      i: n % b.cols,
-      j: Math.floor(n / b.cols),
-      rank: random(),
-    })).sort((a, b) => a.rank - b.rank)
-    let left = r.count
-    const t = source.components.Transform
-    const base = footprint(t, box)
-    const lift = parentOf(source)
-      ? base.extent[1] - (base.center[1] - t.position[1])
-      : t.position[1] - nearest(b, t.position[0], t.position[2]).p[1]
-    for (const point of points) {
-      if (!left || entities.length >= 250) break
-      const pos = cell(b, point.i, point.j)
-      if (pos[1] > r.maxHeight || random() * 100 >= r.frequency) continue
-      pos[1] += lift
-      const shape = footprint({ ...t, position: pos }, box)
-      if (
-        occupied.some(
-          (o) =>
-            gridDistance(b, o.cell, point) < Math.max(1, r.spacing, o.spacing) ||
-            (o.shape &&
-              [0, 2].every(
-                (i) =>
-                  Math.abs(shape.center[i] - o.shape!.center[i]) <
-                  shape.extent[i] + o.shape!.extent[i] - 0.0001,
-              )),
-        )
-      )
-        continue
-      const q = copy(source, previewId(d, 'scatter-preview-' + entities.length), pos)
-      ;(q.components.CustomProperties ??= {}).bfScatter = source.id
-      entities.push(q)
-      occupied.push({ cell: { ...point, p: pos }, shape, spacing: r.spacing })
-      left--
-    }
-    missing += left
-  }
-  return { entities, missing, added: entities.length - kept.length }
 }
 function previewId(d: GameDefinition, key: string) {
   return d.entities.some((e) => e.id === key) ? uid() : key

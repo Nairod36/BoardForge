@@ -8,10 +8,11 @@ import {
   type Vec,
   parseProject,
   Board as boardSchema,
+  SceneryPlan,
   Entity as entitySchema,
   Astra as booksSchema,
 } from '@tableverse/game-schema'
-import { astra as A, start } from '@tableverse/engine'
+import { astra as A, start, scenery } from '@tableverse/engine'
 import { fit, placeAstra, refit } from '@tableverse/asset-library'
 import { nearest, round } from '@tableverse/shared'
 
@@ -27,6 +28,7 @@ export function extract(d: GameDefinition, kind: Book) {
     ...(kind === 'field'
       ? {
           board: d.board,
+          plan: d.settings.scenery,
           scenery: d.entities.filter((e) => e.components.Ownership === undefined),
         }
       : {}),
@@ -49,6 +51,8 @@ export function importBook(d: GameDefinition, value: unknown) {
     copy.entities = copy.entities.filter((e) => e.components.Ownership !== undefined)
     remap(copy, board, false)
     copy.entities.push(...scenery)
+    if (x.plan) copy.settings.scenery = SceneryPlan.parse(x.plan)
+    else delete copy.settings.scenery
   }
   // Validate cross-book references before changing meshes or the open draft.
   const doc = parseProject(copy)
@@ -289,79 +293,7 @@ export function startingAreas(d: GameDefinition) {
 export function deployment(d: GameDefinition) {
   return A.deploymentIssues(d.board, start(d, d.settings.seed, true))
 }
-export function generate(input: GameDefinition, seed: number) {
-  const d = structuredClone(input),
-    a = d.settings.astra!,
-    b = d.board,
-    report: string[] = []
-  a.field.seed = seed
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  // Preserve supports under hand-placed objects when regenerating the scene.
-  const byId = new Map(d.entities.map((e) => [e.id, e]))
-  for (const e of d.entities) {
-    if (A.piece(e).generated) continue
-    let parent = A.piece(e).support
-    while (parent) {
-      const q = byId.get(parent)
-      if (!q || !A.piece(q).generated) break
-      A.piece(q).generated = false
-      parent = A.piece(q).support
-    }
-  }
-  d.entities = d.entities.filter((e) => !A.piece(e).generated)
-  const placed = new Map<string, number>()
-  for (const rule of a.field.generation) {
-    const p = a.army.profiles.find((p) => p.id === rule.profile)!
-    const pool = Array.from({ length: b.rows * b.cols }, (_, n) => ({
-      n,
-      order: random(),
-    })).sort((a, b) => a.order - b.order)
-    let left = rule.count
-    for (const { n } of pool) {
-      if (!left || d.entities.length >= 250) break
-      if (random() * 100 >= rule.frequency) continue
-      const point = A.center(b, n)
-      if (
-        point[1] > rule.maxHeight ||
-        a.field.zones.some(
-          (z) => z.tags.some((t) => rule.exclude.includes(t)) && A.contains(b, z, n),
-        )
-      )
-        continue
-      if (
-        p.surfaces.length &&
-        !a.field.zones.some(
-          (z) => A.contains(b, z, n) && z.tags.some((t) => p.surfaces.includes(t)),
-        )
-      )
-        continue
-      if (
-        d.entities.some(
-          (e) =>
-            A.count(b, n, A.piece(e).at) < Math.max(1, rule.spacing, placed.get(e.id) ?? 0) ||
-            A.collision(
-              b,
-              a,
-              e,
-              point,
-              point,
-              (Math.hypot(p.width, p.depth) * p.scale) / 2,
-              p.height * p.scale,
-            ),
-        )
-      )
-        continue
-      const id = 'scatter-' + n
-      if (d.entities.some((e) => e.id === id)) continue
-      const e = placeAstra(d, p, n, 0, id)
-      A.piece(e).generated = true
-      placed.set(id, rule.spacing)
-      left--
-    }
-    if (left) report.push(p.name + ' · ' + left + ' / ' + rule.count)
-  }
-  return { doc: parseProject(d), report }
-}
+export const generate = scenery.generate
 
 // Persist relative axial coordinates so an odd/even hex row change does not shear a group.
 export function captureFormation(

@@ -113,7 +113,8 @@ export function Library({
   const [group, set] = useState('Tout'),
     [search, query] = useState('')
   const { add, doc } = useEditor()
-  const library = useCollections()
+  const library = useCollections(() => expand(false))
+  const saved = library.tiles(search, (mesh) => group === 'Tout' || group === assets[mesh.kind][2])
   const matches = all.filter(
     (k) =>
       (!doc.settings.astra || (k !== 'deck' && k !== 'card')) &&
@@ -132,7 +133,7 @@ export function Library({
           }}
         >
           {expanded && !collapsed ? <Rows2 /> : <LayoutGrid />}
-          {t(expanded && !collapsed ? 'Réduire' : 'Objets')} <b>{matches.length}</b>
+          {t(expanded && !collapsed ? 'Réduire' : 'Objets')} <b>{matches.length + saved.length}</b>
         </Button>
         {!collapsed && (
           <>
@@ -191,12 +192,13 @@ export function Library({
       </header>
       {!collapsed && (
         <div
-          key={group + search}
+          key={group + search + library.active?.name}
           className="shelf"
           onWheel={(e) => {
             if (!expanded) e.currentTarget.scrollLeft += e.deltaY
           }}
         >
+          {saved}
           {matches.map((kind) => (
             <Tile
               key={kind}
@@ -208,7 +210,7 @@ export function Library({
               }}
             />
           ))}
-          {!matches.length && (
+          {!matches.length && !saved.length && (
             <Button
               onClick={() => {
                 query('')

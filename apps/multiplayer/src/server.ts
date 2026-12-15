@@ -1308,7 +1308,7 @@ class Session {
     try {
       const next = {
         ...this.data,
-        ...prepareTable(definition, false, game.revision + 1, definition.settings.teams),
+        ...prepareTable(definition, false, game.revision + 1, definition.settings.teams, game),
       }
       this.save(next)
       this.data = next

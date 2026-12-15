@@ -1,4 +1,4 @@
-import type { AstraProfile } from '@tableverse/game-schema'
+import type { AstraProfile, ModelPreset } from '@tableverse/game-schema'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import {
   attachBooks,
+  placeSavedModel,
   bookConflicts,
   useEditor,
   type Workspace,
@@ -161,10 +162,12 @@ export function ActivateBooks({
   target,
   close,
   profile,
+  placement,
 }: {
   target: Workspace
   close: () => void
   profile?: AstraProfile
+  placement?: { preset: ModelPreset; seat: number; done: () => void }
 }) {
   const { doc, edit, goTo } = useEditor()
   const [mode, setMode] = useState<BookMode>('skirmish')
@@ -179,11 +182,12 @@ export function ActivateBooks({
         if (list.length >= 100) return
         list.push(profile)
       }
+      if (placement) placeSavedModel(candidate, placement.preset, placement.seat)
       return candidate
     } catch {
       return undefined
     }
-  }, [doc, mode, grid, issues, profile])
+  }, [doc, mode, grid, issues, profile, placement])
   const b = doc.board
   const tabs = sections()
   const targetName =
@@ -228,7 +232,10 @@ export function ActivateBooks({
     if (useEditor.getState().doc.settings.astra) {
       if (profile) useEditor.setState({ selected: [], profileToOpen: profile.id })
       goTo(target)
-      close()
+      if (placement) {
+        useEditor.getState().select(preview.entities.at(-1)!.id)
+        placement.done()
+      } else close()
     }
   }
   return (
@@ -352,7 +359,9 @@ export function ActivateBooks({
           </Button>
           {preview && (
             <Button variant="default" onClick={confirm}>
-              {l('Activer et ouvrir', 'Enable and open') + ' ' + targetName}{' '}
+              {placement
+                ? l('Activer et placer', 'Enable and place')
+                : l('Activer et ouvrir', 'Enable and open') + ' ' + targetName}{' '}
               <ArrowRight size={16} />
             </Button>
           )}

@@ -100,3 +100,14 @@
   align-items: flex-start;
   line-height: 1.15;
 }
+.object-tools .plan-choice {
+  font-weight: 600;
+  color: #eee9ff;
+  padding: 7px 0;
+}
+.plan-dot {
+  width: 7px;
+  height: 7px;
+  background: #b49bff;
+  border-radius: 50%;
+}

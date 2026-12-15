@@ -17,7 +17,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { kits, type Kit, type Entity } from '@tableverse/game-schema'
+import { kits, type Kit } from '@tableverse/game-schema'
 import { thumbnail, useModel } from '@tableverse/renderer'
 import { modelRole, useEditor } from '@tableverse/editor'
 import { locale, translate as t } from './i18n'
@@ -146,23 +146,7 @@ const catalog = groups.flatMap((group) => {
     }
   })
 })
-function Picture({ id, color }: { id: string; color: string }) {
-  const packed = useModel(id)
-  if (!packed)
-    return (
-      <small role="alert">{t('Modèles indisponibles. Rechargez la page pour réessayer.')}</small>
-    )
-  return <img src={thumbnail('cube', color, packed)} draggable={false} alt="" />
-}
-export function ModelPicture({ mesh }: { mesh: Entity['components']['Mesh'] }) {
-  return mesh.kit ? (
-    <Suspense fallback={<Boxes />}>
-      <Picture id={mesh.kit} color={mesh.color} />
-    </Suspense>
-  ) : (
-    <img alt="" src={thumbnail(mesh.kind, mesh.color)} />
-  )
-}
+export { ModelPicture } from './ModelPicture'
 function PlaceButton({
   item,
   visible,
@@ -372,6 +356,14 @@ export function ModelLibraries({ close, file }: { close: () => void; file: () =>
     ['prop', 'Autres décors', 'Other scenery'],
   ]
   const words = normalize(search).split(/\s+/)
+  const saved = library.tiles(
+    search,
+    (mesh, p) =>
+      !type ||
+      (mesh.kit
+        ? catalog.find((i) => i.id === mesh.kit)?.type
+        : (p.profile?.role ?? modelRole(mesh.kind))) === type,
+  )
   const results = catalog.filter(
     (item) =>
       library.includes(item.id) &&
@@ -472,7 +464,8 @@ export function ModelLibraries({ close, file }: { close: () => void; file: () =>
                 {t('Importer')}
               </Button>
             </div>
-            <div className="kit-grid" key={category + search}>
+            <div className="kit-grid" key={category + search + library.active?.name}>
+              {saved}
               {results.map((item) => (
                 <KitTile
                   key={item.id}
@@ -496,7 +489,7 @@ export function ModelLibraries({ close, file }: { close: () => void; file: () =>
                   }}
                 />
               ))}
-              {!results.length && (
+              {!results.length && !saved.length && (
                 <p>
                   {t(
                     search || type || library.active
@@ -508,7 +501,8 @@ export function ModelLibraries({ close, file }: { close: () => void; file: () =>
             </div>
             <div className="kit-credit">
               <span>
-                {results.length} {results.length === 1 ? t('Modèle').toLowerCase() : t('modèles')} ·{' '}
+                {results.length + saved.length}{' '}
+                {results.length + saved.length === 1 ? t('Modèle').toLowerCase() : t('modèles')} ·{' '}
                 {t('Cliquez pour ajouter')}
               </span>
               <a href={source} target="_blank" rel="noreferrer">

@@ -1,3 +1,4 @@
+import { SaveModel } from '../SavedModels'
 import { templateLabel, translate } from '../i18n'
 import { kitLabel } from '../kitLabels'
 import { useRef, useState } from 'react'
@@ -692,6 +693,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
           {l('Retirer', 'Remove')}
         </button>
       </div>
+      <SaveModel profile={p} />
       <p>
         {l(
           'Dupliquez ce profil pour changer sa taille, ses statistiques et ses règles sans modifier l’original.',
@@ -1106,6 +1108,24 @@ export function Generator({
           'Add allowed scenery. Frequency is the chance per space, up to the chosen count.',
         )}
       </p>
+      <Flag
+        name={l('Régénérer à chaque partie', 'Regenerate every game')}
+        value={!!f.reroll}
+        on={(value) =>
+          update((x) => {
+            if (value) x.field.reroll = true
+            else delete x.field.reroll
+          })
+        }
+      />
+      {f.reroll && (
+        <p>
+          {l(
+            'La graine sert à l’aperçu. Chaque partie tire une nouvelle disposition en préservant les zones de départ.',
+            'The seed controls the preview. Each game rolls a new layout and keeps starting areas clear.',
+          )}
+        </p>
+      )}
       <Num
         name={l('Graine', 'Seed')}
         value={f.seed}

@@ -108,3 +108,90 @@ test('use the English model controls on a compact screen', async ({ page }, info
   expect((await page.locator('.kit-search input').boundingBox())!.width).toBeGreaterThan(150)
   await page.screenshot({ path: info.outputPath('compact-kits.png') })
 })
+
+test('reuse a custom piece on a fresh board through both libraries without changing the original', async ({
+  page,
+}, info) => {
+  test.setTimeout(130000)
+  await openStudio(page, blank())
+  const button = (name: string) => page.getByRole('button', { name, exact: true }).last()
+  const draft = async () => JSON.parse((await storedDraft(page))!)
+  await button('Mage').click()
+  await page.getByRole('slider', { name: 'Taille', exact: true }).press('ArrowRight')
+  await expect
+    .poll(async () => (await draft()).entities[0]?.components.Transform.scale[0])
+    .toBeGreaterThan(1)
+  const piece = (await draft()).entities[0]
+  await button('Enregistrer dans une collection').click()
+  await page.getByLabel('Nom du modèle', { exact: true }).fill('Mage du Nord')
+  await page.getByLabel('Nouvelle collection', { exact: true }).fill('Givre')
+  await page.screenshot({ path: info.outputPath('preset-save.png') })
+  await button('Enregistrer le modèle').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.reload()
+  await button('Collections').click()
+  await button('Givre · 1').click()
+  await expect(button('Mage du Nord')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('preset-shelf.png') })
+  await button('Mage du Nord').click()
+  await button('Placer sur le plateau').click()
+  await expect.poll(async () => (await draft()).entities.length).toBe(1)
+  const restored = (await draft()).entities[0]
+  expect(restored.id).not.toBe(piece.id)
+  expect(restored.components.Transform.scale).toEqual(piece.components.Transform.scale)
+  expect(restored.name).toBe('Mage du Nord')
+  await button('Bibliothèques 3D').click()
+  await button('Collections').click()
+  await button('Givre · 1').click()
+  await page.locator('.kit-grid .preset-tile').click()
+  await page.screenshot({ path: info.outputPath('preset-place.png') })
+  await button('Placer sur le plateau').click()
+  await expect.poll(async () => (await draft()).entities.length).toBe(2)
+  await page.locator('.shelf .preset-tile').click()
+  await button('Retirer le modèle').click()
+  await button('Confirmer le retrait').click()
+  await expect(page.locator('.preset-tile')).toHaveCount(0)
+  expect((await draft()).entities).toHaveLength(2)
+})
+
+test('save army stats and enable them in another project in one undoable edit', async ({
+  page,
+}, info) => {
+  test.setTimeout(120000)
+  await openStudio(page, blank())
+  const btn = (name: string) => page.getByRole('button', { name, exact: true }).last()
+  const draft = async () => JSON.parse((await storedDraft(page))!)
+  await btn('Collections et profils · Mage').click()
+  await page.getByLabel('Nom du profil').fill('Gardien')
+  await btn('Créer un profil').click()
+  await page.getByRole('button', { name: /Activer et ouvrir/ }).click()
+  for (const [k, v] of [
+    ['Taille (%)', '175'],
+    ['PV', '19'],
+  ]) {
+    const input = page.getByLabel(k, { exact: true })
+    await input.fill(v)
+    await input.press('Enter')
+  }
+  await btn('Enregistrer dans une collection').click()
+  await page.getByLabel('Nouvelle collection', { exact: true }).fill('Patrouille')
+  await btn('Enregistrer le modèle').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.reload()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('.workshop-nav select').selectOption('en')
+  await btn('Collections').click()
+  await btn('Patrouille · 1').click()
+  await btn('Gardien').click()
+  await expect(page.locator('.preset-summary')).toContainText('19 HP')
+  await page.getByLabel('Side for placement').selectOption('1')
+  await page.screenshot({ path: info.outputPath('preset-mobile.png') })
+  await btn('Place on board').click()
+  await btn('Enable and place').click()
+  await expect.poll(async () => (await draft()).entities.at(-1)?.components.Unit?.health).toBe(19)
+  const e = (await draft()).entities[0]
+  expect(e.components.Ownership).toBe(1)
+  expect(e.components.Transform.scale).toEqual([1.75, 1.75, 1.75])
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => (await draft()).settings.astra).toBeUndefined()
+})

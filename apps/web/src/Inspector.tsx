@@ -1,3 +1,4 @@
+import { SaveModel } from './SavedModels'
 import { ScaleSlider, scaled } from './ScaleSlider'
 import { DieFields } from './DieFields'
 import { CardFields, DeckFields } from './Cards'
@@ -404,9 +405,9 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
                 </select>
               </label>
               <label>
-                Collection
+                {locale === 'fr' ? 'Dossier de scène' : 'Scene folder'}
                 <Name
-                  label="Collection"
+                  label={locale === 'fr' ? 'Dossier de scène' : 'Scene folder'}
                   value={e.group}
                   save={(v) => change((x) => (x.group = v))}
                 />
@@ -481,6 +482,12 @@ export function Inspector({
       </h2>
       <div className="scroll" key={selected.join(',')}>
         {objectTools}
+        {e && selected.length === 1 && !brush && !e.components.Deck && !e.components.Card && (
+          <SaveModel
+            object={e}
+            profile={army?.profiles.find((p) => p.id === e.components.Astra?.profile)}
+          />
+        )}
         {doc.settings.astra && e && selected.length === 1 && !brush && !e.components.Dice && (
           <Section name={locale === 'fr' ? 'Rôle sur le plateau' : 'Role on the board'}>
             <label>
@@ -737,6 +744,34 @@ export function Inspector({
           )
         ) : (
           <>
+            {doc.settings.scenery && (
+              <Section name={locale === 'fr' ? 'Décors à chaque partie' : 'Scenery each game'}>
+                <p>
+                  {locale === 'fr'
+                    ? 'Sélectionne un original puis ouvre Générer pour modifier les règles.'
+                    : 'Select an original and open Generate to edit the rules.'}
+                </p>
+                {doc.settings.scenery.rules.map((r) => (
+                  <Button
+                    key={r.id}
+                    variant="outline"
+                    onClick={() => useEditor.getState().select(r.id)}
+                  >
+                    {templateLabel(doc.entities.find((q) => q.id === r.id)?.name ?? '—')} · ×
+                    {r.count} · {r.frequency} %
+                  </Button>
+                ))}
+                <Button
+                  onClick={() =>
+                    edit(locale === 'fr' ? 'Figer le décor' : 'Freeze scenery', (d) => {
+                      delete d.settings.scenery
+                    })
+                  }
+                >
+                  {locale === 'fr' ? 'Figer ces copies' : 'Freeze these copies'}
+                </Button>
+              </Section>
+            )}
             <Section name={translate('Plateau')}>
               <BoardFields
                 board={doc.board}

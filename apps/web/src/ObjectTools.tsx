@@ -28,6 +28,7 @@ export function useObjectTools(enabled: boolean, activate: () => void) {
   const [axis, direction] = useState<tools.Axis>()
   const [snap, magnet] = useState(true)
   const [seed, reseed] = useState(doc.settings.seed)
+  const [reroll, setReroll] = useState(false)
   const [rules, configure] = useState<tools.ScatterRule[]>([])
   const [preview, show] = useState<Preview>()
   const [sizes, resize] = useState(() => new Map<string, tools.Bounds>())
@@ -63,6 +64,10 @@ export function useObjectTools(enabled: boolean, activate: () => void) {
   if (!e) return
   const active = action && preview?.doc === doc ? preview : undefined
   const generating = action === 'generate'
+  const plan = doc.settings.scenery
+  const saved = plan?.rules.find((r) => r.id === e.id)
+  const canRoll = tools.isScenery(e) && !doc.settings.edition && !doc.settings.duel
+  const ready = rules.length > 0 && rules.every((r) => sizes.has(r.id) || plan?.bounds[r.id])
   const assembly = !!action && !generating
   const box = sizes.get(e.id)
   const frame = box && tools.footprint(e.components.Transform, box)
@@ -74,19 +79,43 @@ export function useObjectTools(enabled: boolean, activate: () => void) {
     show(undefined)
     set(next)
     if (next) activate()
-    if (next === 'generate' && (!rules.length || rules[0].id !== e.id)) {
-      configure([rule(e.id)])
-      reseed(Math.max(1, doc.settings.seed))
+    if (next === 'generate') {
+      setReroll(!!saved)
+      configure(saved && plan ? plan.rules : [rule(e.id)])
+      reseed(saved && plan ? plan.seed : doc.settings.seed)
     }
   }
   function apply(entities: Entity[], title: string) {
     if (doc !== useEditor.getState().doc) return
-    edit(title, (d) => tools.commitObjects(d, entities))
-    if (doc !== useEditor.getState().doc) show(undefined)
+    edit(title, (d) => {
+      tools.commitObjects(d, entities)
+      if (!generating) return
+      if (reroll) {
+        const bounds: Record<string, tools.Bounds> = {}
+        for (const q of d.entities) {
+          const box = sizes.get(q.id) ?? plan?.bounds[q.id]
+          if (box) bounds[q.id] = box
+          if (rules.some((r) => r.id === q.id)) tools.pin(q)
+        }
+        d.settings.scenery = { seed, rules, bounds }
+      } else if (saved) delete d.settings.scenery
+    })
+    if (doc !== useEditor.getState().doc) {
+      show(undefined)
+      if (generating && reroll)
+        notify(l('Règles enregistrées avec le plateau.', 'Rules saved with the board.'))
+    }
   }
   function propose(n: number) {
     reseed(n)
-    show({ doc, ...tools.scatterObjects(doc, rules, n, sizes) })
+    const removed =
+      reroll && plan
+        ? plan.rules
+            .filter((old) => !rules.some((r) => r.id === old.id))
+            .map((old) => ({ ...old, count: 0 }))
+        : []
+    const allSizes = new Map([...Object.entries(plan?.bounds ?? {}), ...sizes])
+    show({ doc, ...tools.scatterObjects(doc, [...rules, ...removed], n, allSizes) })
   }
   if (active) scene.entities = active.entities
   if (assembly && action !== 'stack') {
@@ -149,7 +178,11 @@ export function useObjectTools(enabled: boolean, activate: () => void) {
     scene.onDrop = () => {}
   }
   const others = doc.entities.filter(
-    (q) => !q.hidden && !q.locked && !rules.some((r) => r.id === q.id),
+    (q) =>
+      !q.hidden &&
+      !q.locked &&
+      (!reroll || (tools.isScenery(q) && !q.components.CustomProperties?.bfScatter)) &&
+      !rules.some((r) => r.id === q.id),
   )
   const change = (next: tools.ScatterRule[]) => {
     configure(next)
@@ -173,6 +206,13 @@ export function useObjectTools(enabled: boolean, activate: () => void) {
         >
           <Dices size={15} />
           {l('Générer', 'Generate')}
+          {saved && (
+            <span
+              className="plan-dot"
+              aria-hidden="true"
+              title={l('À chaque partie', 'Every game')}
+            />
+          )}
         </button>
       </div>
       {assembly && (
@@ -243,19 +283,54 @@ export function useObjectTools(enabled: boolean, activate: () => void) {
       )}
       {generating && (
         <>
+          {canRoll && (
+            <label className="plan-choice">
+              <input
+                type="checkbox"
+                checked={reroll}
+                disabled={
+                  !reroll &&
+                  (rules.some(
+                    (r) => !doc.entities.some((q) => q.id === r.id && tools.isScenery(q)),
+                  ) ||
+                    new Set([...rules, ...(plan?.rules ?? [])].map((r) => r.id)).size > 16)
+                }
+                onChange={(ev) => {
+                  const on = ev.target.checked
+                  setReroll(on)
+                  change(
+                    on && plan
+                      ? [...rules, ...plan.rules.filter((s) => !rules.some((r) => s.id === r.id))]
+                      : rules,
+                  )
+                }}
+              />
+              {l('Régénérer à chaque partie', 'Regenerate every game')}
+            </label>
+          )}
           <p>
-            {l(
-              'L’original reste en place. La fréquence indique la probabilité par case.',
-              'The original stays in place. Frequency is the chance per space.',
-            )}
+            {reroll
+              ? l(
+                  'Appliquer enregistre ces règles avec le plateau. Les originaux restent fixes. Les copies changent de place à chaque partie.',
+                  'Apply saves these rules with the board. Originals stay fixed. Copies move to new positions each game.',
+                )
+              : saved
+                ? l(
+                    'Appliquer fixe cet aperçu pour toutes les parties et désactive les règles du plateau.',
+                    'Apply fixes this layout for all games and disables the board’s generation rules.',
+                  )
+                : l(
+                    'L’original reste en place. La fréquence indique la probabilité par case.',
+                    'The original stays in place. Frequency is the chance per space.',
+                  )}
           </p>
-          {rules.map((r, i) => (
+          {rules.map((r) => (
             <section key={r.id}>
               <div>
                 <strong>
                   {templateLabel(doc.entities.find((q) => q.id === r.id)?.name ?? '—')}
                 </strong>
-                {i !== 0 && (
+                {r.id !== e.id && (
                   <button
                     type="button"
                     aria-label={l('Retirer', 'Remove')}
@@ -315,7 +390,7 @@ export function useObjectTools(enabled: boolean, activate: () => void) {
             </select>
           )}
           <label>
-            {l('Graine', 'Seed')}
+            {reroll ? l('Graine de l’aperçu', 'Preview seed') : l('Graine', 'Seed')}
             <NumberBox
               label={l('Graine', 'Seed')}
               min={1}
@@ -329,10 +404,14 @@ export function useObjectTools(enabled: boolean, activate: () => void) {
             />
           </label>
           <div className="object-actions">
-            <button type="button" disabled={!box} onClick={() => propose(seed)}>
+            <button type="button" disabled={!ready} onClick={() => propose(seed)}>
               {l('Aperçu', 'Preview')}
             </button>
-            <button type="button" disabled={!box} onClick={() => propose((seed % 2147483647) + 1)}>
+            <button
+              type="button"
+              disabled={!ready}
+              onClick={() => propose((seed % 2147483647) + 1)}
+            >
               {l('Relancer', 'Reroll')}
             </button>
           </div>
@@ -349,7 +428,7 @@ export function useObjectTools(enabled: boolean, activate: () => void) {
                 <button
                   type="button"
                   className="object-apply"
-                  disabled={!active.added}
+                  disabled={!active.added && !reroll && !saved}
                   onClick={() => apply(active.entities, l('Génération', 'Generation'))}
                 >
                   {l('Appliquer', 'Apply')}

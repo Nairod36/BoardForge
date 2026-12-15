@@ -92,9 +92,21 @@ Utilisez la molette, le pincement à deux doigts ou les touches **+** et **−**
 
 ### Collections et profils des modèles
 
-Dans **Construire → Objets 3D**, utilisez les catégories de la barre du bas ou ouvrez **Bibliothèques 3D** et choisissez un **Type de modèle**. Le bouton marque-page sur une vignette permet d’ajouter un modèle à plusieurs collections. Le bouton **Collections** permet de filtrer, renommer et supprimer ces listes. Elles sont partagées entre les deux bibliothèques pour un même compte sur ce navigateur. Supprimer une liste laisse les modèles et les profils intacts.
+Dans **Construire → Objets 3D**, utilisez les catégories de la barre du bas ou ouvrez **Bibliothèques 3D** et choisissez un **Type de modèle**. Le bouton marque-page sur une vignette permet d’ajouter un modèle à plusieurs collections. Le bouton **Collections** permet de filtrer, renommer et supprimer ces listes. Elles sont partagées entre les deux bibliothèques pour un même compte sur ce navigateur. Supprimer une collection retire ses versions enregistrées. Les pièces placées et leurs profils restent dans les projets.
 
 Pour une figurine ou un décor, ouvrez ce même marque-page puis **Créer un profil**. Vous pouvez aussi choisir un profil existant, le **Placer** ou le modifier. Dans le **Livre d’armée**, utilisez **Dupliquer le profil** pour changer sa taille, ses statistiques ou ses mots-clés indépendamment. Ces profils sont enregistrés dans le projet. Toutes les pièces d’un même profil partagent ses réglages. Les cartes, paquets et dés gardent leurs outils dédiés.
+
+Pour conserver une version précise, sélectionnez la pièce puis **Enregistrer dans une collection** dans l’inspecteur. Vous pouvez également enregistrer un profil depuis le **Livre d’armée**. Choisissez une collection existante ou créez-en une et donnez un nom à la version. Un nom différent permet de conserver plusieurs variantes du même modèle. Le remplacement d’une version demande confirmation.
+
+Dans **Collections**, choisissez la liste puis la vignette de la version et **Placer sur le plateau**. Vous pouvez choisir le camp. Sur un plateau sans livres, l’atelier demande confirmation avant d’activer les livres nécessaires à un profil d’armée. La copie garde ses dimensions, son apparence et ses statistiques. Elle reçoit une nouvelle position et reste indépendante du modèle enregistré. Les règles globales dépendent du jeu d’accueil. Les collections sont locales à ce navigateur et à ce compte. Une pièce placée est intégrée à la sauvegarde du jeu.
+
+### Varier le décor à chaque partie
+
+Dans **Construire → Objets 3D**, sélectionnez un décor, ouvrez **Générer** puis cochez **Régénérer à chaque partie**. Combinez les modèles avec **Ajouter un objet**. Testez avec **Aperçu** ou **Relancer**, puis cliquez sur **Appliquer** et enregistrez le projet. La quantité est un maximum. La fréquence par case, la distance minimale, la hauteur maximale et l’espace disponible peuvent réduire le nombre de copies.
+
+L’original et les copies retouchées restent en place. Le serveur tire une seule disposition pour toute la table avant le déploiement. Les cases de départ et du parcours sont réservées. Une reconnexion ou un retour dans l’historique conserve la carte. Une nouvelle partie relance le tirage. Des contraintes très strictes peuvent donner le même résultat.
+
+Sélectionnez le plateau pour retrouver les originaux ou **Figer ces copies**. Le générateur par profil du **Livre de plateau** possède aussi sa propre option **Régénérer à chaque partie**. Ses exclusions de zones et les surfaces autorisées s’appliquent avant la répartition des copies de l’inspecteur. Les deux réglages sont désactivés par défaut.
 
 ## Comprendre une action
 

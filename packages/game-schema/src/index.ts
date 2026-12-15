@@ -102,6 +102,33 @@ export const Card = z
   })
   .strict()
 export type Card = z.infer<typeof Card>
+export const SceneryPlan = z.strictObject({
+  seed: z.int().min(1).max(2147483647),
+  rules: z
+    .array(
+      z.strictObject({
+        id,
+        count: z.int().min(1).max(100),
+        frequency: z.int().min(0).max(100),
+        spacing: z.int().min(0).max(24),
+        maxHeight: z.number().min(0).max(3),
+      }),
+    )
+    .min(1)
+    .max(16)
+    .refine((list) => new Set(list.map((r) => r.id)).size === list.length),
+  // Local mesh bounds let a headless game reproduce the editor's collision checks.
+  bounds: z
+    .record(
+      id,
+      z
+        .strictObject({ min: vec, max: vec })
+        .refine((box) => box.min.every((m, i) => m <= box.max[i])),
+    )
+    .refine((map) => Object.keys(map).length <= 250),
+})
+export type SceneryPlan = z.infer<typeof SceneryPlan>
+
 export const Entity = z
   .object({
     id,
@@ -212,6 +239,36 @@ export const Entity = z
       ctx.addIssue({ code: 'custom', message: 'Composants incompatibles avec l’objet' })
   })
 export type Entity = z.infer<typeof Entity>
+
+// Collections are separate from a project's editable instances and army profiles.
+export const ModelPreset = z
+  .strictObject({
+    id,
+    name,
+    object: Entity.optional(),
+    profile: Astra.shape.army.shape.profiles.element.optional(),
+  })
+  .refine(({ object, profile }) => {
+    const c = object?.components
+    if (!c && !profile) return false
+    if (c?.Card || c?.Deck || !!c?.Astra !== !!(profile && object)) return false
+    if (!profile) return true
+    const m = profile.model
+    return (
+      (catalog.has(m) || kinds.some((k) => k === m && !['card', 'deck', 'die'].includes(k))) &&
+      (!c || (c.Mesh.kit ?? (c.Dice ? 'cube' : c.Mesh.kind)) === m) &&
+      (profile.role !== 'figure' || profile.gear.length > 0)
+    )
+  })
+export type ModelPreset = z.infer<typeof ModelPreset>
+export const ModelGroups = z.array(
+  z.object({
+    name,
+    models: z.array(z.string()),
+    presets: z.array(ModelPreset).optional(),
+  }),
+)
+export type ModelGroup = z.infer<typeof ModelGroups>[number]
 const Cell = z.object({ color, height: z.number().min(0).max(3) }).strict()
 export const Board = z.object({
   cols: z.int().min(2).max(24),
@@ -369,6 +426,7 @@ export const GameDefinition = z
       workshop: workshopSchema.optional(),
       campaign: Campaign.optional(),
       astra: Astra.optional(),
+      scenery: SceneryPlan.optional(),
       actions: z.int().min(1).max(10).optional(),
       gameMaster: z.boolean().optional(),
       phases: z.array(name).min(1).max(20).optional(),

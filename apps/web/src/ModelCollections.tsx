@@ -1,43 +1,25 @@
-import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useMemo, useState } from 'react'
 import { FolderPlus, Folders, BookmarkPlus } from 'lucide-react'
-import { draftOwner, useEditor } from '@tableverse/editor'
+import { vacantCell, useEditor } from '@tableverse/editor'
 import { miniature, placeAstra } from '@tableverse/asset-library'
 import { uid } from '@tableverse/shared'
-import { roles, type AstraProfile } from '@tableverse/game-schema'
+import { useModelGroups } from './collectionStore'
+import { PlaceDialog, PresetTile, storageError, meshOf, SaveModel } from './SavedModels'
+import {
+  roles,
+  type AstraProfile,
+  type ModelGroup as Group,
+  type ModelPreset,
+  type Entity,
+} from '@tableverse/game-schema'
 import { Button, Modal } from './controls'
 import { ActivateBooks } from './WorkshopNav'
 import { locale, templateLabel, sideLabel } from './i18n'
 import { label } from './astra/Play'
 import './modelCollections.css'
 
-type Group = { name: string; models: string[] }
 type Item = { id: string; name: string; role: AstraProfile['role'] }
 const l = (fr: string, en: string) => (locale === 'fr' ? fr : en)
-const event = 'boardforge:collections'
-function subscribe(notify: () => void) {
-  window.addEventListener('storage', notify)
-  window.addEventListener(event, notify)
-  return () => {
-    window.removeEventListener('storage', notify)
-    window.removeEventListener(event, notify)
-  }
-}
-function parse(raw: string): Group[] {
-  try {
-    const groups: unknown = JSON.parse(raw)
-    return Array.isArray(groups)
-      ? groups.filter(
-          (g) =>
-            g &&
-            typeof g.name === 'string' &&
-            Array.isArray(g.models) &&
-            g.models.every((v: unknown) => typeof v === 'string'),
-        )
-      : []
-  } catch {
-    return []
-  }
-}
 export function useCollections(onPlace?: () => void) {
   const profiles = useEditor((state) => state.doc.settings.astra?.army.profiles)
   const counts = useMemo(() => {
@@ -45,32 +27,21 @@ export function useCollections(onPlace?: () => void) {
     for (const p of profiles ?? []) list.set(p.model, (list.get(p.model) ?? 0) + 1)
     return list
   }, [profiles])
-  const key = 'boardforge.collections.v1.' + (draftOwner() ?? 'local')
-  const raw = useSyncExternalStore(subscribe, () => {
-    try {
-      return localStorage.getItem(key) ?? '[]'
-    } catch {
-      return '[]'
-    }
-  })
-  const groups = useMemo(() => parse(raw), [raw])
+  const { groups, store, failed } = useModelGroups()
+  const [presetId, pick] = useState('')
+  const parent = groups.find((g) => g.presets?.some((p) => p.id === presetId))
+  const preset = parent?.presets?.find((p) => p.id === presetId)
   const [choice, filter] = useState('')
   const active = groups.find((g) => g.name === choice)
   const [item, show] = useState<Item | null>()
-  const error = l('Impossible d’enregistrer sur cet appareil.', 'Could not save on this device.')
   const [message, warn] = useState('')
-  const save = (next: Group[]) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(next))
-      window.dispatchEvent(new Event(event))
-      warn('')
-      return true
-    } catch {
-      warn(error)
-      return false
-    }
+  const save = async (next: Group[]) => {
+    const success = await store(next)
+    warn(success ? '' : storageError())
+    return success
   }
   const close = () => {
+    pick('')
     show(undefined)
     warn('')
   }
@@ -96,9 +67,29 @@ export function useCollections(onPlace?: () => void) {
           ×
         </button>
       )}
+      {parent && preset && (
+        <PlaceDialog
+          key={preset.id}
+          group={parent}
+          preset={preset}
+          close={close}
+          done={() => {
+            close()
+            onPlace?.()
+          }}
+          remove={() =>
+            save(
+              groups.map((g) =>
+                g === parent ? { ...g, presets: g.presets?.filter((p) => p !== preset) } : g,
+              ),
+            )
+          }
+        />
+      )}
       {item !== undefined && (
         <CollectionDialog
-          {...{ item, groups, active, save, filter, message, warn, close, onPlace }}
+          {...{ item, groups, active, save, filter, warn, close, onPlace }}
+          message={failed ? storageError() : message}
         />
       )}
     </>
@@ -106,6 +97,17 @@ export function useCollections(onPlace?: () => void) {
   return {
     active,
     control,
+    tiles: (
+      search: string,
+      match: (mesh: Entity['components']['Mesh'], model: ModelPreset) => boolean,
+    ) => {
+      const words = search.trim().toLowerCase().split(/\s+/)
+      const visible = active ? [active] : search.trim() ? groups : []
+      return visible
+        .flatMap((g) => g.presets ?? [])
+        .filter((p) => match(meshOf(p), p) && words.every((w) => p.name.toLowerCase().includes(w)))
+        .map((p) => <PresetTile key={p.id} preset={p} open={() => pick(p.id)} />)
+    },
     clear: () => filter(''),
     includes: (id: string) => !active || active.models.includes(id),
     action: (model: Item) => {
@@ -142,7 +144,7 @@ function CollectionDialog({
   item: Item | null
   groups: Group[]
   active?: Group
-  save: (groups: Group[]) => boolean
+  save: (groups: Group[]) => Promise<boolean>
   filter: (name: string) => void
   message: string
   warn: (message: string) => void
@@ -156,9 +158,7 @@ function CollectionDialog({
   const [role, setRole] = useState<AstraProfile['role']>(item?.role ?? 'prop')
   const [seat, chooseSeat] = useState(0)
   const army = doc.settings.astra?.army
-  const full =
-    doc.entities.length >= 250 ||
-    new Set(doc.entities.map((e) => e.components.Astra?.at)).size >= doc.board.cols * doc.board.rows
+  const full = doc.entities.length >= 250 || vacantCell(doc) === undefined
   const existing = army?.profiles.filter((p) => p.model === item?.id) ?? []
   const [profile, change] = useState(
     (item?.name ?? '').slice(0, 55) + (existing.length ? ' ' + (existing.length + 1) : ''),
@@ -207,13 +207,7 @@ function CollectionDialog({
     close()
   }
   function place(id: string) {
-    const b = doc.board
-    const used = new Set(doc.entities.map((e) => e.components.Astra?.at))
-    const distance = (n: number) =>
-      Math.hypot((n % b.cols) - (b.cols - 1) / 2, Math.floor(n / b.cols) - (b.rows - 1) / 2)
-    const at = Array.from({ length: b.cols * b.rows }, (_, n) => n)
-      .sort((a, b) => distance(a) - distance(b))
-      .find((n) => !used.has(n))
+    const at = vacantCell(doc)
     if (at === undefined) return
     let selected = ''
     edit(l('Placer le profil', 'Place profile'), (d) => {
@@ -246,8 +240,8 @@ function CollectionDialog({
         {!item && (
           <p>
             {l(
-              'Sur chaque vignette, le marque-page permet de classer le modèle ou de créer un profil. Le nombre indique les profils du projet.',
-              'Use the bookmark on a thumbnail to organize a model or create a profile. The number shows how many profiles use it in this project.',
+              'Sélectionne une pièce sur le plateau puis « Enregistrer dans une collection » pour garder sa taille et ses statistiques. Choisis ici une collection pour la réutiliser.',
+              'Select a piece on the board and choose “Save to collection” to keep its size and stats. Choose a collection here to reuse it.',
             )}
           </p>
         )}
@@ -270,14 +264,22 @@ function CollectionDialog({
               onClick={() => toggle(g)}
             >
               {item && (g.models.includes(item.id) ? '✓ ' : '+ ')}
-              {g.name} · {g.models.length}
+              {g.name} · {g.models.length + (g.presets?.length ?? 0)}
             </Button>
             {!item &&
               (deleting === g ? (
                 <>
+                  {!!g.presets?.length && (
+                    <p>
+                      {l(
+                        'Les modèles personnalisés de cette collection seront supprimés. Les plateaux ne changeront pas.',
+                        'This removes the saved models in this collection. Existing boards stay unchanged.',
+                      )}
+                    </p>
+                  )}
                   <Button
-                    onClick={() => {
-                      if (save(groups.filter((q) => q !== g))) {
+                    onClick={async () => {
+                      if (await save(groups.filter((q) => q !== g))) {
                         if (active === g) filter('')
                         confirm(undefined)
                         renaming(undefined)
@@ -306,13 +308,13 @@ function CollectionDialog({
         ))}
         <form
           className="collection-line"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
             if (!valid) return
             const next = rename
               ? groups.map((g) => (g === rename ? { ...g, name: title.trim() } : g))
               : [...groups, { name: title.trim(), models: item ? [item.id] : [] }]
-            if (save(next)) {
+            if (await save(next)) {
               if (rename && active === rename) filter(title.trim())
               renaming(undefined)
               name('')
@@ -369,6 +371,7 @@ function CollectionDialog({
                 <Button disabled={full} onClick={() => place(p.id)}>
                   {l('Placer', 'Place')}
                 </Button>
+                <SaveModel profile={p} />
               </div>
             ))}
             <label>
