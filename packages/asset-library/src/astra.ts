@@ -42,7 +42,7 @@ export function miniature(
     scale: 1,
     base: 0.82,
     height: 1.15,
-    width: 0.88,
+    width: role === 'wall' ? 1 : 0.88,
     depth: 0.88,
     health: 5,
     speed: 6,
@@ -62,7 +62,7 @@ export function miniature(
           ]
         : [],
     support: false,
-    clear: 0,
+    clear: role === 'stairs' ? 1 : role === 'bridge' ? 0.18 : 0,
     stop: true,
     under: false,
     access: 'all',

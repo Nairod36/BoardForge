@@ -1,0 +1,107 @@
+import { test, expect } from '@playwright/test'
+import { openStudio, storedDraft } from './studio'
+import { blank } from '../packages/asset-library/src'
+import { attachBooks } from '../packages/editor/src/workshop'
+test('shape a blank grid with a block and a free stroke without turning on books', async ({
+  page,
+}, info) => {
+  await openStudio(page, blank())
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  const d = async () => JSON.parse((await storedDraft(page))!)
+  await btn('Relief').click()
+  await expect(btn('Colline')).toBeDisabled()
+  await page.screenshot({ path: info.outputPath('terrain.png') })
+  const box = (await page.locator('main canvas').first().boundingBox())!
+  async function drag(a: number, b: number, c: number, f: number) {
+    await page.mouse.move(box.x + a * box.width, box.y + b * box.height)
+    await page.mouse.down()
+    await page.mouse.move(box.x + c * box.width, box.y + f * box.height, { steps: 5 })
+    await page.mouse.up()
+  }
+  await drag(0.4, 0.46, 0.57, 0.56)
+  await btn('Monter').click()
+  await expect.poll(async () => Object.keys((await d()).board.terrain).length).toBeGreaterThan(1)
+  await btn('Abaisser').click()
+  await expect
+    .poll(async () => Object.values((await d()).board.terrain).every((c: any) => c.height === 0))
+    .toBe(true)
+  await btn('Désélectionner').click()
+  await btn('Zone libre').click()
+  await drag(0.37, 0.5, 0.5, 0.5)
+  await drag(0.5, 0.5, 0.55, 0.43)
+  await btn('Colline').click()
+  await expect
+    .poll(
+      async () => new Set(Object.values((await d()).board.terrain).map((c: any) => c.height)).size,
+    )
+    .toBeGreaterThan(1)
+  expect((await d()).settings.astra).toBeUndefined()
+  await btn('Objets 3D').click()
+  await expect(btn('Mage')).toBeVisible()
+})
+test('drag a visible wall handle, preview two generation seeds and retouch', async ({
+  page,
+}, info) => {
+  test.setTimeout(140000)
+  await openStudio(page, attachBooks(blank(), 'skirmish'))
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  const d = async () => JSON.parse((await storedDraft(page))!)
+  await btn('Construire').click()
+  await btn('Assemblage').click()
+  await expect(btn('Répéter')).toHaveAttribute('aria-pressed', 'true')
+  await btn('Plan').click()
+  const canvas = page.locator('canvas[data-scene-ready="top"]')
+  await expect(canvas).toBeVisible()
+  const box = (await canvas.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.38, box.y + box.height * 0.55)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.54, box.y + box.height * 0.55, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(async () => (await d()).entities.length).toBeGreaterThan(0)
+  await btn('Étirer').click()
+  const handle = btn('Étirer le segment · 2')
+  await expect(handle).toBeVisible()
+  await page.screenshot({ path: info.outputPath('handles.png') })
+  const h = (await handle.boundingBox())!
+  const before = await d()
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(h.x + 105, h.y + h.height / 2, { steps: 5 })
+  await page.mouse.up()
+  await expect
+    .poll(async () => (await d()).entities.at(-1).components.Astra.span)
+    .toBeGreaterThan(1)
+  expect((await d()).entities.length).toBe(before.entities.length)
+  await page.getByLabel('Ce modèle peut servir de support').check()
+  const base = (await d()).entities.at(-1)
+  const left = (await btn('Étirer le segment · 1').boundingBox())!
+  const right = (await handle.boundingBox())!
+  await btn('Sapin').click()
+  await page.getByLabel('Empiler', { exact: true }).check()
+  await page.mouse.click((left.x + right.x + left.width) / 2, (left.y + right.y + left.height) / 2)
+  await expect.poll(async () => (await d()).entities.at(-1).components.Astra.support).toBe(base.id)
+  expect((await d()).entities.at(-1).components.Transform.position[1]).toBeGreaterThan(
+    base.components.Transform.position[1],
+  )
+  await btn('Génération').click()
+  await btn('+ Décor').click()
+  await expect(page.getByLabel('Distance min. (cases)')).toBeVisible()
+  const configured = await d()
+  await btn('Aperçu').click()
+  await btn('Relancer').click()
+  await btn('Relancer').click()
+  await expect(page.locator('.as-confirm')).toContainText(
+    'Graine ' + (configured.settings.astra.field.seed + 2),
+  )
+  expect(await d()).toEqual(configured)
+  await page.screenshot({ path: info.outputPath('generator.png') })
+  await btn('Appliquer').click()
+  await expect(btn('Retoucher')).toHaveAttribute('aria-pressed', 'true')
+  await expect
+    .poll(async () => (await d()).entities.length)
+    .toBeGreaterThan(configured.entities.length)
+  expect(
+    (await d()).entities.find((q: { id: string }) => q.id === configured.entities.at(-1).id)
+      .components.Astra.support,
+  ).toBe(base.id)
+})

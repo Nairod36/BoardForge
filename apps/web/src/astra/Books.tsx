@@ -1,4 +1,5 @@
 import { templateLabel, translate } from '../i18n'
+import { kitLabel } from '../kitLabels'
 import { useRef, useState } from 'react'
 import {
   Astra,
@@ -527,10 +528,7 @@ const catalog = [
 function modelLabel(model: string) {
   const item = assets[model as keyof typeof assets]
   if (item) return translate(item[0])
-  return model
-    .split(':')
-    .map((part) => part.replaceAll('_', ' '))
-    .join(' · ')
+  return kitLabel(model.split(':').at(-1)!)
 }
 export function Army({ a, update, pick, id }: Props & { pick: (id: string) => void; id: string }) {
   const army = a.army,
@@ -609,8 +607,8 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
           </summary>
           <p>
             {l(
-              'Sur la carte, enregistrez une unité depuis une de ses figurines. Redéployez-la avec Formations.',
-              'Save a unit from a miniature on the map. Use Formations to deploy it again.',
+              'Dans Déployer, sélectionnez une figurine pour enregistrer son unité. Placez ensuite le groupe avec Formations.',
+              'In Deploy, select a miniature to save its unit. Use Formations to place the group.',
             )}
           </p>
           {army.formations?.map((v, i) => (
@@ -684,7 +682,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
             })
           }
         >
-          + {l('Dupliquer', 'Duplicate')}
+          + {l('Dupliquer le profil', 'Duplicate profile')}
         </button>
         <button
           onClick={() =>
@@ -694,6 +692,12 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
           {l('Retirer', 'Remove')}
         </button>
       </div>
+      <p>
+        {l(
+          'Dupliquez ce profil pour changer sa taille, ses statistiques et ses règles sans modifier l’original.',
+          'Duplicate this profile to change its size, stats and rules independently.',
+        )}
+      </p>
       <details>
         <summary>
           {l('Bibliothèque 3D', '3D library')} · {modelLabel(p.model)}
@@ -723,7 +727,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
             add(
               miniature(
                 uid(),
-                found[0].slice(0, 60),
+                modelLabel(found[0]).slice(0, 60),
                 found[0],
                 (kind as AstraProfile['role']) || p.role,
               ),
@@ -911,17 +915,18 @@ export function Field({
   set,
   paint,
   generate,
+  previewSeed,
 }: Props & {
   index: number
   set: (i: number) => void
   paint: () => void
   generate: (seed: number) => void
+  previewSeed?: number
 }) {
   const sides = useEditor((s) => s.doc.players)
   const { field: f } = a,
     i = Math.min(index, f.zones.length - 1),
-    z = f.zones[i],
-    scenery = a.army.profiles.filter((p) => p.role !== 'figure')
+    z = f.zones[i]
   function change(p: Partial<AstraZone>) {
     update((x, d) => {
       Object.assign(x.field.zones[i], p)
@@ -1079,82 +1084,106 @@ export function Field({
       )}
       <details>
         <summary>{l('Générateur de décors', 'Scenery generator')}</summary>
-        <Num
-          name={l('Graine', 'Seed')}
-          value={f.seed}
-          min={1}
-          max={2147483647}
-          on={(v) => update((x) => (x.field.seed = v))}
-        />
-        {f.generation.map((r, j) => {
-          const edit = (next: Partial<typeof r>) =>
-            update((x) => Object.assign(x.field.generation[j], next))
-          return (
-            <section key={j}>
-              <Select
-                name={l('Décor', 'Scenery')}
-                value={r.profile}
-                items={scenery.map((p) => p.id)}
-                names={scenery.map((p) => p.name)}
-                on={(profile) => edit({ profile })}
-              />
-              <div className="as-grid">
-                {(['count', 'frequency', 'spacing', 'maxHeight'] as const).map((k, u) => (
-                  <Num
-                    key={k}
-                    name={
-                      [
-                        l('Quantité', 'Count'),
-                        l('Fréquence %', 'Frequency %'),
-                        l('Écart', 'Spacing'),
-                        l('Hauteur max.', 'Max height'),
-                      ][u]
-                    }
-                    value={r[k]}
-                    max={[100, 100, 24, 3][u]}
-                    step={u === 3 ? 0.1 : 1}
-                    on={(v) => edit({ [k]: v })}
-                  />
-                ))}
-              </div>
-              <Tags
-                name={l('Exclure', 'Exclude')}
-                value={r.exclude}
-                items={a.keywords}
-                on={(exclude) => edit({ exclude })}
-              />
-              <button onClick={() => update((x) => x.field.generation.splice(j, 1))}>
-                {l('Retirer', 'Remove')}
-              </button>
-            </section>
-          )
-        })}
-        <button
-          disabled={!scenery.length}
-          onClick={() =>
-            update((x) =>
-              x.field.generation.push({
-                profile: scenery[0].id,
-                count: 4,
-                frequency: 50,
-                spacing: 2,
-                maxHeight: 1,
-                exclude: [],
-              }),
-            )
-          }
-        >
-          + {l('Décor', 'Scenery')}
-        </button>
-        <div className="as-row">
-          <button className="as-go" onClick={() => generate(f.seed)}>
-            {l('Aperçu', 'Preview')}
-          </button>
-          <button onClick={() => generate((f.seed % 2147483647) + 1)}>
-            {l('Autre graine', 'Next seed')}
-          </button>
-        </div>
+        <Generator {...{ a, update, generate, previewSeed }} />
       </details>
+    </>
+  )
+}
+
+export function Generator({
+  a,
+  update,
+  generate,
+  previewSeed,
+}: Props & { generate: (seed: number) => void; previewSeed?: number }) {
+  const f = a.field
+  const scenery = a.army.profiles.filter((p) => p.role !== 'figure')
+  return (
+    <>
+      <p>
+        {l(
+          'Ajoutez les décors autorisés. La fréquence fixe la probabilité par case, dans la limite de la quantité choisie.',
+          'Add allowed scenery. Frequency is the chance per space, up to the chosen count.',
+        )}
+      </p>
+      <Num
+        name={l('Graine', 'Seed')}
+        value={f.seed}
+        min={1}
+        max={2147483647}
+        on={(v) => update((x) => (x.field.seed = v))}
+      />
+      {f.generation.map((r, j) => {
+        const edit = (next: Partial<typeof r>) =>
+          update((x) => Object.assign(x.field.generation[j], next))
+        return (
+          <section key={j}>
+            <Select
+              name={l('Décor', 'Scenery')}
+              value={r.profile}
+              items={scenery.map((p) => p.id)}
+              names={scenery.map((p) => p.name)}
+              on={(profile) => edit({ profile })}
+            />
+            <div className="as-grid">
+              {(['count', 'frequency', 'spacing', 'maxHeight'] as const).map((k, u) => (
+                <Num
+                  key={k}
+                  name={
+                    [
+                      l('Quantité', 'Count'),
+                      l('Fréquence %', 'Frequency %'),
+                      l('Distance min. (cases)', 'Min. spacing (cells)'),
+                      l('Hauteur max.', 'Max height'),
+                    ][u]
+                  }
+                  value={r[k]}
+                  max={[100, 100, 24, 3][u]}
+                  step={u === 3 ? 0.1 : 1}
+                  on={(v) => edit({ [k]: v })}
+                />
+              ))}
+            </div>
+            <Tags
+              name={l('Exclure', 'Exclude')}
+              value={r.exclude}
+              items={a.keywords}
+              on={(exclude) => edit({ exclude })}
+            />
+            <button onClick={() => update((x) => x.field.generation.splice(j, 1))}>
+              {l('Retirer', 'Remove')}
+            </button>
+          </section>
+        )
+      })}
+      <button
+        disabled={!scenery.length || f.generation.length >= 16}
+        onClick={() =>
+          update((x) =>
+            x.field.generation.push({
+              profile: (scenery.find((p) => p.id === 'tree') ?? scenery[0]).id,
+              count: 4,
+              frequency: 50,
+              spacing: 2,
+              maxHeight: 1,
+              exclude: [],
+            }),
+          )
+        }
+      >
+        + {l('Décor', 'Scenery')}
+      </button>
+      <div className="as-row">
+        <button className="as-go" disabled={!f.generation.length} onClick={() => generate(f.seed)}>
+          {l('Aperçu', 'Preview')}
+        </button>
+        <button
+          disabled={!f.generation.length}
+          onClick={() => generate(((previewSeed ?? f.seed) % 2147483647) + 1)}
+        >
+          {l('Relancer', 'Reroll')}
+        </button>
+      </div>
     </>
   )
 }

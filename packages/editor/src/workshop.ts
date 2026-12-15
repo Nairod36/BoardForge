@@ -6,11 +6,22 @@ import {
   type AstraProfile,
   type Entity,
   type GameDefinition,
+  type Kind,
   type Vec,
 } from '@tableverse/game-schema'
 import { nearest, uid } from '@tableverse/shared'
 
-export type Workspace = 'layout' | 'map' | 'rules' | 'field' | 'army' | 'keywords' | 'books'
+export type Workspace =
+  | 'relief'
+  | 'assembly'
+  | 'generation'
+  | 'layout'
+  | 'map'
+  | 'rules'
+  | 'field'
+  | 'army'
+  | 'keywords'
+  | 'books'
 export type BookMode = Astra['mode']
 
 // The engine runs one ruleset per game. Never discard graphs or expose private pieces
@@ -52,15 +63,28 @@ export function bookConflicts(d: GameDefinition) {
   return issues
 }
 
+export function modelRole(model: string): AstraProfile['role'] {
+  if (model.includes(':')) {
+    const key = model.split(':')[1].toLowerCase()
+    if (/(^|_)(door|doorway|gate)(_|$)/.test(key)) return 'door'
+    if (/^(wall|fence|barrier)(_|$)/.test(key)) return 'wall'
+    if (/bridge/.test(key)) return 'bridge'
+    if (/^stairs/.test(key)) return 'stairs'
+    if (/^(building|basemodule|crypt|tent|watertower|shrine)/.test(key)) return 'building'
+    if (/^(tree|rock|mountain|hill|bush|cactus|rubble)/.test(key)) return 'solid'
+    return 'prop'
+  }
+  if (['Figurines', 'Créatures'].includes(assets[model as Kind]?.[2])) return 'figure'
+  if (model === 'bridge') return 'bridge'
+  if (['castle', 'house'].includes(model)) return 'building'
+  if (['mountain', 'rock'].includes(model)) return 'solid'
+  return 'prop'
+}
 function roleOf(c: Entity['components']): AstraProfile['role'] {
   if (c.Dice) return 'prop'
   if (c.Ownership !== undefined || c.Unit) return 'figure'
   if (c.Obstacle) return 'solid'
-  if (assets[c.Mesh.kind][2] === 'Figurines') return 'figure'
-  if (c.Mesh.kind === 'bridge') return 'bridge'
-  if (['castle', 'house'].includes(c.Mesh.kind)) return 'building'
-  if (['mountain', 'rock'].includes(c.Mesh.kind)) return 'solid'
-  return 'prop'
+  return modelRole(c.Mesh.kit ?? c.Mesh.kind)
 }
 
 function locate(d: GameDefinition, e: Entity, scale: number) {
@@ -186,14 +210,15 @@ export function syncLayout(before: GameDefinition, d: GameDefinition) {
       JSON.stringify(prior?.Transform.position) !== JSON.stringify(c.Transform.position)
     if (
       shifted ||
+      JSON.stringify(prior?.Transform.rotation) !== JSON.stringify(c.Transform.rotation) ||
       JSON.stringify(prior?.Transform.scale) !== JSON.stringify(c.Transform.scale) ||
       JSON.stringify(prior?.Mesh) !== JSON.stringify(c.Mesh) ||
       last?.name !== e.name ||
       last?.group !== e.group
     ) {
+      x.generated = false
       if (shifted) {
         delete x.support
-        x.generated = false
         x.level = 0
         moved = true
       }

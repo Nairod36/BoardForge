@@ -1,3 +1,4 @@
+import { useCollections } from './ModelCollections'
 import { useState, useRef, useEffect, Suspense } from 'react'
 import {
   Armchair,
@@ -12,15 +13,14 @@ import {
   Landmark,
   Link2,
   Orbit,
-  Plus,
   Search,
   Upload,
   X,
 } from 'lucide-react'
 import { kits, type Kit, type Entity } from '@tableverse/game-schema'
 import { thumbnail, useModel } from '@tableverse/renderer'
-import { useEditor } from '@tableverse/editor'
-import { translate as t } from './i18n'
+import { modelRole, useEditor } from '@tableverse/editor'
+import { locale, translate as t } from './i18n'
 import { Button, Modal } from './controls'
 import { kitLabel } from './kitLabels'
 import { githubModel } from './modelSource'
@@ -130,13 +130,19 @@ const catalog = groups.flatMap((group) => {
   const names = kits[group].names
   const first = featured[group].filter((key) => names.includes(key))
   return [...new Set([...first, ...names])].map((key) => {
-    const label = kitLabel(key)
     return {
       group,
       key,
       id: group + ':' + key,
-      label,
-      search: normalize([label, key.replaceAll('_', ' '), t(categories[group][0])].join(' ')),
+      type: kitType(key, group + ':' + key),
+      get label() {
+        return kitLabel(key)
+      },
+      get search() {
+        return normalize(
+          [kitLabel(key), key.replaceAll('_', ' '), t(categories[group][0])].join(' '),
+        )
+      },
     }
   })
 })
@@ -184,11 +190,25 @@ function PlaceButton({
         )}
       </div>
       <span>{item.label}</span>
-      <Plus />
     </button>
   )
 }
+function kitType(key: string, id: string) {
+  const role = modelRole(id)
+  if (role !== 'prop') return role
+  if (
+    /^(bench|armchair|bed|cabinet|chair|couch|shelf|shelves|stool|table|kitchen|fridge|oven)/.test(
+      key,
+    )
+  )
+    return 'furniture'
+  if (/^(car_|lander|spacetruck|wheelbarrow)/.test(key)) return 'vehicle'
+  if (/^(food_|stew|ketchup|mustard)/.test(key)) return 'food'
+  if (/^(terrain|hex|path|road|floor|base$|landingpad)/.test(key)) return 'ground'
+  return 'prop'
+}
 function KitTile({
+  organize,
   item,
   place,
   liked,
@@ -198,6 +218,7 @@ function KitTile({
   place: () => void
   liked: boolean
   toggle: () => void
+  organize: ReturnType<typeof useCollections>['action']
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
@@ -236,6 +257,7 @@ function KitTile({
       >
         <Heart />
       </button>
+      {organize({ id: item.id, name: item.label, role: modelRole(item.id) })}
     </div>
   )
 }
@@ -334,21 +356,40 @@ export function ModelLibraries({ close, file }: { close: () => void; file: () =>
   const [category, setCategory] = useState<Kit | 'favorites' | 'sources'>('town')
   const [search, query] = useState('')
   const [favorites, like] = useState(stored)
+  const library = useCollections(close)
+  const [type, setType] = useState('')
+  const types = [
+    ['wall', 'Murs et barrières', 'Walls and fences'],
+    ['door', 'Portes', 'Doors'],
+    ['building', 'Bâtiments', 'Buildings'],
+    ['bridge', 'Ponts', 'Bridges'],
+    ['stairs', 'Escaliers', 'Stairs'],
+    ['solid', 'Arbres et rochers', 'Trees and rocks'],
+    ['furniture', 'Mobilier', 'Furniture'],
+    ['ground', 'Sols et chemins', 'Ground and paths'],
+    ['vehicle', 'Véhicules', 'Vehicles'],
+    ['food', 'Nourriture', 'Food'],
+    ['prop', 'Autres décors', 'Other scenery'],
+  ]
   const words = normalize(search).split(/\s+/)
-  const results = catalog.filter((item) =>
-    search.trim()
-      ? words.every((word) => item.search.includes(word))
-      : category === 'favorites'
+  const results = catalog.filter(
+    (item) =>
+      library.includes(item.id) &&
+      (!type || item.type === type) &&
+      (category === 'favorites'
         ? favorites.includes(item.id)
-        : category === item.group,
+        : library.active || type || search.trim() || category === item.group) &&
+      (!search.trim() || words.every((word) => item.search.includes(word))),
   )
   const selected = category === 'sources' || category === 'favorites' ? null : kits[category]
   const source =
-    selected && !search
+    selected && !search && !library.active && !type
       ? 'https://github.com/KayKit-Game-Assets/' + selected.repo + '/tree/' + selected.revision
       : 'https://github.com/KayKit-Game-Assets'
   function open(next: typeof category) {
     query('')
+    setType('')
+    library.clear()
     setCategory(next)
   }
   return (
@@ -371,7 +412,7 @@ export function ModelLibraries({ close, file }: { close: () => void; file: () =>
             return (
               <button
                 key={group}
-                aria-pressed={!search && category === group}
+                aria-pressed={!search && !type && !library.active && category === group}
                 onClick={() => open(group)}
               >
                 <I />
@@ -398,6 +439,21 @@ export function ModelLibraries({ close, file }: { close: () => void; file: () =>
         ) : (
           <div className="kit-browser">
             <div className="kit-search">
+              {library.control}
+              <select
+                aria-label={locale === 'fr' ? 'Type de modèle' : 'Model type'}
+                value={type}
+                onChange={(e) => setType(e.target.value)}
+              >
+                <option value="">{locale === 'fr' ? 'Tous les types' : 'All types'}</option>
+                {types
+                  .filter(([id]) => catalog.some((c) => c.type === id))
+                  .map(([id, fr, en]) => (
+                    <option value={id} key={id}>
+                      {locale === 'fr' ? fr : en}
+                    </option>
+                  ))}
+              </select>
               <label className="search">
                 <Search />
                 <input
@@ -421,6 +477,7 @@ export function ModelLibraries({ close, file }: { close: () => void; file: () =>
                 <KitTile
                   key={item.id}
                   item={item}
+                  organize={library.action}
                   liked={favorites.includes(item.id)}
                   toggle={() => {
                     const list = favorites.includes(item.id)
@@ -442,7 +499,7 @@ export function ModelLibraries({ close, file }: { close: () => void; file: () =>
               {!results.length && (
                 <p>
                   {t(
-                    search
+                    search || type || library.active
                       ? 'Aucun modèle trouvé'
                       : 'Cliquez sur un cœur pour retrouver vos modèles ici.',
                   )}

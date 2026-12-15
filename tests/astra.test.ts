@@ -255,6 +255,48 @@ describe('Astra · construction', () => {
       edge(i - 1, 1).forEach((v, k) => expect(v).toBeCloseTo(edge(i, -1)[k]))
     mesh.dispose()
   })
+  it('snaps a run to the nearest end, repeats it and stretches a selected segment in place', () => {
+    const { d, a } = empty()
+    const p = a.army.profiles.find((q) => q.id === 'barrier')!
+    const [first] = builder.wallLine(d, p, [-2, 0, 0], [-1, 0, 0], true, true)
+    const join = builder.anchors(d.board, first, p)[1]
+    const [second] = builder.wallLine(d, p, [join[0] + 0.12, 0, 0.08], [1, 0, 0], true, true)
+    const anchors = () => builder.anchors(d.board, second, p)
+    expect(anchors()[0][0]).toBeCloseTo(join[0])
+    expect(anchors()[0][2]).toBeCloseTo(join[2])
+    const n = d.entities.length
+    const original = second.id
+    A.piece(second).generated = true
+    builder.extendSegment(d, original, 1, [2, 0, 0], true, true)
+    expect(d.entities).toHaveLength(n)
+    expect(second.id).toBe(original)
+    expect(A.piece(second).generated).toBe(false)
+    expect(anchors()[0][0]).toBeCloseTo(join[0])
+    expect(anchors()[1][0]).toBeCloseTo(2)
+    const repeated = builder.extendSegment(d, original, 1, [4, 0, 0], true, false)
+    expect(repeated.length).toBeGreaterThan(0)
+    expect(d.entities.length).toBe(n + repeated.length)
+    expect(builder.anchors(d.board, repeated[0], p)[0][0]).toBeCloseTo(2)
+    expect(() => parseProject(d)).not.toThrow()
+  })
+  it('keeps a generated support under a hand placed model when the next seed is applied', () => {
+    const { d, a } = empty()
+    const p = a.army.profiles.find((q) => q.id === 'wall')!
+    p.support = true
+    const base = placeAstra(d, p, 58),
+      top = placeAstra(d, p, 58)
+    A.piece(base).generated = true
+    A.piece(top).support = base.id
+    refit(d)
+    expect(top.components.Transform.position[1]).toBeGreaterThan(
+      base.components.Transform.position[1],
+    )
+    const next = builder.generate(d, 123).doc
+    expect(next.entities.find((q) => q.id === base.id)?.components.Astra?.generated).toBe(false)
+    expect(next.entities.find((q) => q.id === top.id)?.components.Astra?.support).toBe(base.id)
+    expect(A.piece(base).generated).toBe(true)
+    expect(() => parseProject(next)).not.toThrow()
+  })
   it('copies complete Army Books without shared references and flags unresolved scenery', () => {
     const a = astraKit('wargame'),
       b = astraKit('skirmish')

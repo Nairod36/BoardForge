@@ -1,0 +1,110 @@
+import { test, expect } from '@playwright/test'
+import { openStudio, storedDraft } from './studio'
+import { blank } from '../packages/asset-library/src'
+
+test('share a custom collection between the shelf and 3D library, filter and manage it after reload', async ({
+  page,
+}, info) => {
+  test.setTimeout(115000)
+  await openStudio(page, blank())
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog').last()
+  const close = () => dialog.getByRole('button', { name: 'Fermer', exact: true }).click()
+  await btn('Collections et profils · Mage').click()
+  await dialog.getByLabel('Nom de la collection').fill('Citadelle')
+  await btn('Créer et ajouter').click()
+  await expect(btn('✓ Citadelle · 1')).toHaveAttribute('aria-pressed', 'true')
+  await page.screenshot({ path: info.outputPath('collection.png') })
+  await close()
+  await btn('Bibliothèques 3D').click()
+  await page.getByLabel('Type de modèle').selectOption('wall')
+  await page.locator('.kit-tile .model-organize').first().click()
+  await btn('+ Citadelle · 1').click()
+  await expect(btn('✓ Citadelle · 2')).toBeVisible()
+  await expect(page.getByLabel('Type de profil')).toHaveValue('wall')
+  await close()
+  await dialog.getByRole('button', { name: 'Collections', exact: true }).click()
+  await btn('Citadelle · 2').click()
+  await expect(page.locator('.kit-place')).toHaveCount(1)
+  await page.screenshot({ path: info.outputPath('kits.png') })
+  await close()
+  await page.reload()
+  await btn('Collections').click()
+  await btn('Citadelle · 2').click()
+  await expect(page.locator('.shelf .asset')).toHaveCount(1)
+  await expect(btn('Mage')).toBeVisible()
+  await btn('Collections').click()
+  await btn('Renommer').click()
+  await page.getByLabel('Nom de la collection').fill('Archives')
+  await dialog.locator('form button').click()
+  await expect(btn('Archives · 2')).toHaveAttribute('aria-pressed', 'true')
+  await btn('Supprimer').click()
+  await btn('Confirmer le retrait').click()
+  await close()
+  await expect(btn('Chevalier')).toBeVisible()
+})
+
+test('create a profile on a model then duplicate, customize and place it independently', async ({
+  page,
+}, info) => {
+  test.setTimeout(115000)
+  await openStudio(page, blank())
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  const field = (name: string) => page.getByLabel(name, { exact: true })
+  const d = async () => JSON.parse((await storedDraft(page))!)
+  await btn('Collections et profils · Mage').click()
+  await field('Nom du profil').fill('Adepte')
+  await btn('Créer un profil').click()
+  await page.getByRole('button', { name: /Activer et ouvrir/ }).click()
+  await expect(field('Profil')).toHaveValue('Adepte')
+  await btn('+ Dupliquer le profil').click()
+  await expect(field('Profil')).toHaveValue('Adepte 2')
+  for (const [k, v] of [
+    ['Taille (%)', '175'],
+    ['PV', '18'],
+  ]) {
+    await field(k).fill(v)
+    await field(k).press('Enter')
+  }
+  const profiles = async () =>
+    (await d()).settings.astra.army.profiles.filter((p: { name: string }) =>
+      p.name.startsWith('Adepte'),
+    )
+  await expect.poll(async () => (await profiles())[1]?.health).toBe(18)
+  const [a, b] = await profiles()
+  expect(a.id).not.toBe(b.id)
+  expect(a.model).toBe('wizard')
+  expect(b.model).toBe(a.model)
+  expect(b.scale).toBe(1.75)
+  expect(a.scale).not.toBe(b.scale)
+  expect(a.health).not.toBe(b.health)
+  await btn('Construire').click()
+  await expect(btn('Collections et profils · Mage').locator('small')).toHaveText('3')
+  await btn('Collections et profils · Mage').click()
+  await field('Camp à la pose').selectOption('1')
+  await expect(btn('Adepte 2 · 175 %')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('profiles.png') })
+  await btn('Adepte 2 · 175 %')
+    .locator('..')
+    .getByRole('button', { name: 'Placer', exact: true })
+    .click()
+  await expect.poll(async () => (await d()).entities.at(-1)?.components.Astra?.profile).toBe(b.id)
+  expect((await d()).entities.at(-1).components.Ownership).toBe(1)
+})
+
+test('use the English model controls on a compact screen', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openStudio(page, blank())
+  await page.locator('.workshop-nav select').selectOption('en')
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  await btn('Collections and profiles · Wizard').click()
+  await expect(page.getByLabel('Profile name')).toHaveValue('Wizard')
+  await expect(btn('Create profile')).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: info.outputPath('compact.png') })
+  await btn('Close').click()
+  await btn('3D libraries').click()
+  await page.getByLabel('Model type').selectOption('wall')
+  await expect(page.locator('.kit-place img').first()).toBeVisible()
+  expect((await page.locator('.kit-search input').boundingBox())!.width).toBeGreaterThan(150)
+  await page.screenshot({ path: info.outputPath('compact-kits.png') })
+})

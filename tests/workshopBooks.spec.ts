@@ -18,6 +18,10 @@ test('attach books to the current hex board, edit both ways and play after reloa
   await expect(btn('Livre de règles')).toBeVisible()
   await page.screenshot({ path: info.outputPath('board.png') })
   const before = await read()
+  await btn('Déployer').click()
+  await expect(page.getByRole('dialog')).toContainText('cases de départ des figurines')
+  await expect(btn('Activer et déployer')).toBeEnabled()
+  await btn('Annuler').click()
   await btn('Livre d’armée').click()
   await btn('Annuler').click()
   expect(await read()).toEqual(before)
@@ -32,7 +36,7 @@ test('attach books to the current hex board, edit both ways and play after reloa
   expect((await read()).board).toEqual(before.board)
   expect((await read()).entities).toEqual([])
   await btn('Annuler').click()
-  await expect(btn('Plateau 3D')).toHaveAttribute('aria-pressed', 'true')
+  await expect(btn('Construire')).toHaveAttribute('aria-pressed', 'true')
   expect(await read()).toEqual(before)
   await btn('Rétablir · Ctrl Shift Z').click()
   await btn('Livre de règles').click()
@@ -46,7 +50,11 @@ test('attach books to the current hex board, edit both ways and play after reloa
   await expect(btn('Mots-clés')).toHaveAttribute('aria-pressed', 'true')
   await btn('Livres').click()
   await btn('Enregistrer une copie').click()
-  await btn('Plateau 3D').click()
+  await btn('Construire').click()
+  await btn('Vérifier les positions').click()
+  await expect(btn('Déployer')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.as-panel')).toContainText('Pour changer une position de départ')
+  await btn('Construire').click()
   await btn('Mage').click()
   await page.getByLabel('Position X', { exact: true }).fill('-2.25')
   await page.getByLabel('Position X', { exact: true }).press('Enter')
@@ -98,6 +106,8 @@ test('change language inside a book without translating authored content or rest
   const btn = (name: string) => page.getByRole('button', { name, exact: true })
   const selector = page.locator('.workshop-nav select')
   await selector.selectOption('en')
+  await expect(btn('Build').locator('small')).toHaveText('Grid and scenery')
+  await expect(btn('Deploy').locator('small')).toHaveText('Starting spaces')
   await btn('Army Book').click()
   await btn('Enable and open Army Book').click()
   const before = await storedDraft(page)
@@ -114,20 +124,32 @@ test('change language inside a book without translating authored content or rest
   await page.screenshot({ path: info.outputPath('french.png') })
   await btn('Livre de règles').click()
   await expect(page.locator('.as-panel')).toContainText('Manœuvre')
-  await page.setViewportSize({ width: 390, height: 844 })
+  const nav = page.locator('.workshop-nav')
+  for (const width of [1131, 961, 768, 721, 320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(btn('Construire').getByText('Grille et décors')).toBeInViewport({ ratio: 1 })
+    await expect(btn('Déployer').getByText('Cases de départ')).toBeInViewport({ ratio: 1 })
+    expect(
+      await nav.evaluate((el) => el.scrollWidth - el.clientWidth),
+      'width ' + width,
+    ).toBeLessThanOrEqual(1)
+  }
   for (const name of [
     'Livre de règles',
     'Livre de plateau',
     'Livre d’armée',
     'Mots-clés',
     'Livres',
-    'Plateau 3D',
+    'Construire',
+    'Déployer',
   ]) {
     await expect(btn(name)).toBeInViewport({ ratio: 1 })
   }
   await page.screenshot({ path: info.outputPath('mobile.png') })
   await selector.selectOption('en')
-  await btn('3D board').click()
+  await btn('Deploy').click()
+  await expect(btn('Deploy')).toHaveAttribute('aria-pressed', 'true')
+  await btn('Build').click()
   await expect(btn('Board Book')).toBeInViewport()
   expect(await storedDraft(page)).toBe(before)
 })

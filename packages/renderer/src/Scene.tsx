@@ -27,6 +27,8 @@ export type SceneProps = {
     hover: (p: Vec) => void
     select: (id: string, p: Vec, multi: boolean) => void
     drag?: (from: Vec, to: Vec, done: boolean) => void
+    cancel?: () => void
+    handles?: { point: Vec; name: string; drag: (p: Vec, done: boolean) => void }[]
     paths?: Vec[][]
     objectives?: { point: Vec; color: string; name: string; points: number }[]
     badges?: Record<string, Badge>
@@ -800,6 +802,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       setDrag({ id: g.id, t })
     }
     function cancel() {
+      if (brush) latest.current.tactical?.cancel?.()
       brush = undefined
       measuring = undefined
       box.style.display = 'none'
@@ -968,6 +971,86 @@ type LayerProps = Pick<
   | 'targets'
 > &
   Pick<import('@tableverse/game-schema').ProjectSurface, 'event' | 'deckSizes' | 'objectives'>
+// Project a captured pointer onto the horizontal plane through the handle.
+// Measuring deltas from pointer-down prevents a jump when grabbing its edge.
+function SegmentHandle({
+  point,
+  name,
+  drag,
+  cancel,
+}: {
+  point: Vec
+  name: string
+  drag: (p: Vec, done: boolean) => void
+  cancel?: () => void
+}) {
+  const { camera, gl } = useThree()
+  const active = useRef<
+    { id: number; start: T.Vector3; node: HTMLButtonElement; origin: Vec } | undefined
+  >(undefined)
+  function projected(ev: React.PointerEvent<HTMLButtonElement>, y: number) {
+    const rect = gl.domElement.getBoundingClientRect()
+    const ray = new T.Raycaster()
+    ray.setFromCamera(
+      new T.Vector2(
+        ((ev.clientX - rect.left) * 2) / rect.width - 1,
+        1 - ((ev.clientY - rect.top) * 2) / rect.height,
+      ),
+      camera,
+    )
+    return ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -y), new T.Vector3())
+  }
+  function reset() {
+    const ref = active.current
+    active.current = undefined
+    if (!ref) return
+    if (ref.node.hasPointerCapture(ref.id)) ref.node.releasePointerCapture(ref.id)
+    cancel?.()
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') reset()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [cancel])
+  function move(ev: React.PointerEvent<HTMLButtonElement>, done: boolean) {
+    const ref = active.current
+    if (!ref || ref.id !== ev.pointerId) return
+    const [x, y, z] = ref.origin
+    const v = projected(ev, y)
+    if (!v) {
+      if (done) reset()
+      return
+    }
+    if (done) active.current = undefined
+    drag([x + v.x - ref.start.x, y, z + v.z - ref.start.z], done)
+  }
+  return (
+    <Html center position={[point[0], point[1] + 0.08, point[2]]} zIndexRange={[7, 6]}>
+      <button
+        type="button"
+        className="segment-handle"
+        aria-label={name}
+        title={name}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || !e.isPrimary) return
+          e.stopPropagation()
+          const start = projected(e, point[1])
+          if (!start) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          active.current = { id: e.pointerId, start, node: e.currentTarget, origin: point }
+        }}
+        onPointerMove={(e) => move(e, false)}
+        onPointerUp={(e) => move(e, true)}
+        onLostPointerCapture={reset}
+        onPointerCancel={reset}
+      >
+        ↔
+      </button>
+    </Html>
+  )
+}
 export function BoardLayer({
   props,
   drag,
@@ -1018,6 +1101,9 @@ export function BoardLayer({
           />
           <meshBasicMaterial color="#fac96e" transparent opacity={0.5} depthWrite={false} />
         </mesh>
+      ))}
+      {props.tactical?.handles?.map((v, i) => (
+        <SegmentHandle key={i} {...v} cancel={props.tactical?.cancel} />
       ))}
       {props.tactical?.volume && <Volume {...props.tactical.volume} />}
       {props.measure && <MeasureOverlay measure={props.measure} scale={props.board.cellSize} />}

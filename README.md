@@ -151,7 +151,7 @@ Le micro fonctionne en HTTPS ou sur localhost. Le vocal reste désactivé à l�
 
 ## Créer une escarmouche ou un wargame avec BoardForge
 
-Sur un plateau existant, ouvrez **Livre de règles**, **Livre de plateau** ou **Livre d’armée** dans la barre de l’atelier. Vérifiez l’aperçu et confirmez pour attacher les trois livres au même projet. **Plateau 3D** permet de revenir à la scène sans fermer les livres.
+Sur un plateau existant, ouvrez **Livre de règles**, **Livre de plateau** ou **Livre d’armée** dans la barre de l’atelier. Vérifiez l’aperçu et confirmez pour attacher les trois livres au même projet. **Construire** regroupe **Objets 3D**, **Relief**, **Assemblage** et **Génération**. Le marque-page des vignettes ouvre les collections et les profils dans les deux bibliothèques. **Déployer** permet de choisir les cases de départ des figurines sur le même plateau.
 
 Pour essayer une partie préconfigurée, dans **Créer un jeu**, ouvrez **Escarmouche** ou **Jeu de guerre**. Les deux cartes sont jouables immédiatement avec **Tester**. Dans un salon, recherchez **Traversée des brumes**, **Bannières jumelles** ou **Course aux balises** à la table. Ce dernier scénario propose trois balises à contrôler et une capacité collective. Le [guide des jeux de figurines](docs/astra.md) explique les trois livres, les formations, la visibilité et les jets.
 

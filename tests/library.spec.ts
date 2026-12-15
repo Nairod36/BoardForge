@@ -98,9 +98,11 @@ test('the portable edition places a model with networking disabled', async ({
   const { pathToFileURL } = await import('node:url')
   await context.setOffline(true)
   await p.goto(pathToFileURL(process.cwd() + '/apps/web/portable/index.html').href)
-  await p.getByRole('button', { name: 'Bibliothèques 3D' }).click()
+  // A local file has no access to the test server's French language preference.
+  await expect(p.locator('.workshop-nav select')).toHaveValue('en')
+  await p.getByRole('button', { name: '3D libraries', exact: true }).click()
   const dialog = p.getByRole('dialog')
-  await dialog.getByText('Base spatiale').click()
+  await dialog.getByText('Space base').click()
   await dialog.locator('.kit-place').first().click()
   await expect(p.locator('.identity img')).toBeVisible()
   expect((await last(p)).components.Mesh.kit).toBe('orbit:spacetruck')

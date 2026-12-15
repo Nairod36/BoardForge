@@ -1,9 +1,13 @@
+import type { AstraProfile } from '@tableverse/game-schema'
 import { useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
   Boxes,
   Box,
-  Map,
+  Flag,
+  Layers,
+  Blocks,
+  Dices,
   Mountain,
   Tags,
   Library,
@@ -30,15 +34,23 @@ function sections() {
   return [
     [
       'layout',
-      l('Plateau 3D', '3D board'),
+      translate('Construire'),
       Box,
-      l('Objets, peinture et dimensions', 'Objects, painting and dimensions'),
+      l(
+        'Régler la grille, peindre le plateau et ajouter des décors.',
+        'Set up the grid, paint the board and add scenery.',
+      ),
+      translate('Grille et décors'),
     ],
     [
       'map',
-      l('Carte', 'Map'),
-      Map,
-      l('Déploiement, relief et zones', 'Deployment, terrain and zones'),
+      translate('Déployer'),
+      Flag,
+      l(
+        'Placer les figurines de chaque camp sur leurs cases de départ.',
+        'Place each side’s miniatures on their starting spaces.',
+      ),
+      translate('Cases de départ'),
     ],
     [
       'rules',
@@ -73,46 +85,102 @@ function sections() {
   ] as const
 }
 
+function constructionTools() {
+  return [
+    ['layout', l('Objets 3D', '3D objects'), Box],
+    ['relief', l('Relief', 'Terrain'), Layers],
+    ['assembly', l('Assemblage', 'Assembly'), Blocks],
+    ['generation', l('Génération', 'Generator'), Dices],
+  ] as const
+}
+
 export function WorkshopNav({ onChange }: { onChange?: (tab: Workspace) => void }) {
   const { doc, workspace, goTo } = useEditor()
   const [target, request] = useState<Workspace>()
   const books = doc.settings.astra
+  const building = constructionTools().some(([key]) => key === workspace)
+  function open(key: Workspace) {
+    if (!books && key !== 'layout' && key !== 'relief') request(key)
+    else (onChange ?? goTo)(key)
+  }
   return (
     <>
-      <nav className="workshop-nav" aria-label={l('Outils de création', 'Creation tools')}>
-        {sections().map(([key, title, I, hint]) => (
-          <button
-            key={key}
-            type="button"
-            title={hint}
-            aria-pressed={workspace === key}
-            aria-haspopup={key !== 'layout' && !books ? 'dialog' : undefined}
-            aria-label={!books && key === 'map' ? l('Carte tactique', 'Tactical map') : undefined}
-            onClick={() => {
-              if (!books && key !== 'layout') request(key)
-              else (onChange ?? goTo)(key)
-            }}
+      <nav className="workshop-navigation" aria-label={l('Atelier', 'Workshop')}>
+        <div
+          role="group"
+          className="workshop-nav"
+          aria-label={l('Outils de création', 'Creation tools')}
+        >
+          {sections().map(([key, title, I, hint, subtitle]) => (
+            <button
+              key={key}
+              type="button"
+              title={hint}
+              aria-pressed={key === 'layout' ? building : workspace === key}
+              aria-haspopup={key !== 'layout' && !books ? 'dialog' : undefined}
+              aria-label={subtitle ? title : undefined}
+              onClick={() => open(key)}
+            >
+              <I size={subtitle ? 18 : 16} />
+              {subtitle ? (
+                <span className="workshop-task">
+                  {title}
+                  <small>{subtitle}</small>
+                </span>
+              ) : (
+                title
+              )}
+            </button>
+          ))}
+          <span className="workshop-mode">
+            {books ? (
+              <>
+                <Check size={14} />
+                {books.mode === 'wargame'
+                  ? translate('Jeu de guerre')
+                  : l('Escarmouche', 'Skirmish')}
+              </>
+            ) : null}
+          </span>
+          <LanguagePicker />
+        </div>
+        {building && (
+          <div
+            className="build-tools"
+            role="group"
+            aria-label={l('Outils du plateau', 'Board tools')}
           >
-            <I size={16} />
-            {title}
-          </button>
-        ))}
-        <span className="workshop-mode">
-          {books ? (
-            <>
-              <Check size={14} />
-              {books.mode === 'wargame' ? translate('Jeu de guerre') : l('Escarmouche', 'Skirmish')}
-            </>
-          ) : null}
-        </span>
-        <LanguagePicker />
+            {constructionTools().map(([key, name, Icon]) => (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={workspace === key}
+                aria-haspopup={
+                  !books && (key === 'assembly' || key === 'generation') ? 'dialog' : undefined
+                }
+                onClick={() => open(key)}
+              >
+                <Icon size={15} />
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
       </nav>
       {target && !books && <ActivateBooks target={target} close={() => request(undefined)} />}
     </>
   )
 }
 
-function ActivateBooks({ target, close }: { target: Workspace; close: () => void }) {
+export function ActivateBooks({
+  target,
+  close,
+  profile,
+}: {
+  target: Workspace
+  close: () => void
+  profile?: AstraProfile
+}) {
   const { doc, edit, goTo } = useEditor()
   const [mode, setMode] = useState<BookMode>('skirmish')
   const [grid, setGrid] = useState<'square' | 'hex'>('square')
@@ -120,14 +188,22 @@ function ActivateBooks({ target, close }: { target: Workspace; close: () => void
   const preview = useMemo(() => {
     if (issues.length) return
     try {
-      return attachBooks(doc, mode, grid)
+      const candidate = attachBooks(doc, mode, grid)
+      if (profile) {
+        const list = candidate.settings.astra!.army.profiles
+        if (list.length >= 100) return
+        list.push(profile)
+      }
+      return candidate
     } catch {
       return undefined
     }
-  }, [doc, mode, grid, issues])
+  }, [doc, mode, grid, issues, profile])
   const b = doc.board
   const tabs = sections()
-  const targetName = tabs.find(([key]) => key === target)![1]
+  const targetName =
+    tabs.find(([key]) => key === target)?.[1] ??
+    constructionTools().find(([key]) => key === target)?.[1]
   const conflicts = {
     rules: l(
       'Les règles personnalisées ou le mode de jeu en cours utilisent un autre moteur.',
@@ -165,6 +241,7 @@ function ActivateBooks({ target, close }: { target: Workspace; close: () => void
     if (!preview || useEditor.getState().doc !== doc) return
     edit(l('Activer les livres', 'Enable books'), (d) => Object.assign(d, preview))
     if (useEditor.getState().doc.settings.astra) {
+      if (profile) useEditor.setState({ selected: [], profileToOpen: profile.id })
       goTo(target)
       close()
     }
@@ -186,9 +263,24 @@ function ActivateBooks({ target, close }: { target: Workspace; close: () => void
         {preview ? (
           <>
             <p>
+              {target === 'assembly' &&
+                l(
+                  'Active les livres pour raccorder des murs ou empiler des décors. ',
+                  'Enable books to join walls and stack scenery. ',
+                )}
+              {target === 'generation' &&
+                l(
+                  'Active les livres pour choisir les décors à répartir sur ce plateau. ',
+                  'Enable books to choose the scenery to scatter across this board. ',
+                )}
+              {target === 'map' &&
+                l(
+                  'Active les livres pour choisir les cases de départ des figurines de chaque camp. ',
+                  'Enable books to choose the starting spaces for each side’s miniatures. ',
+                )}
               {l(
-                'Ta carte, tes pièces et tes joueurs sont conservés. Tu peux annuler cette étape.',
-                'Keep your map, pieces and players. You can undo this step.',
+                'Tu gardes ton plateau, tes pièces et tes joueurs. Tu peux annuler cette étape.',
+                'Keep your board, pieces and players. You can undo this step.',
               )}
             </p>
             <div className="book-options">
@@ -243,8 +335,8 @@ function ActivateBooks({ target, close }: { target: Workspace; close: () => void
               <div className="book-sides">
                 <p>
                   {l(
-                    'Figurines par camp · modifiable dans Plateau 3D',
-                    'Miniatures by side · editable in 3D board',
+                    'Figurines par camp · modifiable dans Construire',
+                    'Miniatures by side · editable in Build',
                   )}
                 </p>
                 {preview.players.map((p, i) => (
@@ -285,7 +377,10 @@ function ActivateBooks({ target, close }: { target: Workspace; close: () => void
           </Button>
           {preview && (
             <Button variant="default" onClick={confirm}>
-              {l('Activer et ouvrir', 'Enable and open')} {targetName} <ArrowRight size={16} />
+              {target === 'map'
+                ? l('Activer et déployer', 'Enable and deploy')
+                : l('Activer et ouvrir', 'Enable and open') + ' ' + targetName}{' '}
+              <ArrowRight size={16} />
             </Button>
           )}
         </div>

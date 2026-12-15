@@ -1,4 +1,6 @@
 import { openStudio, storedDraft } from './studio'
+import { assets } from '../packages/asset-library/src'
+import { kinds } from '../packages/game-schema/src'
 import { test, expect, type Page } from '@playwright/test'
 async function saved(p: Page) {
   return JSON.parse((await storedDraft(p))!)
@@ -198,6 +200,7 @@ test('portable HTML runs all four examples without a server', async ({ page: p }
   })
   await p.goto(pathToFileURL(process.cwd() + '/apps/web/portable/index.html').href)
   await expect(p.locator('canvas')).toBeVisible()
+  await p.locator('.workshop-nav select').selectOption('fr')
   for (const name of ['Crystal Path', 'Kingdom Tiles', 'Arcane Deck', 'Les Veilleurs d’Éther']) {
     await p.locator('.project').click()
     await p.getByText('Jeux de démonstration').click()
@@ -385,7 +388,14 @@ test('find and place new miniatures in both categories', async ({ page: p }) => 
   const search = p.locator('.library input[type=search]')
   const tiles = p.locator('.asset')
   await category.selectOption('Figurines')
-  await expect(tiles).toHaveCount(33)
+  const namesFor = (group: string) =>
+    kinds
+      .filter((k) => assets[k][2] === group)
+      .map((k) => assets[k][0])
+      .sort()
+  await expect
+    .poll(async () => (await tiles.locator('span').allTextContents()).sort())
+    .toEqual(namesFor('Figurines'))
   for (const squad of ['azur', 'cendre']) {
     await search.fill(squad)
     await expect(tiles).toHaveCount(6)
@@ -397,7 +407,10 @@ test('find and place new miniatures in both categories', async ({ page: p }) => 
     ['Créatures', 'araignee', 'spider'],
   ] as const) {
     await category.selectOption(group)
-    if (group === 'Créatures') await expect(tiles).toHaveCount(20)
+    if (group === 'Créatures')
+      await expect
+        .poll(async () => (await tiles.locator('span').allTextContents()).sort())
+        .toEqual(namesFor(group))
     await search.fill(query)
     await expect(tiles).toHaveCount(1)
     await expect(tiles.locator('img')).toHaveAttribute('src', /^data:image\/png/)
