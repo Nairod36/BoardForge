@@ -1,9 +1,10 @@
+import { useCollections } from './ModelCollections'
 import { useEffect, useRef, useState } from 'react'
 import { Boxes, Box, Search, ChevronDown, ChevronUp, LayoutGrid, Upload, Rows2 } from 'lucide-react'
 import { kinds, type Kind } from '@tableverse/game-schema'
 import { thumbnail } from '@tableverse/renderer'
 import { assets } from '@tableverse/asset-library'
-import { useEditor } from '@tableverse/editor'
+import { modelRole, useEditor } from '@tableverse/editor'
 import { locale, translate as t } from './i18n'
 import { Icon, Button } from './controls'
 
@@ -37,7 +38,15 @@ const normalized = (s: string) =>
 export function assetTitle(kind: Kind) {
   return kind === 'rook' && locale === 'en' ? 'Rook' : t(assets[kind][0])
 }
-export function Tile({ kind, insert }: { kind: Kind; insert: () => void }) {
+export function Tile({
+  kind,
+  insert,
+  organize,
+}: {
+  kind: Kind
+  insert: () => void
+  organize: ReturnType<typeof useCollections>['action']
+}) {
   const ref = useRef<HTMLButtonElement>(null)
   const [seen, mark] = useState(false)
   const [, color] = assets[kind]
@@ -56,17 +65,20 @@ export function Tile({ kind, insert }: { kind: Kind; insert: () => void }) {
     return () => observer.disconnect()
   }, [])
   return (
-    <button
-      ref={ref}
-      className="asset"
-      title={t('Ajouter ·') + ' ' + title}
-      draggable
-      onDragStart={(e) => e.dataTransfer.setData('application/tableverse', kind)}
-      onClick={insert}
-    >
-      {seen ? <img draggable={false} alt="" src={thumbnail(kind, color)} /> : <Box />}
-      <span>{title}</span>
-    </button>
+    <div className="asset-cell">
+      <button
+        ref={ref}
+        className="asset"
+        title={t('Ajouter ·') + ' ' + title}
+        draggable
+        onDragStart={(e) => e.dataTransfer.setData('application/tableverse', kind)}
+        onClick={insert}
+      >
+        {seen ? <img draggable={false} alt="" src={thumbnail(kind, color)} /> : <Box />}
+        <span>{title}</span>
+      </button>
+      {organize({ id: kind, name: title, role: modelRole(kind) })}
+    </div>
   )
 }
 export function KitsButton({ open }: { open: () => void }) {
@@ -101,9 +113,11 @@ export function Library({
   const [group, set] = useState('Tout'),
     [search, query] = useState('')
   const { add, doc } = useEditor()
+  const library = useCollections()
   const matches = all.filter(
     (k) =>
       (!doc.settings.astra || (k !== 'deck' && k !== 'card')) &&
+      library.includes(k) &&
       (group === 'Tout' || group === assets[k][2]) &&
       normalized(assetTitle(k) + ' ' + t(assets[k][2])).includes(normalized(search)),
   )
@@ -123,6 +137,7 @@ export function Library({
         {!collapsed && (
           <>
             <KitsButton open={openKits} />
+            {library.control}
             <div
               className="categories"
               onWheel={(e) => {
@@ -186,6 +201,7 @@ export function Library({
             <Tile
               key={kind}
               kind={kind}
+              organize={library.action}
               insert={() => {
                 add(kind)
                 expand(false)
@@ -196,6 +212,7 @@ export function Library({
             <Button
               onClick={() => {
                 query('')
+                library.clear()
                 set('Tout')
               }}
             >

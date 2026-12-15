@@ -1,3 +1,4 @@
+import { useRelief } from './Relief'
 import { WorkshopNav } from './WorkshopNav'
 import { AstraStudio } from './astra/Studio'
 import { Mechanics } from './Mechanics'
@@ -463,12 +464,14 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
     setTool('select')
     expand(false)
   }
-  const l = !simple && left && !game,
-    r = remote || game?.duel ? panel : right || !!game
+  const relief = useRelief(useEditor((s) => s.workspace) === 'relief' && !game && !remote)
+  const l = !simple && left && !game && !relief,
+    r = remote || game?.duel ? panel : right || !!game || !!relief
   return (
     <div
       className={
         'studio ' +
+        (relief ? 'sculpt ' : '') +
         (simple ? 'simple ' : 'expert ') +
         (expanded && !collapsed && !game ? 'expanded ' : '') +
         (game ? 'playing ' : '') +
@@ -778,7 +781,8 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
       )}
       <main>
         <Scene
-          measure={measure}
+          tactical={relief?.tactical}
+          measure={relief ? undefined : measure}
           onMeasure={setMeasure}
           animate={!!game && motion}
           event={display?.events[0]}
@@ -805,11 +809,11 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
           }
           {...{
             entities,
-            selection: selected,
+            selection: relief ? [] : selected,
             board,
             snap,
-            grid,
-            tool: game ? 'select' : tool,
+            grid: relief ? true : grid,
+            tool: game || relief ? 'select' : tool,
             command,
             playing: !!game,
             onHold: remote ? hold : undefined,
@@ -938,7 +942,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
             </div>
           )}
         </div>
-        {!game && (
+        {!game && !relief && (
           <div className="toolbar">
             {simple ? (
               <>
@@ -1016,14 +1020,18 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
             <circle cx="40" cy="43" r="4" fill="#ddd" />
           </svg>
         </button>
-        {measure && (
+        {!relief && measure && (
           <MeasurePanel board={board} entities={entities} value={measure} set={setMeasure} />
         )}
         <div className="camera-bar">
-          <Icon title={translate('Mesurer · M')} active={!!measure} onClick={toggleMeasure}>
-            <Ruler />
-          </Icon>
-          <hr />
+          {!relief && (
+            <>
+              <Icon title={translate('Mesurer · M')} active={!!measure} onClick={toggleMeasure}>
+                <Ruler />
+              </Icon>
+              <hr />
+            </>
+          )}
           <Icon title={translate('Zoom avant')} onClick={() => commandView('zoomIn')}>
             <Plus />
           </Icon>
@@ -1064,6 +1072,8 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
           <div className="sizer" onPointerDown={(e) => dragWidth(1, e.clientX)} />
           {game ? (
             <PlayPanel online={!!remote} viewer={remote?.seat} />
+          ) : relief ? (
+            relief.panel
           ) : (
             <Inspector
               simple={simple}
@@ -1079,7 +1089,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
           )}
         </aside>
       )}
-      {!game && (
+      {!game && !relief && (
         <Assets
           simple={simple}
           expanded={expanded}

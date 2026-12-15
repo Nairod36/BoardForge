@@ -28,6 +28,7 @@ export function openDraft(id: string | undefined) {
   const doc = id ? savedDraft(id) : island()
   useEditor.setState({
     doc,
+    profileToOpen: undefined,
     workspace: doc.settings.astra ? 'map' : 'layout',
     past: [],
     future: [],
@@ -43,6 +44,7 @@ export function openDraft(id: string | undefined) {
 type Entry = { doc: GameDefinition; label: string }
 type Model = { name: string } & ({ kit: string } | { triangles: number[] })
 type State = {
+  profileToOpen?: string
   workspace: Workspace
   goTo: (next: Workspace) => void
   doc: GameDefinition
@@ -85,7 +87,8 @@ export const useEditor = create<State>((set, get) => ({
   doc,
   workspace: doc.settings.astra ? 'map' : 'layout',
   goTo(workspace) {
-    if (workspace === 'layout' || get().doc.settings.astra) set({ workspace })
+    if (workspace === 'layout' || workspace === 'relief' || get().doc.settings.astra)
+      set({ workspace })
   },
   selected: doc.entities.length ? [doc.entities[0].id] : [],
   past: [],
@@ -206,11 +209,14 @@ export const useEditor = create<State>((set, get) => ({
     const entry = { doc, label: item.label }
     set({
       doc: item.doc,
-      workspace: !item.doc.settings.astra
-        ? 'layout'
-        : !doc.settings.astra
-          ? 'map'
-          : get().workspace,
+      workspace:
+        get().workspace === 'relief' && !!doc.settings.astra === !!item.doc.settings.astra
+          ? 'relief'
+          : !item.doc.settings.astra
+            ? 'layout'
+            : !doc.settings.astra
+              ? 'map'
+              : get().workspace,
       past: forward ? [...past, entry] : past.slice(0, -1),
       future: forward ? future.slice(1) : [entry, ...future],
       selected: get().selected.filter((id) => item.doc.entities.some((e) => e.id === id)),
@@ -231,6 +237,7 @@ export const useEditor = create<State>((set, get) => ({
     get().edit('Ouverture du projet', (d) => Object.assign(d, next))
     set({
       selected: next.entities.length ? [next.entities[0].id] : [],
+      profileToOpen: undefined,
       workspace: next.settings.astra ? 'map' : 'layout',
     })
   },

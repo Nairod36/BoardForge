@@ -110,11 +110,14 @@ export function terrain(
   slope: number,
 ) {
   const b = d.board
+  if (!selection.length || b.grid === 'none') return
+  const offsets = new Map<string, number>()
   for (let n = 0; n < b.rows * b.cols; n++) {
     const dist = Math.min(...selection.map((k) => A.count(b, n, k)))
     if (dist && (action !== 'hill' || dist > radius)) continue
     const key = (n % b.cols) + ',' + Math.floor(n / b.cols),
       t = (b.terrain[key] ??= { height: 0, color: b.color })
+    const old = t.height
     t.height = round(
       Math.min(
         3,
@@ -130,8 +133,20 @@ export function terrain(
         ),
       ),
     )
+    offsets.set(key, t.height - old)
   }
-  refit(d)
+  if (d.settings.astra) refit(d)
+  else {
+    // Keep the original elevation above the ground, including hand-placed scenery.
+    for (const point of [
+      ...d.settings.path,
+      ...d.entities.map((e) => e.components.Transform.position),
+    ]) {
+      const { i, j } = nearest(b, point[0], point[2])
+      const delta = offsets.get(i + ',' + j)
+      if (delta) point[1] = round(point[1] + delta)
+    }
+  }
 }
 export function recolor(d: GameDefinition, old: number[] = []) {
   const b = d.board
@@ -142,7 +157,7 @@ export function recolor(d: GameDefinition, old: number[] = []) {
     b.terrain[k] = { height: b.terrain[k]?.height ?? 0, color }
   }
 }
-function anchors(b: Board, e: Entity, p: AstraProfile) {
+export function anchors(b: Board, e: Entity, p: AstraProfile) {
   const t = e.components.Transform,
     [x, y, z] = t.position,
     theta = (t.rotation[1] * Math.PI) / 180
@@ -151,6 +166,28 @@ function anchors(b: Board, e: Entity, p: AstraProfile) {
     return [x + h * Math.cos(theta), y, z - h * Math.sin(theta)] as Vec
   })
 }
+// Only linear pieces expose handles. A building can accept a connection at an end.
+export function linear(p: AstraProfile) {
+  return p.role === 'wall' || p.role === 'door'
+}
+function connection(d: GameDefinition, near: Vec, ignore?: string) {
+  const b = d.board
+  let closest: Vec | undefined
+  let best = b.cellSize * 0.5
+  for (const e of d.entities) {
+    if (e.id === ignore || A.piece(e).support) continue
+    const def = A.profile(d.settings.astra!, e)
+    if (!linear(def) && def.role !== 'building') continue
+    for (const point of anchors(b, e, def)) {
+      const dist = Math.hypot(point[0] - near[0], point[2] - near[2])
+      if (dist < best) {
+        best = dist
+        closest = point
+      }
+    }
+  }
+  return closest
+}
 export function wallLine(
   d: GameDefinition,
   p: AstraProfile,
@@ -158,30 +195,20 @@ export function wallLine(
   to: Vec,
   snap = true,
   stretch = false,
+  origin?: string,
 ) {
   const b = d.board,
     size = p.width * p.scale * b.cellSize
-  let start = from
-  if (snap) {
-    let best = b.cellSize * 0.5
-    for (const e of d.entities) {
-      const def = A.profile(d.settings.astra!, e)
-      if (!['wall', 'door', 'building'].includes(def.role)) continue
-      for (const point of anchors(b, e, def)) {
-        const dist = Math.hypot(point[0] - from[0], point[2] - from[2])
-        if (dist < best) {
-          best = dist
-          start = point
-        }
-      }
-    }
-  }
-  const dx = to[0] - start[0],
-    dz = to[2] - start[2],
-    length = Math.hypot(dx, dz),
-    inc = b.grid === 'hex' ? Math.PI / 3 : Math.PI / 4
+  const start = (snap && !origin ? connection(d, from) : undefined) ?? from
+  const target = snap && stretch ? connection(d, to, origin) : undefined
+  const end =
+    target && Math.hypot(target[0] - start[0], target[2] - start[2]) > 0.1 * size ? target : to
+  const dx = end[0] - start[0],
+    dz = end[2] - start[2],
+    length = Math.hypot(dx, dz)
+  const inc = b.grid === 'hex' ? Math.PI / 3 : Math.PI / 4
   let angle = Math.atan2(dz, dx)
-  if (snap) angle = Math.round(angle / inc) * inc
+  if (snap && end === to) angle = Math.round(angle / inc) * inc
   const span = stretch ? Math.min(48, Math.max(0.1, length / size)) : 1
   const amount = stretch ? 1 : Math.min(80, Math.max(1, Math.round(length / size)))
   const parts: Entity[] = []
@@ -201,6 +228,44 @@ export function wallLine(
   }
   return parts
 }
+// Stretch keeps the opposite endpoint and the piece ID. Repeating starts at
+// the dragged end and never replaces the original or its attached scenery.
+export function extendSegment(
+  d: GameDefinition,
+  id: string,
+  end: 0 | 1,
+  to: Vec,
+  snap: boolean,
+  stretch: boolean,
+) {
+  const e = d.entities.find((q) => q.id === id)
+  if (!e) throw Error('Missing')
+  const profile = A.profile(d.settings.astra!, e),
+    x = A.piece(e)
+  if (!linear(profile) || x.support) throw Error('Incompatible support')
+  const ends = anchors(d.board, e, profile)
+  const from = ends[stretch ? 1 - end : end]
+  if (Math.hypot(to[0] - ends[end][0], to[2] - ends[end][2]) < d.board.cellSize * 0.04) return []
+  const run = wallLine(d, profile, from, to, snap, stretch, id)
+  if (!stretch) return run
+  const target = run[0],
+    next = A.piece(target)
+  d.entities.pop()
+  const t = e.components.Transform
+  t.position = target.components.Transform.position
+  t.rotation[1] = target.components.Transform.rotation[1]
+  if (x.layout) {
+    const center = A.center(d.board, next.at)
+    t.scale[0] *= next.span / x.span
+    x.layout.offset = t.position.map((v, i) => v - center[i]) as Vec
+  }
+  e.components.CustomProperties = { ...e.components.CustomProperties, free: true }
+  x.span = next.span
+  x.at = next.at
+  x.generated = false
+  refit(d)
+  return [e]
+}
 export function deployment(d: GameDefinition) {
   return A.deploymentIssues(d.board, start(d, d.settings.seed, true))
 }
@@ -211,6 +276,18 @@ export function generate(input: GameDefinition, seed: number) {
     report: string[] = []
   a.field.seed = seed
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  // Preserve supports under hand-placed objects when regenerating the scene.
+  const byId = new Map(d.entities.map((e) => [e.id, e]))
+  for (const e of d.entities) {
+    if (A.piece(e).generated) continue
+    let parent = A.piece(e).support
+    while (parent) {
+      const q = byId.get(parent)
+      if (!q || !A.piece(q).generated) break
+      A.piece(q).generated = false
+      parent = A.piece(q).support
+    }
+  }
   d.entities = d.entities.filter((e) => !A.piece(e).generated)
   const placed = new Map<string, number>()
   for (const rule of a.field.generation) {

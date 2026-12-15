@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
+  Flag as FlagIcon,
   Play,
   Undo2,
   Redo2,
@@ -27,7 +28,7 @@ import { Logo } from '../Logo'
 import { Gallery } from '../Gallery'
 import { hosted, RoomDialog } from '../Rooms'
 import { MeasurePanel } from '../MeasurePanel'
-import { Army, Field, Files, Rules, type Update } from './Books'
+import { Army, Field, Files, Generator, Rules, type Update } from './Books'
 import { KeywordLab, WordSlots } from './Keywords'
 import { Num, Select, Flag, Text, Size } from './Fields'
 import { l, label, at, useAstraPlay } from './Play'
@@ -43,6 +44,7 @@ export function AstraStudio({
     doc,
     game,
     workspace: tab,
+    profileToOpen,
     goTo: page,
     save,
     play,
@@ -62,7 +64,7 @@ export function AstraStudio({
   } = useEditor()
   const a = doc.settings.astra!,
     b = doc.board
-  const [tool, choose] = useState('select'),
+  const [tool, choose] = useState(tab === 'assembly' ? 'decor' : 'select'),
     [watch, viewpoint] = useState('active'),
     [pattern, setPattern] = useState(0),
     [turns, spin] = useState(0),
@@ -70,15 +72,15 @@ export function AstraStudio({
     [view, look] = useState({ name: 'home' })
   const [modal, show] = useState(''),
     [version, publish] = useState<{ id: string; listed: boolean }>()
-  const [profile, pick] = useState(
-      () => doc.entities.find((e) => e.id === selected[0])?.components.Astra?.profile ?? 'scout',
+  const [profile, pick] = useState(() =>
+      tab === 'assembly'
+        ? (a.army.profiles.find((q) => q.role === 'wall')?.id ??
+          a.army.profiles.find((q) => q.role !== 'figure')?.id ??
+          '')
+        : (doc.entities.find((e) => e.id === selected[0])?.components.Astra?.profile ?? 'scout'),
     ),
     [seat, side] = useState(0),
     [angle, rotate] = useState(0)
-  const [height, rise] = useState(0.3),
-    [radius, spread] = useState(2),
-    [slope, grade] = useState(0.15),
-    [shape, shapeSet] = useState('block')
   const [cells, mark] = useState<number[]>([]),
     [index, set] = useState(0),
     [erase, clear] = useState(false),
@@ -102,11 +104,16 @@ export function AstraStudio({
     e = o && A.piece(o),
     model = o && A.profile(a, o)
   useEffect(() => {
-    if (tab === 'army' && model) pick(model.id)
-  }, [tab, o?.id])
+    if (tab === 'army' && profileToOpen) {
+      pick(profileToOpen)
+      useEditor.setState({ profileToOpen: undefined })
+    } else if (tab === 'army' && model) pick(model.id)
+  }, [tab, o?.id, profileToOpen])
   const display = preview?.doc ?? ghost ?? doc
   const p = a.army.profiles.find((q) => q.id === profile) ?? a.army.profiles[0]
   const z = a.field.zones[Math.min(index, a.field.zones.length - 1)]
+  const constructing =
+    tab === 'layout' || tab === 'relief' || tab === 'assembly' || tab === 'generation'
   const measureMove = tool === 'route' && !game
   const template = a.army.formations?.[pattern]
   const arranging = tool === 'formation' && !!template
@@ -138,11 +145,19 @@ export function AstraStudio({
   }
   function change(key: Workspace) {
     page(key)
-    mode('select')
+    attach(false)
+    if (key === 'assembly') {
+      const first =
+        a.army.profiles.find((q) => q.role === 'wall') ??
+        a.army.profiles.find((q) => q.role !== 'figure')
+      if (first) pick(first.id)
+      select('')
+      mode(first ? 'decor' : 'select')
+    } else mode('select')
     if (key === 'army' && model) pick(model.id)
   }
   const type = tool === 'figure' || tool === 'decor'
-  const brush = tool === 'relief' || tool === 'zone'
+  const brush = tool === 'zone'
   function paint(points: number[]) {
     if (tool === 'zone' && z)
       update((x, d) => {
@@ -152,7 +167,7 @@ export function AstraStudio({
           : [...new Set([...row.cells, ...points])]
         builder.recolor(d, z.cells)
       })
-    else mark(shape === 'multi' ? [...new Set([...cells, ...points])] : points)
+    else mark(points)
   }
   function drop(id: string, pos: Vec, multi: boolean) {
     const n = at(b, pos),
@@ -185,6 +200,8 @@ export function AstraStudio({
         const entry = placeAstra(d, q, n, seat)
         created = entry.id
         entry.components.Transform.rotation[1] = angle
+        if (stack && tool === 'decor' && !hit)
+          throw Error(l('Choisissez une surface empilable.', 'Choose a stacking surface.'))
         if (stack && hit && tool === 'decor') {
           if (!A.profile(a, hit).support)
             throw Error(l('Support incompatible', 'Incompatible support'))
@@ -231,25 +248,43 @@ export function AstraStudio({
       })
     } else select('')
   }
-  const line = tool === 'decor' && p.role === 'wall'
+  const line = tool === 'decor' && builder.linear(p) && !stack
+  function generate(seed: number) {
+    try {
+      previewSet(builder.generate(doc, seed))
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+  function segment(to: Vec, done: boolean, source: { from: Vec } | { id: string; end: 0 | 1 }) {
+    try {
+      const d = structuredClone(doc)
+      const run =
+        'from' in source
+          ? builder.wallLine(d, p, source.from, to, snap, stretch)
+          : builder.extendSegment(d, source.id, source.end, to, snap, stretch)
+      if (!run.length) {
+        ghostSet(undefined)
+        return
+      }
+      if (done) {
+        ghostSet(undefined)
+        edit(l('Assemblage', 'Assembly'), (q) => Object.assign(q, d))
+        if (useEditor.getState().doc !== doc) select(run.at(-1)!.id)
+      } else ghostSet(d)
+    } catch (err) {
+      ghostSet(undefined)
+      if (done) notify(label((err as Error).message))
+    }
+  }
   function drag(from: Vec, to: Vec, done: boolean) {
     if (line) {
-      try {
-        const d = structuredClone(doc)
-        builder.wallLine(d, p, from, to, snap, stretch)
-        if (done) {
-          ghostSet(undefined)
-          edit(p.name, (q) => Object.assign(q, d))
-        } else ghostSet(d)
-      } catch (err) {
-        ghostSet(undefined)
-        if (done) notify(label((err as Error).message))
-      }
+      segment(to, done, { from })
       return
     }
     const points = builder.cells(b, at(b, from), at(b, to))
     if (done) paint(points)
-    else if (shape !== 'multi') mark(points)
+    else mark(points)
   }
   const t = o?.components.Transform,
     s = model ? model.scale * b.cellSize : 1
@@ -284,9 +319,34 @@ export function AstraStudio({
             points: row.objective!.points,
           })),
         select: drop,
+        cancel: () => {
+          ghostSet(undefined)
+          mark([])
+        },
+        handles:
+          tab === 'assembly' &&
+          !measure &&
+          !stack &&
+          o &&
+          model &&
+          builder.linear(model) &&
+          !e?.support &&
+          tool !== 'move'
+            ? builder.anchors(b, o, model).map((point, i) => ({
+                point,
+                name:
+                  (stretch
+                    ? l('Étirer le segment', 'Stretch segment')
+                    : l('Répéter le segment', 'Repeat segment')) +
+                  ' · ' +
+                  (i + 1),
+                drag: (to, done) => segment(to, done, { id: o.id, end: i === 0 ? 0 : 1 }),
+              }))
+            : undefined,
         drag: line || brush ? drag : undefined,
         cells: highlights.map((n) => A.center(b, n)),
-        volume: measureMove || arranging || brush ? undefined : volume,
+        volume:
+          measureMove || arranging || brush || preview || tab === 'generation' ? undefined : volume,
         paths: session?.tactical?.paths,
       }
   const missing = doc.players
@@ -447,22 +507,22 @@ export function AstraStudio({
         )}
         <button
           className="as-go"
-          disabled={!game && !!issues.length && tab !== 'layout'}
+          disabled={!game && !!issues.length && !constructing}
           onClick={() => {
             if (!game && issues.length) change('map')
             else begin()
           }}
         >
-          <Play size={14} />
+          {!game && constructing && issues.length > 0 ? <FlagIcon size={14} /> : <Play size={14} />}
           {game
             ? l('Retour à l’atelier', 'Back to editor')
-            : tab === 'layout' && issues.length
-              ? l('Déployer', 'Deploy')
+            : constructing && issues.length
+              ? l('Vérifier les positions', 'Check positions')
               : l('Tester', 'Playtest')}
         </button>
       </header>
       {!game && <WorkshopNav onChange={change} />}
-      {tab === 'layout' && !game ? (
+      {(tab === 'layout' || tab === 'relief') && !game ? (
         layout
       ) : (
         <>
@@ -470,7 +530,11 @@ export function AstraStudio({
             <Scene
               board={b}
               entities={game ? state.entities : measureMove ? shown!.entities : display.entities}
-              selection={selected}
+              selection={
+                !game && (preview || tab === 'generation' || tactical?.handles?.length)
+                  ? []
+                  : selected
+              }
               grid
               tool="select"
               playing={!!game}
@@ -539,17 +603,31 @@ export function AstraStudio({
             )}
             {preview && (
               <div className="as-strip as-confirm">
+                <small>
+                  {l('Graine', 'Seed')} {preview.doc.settings.astra!.field.seed}
+                </small>
                 {preview.report.length > 0 && (
                   <small>
-                    {l('Non placés', 'Unplaced')} · {preview.report.join(' · ')}
+                    {l('Non placés', 'Unplaced')} ·{' '}
+                    {preview.report
+                      .map((v) => {
+                        const [name, ...rest] = v.split(' · ')
+                        return [templateLabel(name), ...rest].join(' · ')
+                      })
+                      .join(' · ')}
                   </small>
                 )}
                 <button onClick={() => previewSet(undefined)}>{l('Annuler', 'Cancel')}</button>
                 <button
                   className="as-go"
                   onClick={() => {
-                    edit('Generation', (d) => Object.assign(d, preview.doc))
+                    edit(l('Génération', 'Generation'), (d) => Object.assign(d, preview.doc))
                     previewSet(undefined)
+                    if (tab === 'generation') {
+                      page('assembly')
+                      mode('select')
+                      select('')
+                    }
                   }}
                 >
                   {l('Appliquer', 'Apply')}
@@ -578,7 +656,7 @@ export function AstraStudio({
               </>
             ) : (
               <>
-                {missing.length > 0 && (
+                {!constructing && missing.length > 0 && (
                   <div className="book-deploy">
                     <b>
                       {l(
@@ -616,14 +694,28 @@ export function AstraStudio({
                     )}
                   </div>
                 )}
-                {issues.length > missing.length && (
+                {!constructing && issues.length > missing.length && (
                   <div className="as-error">
                     {issues.slice(missing.length, missing.length + 4).map((v, i) => (
                       <p key={i}>{label(v)}</p>
                     ))}
                   </div>
                 )}
-                {tab === 'keywords' ? (
+                {tab === 'generation' ? (
+                  <>
+                    <h3>{l('Génération', 'Generator')}</h3>
+                    <p>
+                      {l(
+                        'L’aperçu conserve les objets placés à la main. Appliquez la proposition pour la retoucher.',
+                        'Preview keeps hand-placed objects. Apply the result to edit it.',
+                      )}
+                    </p>
+                    <Generator
+                      {...{ a, update, generate }}
+                      previewSeed={preview?.doc.settings.astra!.field.seed}
+                    />
+                  </>
+                ) : tab === 'keywords' ? (
                   <KeywordLab a={a} update={update} />
                 ) : tab === 'rules' ? (
                   <Rules {...{ a, update }} />
@@ -636,13 +728,8 @@ export function AstraStudio({
                       page('map')
                       mode('zone')
                     }}
-                    generate={(seed) => {
-                      try {
-                        previewSet(builder.generate(doc, seed))
-                      } catch (e) {
-                        notify(String(e))
-                      }
-                    }}
+                    generate={generate}
+                    previewSeed={preview?.doc.settings.astra!.field.seed}
                   />
                 ) : tab === 'books' ? (
                   <Files {...{ a, update }} />
@@ -654,13 +741,31 @@ export function AstraStudio({
                         : translate('Jeu de guerre')}{' '}
                       · {b.cols} × {b.rows}
                     </small>
-                    <h3>{templateLabel(a.field.name)}</h3>
+                    <h3>
+                      {tab === 'assembly'
+                        ? l('Assemblage', 'Assembly')
+                        : templateLabel(a.field.name)}
+                    </h3>
                     <div className="as-row">
-                      {tools.map(([key, title]) => (
+                      {(tab === 'assembly'
+                        ? [
+                            ['decor', l('Placer', 'Place')],
+                            ['select', l('Retoucher', 'Edit')],
+                          ]
+                        : tools
+                      ).map(([key, title]) => (
                         <button
                           key={key}
                           aria-pressed={tool === key}
                           onClick={() => {
+                            if (key === 'relief') {
+                              change('relief')
+                              return
+                            }
+                            if (key === 'decor' && tab !== 'assembly') {
+                              change('assembly')
+                              return
+                            }
                             mode(key)
                             if (key === 'formation' && !template) setPattern(0)
                             if (key === 'figure' || key === 'decor') {
@@ -676,6 +781,46 @@ export function AstraStudio({
                         </button>
                       ))}
                     </div>
+                    {tab === 'assembly' && (
+                      <>
+                        {(line || (tool === 'select' && model && builder.linear(model))) && (
+                          <>
+                            <p>
+                              {l(
+                                'Tracez un segment sur le plateau. Tirez une poignée violette pour prolonger le modèle.',
+                                'Draw a segment on the board. Drag a purple handle to extend the model.',
+                              )}
+                            </p>
+                            <div className="as-row">
+                              <button aria-pressed={!stretch} onClick={() => extend(false)}>
+                                {l('Répéter', 'Repeat')}
+                              </button>
+                              <button aria-pressed={stretch} onClick={() => extend(true)}>
+                                {l('Étirer', 'Stretch')}
+                              </button>
+                            </div>
+                            <Flag
+                              name={l('Raccord automatique', 'Snap endpoints')}
+                              value={snap}
+                              on={magnet}
+                            />
+                          </>
+                        )}
+                        {tool === 'decor' && p.role !== 'figure' && (
+                          <>
+                            <Flag name={l('Empiler', 'Stack')} value={stack} on={attach} />
+                            {stack && (
+                              <p>
+                                {l(
+                                  'Cliquez sur un décor posé dont le profil accepte l’empilement.',
+                                  'Click a placed model whose profile supports stacking.',
+                                )}
+                              </p>
+                            )}
+                          </>
+                        )}
+                      </>
+                    )}
                     {measureMove ? (
                       <>
                         <p>
@@ -751,7 +896,14 @@ export function AstraStudio({
                           {a.army.profiles
                             .filter((q) => (tool === 'figure') === (q.role === 'figure'))
                             .map((q) => (
-                              <button key={q.id} aria-pressed={q === p} onClick={() => pick(q.id)}>
+                              <button
+                                key={q.id}
+                                aria-pressed={q === p}
+                                onClick={() => {
+                                  pick(q.id)
+                                  select('')
+                                }}
+                              >
                                 {templateLabel(q.name)}
                               </button>
                             ))}
@@ -762,36 +914,38 @@ export function AstraStudio({
                             update((x) => (x.army.profiles.find((q) => q.id === p.id)!.scale = v))
                           }
                         />
-                        {line ? (
+                        {tool === 'decor' && (
+                          <Flag
+                            name={l(
+                              'Ce modèle peut servir de support',
+                              'Allow stacking on this model',
+                            )}
+                            value={p.support}
+                            on={(support) =>
+                              update(
+                                (x) =>
+                                  (x.army.profiles.find((q) => q.id === p.id)!.support = support),
+                              )
+                            }
+                          />
+                        )}
+                        {!line && (
                           <>
-                            <p>
-                              {l(
-                                'Tirez depuis une extrémité. Une annulation retire la série.',
-                                'Drag from an endpoint. Undo removes the entire run.',
-                              )}
-                            </p>
-                            <Flag name={l('Accroche', 'Snap endpoints')} value={snap} on={magnet} />
-                            <Flag
-                              name={l('Étirer au lieu de répéter', 'Stretch instead of repeating')}
-                              value={stretch}
-                              on={extend}
-                            />
-                          </>
-                        ) : (
-                          <>
-                            <p>
-                              {l(
-                                'Cliquez sur le plateau pour poser le modèle.',
-                                'Click the board to place a model.',
-                              )}
-                            </p>
+                            {!stack && (
+                              <p>
+                                {l(
+                                  'Cliquez sur le plateau pour poser le modèle.',
+                                  'Click the board to place a model.',
+                                )}
+                              </p>
+                            )}
                             <Num
                               name={l('Rotation (°)', 'Rotation (°)')}
                               value={angle}
                               max={360}
                               on={rotate}
                             />
-                            {tool === 'figure' ? (
+                            {tool === 'figure' && (
                               <>
                                 <Select
                                   name={l('Camp', 'Side')}
@@ -802,8 +956,6 @@ export function AstraStudio({
                                 />
                                 <Flag name={l('Sur le pont', 'On deck')} value={deck} on={upper} />
                               </>
-                            ) : (
-                              <Flag name={l('Empiler', 'Stack')} value={stack} on={attach} />
                             )}
                           </>
                         )}
@@ -816,88 +968,28 @@ export function AstraStudio({
                             'Click or drag to select cells.',
                           )}
                         </p>
-                        {tool === 'zone' ? (
-                          <>
-                            <Select
-                              name="Zone"
-                              value={String(Math.min(index, a.field.zones.length - 1))}
-                              items={a.field.zones.map((_, i) => String(i))}
-                              names={a.field.zones.map((z) => z.name)}
-                              on={(v) => set(+v)}
-                            />
-                            <Flag name={l('Gomme', 'Erase')} value={erase} on={clear} />
-                            <button onClick={() => change('field')}>
-                              {translate('Board Book')}
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <div className="as-row">
-                              <button
-                                onClick={() => shapeSet('block')}
-                                aria-pressed={shape === 'block'}
-                              >
-                                {l('Rectangle', 'Rectangle')}
-                              </button>
-                              <button
-                                onClick={() => shapeSet('multi')}
-                                aria-pressed={shape === 'multi'}
-                              >
-                                Multi
-                              </button>
-                              <button onClick={() => mark([])}>
-                                {l('Effacer', 'Clear')} · {cells.length}
-                              </button>
-                            </div>
-                            <div className="as-grid">
-                              <Num
-                                name={l('Hauteur', 'Height')}
-                                max={3}
-                                step={0.1}
-                                value={height}
-                                on={rise}
-                              />
-                              <Num name={l('Rayon', 'Radius')} value={radius} on={spread} />
-                              <Num
-                                name={l('Pente', 'Slope')}
-                                max={3}
-                                step={0.05}
-                                value={slope}
-                                on={grade}
-                              />
-                            </div>
-                            <div className="as-row">
-                              {['raise', 'lower', 'flat', 'hill'].map((action, i) => (
-                                <button
-                                  key={action}
-                                  disabled={!cells.length}
-                                  onClick={() =>
-                                    update((_, d) =>
-                                      builder.terrain(d, cells, action, height, radius, slope),
-                                    )
-                                  }
-                                >
-                                  {
-                                    [
-                                      l('Monter', 'Raise'),
-                                      l('Abaisser', 'Lower'),
-                                      l('Aplanir', 'Flatten'),
-                                      l('Colline', 'Hill'),
-                                    ][i]
-                                  }
-                                </button>
-                              ))}
-                            </div>
-                          </>
-                        )}
+                        <Select
+                          name="Zone"
+                          value={String(Math.min(index, a.field.zones.length - 1))}
+                          items={a.field.zones.map((_, i) => String(i))}
+                          names={a.field.zones.map((z) => z.name)}
+                          on={(v) => set(+v)}
+                        />
+                        <Flag name={l('Gomme', 'Erase')} value={erase} on={clear} />
+                        <button onClick={() => change('field')}>{translate('Board Book')}</button>
                       </>
                     ) : (
                       <>
                         <p>
-                          {l(
-                            'Choisissez une pièce sur la carte ou dans la liste. Clic droit pour pivoter.',
-                            'Select a piece in the scene or list. Right-drag to orbit.',
-                          )}
+                          {tab === 'assembly'
+                            ? l(
+                                'Sélectionnez un décor pour le déplacer, le faire pivoter ou le retirer.',
+                                'Select scenery to move, rotate or remove it.',
+                              )
+                            : l(
+                                'Pour changer une position de départ, sélectionnez une figurine, puis cliquez sur Déplacer et sur la case voulue.',
+                                'To change a starting position, select a miniature, choose Move, then click the new space.',
+                              )}
                         </p>
                         <Select
                           name={l('Sélection', 'Selection')}
@@ -916,6 +1008,18 @@ export function AstraStudio({
                         />
                         {o && e && model && (
                           <>
+                            {e.generated && (
+                              <button
+                                onClick={() =>
+                                  update((_, d) => {
+                                    A.piece(d.entities.find((v) => v.id === o.id)!).generated =
+                                      false
+                                  })
+                                }
+                              >
+                                {l('Conserver aux prochaines générations', 'Keep on future rolls')}
+                              </button>
+                            )}
                             <div className="as-row">
                               <button
                                 aria-pressed={tool === 'move'}
@@ -982,12 +1086,11 @@ export function AstraStudio({
                               max={360}
                               value={o.components.Transform.rotation[1]}
                               on={(v) =>
-                                update(
-                                  (_, d) =>
-                                    (d.entities.find(
-                                      (q) => q.id === o.id,
-                                    )!.components.Transform.rotation[1] = v),
-                                )
+                                update((_, d) => {
+                                  const entity = d.entities.find((q) => q.id === o.id)!
+                                  entity.components.Transform.rotation[1] = v
+                                  A.piece(entity).generated = false
+                                })
                               }
                             />
                             {model.role === 'figure' && a.mode === 'wargame' && (

@@ -1,3 +1,4 @@
+import { useCollections } from './ModelCollections'
 import { MechanicActions } from './MechanicActions'
 import { DuelPanel } from './Duel'
 import { PlayerList } from './Social'
@@ -156,6 +157,7 @@ export function Assets(props: ShelfProps & { simple: boolean }) {
 }
 function ExpertShelf({ collapsed, collapse, openKits }: ShelfProps) {
   const { add, past, doc } = useEditor()
+  const library = useCollections()
   const [tab, setTab] = useState(0),
     [category, setCategory] = useState('Tout'),
     [search, setSearch] = useState('')
@@ -178,6 +180,7 @@ function ExpertShelf({ collapsed, collapse, openKits }: ShelfProps) {
         {!collapsed && !tab && (
           <>
             <KitsButton open={openKits} />
+            {library.control}
             <select
               aria-label={translate('Catégorie')}
               value={category}
@@ -215,11 +218,12 @@ function ExpertShelf({ collapsed, collapse, openKits }: ShelfProps) {
               .filter(
                 (k) =>
                   (!doc.settings.astra || (k !== 'deck' && k !== 'card')) &&
+                  library.includes(k) &&
                   (category === 'Tout' || category === assets[k][2]) &&
                   assetTitle(k).toLowerCase().includes(search.toLowerCase()),
               )
               .map((k) => (
-                <Tile key={k} kind={k} insert={() => add(k)} />
+                <Tile key={k} kind={k} organize={library.action} insert={() => add(k)} />
               ))}
           </div>
         ) : (

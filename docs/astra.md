@@ -4,9 +4,9 @@ Le scénario **Première lueur** présente les [mots-clés de la vague 1](mots-c
 
 ## Ouvrir les livres depuis son plateau
 
-1. Dans l’atelier, ouvrez **Livre de règles**, **Livre de plateau** ou **Livre d’armée** sous la barre du projet. Les mêmes onglets en anglais sont **Rule Book**, **Board Book** et **Army Book**. Le sélecteur **FR / EN** se trouve à droite.
+1. Dans l’atelier, ouvrez **Livre de règles**, **Livre de plateau** ou **Livre d’armée** sous la barre du projet. Les deux premiers outils se nomment **Build** et **Deploy** en anglais. Les trois livres sont **Rule Book**, **Board Book** et **Army Book**. Le sélecteur **FR / EN** se trouve à droite.
 2. À la première ouverture, choisissez **Escarmouche** ou **Jeu de guerre**. Si le plateau est libre, choisissez une grille. Contrôlez l’aperçu, puis cliquez sur **Activer et ouvrir**. L’activation se fait en une seule modification annulable et laisse un plateau vide sans figurines de démonstration.
-3. Dans **Plateau 3D**, sélectionnez une figurine pour modifier son camp ou ouvrir son profil. Les figurines sans propriétaire sont réparties automatiquement. **Carte** montre le déploiement sur la même grille. Ajoutez des adversaires avant de tester la partie.
+3. Dans **Construire**, sélectionnez une figurine pour modifier son camp ou ouvrir son profil. Les figurines sans propriétaire sont réparties automatiquement. **Déployer** permet de choisir les cases de départ de chaque camp sur cette même grille. Ajoutez des adversaires avant de tester la partie.
 4. Ouvrez **Mots-clés** pour composer des règles ou **Livres** pour réutiliser une création. Un changement de langue conserve les données saisies.
 
 Si des règles classiques, un parcours, des zones, des unités spécifiques, des cartes ou des objets privés empêchent l’activation, l’atelier indique les incompatibilités et laisse votre projet intact. Les dés déjà placés restent décoratifs. Les jets de la partie se règlent depuis les livres.
@@ -29,16 +29,16 @@ Dans **Course aux balises**, la première alliance ou le premier joueur à cinq 
 
 - **Livre de règles** règle les phases, les quotas, le coût des actions, la réinitialisation, le relief franchissable, la portée, la visibilité et les effets. Un coût d’action nul désactive cette action dans la phase. Choisissez si chaque participant paie l’action collective et si le plafond de groupe s’applique aussi aux actions individuelles.
 - **Livre de plateau** contient la grille, le relief, les décors placés, les zones et le générateur. Une zone peut interdire séparément déploiement, entrée, traversée, arrêt ou interaction. Les filtres limitent son application selon le camp, la phase, le profil ou un mot-clé. Le rayon étend la zone autour de chaque case peinte.
-- **Livre d’armée** contient les profils de figurines et de décors. Dupliquez un profil pour réutiliser le même modèle avec une autre taille, un autre socle ou un autre équipement. Classez les profils par dossier et retrouvez les modèles par recherche ou catégorie. Pour composer une formation, donnez le même nom d’unité ou d’escadron aux figurines d’un même joueur dans **Carte**. Le livre définit les limites et le mode d’activation. Les positions initiales appartiennent au projet. Les dispositions enregistrées sont incluses dans le Livre d’armée.
+- **Livre d’armée** contient les profils de figurines et de décors. Dupliquez un profil pour réutiliser le même modèle avec une autre taille, un autre socle ou un autre équipement. Classez les profils par dossier et retrouvez les modèles par recherche ou catégorie. Pour composer une formation, donnez le même nom d’unité ou d’escadron aux figurines d’un même joueur dans **Déployer**. Le livre définit les limites et le mode d’activation. Les positions initiales appartiennent au projet. Les dispositions enregistrées sont incluses dans le Livre d’armée.
 - **Livres** permet de nommer, enregistrer, dupliquer, exporter et importer chaque livre. Partez d’un livre fourni, modifiez-le et enregistrez une copie. **Utiliser** copie les données dans le brouillon. La copie d’origine et les autres jeux restent indépendants. Les modèles enregistrés sont locaux au navigateur, séparés par compte. Exportez un fichier `.boardforge.json` pour les transférer. Le projet entier contient ses trois livres et reste compatible avec les brouillons, versions et exports JSON de BoardForge.
 
 Une importation fusionne les mots-clés, vérifie les références et signale les dépendances manquantes avant de remplacer le brouillon. Importez d’abord les profils dont les décors dépendent. Augmenter le nombre de colonnes conserve les coordonnées des objets et des zones. Une réduction qui supprimerait un élément ou une case de terrain renseignée est refusée.
 
 ### Réutiliser une formation
 
-1. Dans **Carte → Inspecter**, sélectionnez une figurine d’une unité ou d’un escadron existant. Cliquez sur **Enregistrer l’unité** ou **Enregistrer l’escadron**. Cette figurine devient le point d’ancrage.
+1. Dans **Déployer → Inspecter**, sélectionnez une figurine d’une unité ou d’un escadron existant. Cliquez sur **Enregistrer l’unité** ou **Enregistrer l’escadron**. Cette figurine devient le point d’ancrage.
 2. Dans **Livre d’armée → Formations enregistrées**, nommez la formation, remplacez les profils si besoin et choisissez les mots-clés hérités par ses membres. Les filtres de zone et les règles peuvent cibler ces mots-clés.
-3. Dans **Carte → Formations**, sélectionnez le modèle, le camp et l’orientation. Le survol matérialise la disposition. Le clic valide l’ensemble, y compris les limites de carte, les socles, les niveaux, les zones et la cohésion autour de l’ancre. Si un membre est bloqué, aucune pièce n’est ajoutée. **Annuler** retire tout le déploiement.
+3. Dans **Déployer → Formations**, sélectionnez le modèle, le camp et l’orientation. Le survol matérialise la disposition. Le clic valide l’ensemble, y compris les limites de carte, les socles, les niveaux, les zones et la cohésion autour de l’ancre. Si un membre est bloqué, aucune pièce n’est ajoutée. **Annuler** retire tout le déploiement.
 4. Chaque nouvelle formation garde ses sous-groupes et reçoit des noms disponibles. Ses quotas sont donc indépendants des exemplaires précédents. Une grille hexagonale tourne par pas de 60°, une grille carrée par pas de 90°. Un modèle reste lié à sa géométrie de grille. Un livre peut contenir jusqu’à 32 modèles.
 
 ### Proposer un objectif de contrôle
@@ -61,12 +61,18 @@ Dans **Livre de règles**, ouvrez **Camouflage**. Quand une figurine entre dans 
 
 Les règles s’exécutent dans l’ordre décroissant de priorité, puis dans l’ordre de création. Un avertissement indique les superpositions possibles. L’entrée, le passage intérieur et la sortie sont évalués sur le chemin validé, une fois par traversée continue. Les images de l’animation ne déclenchent aucun effet.
 
-### Construire la carte
+### Construire le plateau
 
-1. Dans **Carte → Relief**, cliquez sur une case, tirez un rectangle ou utilisez **Multi**. Montez, abaissez ou aplanissez. **Colline** applique une hauteur centrale et une décroissance selon le rayon et la pente.
-2. Placez séparément figurines et décors. Réglez la taille du profil par curseur ou saisie en pourcentage. Vérifiez sur la carte l’emprise, le volume et les erreurs de déploiement. Une figurine utilise son socle. Un décor peut s’empiler sur un support compatible.
-3. Choisissez **Dungeon · Barrier** et tirez depuis une extrémité. La pose répétée ou étirée est prévisualisée puis validée en une opération annulable. L’accroche utilise les extrémités du modèle et l’orientation de la grille. Elle peut être désactivée.
-4. Dans **Livre de plateau**, créez ou peignez les zones, puis réglez le générateur par profil. La graine reproduit les choix pour une carte et des contraintes identiques. L’aperçu signale les quantités manquantes. Appliquez ou annulez, puis retouchez. Déplacer manuellement un objet généré le conserve lors de la génération suivante.
+1. Dans **Construire → Relief**, choisissez **Case**, **Bloc** ou **Zone libre**. En zone libre, chaque passage ajoute des cases. Réglez la hauteur puis cliquez sur **Monter**, **Abaisser** ou **Aplanir**. **Colline** ajuste les cases autour de la sélection selon le rayon et la pente. Le relief fonctionne dès que le plateau a une grille.
+2. **Construire → Assemblage** et **Construire → Génération** utilisent les profils des livres. Si nécessaire, vérifiez l’aperçu et confirmez leur activation. Pour placer un mur, une barrière ou une porte, tracez un segment sur le plateau. Activez **Raccord automatique** pour accrocher les extrémités proches. Choisissez **Étirer** ou **Répéter** et tirez une poignée violette. Pour reprendre un segment déjà posé, utilisez **Retoucher**.
+3. Pour empiler deux décors, cochez **Ce modèle peut servir de support** pour le profil du dessous. Posez-le, choisissez le profil du dessus, activez **Empiler** et cliquez sur le support.
+4. Dans **Génération**, cliquez sur **+ Décor** pour chaque profil autorisé. Réglez la quantité, la fréquence par case et la distance minimale. **Aperçu** et **Relancer** laissent le plateau intact jusqu’à **Appliquer**. La graine reproduit les choix à contraintes identiques. Déplacez un décor à la main ou cliquez sur **Conserver aux prochaines générations** pour le garder. Les supports des objets conservés restent aussi en place.
+
+### Collections et profils des modèles
+
+Dans **Construire → Objets 3D**, utilisez les catégories de la barre du bas ou ouvrez **Bibliothèques 3D** et choisissez un **Type de modèle**. Le bouton marque-page sur une vignette permet d’ajouter un modèle à plusieurs collections. Le bouton **Collections** permet de filtrer, renommer et supprimer ces listes. Elles sont partagées entre les deux bibliothèques pour un même compte sur ce navigateur. Supprimer une liste laisse les modèles et les profils intacts.
+
+Pour une figurine ou un décor, ouvrez ce même marque-page puis **Créer un profil**. Vous pouvez aussi choisir un profil existant, le **Placer** ou le modifier. Dans le **Livre d’armée**, utilisez **Dupliquer le profil** pour changer sa taille, ses statistiques ou ses mots-clés indépendamment. Ces profils sont enregistrés dans le projet. Toutes les pièces d’un même profil partagent ses réglages. Les cartes, paquets et dés gardent leurs outils dédiés.
 
 ## Comprendre une action
 
