@@ -27,10 +27,8 @@
 .astra > header > * {
   flex-shrink: 0;
 }
-.astra > header > b {
-  letter-spacing: 0.2em;
-  color: #bdb1fa;
-  margin: 0 12px;
+.astra > header > .brand {
+  margin-right: 12px;
 }
 .astra > header > small {
   color: #9fa3bb;

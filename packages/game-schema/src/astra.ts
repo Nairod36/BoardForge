@@ -346,7 +346,7 @@ export function astraDependencies(
       e.components.Visibility ||
       e.hidden
     )
-      errors.push('Invalid Astra component')
+      errors.push('Invalid wargame component')
   }
   const parents = new Map(entities.map((e) => [e.id, e.components.Astra?.support]))
   for (const e of entities) {

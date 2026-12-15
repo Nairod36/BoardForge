@@ -98,7 +98,7 @@ test('First light is playable from the template picker and allows free moves bef
   await openStudio(page)
   const btn = (name: string) => page.getByRole('button', { name, exact: true })
   await btn('Créer un jeu').click()
-  await page.getByRole('button', { name: /Astra · First light/ }).click()
+  await page.getByRole('button', { name: /^First light/ }).click()
   await btn('Mots-clés').click()
   await expect(page.locator('.kw-rule')).toHaveCount(2)
   await btn('Tester').click()

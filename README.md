@@ -149,11 +149,11 @@ Dans **Multijoueur**, créez une salle et copiez son lien pour inviter les autre
 
 Le micro fonctionne en HTTPS ou sur localhost. Le vocal reste désactivé à l’arrivée et après une reconnexion. Consultez le [fonctionnement des salles](docs/api/rooms.md) pour les détails sur la confidentialité et le réseau.
 
-## Créer une escarmouche ou un wargame avec Astra
+## Créer une escarmouche ou un wargame avec BoardForge
 
-Dans **Créer un jeu**, ouvrez **Astra · Escarmouche** ou **Astra · Wargame**. Les deux cartes sont jouables immédiatement avec **Tester**. Dans un salon, recherchez **Mist crossing**, **Twin banners** ou **Beacon run** à la table. Ce dernier scénario propose trois balises à contrôler et une capacité collective. Le [guide Astra](docs/astra.md) explique les trois livres, les formations, la visibilité et les jets.
+Dans **Créer un jeu**, ouvrez **Escarmouche** ou **Wargame**. Les deux cartes sont jouables immédiatement avec **Tester**. Dans un salon, recherchez **Mist crossing**, **Twin banners** ou **Beacon run** à la table. Ce dernier scénario propose trois balises à contrôler et une capacité collective. Le [guide des jeux de figurines](docs/astra.md) explique les trois livres, les formations, la visibilité et les jets.
 
-Pour essayer les [mots-clés de la vague 1](docs/mots-cles.md), lancez **Astra · First light** depuis l’atelier ou une table du salon. Dans les autres projets Astra, ouvrez **Mots-clés → Composer** pour activer la vague sur le jeu courant.
+Pour essayer les [mots-clés de la vague 1](docs/mots-cles.md), lancez **First light** depuis l’atelier ou une table du salon. Dans les autres projets de figurines, ouvrez **Mots-clés → Composer** pour activer la vague sur le jeu courant.
 
 ## Créer et lancer un dé
 

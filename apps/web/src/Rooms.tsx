@@ -9,6 +9,7 @@ import { duel } from '@tableverse/asset-library'
 import { VoiceChannel } from './voice'
 import {
   emoteDuration,
+  gameDisplayName,
   type Emote,
   type Vec,
   type Positions,
@@ -698,7 +699,7 @@ export function RoomDialog({
           <summary>{translate('Reprendre une partie')}</summary>
           {seats.map((s) => (
             <Button key={s.id} className="room-row" disabled={busy} onClick={() => enter(s.id)}>
-              <span>{s.name}</span>
+              <span>{gameDisplayName(s.name)}</span>
               <small>{s.id.slice(-6)}</small>
             </Button>
           ))}

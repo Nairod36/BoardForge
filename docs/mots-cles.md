@@ -1,12 +1,12 @@
-# Mots-clés de la vague 1 dans Astra
+# Mots-clés de la vague 1 dans BoardForge
 
 ## Commencer par un jeu
 
-Dans **Atelier → Créer un jeu → Astra · First light**, ouvrez **Mots-clés**. Deux règles sont déjà assemblées. **Grove veil** rend un éclaireur discret tant qu’il reste dans la forêt. **Heavy stride** interdit aux figurines marquées Heavy d’avancer à moins de voler. Modifiez les conditions ou désactivez une règle puis choisissez **Tester**. Une copie prête à jouer est disponible dans la catégorie **Wargame** du salon.
+Dans **Atelier → Créer un jeu → First light**, ouvrez **Mots-clés**. Deux règles sont déjà assemblées. **Grove veil** rend un éclaireur discret tant qu’il reste dans la forêt. **Heavy stride** interdit aux figurines marquées Heavy d’avancer à moins de voler. Modifiez les conditions ou désactivez une règle puis choisissez **Tester**. Une copie prête à jouer est disponible dans la catégorie **Wargame** du salon.
 
 Chaque camp peut déplacer gratuitement ses éclaireurs de deux cases ou passer. Le premier tour commence ensuite. Tenez les balises latérales sans opposition pour un point chacune ou le relais en supériorité pour deux points. Le Guardian vaut deux points de contrôle. La victoire se joue à cinq points, à l’élimination ou après six manches.
 
-Pour ajouter ces fonctionnalités à un jeu Astra existant, utilisez **Mots-clés → Composer → Activer dans ce jeu**. Le Rule Book reçoit les réglages de la vague. Les autres projets conservent leurs jets et quotas. Les jeux de cartes et les autres moteurs ne changent pas.
+Pour ajouter ces fonctionnalités à un jeu de figurines existant, utilisez **Mots-clés → Composer → Activer dans ce jeu**. Le Rule Book reçoit les réglages de la vague. Les autres projets conservent leurs jets et quotas. Les jeux de cartes et les autres moteurs ne changent pas.
 
 ## Lire et composer
 
@@ -51,7 +51,7 @@ Les réglages initiaux plafonnent la touche à ±1, retiennent le meilleur couve
 
 Le formulaire compose des opérations structurées. Il ne lit pas des phrases libres ni des formules Excel. Les dix verbes proposent des cibles précises. Les valeurs de modification sont entières, les durées et événements proviennent de listes, et une règle porte un effet. Pour plusieurs effets, combinez plusieurs règles. Le classeur décrit aussi des mécaniques sans séquence dédiée dans cette version, notamment la charge, la retraite, la mêlée, les renforts, l’infiltration, les tests de moral et les catégories anti-profil. La sélection d’équipement se fait par participant sur une cible commune. La porte classique s’ouvre. Les objectifs sont comptés en fin de manche.
 
-Le moteur Astra et ses règles classiques coexistent avec cette couche. Les autres moteurs de BoardForge n’ont pas été convertis. Les limites de taille, de grille et de sauvegarde du [guide Astra](astra.md) s’appliquent.
+Le moteur de jeux de figurines et ses règles classiques coexistent avec cette couche. Les autres moteurs de BoardForge n’ont pas été convertis. Les limites de taille, de grille et de sauvegarde du [guide des jeux de figurines](astra.md) s’appliquent.
 
 ## Vérifier les changements
 

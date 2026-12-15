@@ -5,7 +5,7 @@ import { cell, dimensions } from '../packages/shared/src'
 import type { Room } from 'colyseus.js'
 import { tablePlayers, until } from './tablePlayers'
 
-test('create both Astra kits, save a book, regenerate scenery and reopen the draft', async ({
+test('create both miniature game kits, save a book, regenerate scenery and reopen the draft', async ({
   page,
 }) => {
   test.setTimeout(150000)
@@ -14,12 +14,19 @@ test('create both Astra kits, save a book, regenerate scenery and reopen the dra
   await openStudio(page)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('Créer un jeu').click()
-  await page.getByRole('button', { name: /Astra · Escarmouche/ }).click()
+  const templates = page.locator('.as-templates')
+  await expect(templates.getByRole('button')).toHaveCount(4)
+  await expect(templates).not.toContainText(/\bastra\b/i)
+  await templates.getByRole('button', { name: /Escarmouche.*Mist crossing/ }).click()
+  await expect(page.locator('.astra > header .brand')).toHaveText('BoardForge')
+  await expect(page.locator('.astra > header label input')).toHaveValue('Mist crossing')
   await expect(button('Tester')).toBeEnabled()
   await button('Livres').click()
   await button('Enregistrer une copie').click()
+  const [book] = await Promise.all([page.waitForEvent('download'), button('Exporter').click()])
+  expect(book.suggestedFilename()).toMatch(/\.boardforge\.json$/)
   await page.getByLabel('Nouveau projet', { exact: true }).click()
-  await page.getByRole('button', { name: /Astra · Wargame/ }).click()
+  await page.getByRole('button', { name: /Wargame.*Twin banners/ }).click()
   await button('Carte').click()
   await button('Army Book').click()
   await page.getByLabel('Taille (%)').fill('110')
@@ -58,6 +65,7 @@ test('create both Astra kits, save a book, regenerate scenery and reopen the dra
   await expect.poll(count).toBe(before)
   await page.reload()
   await expect(page.locator('.astra h3')).toHaveText('Shrouded pass')
+  await expect(page.locator('.astra > header label input')).toHaveValue('Twin banners')
   expect(errors).toEqual([])
 })
 test('move a formation on the board, show the forest effect and rewind', async ({ page }, info) => {
@@ -94,11 +102,14 @@ test('move a formation on the board, show the forest effect and rewind', async (
 })
 test('review a mixed pool and roll it on a separate tray', async ({ page }, info) => {
   const d = astraKit('wargame')
+  d.metadata.name = 'Astra · Twin banners'
   d.entities = d.entities.filter((e) => e.components.Unit)
   d.entities[3].components.Astra!.at = 49
   refit(d)
   await openStudio(page, d)
   await page.getByRole('button', { name: 'Tester', exact: true }).click()
+  await expect(page.locator('.astra > header')).toContainText('Twin banners')
+  await expect(page.locator('.astra > header')).not.toContainText(/\bastra\b/i)
   await page.getByRole('button', { name: /Scout ·/ }).click()
   await page.getByRole('button', { name: 'Escadron', exact: true }).click()
   await page.getByText('Cibles et portes').click()

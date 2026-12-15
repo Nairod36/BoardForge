@@ -79,7 +79,7 @@ export function AstraTemplates({ close }: { close: () => void }) {
             close()
           }}
         >
-          <b>Astra · {i ? 'Wargame' : locale === 'fr' ? 'Escarmouche' : 'Skirmish'}</b>
+          <b>{i ? 'Wargame' : locale === 'fr' ? 'Escarmouche' : 'Skirmish'}</b>
           <small>{i ? 'Twin banners' : 'Mist crossing'}</small>
         </button>
       ))}
@@ -89,7 +89,7 @@ export function AstraTemplates({ close }: { close: () => void }) {
           close()
         }}
       >
-        <b>Astra · Beacon run</b>
+        <b>Beacon run</b>
         <small>
           {locale === 'fr' ? 'Scénario de contrôle · 3 balises' : 'Control scenario · 3 beacons'}
         </small>
@@ -100,7 +100,7 @@ export function AstraTemplates({ close }: { close: () => void }) {
           close()
         }}
       >
-        <b>Astra · First light</b>
+        <b>First light</b>
         <small>
           {locale === 'fr' ? 'Mots-clés · éclaireurs et couvert' : 'Keywords · scouts and cover'}
         </small>

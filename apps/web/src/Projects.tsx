@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useEditor, draftOwner } from '@tableverse/editor'
 import { uid, place } from '@tableverse/shared'
-import { parseProject, Entity } from '@tableverse/game-schema'
+import { gameDisplayName, parseProject, Entity } from '@tableverse/game-schema'
 import { Button, Modal } from './controls'
 import { CloudUpload, FolderOpen } from 'lucide-react'
 
@@ -243,7 +243,7 @@ function Account({ close }: { close: () => void }) {
               }
             >
               <FolderOpen />
-              <span>{p.name}</span>
+              <span>{gameDisplayName(p.name)}</span>
               <small>{new Date(p.createdAt).toLocaleString(translate('fr-FR'))}</small>
             </Button>
           ))}

@@ -1,14 +1,46 @@
 import { it, expect, describe } from 'vitest'
-import { astraKit, placeAstra, refit, zone } from '../packages/asset-library/src'
+import {
+  astraKit,
+  beaconRun,
+  firstLight,
+  placeAstra,
+  refit,
+  zone,
+} from '../packages/asset-library/src'
 import { act, astra as A, project, start } from '../packages/engine/src'
 import {
   parseProject,
+  fromJSON,
+  gameDisplayName,
   type GameDefinition,
   type AstraAction,
   type GameState,
 } from '../packages/game-schema/src'
 import { difference, applyPatch } from '../packages/networking/src'
 import { distances } from '../packages/shared/src'
+
+it('keeps only the four game titles in new games and existing workshop drafts', () => {
+  const games = [astraKit('skirmish'), astraKit('wargame'), beaconRun(), firstLight()]
+  expect(games.map((g) => g.metadata.name)).toEqual([
+    'Mist crossing',
+    'Twin banners',
+    'Beacon run',
+    'First light',
+  ])
+  for (const d of games) {
+    const old = structuredClone(d)
+    old.metadata.name = 'Astra · ' + d.metadata.name
+    expect(gameDisplayName(old.metadata.name)).toBe(d.metadata.name)
+    expect(fromJSON(JSON.stringify(old))).toEqual(parseProject(d))
+    expect(old.metadata.name).toBe('Astra · ' + d.metadata.name)
+  }
+  const d = firstLight()
+  for (const name of ['Astra · Ma création', 'Les Îles d’Astral', 'Astra · First light II']) {
+    d.metadata.name = name
+    expect(parseProject(d).metadata.name).toBe(name)
+    expect(gameDisplayName(name)).toBe(name)
+  }
+})
 function empty() {
   const d = astraKit('skirmish'),
     a = d.settings.astra!

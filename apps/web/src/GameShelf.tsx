@@ -11,6 +11,7 @@ import {
   collection,
   type Title,
   parseProject,
+  gameDisplayName,
   type GameDefinition,
   type Kind,
 } from '@tableverse/game-schema'
@@ -216,6 +217,7 @@ export function GameShelf({
       : tab === 1
         ? list.map((g) => ({
             ...g,
+            name: gameDisplayName(g.name),
             id: g.catalogEdition ?? 'release-' + g.id,
             versionId: g.id,
             edition: g.catalogEdition ?? undefined,
