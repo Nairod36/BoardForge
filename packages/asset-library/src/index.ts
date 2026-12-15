@@ -269,3 +269,4 @@ export function edition(id: Title, seats: number): GameDefinition {
   return d
 }
 export * from './astra'
+export { tableGame, battlefield } from './tables'

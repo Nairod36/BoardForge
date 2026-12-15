@@ -3,7 +3,6 @@ import { useTableInsets } from './TablePeople'
 import { ProjectTools, useProjectControls } from './ProjectTools'
 import { RoomAccount } from './RoomAccount'
 import { usePlay, TableTools } from './MatchTable'
-import { edition } from '@tableverse/asset-library'
 import { LegalMenu } from './Legal'
 import { Settings, TableMap, DeskButton } from './Club'
 import { MediaCenter, MediaButton } from './MediaCenter'
@@ -37,6 +36,7 @@ import { useRoom, leave, copy, copyInvite, sendTable } from './Rooms'
 import { Chat, PlayerList, Social } from './Social'
 import {
   games as catalog,
+  definitionFor,
   GameShelf,
   canChoosePlacement,
   choosePlacement,
@@ -168,9 +168,7 @@ export function Salon({ view }: { view: RoomView }) {
               kind: 'project',
               formation,
               revision,
-              definition: choice.edition
-                ? edition(choice.edition, Math.max(2, group.length))
-                : choice.definition,
+              definition: definitionFor(choice, Math.max(2, group.length)),
             },
       )
     )

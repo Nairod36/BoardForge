@@ -1,3 +1,5 @@
+import { playSeries, setupSeries } from './series'
+export * as series from './series'
 import { roll, variableMap } from './scenery'
 export * as scenery from './scenery'
 import { setup, playAstra, deploymentIssues } from './astra'
@@ -81,6 +83,7 @@ export function start(
   const original = GameDefinition.parse(raw)
   const d = !draft && variableMap(original) ? roll(original, seed, limit) : original
   const state: GameState = {
+    ...(d.settings.series ? { series: d.settings.series } : {}),
     entities: d.entities,
     players: d.players.map((p) => ({ ...p, hand: [], points: 0, progress: 0 })),
     variables: d.variables,
@@ -130,6 +133,7 @@ export function start(
       for (const p of recipients) p.hand.push(c.Deck.cards.shift()!)
     }
   }
+  if (state.series) setupSeries(d, state)
   if (d.settings.edition)
     dealEdition(
       state,
@@ -161,6 +165,7 @@ export function onBoard(board: GameDefinition['board'], [x, y, z]: [number, numb
 
 export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor = prev.active) {
   const a = GameAction.parse(raw)
+  if (prev.series) return playSeries(d, prev, a, actor, random)
   if (prev.astra) return playAstra(d.board, prev, a, actor)
   if (a.type === 'astra' || a.type === 'deployment') throw Error('Missing wargame rules')
   const w = d.settings.workshop

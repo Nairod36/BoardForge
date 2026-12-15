@@ -46,6 +46,8 @@ function Laurels() {
   )
 }
 function score(game: GameState, i: number) {
+  if (game.series === 'arcane') return game.players[i].health + ' ' + t('PV')
+  if (game.series === 'path') return game.players[i].progress + '/' + game.variables.finish
   const m = game.match
   if (m && ['gale', 'eight', 'aurora', 'president'].includes(m.id)) {
     const n = m.handSizes[i]

@@ -5,6 +5,8 @@ import { useEditor } from '@tableverse/editor'
 import { ModelPicture } from './ModelLibraries'
 import { ArrowRight, Sparkles, RotateCcw, Trophy, Heart } from 'lucide-react'
 import { translate as t } from './i18n'
+import { RelayStrip } from './SeriesPlay'
+import { locale } from './i18n'
 import { Button } from './controls'
 
 export function Squad({
@@ -42,7 +44,9 @@ export function Squad({
       {s.winner !== null ? (
         <h3>
           <Trophy />
-          {s.match?.mission?.reason ?? s.players[s.winner].name + ' ' + t('a gagné !')}
+          {s.winner < 0
+            ? t('Égalité')
+            : (s.match?.mission?.reason ?? s.players[s.winner].name + ' ' + t('a gagné !'))}
         </h3>
       ) : (
         <h3>
@@ -62,10 +66,21 @@ export function Squad({
           </div>
         ))}
       </div>
-      <details>
-        <summary>{t('Comment gagner ?')}</summary>
-        <p>{description}</p>
-      </details>
+      {s.series === 'ether' ? (
+        <>
+          <RelayStrip s={s} board={board} />
+          <p>
+            {locale === 'fr'
+              ? '7 points ou élimination. Après chaque manche, un relais rapporte 1 point, celui en surbrillance 2. Il faut être seul à une case ou moins. Le bonus se déplace. Limite de 8 manches.'
+              : '7 points or elimination. Each round a relay scores 1 point, the highlighted one 2. Be the only side within one tile. The bonus rotates. Limit of 8 rounds.'}
+          </p>
+        </>
+      ) : (
+        <details>
+          <summary>{t('Comment gagner ?')}</summary>
+          <p>{description}</p>
+        </details>
+      )}
       {s.winner === null && (
         <>
           {s.actions && (
@@ -95,7 +110,7 @@ export function Squad({
               <small>
                 {t('Portée')} {unit.range}
               </small>
-              <small>D6 ≥ {unit.threshold}</small>
+              {!s.series && <small>D6 ≥ {unit.threshold}</small>}
               <small>
                 −{unit.power} {t('PV')}
               </small>
@@ -129,6 +144,16 @@ export function Squad({
                 {t('Impulsion')} · {e.name}
               </Button>
             ))}
+          {ready &&
+            s.series === 'ether' &&
+            piece &&
+            unit &&
+            !s.used.includes('claim') &&
+            unit.health < Number(piece.components.CustomProperties?.maxHp) && (
+              <Button variant="outline" onClick={() => send({ type: 'claim', id: piece.id })}>
+                {locale === 'fr' ? 'Soin +1 PV · 1 action' : 'Heal +1 HP · 1 action'}
+              </Button>
+            )}
           <Button
             variant="default"
             disabled={!can || s.runtime?.menu?.canEnd === false}

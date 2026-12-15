@@ -1,5 +1,4 @@
 import { playerOnly } from './platform'
-import { edition } from '@tableverse/asset-library'
 import { LegalLinks } from './LegalLinks'
 import { AppVersion } from './Version'
 import { ShopPage } from './Shop'
@@ -46,7 +45,13 @@ import { MemberDialog, PortraitEditor } from './Wardrobe'
 import { Button, Icon, Modal } from './controls'
 import { Logo } from './Logo'
 import { MeetingTable } from './MeetingTable'
-import { GameShelf, canChoosePlacement, choosePlacement, type Choice } from './GameShelf'
+import {
+  GameShelf,
+  definitionFor,
+  canChoosePlacement,
+  choosePlacement,
+  type Choice,
+} from './GameShelf'
 
 const visitor: Profile = { name: '', animal: 'fox' }
 function roomCode(text: string) {
@@ -257,7 +262,9 @@ export function Home({ games }: { games: boolean }) {
   function create(choice?: Choice) {
     setSeats(2)
     fail('')
-    rename(choice?.edition && !choice.release ? t(choice.name) : (choice?.name ?? ''))
+    rename(
+      choice && choice.id !== 'custom' && !choice.release ? t(choice.name) : (choice?.name ?? ''),
+    )
     pick(choice)
     list(false)
     show('new')
@@ -490,7 +497,7 @@ export function Home({ games }: { games: boolean }) {
                   salon: name.trim(),
                   decor: !game ? { ...style, name: name.trim() } : undefined,
                   open,
-                  definition: game?.edition ? edition(game.edition, seats) : game?.definition,
+                  definition: game ? definitionFor(game, seats) : undefined,
                   versionId: game?.versionId,
                   seats: game?.edition ? seats : undefined,
                 })
@@ -519,7 +526,7 @@ export function Home({ games }: { games: boolean }) {
                 </select>
               </label>
             )}
-            {game?.edition && (
+            {game && (game.edition || game.id === 'path') && (
               <label>
                 {t('Places à remplir pour commencer')}
                 <select value={seats} onChange={(e) => setSeats(+e.target.value)}>
@@ -553,9 +560,9 @@ export function Home({ games }: { games: boolean }) {
               {game
                 ? t('Jeu') +
                   ' · ' +
-                  (game.edition && !game.release ? t(game.name) : game.name) +
+                  (game.id !== 'custom' && !game.release ? t(game.name) : game.name) +
                   ' · ' +
-                  (game.edition ? seats : game.players) +
+                  (game.edition || game.id === 'path' ? seats : game.players) +
                   ' ' +
                   t('joueurs')
                 : t('Invitez vos amis et choisissez un jeu ensemble une fois à table.')}

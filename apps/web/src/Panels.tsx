@@ -5,6 +5,7 @@ import { PlayerList } from './Social'
 import { Face, rackFor } from './Cards'
 import { gameText, sideLabel, templateLabel, translate } from './i18n'
 import { assetTitle, KitsButton, Library, Tile, type ShelfProps } from './Library'
+import { SeriesPlay } from './SeriesPlay'
 import { Squad } from './Squad'
 import { NumberBox } from './controls'
 import { Lab, Timeline } from './Lab'
@@ -302,6 +303,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
     s.winner === null
   const tactical = s.entities.some((e) => e.components.Unit)
   const hasRegions = s.entities.some((e) => e.components.CustomProperties?.claimable)
+  const actionsFirst = !!s.series && online && remote?.connected === s.players.length
   const hasPath = s.entities.some((e) => e.components.CustomProperties?.runner)
   const item = s.entities.find((e) => selected.includes(e.id)),
     c = item?.components
@@ -311,15 +313,21 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
         <ScrollText /> {translate('Partie · Tour')} {s.turn}
       </h2>
       <div className="scroll">
-        <Invitation />
-        {online && <PlayerList />}
+        {!actionsFirst && (
+          <>
+            <Invitation />
+            {online && <PlayerList />}
+          </>
+        )}
         <MechanicActions
           game={s}
           board={remote?.board ?? doc.board}
           seat={viewer ?? responder ?? me}
           disabled={retrying || (!!remote && remote.connected !== s.players.length)}
         />
-        {tactical ? (
+        {s.series && s.series !== 'ether' ? (
+          <SeriesPlay s={s} board={remote?.board ?? doc.board} me={me} can={can} />
+        ) : tactical ? (
           <Squad
             game={s}
             me={me}
@@ -391,161 +399,172 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
             {!online && <Lab key={game.revision} game={game} />}
           </>
         )}
-        {(!tactical ||
-          s.entities.some((e) => e.components.Deck || e.components.Card || e.components.Dice)) && (
-          <>
-            <Section name={(tactical ? undefined : item?.name) ?? 'Actions'}>
-              {s.gameMaster && me === 0 && item && c?.Visibility && c.Visibility !== 'public' && (
-                <Button variant="outline" onClick={() => send({ type: 'reveal', id: item.id })}>
-                  {translate('Rendre public')}
-                </Button>
-              )}
-              {item && remote?.locks[item.id] !== undefined && (
-                <small>
-                  {translate('Manipulation ·')} {s.players[remote.locks[item.id]].name}
-                </small>
-              )}
-              {!tactical && !item && (
-                <p>{translate('Sélectionnez une pièce ou glissez-la sur le plateau.')}</p>
-              )}
-              {s.entities
-                .filter((e) => !e.hidden)
-                .filter(
-                  (e) =>
-                    e.components.Dice ||
-                    e.components.Card ||
-                    e.components.Deck ||
-                    (e.components.CustomProperties?.claimable &&
-                      e === item &&
-                      e.components.Ownership === undefined),
-                )
-                .filter(
-                  (e) =>
-                    !e.components.Card?.showPlayed &&
-                    (e.components.Ownership === undefined || e.components.Ownership === me),
-                )
-                .map((e) => {
-                  const { Deck, Dice, Card } = e.components
-                  return (
-                    <div key={e.id} className="stack">
-                      <Button
-                        variant="outline"
-                        disabled={
-                          !can ||
-                          e.locked ||
-                          Deck?.cards.length === 0 ||
-                          !phaseAllows(
-                            s.runtime,
-                            Dice ? 'roll' : Deck ? 'draw' : Card ? 'flip' : 'claim',
-                          ) ||
-                          (!!Dice && hasPath && s.used.includes('roll'))
-                        }
-                        onClick={() => {
-                          select(e.id)
-                          send({
-                            type: Dice ? 'roll' : Deck ? 'draw' : Card ? 'flip' : 'claim',
-                            id: e.id,
-                          })
-                        }}
-                      >
-                        {Dice ? (
-                          <>
-                            <Dices /> {translate('Lancer D')}
-                            {Dice.sides} · {Dice.value}
-                          </>
-                        ) : Deck ? (
-                          translate('Piocher ·') + ' ' + Deck.cards.length
-                        ) : Card ? (
-                          Card.faceUp ? (
-                            Card.data.name + ' ' + translate('· Cacher')
-                          ) : (
-                            translate('Retourner la carte')
-                          )
-                        ) : (
-                          translate('Conquérir')
-                        )}
-                      </Button>
-                      {Deck && !s.blockedActions?.includes('deal') && (
+        {!s.series &&
+          (!tactical ||
+            s.entities.some(
+              (e) => e.components.Deck || e.components.Card || e.components.Dice,
+            )) && (
+            <>
+              <Section name={(tactical ? undefined : item?.name) ?? 'Actions'}>
+                {s.gameMaster && me === 0 && item && c?.Visibility && c.Visibility !== 'public' && (
+                  <Button variant="outline" onClick={() => send({ type: 'reveal', id: item.id })}>
+                    {translate('Rendre public')}
+                  </Button>
+                )}
+                {item && remote?.locks[item.id] !== undefined && (
+                  <small>
+                    {translate('Manipulation ·')} {s.players[remote.locks[item.id]].name}
+                  </small>
+                )}
+                {!tactical && !item && (
+                  <p>{translate('Sélectionnez une pièce ou glissez-la sur le plateau.')}</p>
+                )}
+                {s.entities
+                  .filter((e) => !e.hidden)
+                  .filter(
+                    (e) =>
+                      e.components.Dice ||
+                      e.components.Card ||
+                      e.components.Deck ||
+                      (e.components.CustomProperties?.claimable &&
+                        e === item &&
+                        e.components.Ownership === undefined),
+                  )
+                  .filter(
+                    (e) =>
+                      !e.components.Card?.showPlayed &&
+                      (e.components.Ownership === undefined || e.components.Ownership === me),
+                  )
+                  .map((e) => {
+                    const { Deck, Dice, Card } = e.components
+                    return (
+                      <div key={e.id} className="stack">
                         <Button
+                          variant="outline"
                           disabled={
                             !can ||
-                            !phaseAllows(s.runtime, 'deal') ||
                             e.locked ||
-                            Deck.cards.length < s.players.length
+                            Deck?.cards.length === 0 ||
+                            !phaseAllows(
+                              s.runtime,
+                              Dice ? 'roll' : Deck ? 'draw' : Card ? 'flip' : 'claim',
+                            ) ||
+                            (!!Dice && hasPath && s.used.includes('roll'))
                           }
-                          onClick={() => send({ type: 'deal', id: e.id })}
+                          onClick={() => {
+                            select(e.id)
+                            send({
+                              type: Dice ? 'roll' : Deck ? 'draw' : Card ? 'flip' : 'claim',
+                              id: e.id,
+                            })
+                          }}
                         >
-                          {translate('Distribuer à tous')}
+                          {Dice ? (
+                            <>
+                              <Dices /> {translate('Lancer D')}
+                              {Dice.sides} · {Dice.value}
+                            </>
+                          ) : Deck ? (
+                            translate('Piocher ·') + ' ' + Deck.cards.length
+                          ) : Card ? (
+                            Card.faceUp ? (
+                              Card.data.name + ' ' + translate('· Cacher')
+                            ) : (
+                              translate('Retourner la carte')
+                            )
+                          ) : (
+                            translate('Conquérir')
+                          )}
                         </Button>
-                      )}
-                      {Deck && (
-                        <Button
-                          disabled={!can || !phaseAllows(s.runtime, 'shuffle') || e.locked}
-                          onClick={() => send({ type: 'shuffle', id: e.id })}
+                        {Deck && !s.blockedActions?.includes('deal') && (
+                          <Button
+                            disabled={
+                              !can ||
+                              !phaseAllows(s.runtime, 'deal') ||
+                              e.locked ||
+                              Deck.cards.length < s.players.length
+                            }
+                            onClick={() => send({ type: 'deal', id: e.id })}
+                          >
+                            {translate('Distribuer à tous')}
+                          </Button>
+                        )}
+                        {Deck && (
+                          <Button
+                            disabled={!can || !phaseAllows(s.runtime, 'shuffle') || e.locked}
+                            onClick={() => send({ type: 'shuffle', id: e.id })}
+                          >
+                            {translate('Mélanger')}
+                          </Button>
+                        )}
+                      </div>
+                    )
+                  })}
+                {c && !c.Draggable && <small>{translate('Position fixe')}</small>}
+              </Section>
+              {s.played?.length ? (
+                <Section name={translate('Cartes jouées')}>
+                  <div className="table-cards">
+                    {s.played.map(({ name, player }, i) => (
+                      <div key={i}>
+                        <Face name={name} />
+                        <small>{s.players[player].name}</small>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              ) : null}
+              {me >= 0 && !rackFor(s, me) && (
+                <Section name={translate('Ma main')}>
+                  {s.players[me].hand.map((card, index) => (
+                    <div className="row hand-card" key={index}>
+                      <Button
+                        key={index}
+                        disabled={
+                          !can ||
+                          !phaseAllows(s.runtime, 'play') ||
+                          card.cost > s.players[me].gold ||
+                          ['counter', 'shield', 'retaliate'].includes(card.ability?.kind ?? '')
+                        }
+                        variant="outline"
+                        onClick={() => send({ type: 'play', index })}
+                      >
+                        {card.effect === 'none' ? (
+                          <>
+                            <Face name={card.name} />
+                            {translate('Jouer')}
+                          </>
+                        ) : (
+                          <>
+                            {card.name} · {card.effect === 'damage' ? '−' : '+'}
+                            {card.power}{' '}
+                            {card.effect === 'gain' ? translate('or') : translate('PV')} ·{' '}
+                            {card.cost} {translate('or')}
+                          </>
+                        )}
+                      </Button>
+                      {!s.blockedActions?.includes('discard') && (
+                        <Icon
+                          title={translate('Défausser')}
+                          disabled={!can || !phaseAllows(s.runtime, 'discard')}
+                          onClick={() => send({ type: 'discard', index })}
                         >
-                          {translate('Mélanger')}
-                        </Button>
+                          <Minus />
+                        </Icon>
                       )}
-                    </div>
-                  )
-                })}
-              {c && !c.Draggable && <small>{translate('Position fixe')}</small>}
-            </Section>
-            {s.played?.length ? (
-              <Section name={translate('Cartes jouées')}>
-                <div className="table-cards">
-                  {s.played.map(({ name, player }, i) => (
-                    <div key={i}>
-                      <Face name={name} />
-                      <small>{s.players[player].name}</small>
                     </div>
                   ))}
-                </div>
-              </Section>
-            ) : null}
-            {me >= 0 && !rackFor(s, me) && (
-              <Section name={translate('Ma main')}>
-                {s.players[me].hand.map((card, index) => (
-                  <div className="row hand-card" key={index}>
-                    <Button
-                      key={index}
-                      disabled={
-                        !can ||
-                        !phaseAllows(s.runtime, 'play') ||
-                        card.cost > s.players[me].gold ||
-                        ['counter', 'shield', 'retaliate'].includes(card.ability?.kind ?? '')
-                      }
-                      variant="outline"
-                      onClick={() => send({ type: 'play', index })}
-                    >
-                      {card.effect === 'none' ? (
-                        <>
-                          <Face name={card.name} />
-                          {translate('Jouer')}
-                        </>
-                      ) : (
-                        <>
-                          {card.name} · {card.effect === 'damage' ? '−' : '+'}
-                          {card.power} {card.effect === 'gain' ? translate('or') : translate('PV')}{' '}
-                          · {card.cost} {translate('or')}
-                        </>
-                      )}
-                    </Button>
-                    {!s.blockedActions?.includes('discard') && (
-                      <Icon
-                        title={translate('Défausser')}
-                        disabled={!can || !phaseAllows(s.runtime, 'discard')}
-                        onClick={() => send({ type: 'discard', index })}
-                      >
-                        <Minus />
-                      </Icon>
-                    )}
-                  </div>
-                ))}
-                {!s.players[me].hand.length && <small>{translate('Main vide')}</small>}
-              </Section>
-            )}
-          </>
+                  {!s.players[me].hand.length && <small>{translate('Main vide')}</small>}
+                </Section>
+              )}
+            </>
+          )}
+        {actionsFirst && (
+          <details className="series-people">
+            <summary>{translate('Participants')}</summary>
+            <Invitation />
+            <PlayerList />
+          </details>
         )}
         {!online && <Timeline />}
         <Section name={translate('Journal')}>
@@ -556,7 +575,7 @@ export function PlayPanel({ viewer, online = false }: { viewer?: number; online?
             </div>
           ))}
         </Section>
-        {Object.keys(s.variables).length > 0 && (
+        {!s.series && Object.keys(s.variables).length > 0 && (
           <Section name="Variables">
             {Object.entries(s.variables).map(([k, v]) => (
               <div key={k}>

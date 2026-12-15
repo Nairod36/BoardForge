@@ -12,6 +12,7 @@ import { hold, leave, useRoom } from './Rooms'
 import { ReturnToSalon } from './Salon'
 import { Social } from './Social'
 import { CameraMenu } from './CameraMenu'
+import { SeriesPlay, seriesScore } from './SeriesPlay'
 import { CardRack } from './Cards'
 import { DuelControls } from './Duel'
 import { MeasurePanel } from './MeasurePanel'
@@ -151,7 +152,7 @@ export function ProjectTools({
       <div className="felt-bar">
         <ReturnToSalon view={view} />
         <div className="felt-title">
-          <b>{game.astra ? t(view.metadata.name) : view.metadata.name}</b>
+          <b>{game.astra || game.series ? t(view.metadata.name) : view.metadata.name}</b>
           <small>
             {t('Table')} {play.index + 1} ·{' '}
             {game.astra?.deployment ? t('Déploiement') : t('Tour') + ' ' + game.turn}
@@ -186,13 +187,15 @@ export function ProjectTools({
           <TablePeople
             view={view}
             score={
-              rack
-                ? (i) => (
-                    <>
-                      {game.players[i].health} {t('PV')} · {game.players[i].gold} {t('or')}
-                    </>
-                  )
-                : undefined
+              game.series
+                ? (i) => seriesScore(game, i)
+                : rack
+                  ? (i) => (
+                      <>
+                        {game.players[i].health} {t('PV')} · {game.players[i].gold} {t('or')}
+                      </>
+                    )
+                  : undefined
             }
           />
           {c.measure ? (
@@ -202,6 +205,14 @@ export function ProjectTools({
               value={c.measure}
               set={c.onMeasure!}
             />
+          ) : game.series === 'arcane' && player ? (
+            <>
+              <div className="hand-actions arcane-bar">
+                <small role="status">{turn}</small>
+                <SeriesPlay s={game} board={view.board} can={canPlay} me={seat} compact />
+              </div>
+              <CardRack cards={player.hand} can={canPlay} gold={player.gold} arcane />
+            </>
           ) : game.duel ? (
             <DuelControls game={game} />
           ) : (
@@ -241,6 +252,9 @@ export function ProjectTools({
                         ? armyLabel(game.events[0].message)
                         : gameText(game.events[0].message)}
                     </small>
+                  )}
+                  {!open && game.series && game.series !== 'arcane' && (
+                    <SeriesPlay s={game} board={view.board} can={canPlay} me={seat} compact />
                   )}
                   {!open && (
                     <Button variant="default" onClick={() => show(true)}>
