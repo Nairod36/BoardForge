@@ -426,6 +426,11 @@
   overflow-y: auto;
   min-height: 0;
 }
+.studio.sculpt .terrain-controls input[type='range'] {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
 .terrain-controls section {
   display: grid;
   gap: 10px;
@@ -459,7 +464,7 @@
     padding: 0 4px;
     gap: 2px;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .workshop-nav .build-tools button {
     font-size: clamp(10px, 2.9vw, 12px);

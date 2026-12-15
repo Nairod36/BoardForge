@@ -2,7 +2,8 @@ import { objectTools as objects } from '@tableverse/editor'
 import { useObjectTools } from './ObjectTools'
 import { useRelief } from './Relief'
 import { WorkshopNav } from './WorkshopNav'
-import { AstraStudio } from './astra/Studio'
+import { label as armyLabel } from './astra/Play'
+import { AstraStudio, type ArmyTools } from './astra/Studio'
 import { Mechanics } from './Mechanics'
 import { VariantWorkshop } from './VariantWorkshop'
 import { TablePeople } from './TablePeople'
@@ -235,7 +236,13 @@ function Studio() {
       s.doc.settings.edition ??
       (s.doc.settings.duel && s.doc.settings.variant ? 'duel' : undefined),
   )
-  if (!remote && astra) return <AstraStudio download={exportJSON} layout={<BaseStudio linked />} />
+  if (!remote && astra)
+    return (
+      <AstraStudio
+        download={exportJSON}
+        layout={(armies) => <BaseStudio linked armies={armies} />}
+      />
+    )
   if (!remote && !campaign && template)
     return <VariantWorkshop key={template} id={template} download={exportJSON} />
   return campaign && !remote ? (
@@ -244,7 +251,7 @@ function Studio() {
     <BaseStudio />
   )
 }
-function BaseStudio({ linked = false }: { linked?: boolean }) {
+function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: ArmyTools }) {
   const route = useLocation()
   const navigate = useNavigate()
   const rulesOpen = route.pathname === '/rules'
@@ -504,18 +511,25 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
     expand(false)
   }
   const relief = useRelief(useEditor((s) => s.workspace) === 'relief' && !game && !remote)
+  const surfaceTool = armies ?? relief
   const objectTools = useObjectTools(
-    !game && !remote && !relief && !rulesOpen && !measure && tool !== 'paint' && tool !== 'path',
+    !game &&
+      !remote &&
+      !surfaceTool &&
+      !rulesOpen &&
+      !measure &&
+      tool !== 'paint' &&
+      tool !== 'path',
     () => actTool('select'),
   )
-  const l = !simple && left && !game && !relief,
-    r = remote || game?.duel ? panel : right || !!game || !!relief
+  const l = !simple && left && !game && !surfaceTool,
+    r = remote || game?.duel ? panel : right || !!game || !!surfaceTool
   return (
     <div
       className={
         'studio ' +
-        (mobileProperties && r && !game && !relief ? 'properties-open ' : '') +
-        (relief ? 'sculpt ' : '') +
+        (mobileProperties && r && !game && !surfaceTool ? 'properties-open ' : '') +
+        (surfaceTool ? 'sculpt ' : '') +
         (simple ? 'simple ' : 'expert ') +
         (expanded && !collapsed && !game ? 'expanded ' : '') +
         (game ? 'playing ' : '') +
@@ -826,7 +840,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
       <main>
         <Scene
           tactical={relief?.tactical}
-          measure={relief ? undefined : measure}
+          measure={surfaceTool ? undefined : measure}
           onMeasure={setMeasure}
           animate={!!game && motion}
           event={display?.events[0]}
@@ -853,11 +867,11 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
           }
           {...{
             entities,
-            selection: relief ? [] : selected,
+            selection: surfaceTool ? [] : selected,
             board,
             snap,
-            grid: relief ? true : grid,
-            tool: game || relief ? 'select' : tool,
+            grid: surfaceTool ? true : grid,
+            tool: game || surfaceTool ? 'select' : tool,
             command,
             playing: !!game,
             onHold: remote ? hold : undefined,
@@ -944,6 +958,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
               })
           }}
           {...objectTools?.scene}
+          {...armies?.scene}
         />
         {remote && !wide && (
           <>
@@ -1008,7 +1023,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
             </div>
           )}
         </div>
-        {!game && !relief && (
+        {!game && !surfaceTool && (
           <div className="toolbar">
             <Icon
               active={multiple}
@@ -1097,11 +1112,11 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
             <circle cx="40" cy="43" r="4" fill="#ddd" />
           </svg>
         </button>
-        {!relief && measure && (
+        {!surfaceTool && measure && (
           <MeasurePanel board={board} entities={entities} value={measure} set={setMeasure} />
         )}
         <div className="camera-bar">
-          {!game && !relief && selected.length > 0 && (
+          {!game && !surfaceTool && selected.length > 0 && (
             <Icon
               title={locale === 'fr' ? 'Cadrer la sélection · F' : 'Frame selection · F'}
               onClick={() => commandView('focus')}
@@ -1109,7 +1124,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
               <Focus />
             </Icon>
           )}
-          {!relief && (
+          {!surfaceTool && (
             <>
               <Icon title={translate('Mesurer · M')} active={!!measure} onClick={toggleMeasure}>
                 <Ruler />
@@ -1144,7 +1159,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
         <div className="guide" hidden={!!measure || !!rack || !!display?.duel}>
           <Mouse />
           {!game &&
-            !relief &&
+            !surfaceTool &&
             (multiple
               ? locale === 'fr'
                 ? 'Cliquez pour ajouter ou retirer une pièce · Échap pour terminer'
@@ -1156,7 +1171,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
                 : locale === 'fr'
                   ? 'Maj + clic · Sélection multiple'
                   : 'Shift + click · Multi-select')}
-          {!game && !relief && <i />} {translate('Clic droit · Orbite')} <i />{' '}
+          {!game && !surfaceTool && <i />} {translate('Clic droit · Orbite')} <i />{' '}
           {translate('Molette · Zoom')} <i />
           {translate('Clic milieu · Panoramique')}
         </div>
@@ -1172,8 +1187,8 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
           <div className="sizer" onPointerDown={(e) => dragWidth(1, e.clientX)} />
           {game ? (
             <PlayPanel online={!!remote} viewer={remote?.seat} />
-          ) : relief ? (
-            relief.panel
+          ) : surfaceTool ? (
+            surfaceTool.panel
           ) : (
             <Inspector
               objectTools={objectTools?.panel}
@@ -1190,7 +1205,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
           )}
         </aside>
       )}
-      {!game && !relief && (
+      {!game && !surfaceTool && (
         <Assets
           simple={simple}
           expanded={expanded}
@@ -1202,7 +1217,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
         />
       )}
       <footer>
-        {!game && !relief && (
+        {!game && !surfaceTool && (
           <Button
             className="mobile-properties"
             onClick={() => {
@@ -1409,7 +1424,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
       )}
       {notice && (
         <div role="status" className="toast">
-          {notice}
+          {armies ? armyLabel(notice) : notice}
         </div>
       )}
     </div>

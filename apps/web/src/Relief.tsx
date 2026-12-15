@@ -14,7 +14,7 @@ export function useRelief(active: boolean) {
   const [cells, mark] = useState<number[]>([])
   const [height, rise] = useState(0.3)
   const [radius, spread] = useState(2)
-  const [slope, grade] = useState(0.1)
+  const slope = (height / radius).toLocaleString(locale, { maximumFractionDigits: 3 })
   const stroke = useRef<{ last: Vec; points: Set<number> } | undefined>(undefined)
   useEffect(() => {
     mark([])
@@ -119,37 +119,46 @@ export function useRelief(active: boolean) {
               <button
                 key={key}
                 disabled={!cells.length}
-                onClick={() =>
-                  edit(title, (d) => builder.terrain(d, cells, key, height, radius, slope))
-                }
+                onClick={() => edit(title, (d) => builder.terrain(d, cells, key, height, radius))}
               >
                 {title}
               </button>
             ))}
           </div>
           <section>
+            <h4>{l('Colline automatique', 'Automatic hill')}</h4>
             <p>
               {l(
-                'Colline fixe le sommet à la hauteur choisie. La pente indique la baisse de hauteur par case.',
-                'Hill sets the summit to the chosen height. Slope controls how much it drops per space.',
+                'La sélection forme le sommet. Le relief est recalculé jusqu’à hauteur zéro au bord du rayon.',
+                'Your selection forms the summit. Terrain is reshaped down to zero at the edge of the radius.',
               )}
             </p>
+            <label>
+              {l('Hauteur du sommet', 'Summit height')} · {height.toLocaleString(locale)}
+              <input
+                type="range"
+                aria-label={l('Hauteur du sommet', 'Summit height')}
+                min={0}
+                max={3}
+                step={0.1}
+                value={height}
+                onChange={(e) => rise(+e.target.value)}
+              />
+            </label>
             <div className="as-grid">
               <Num name={l('Rayon', 'Radius')} min={1} value={radius} on={spread} />
-              <Num
-                name={l('Pente', 'Slope')}
-                min={0.05}
-                max={3}
-                step={0.05}
-                value={slope}
-                on={grade}
-              />
+              <label>
+                {l('Pente auto', 'Auto slope')}
+                <output>
+                  {slope} {l('/ case', '/ cell')}
+                </output>
+              </label>
             </div>
             <button
               className="as-go"
-              disabled={!cells.length}
+              disabled={!cells.length || height <= 0}
               onClick={() =>
-                edit(actions[3][1], (d) => builder.terrain(d, cells, 'hill', height, radius, slope))
+                edit(actions[3][1], (d) => builder.terrain(d, cells, 'hill', height, radius))
               }
             >
               {actions[3][1]}

@@ -302,6 +302,16 @@ export function deploymentIssues(b: Board, s: GameState) {
   for (const side of s.players.keys())
     if (!s.entities.some((e) => e.components.Ownership === side && e.components.Unit?.health))
       issues.push(s.players[side].name + ' · No miniatures')
+  const starts = a.field.starts
+  if (starts) {
+    const cells = starts.flat()
+    if (
+      starts.length !== s.players.length ||
+      cells.some((n) => n >= b.cols * b.rows) ||
+      new Set(cells).size !== cells.length
+    )
+      issues.push('Invalid starting areas')
+  }
   const surfaces = new Set<number>()
   for (const e of s.entities) {
     const x = piece(e),
@@ -311,6 +321,8 @@ export function deploymentIssues(b: Board, s: GameState) {
       surfaces.add(x.at)
     }
     if (!e.components.Unit?.health) continue
+    if (starts && !starts[e.components.Ownership!]?.includes(x.at))
+      issues.push(e.name + ' #' + (x.at + 1) + ' · Outside starting area')
     const reason = routes(b, s, e, 'individual', true).reason
     if (reason) issues.push(e.name + ' #' + (x.at + 1) + ' · ' + reason)
     if (a.mode === 'wargame')

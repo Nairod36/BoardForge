@@ -73,6 +73,8 @@ function remap(d: GameDefinition, board: Board, keepTerrain: boolean) {
       if (i >= board.cols || j >= board.rows) throw Error('Outside board · terrain ' + key)
     }
     zones.forEach((z, i) => (z.cells = cells[i]))
+    const field = d.settings.astra!.field
+    if (field.starts) field.starts = field.starts.map((area) => area.map(index))
   }
   d.entities.forEach((e, i) => {
     const piece = A.piece(e)
@@ -107,7 +109,6 @@ export function terrain(
   action: string,
   height: number,
   radius: number,
-  slope: number,
 ) {
   const b = d.board
   if (!selection.length || b.grid === 'none') return
@@ -128,7 +129,7 @@ export function terrain(
             : action === 'lower'
               ? t.height - height
               : action === 'hill' && dist
-                ? Math.max(t.height, height - slope * dist)
+                ? height * (1 - dist / radius)
                 : height,
         ),
       ),
@@ -266,6 +267,25 @@ export function extendSegment(
   refit(d)
   return [e]
 }
+// Keep authored positions as a guaranteed fallback. Ties go to the first seat.
+export function startingAreas(d: GameDefinition) {
+  const army = d.entities.filter((e) => e.components.Ownership !== undefined)
+  const areas = d.players.map(() => [] as number[])
+  for (let n = 0; n < d.board.cols * d.board.rows; n++) {
+    let distance = 3,
+      owner = -1
+    for (const e of army) {
+      const next = A.count(d.board, n, A.piece(e).at)
+      if (next < distance || (next === distance && e.components.Ownership! < owner)) {
+        owner = e.components.Ownership!
+        distance = next
+      }
+    }
+    if (owner >= 0) areas[owner].push(n)
+  }
+  return areas
+}
+
 export function deployment(d: GameDefinition) {
   return A.deploymentIssues(d.board, start(d, d.settings.seed, true))
 }
@@ -349,12 +369,8 @@ export function captureFormation(
   lead: Entity,
   kind: 'unit' | 'squad',
 ): FormationTemplate {
-  const b = d.board
   const name = A.piece(lead)[kind]
-  if (!name || lead.components.Ownership === undefined || b.grid === 'none')
-    throw Error('Composition')
-  const origin = A.coord(b, A.piece(lead).at)
-  const axial = (c: typeof origin) => c.i - (b.grid === 'hex' ? Math.floor(c.j / 2) : 0)
+  if (!name) throw Error('Composition')
   const members = [
     lead,
     ...d.entities.filter(
@@ -364,6 +380,25 @@ export function captureFormation(
         A.piece(e)[kind] === name,
     ),
   ]
+  return formationTemplate(d, members, name)
+}
+
+export function formationTemplate(
+  d: GameDefinition,
+  members: Entity[],
+  name: string,
+): FormationTemplate {
+  const lead = members[0]
+  const b = d.board
+  if (
+    !lead ||
+    b.grid === 'none' ||
+    lead.components.Ownership === undefined ||
+    members.some((q) => q.components.Ownership !== lead.components.Ownership)
+  )
+    throw Error('Composition')
+  const origin = A.coord(b, A.piece(lead).at)
+  const axial = (c: typeof origin) => c.i - (b.grid === 'hex' ? Math.floor(c.j / 2) : 0)
   if (members.length > d.settings.astra!.army.maxMembers) throw Error('Composition')
   return {
     name,

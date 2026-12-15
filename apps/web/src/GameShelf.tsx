@@ -17,7 +17,7 @@ import {
 } from '@tableverse/game-schema'
 import { useRoom } from './Rooms'
 import { useLocation, useNavigate } from 'react-router'
-import { savedDraft } from '@tableverse/editor'
+import { savedDraft, builder } from '@tableverse/editor'
 import { useWorkshopSession } from './Workshop'
 import { useIdentity } from './identity'
 import { MemberDialog } from './Wardrobe'
@@ -57,6 +57,18 @@ function choice(id: string, d: GameDefinition): Choice {
     players: d.players.length,
     definition: d,
   }
+}
+// Only the bundled miniature games offer a table override. Respect authored settings on drafts and releases.
+export function canChoosePlacement(game?: Choice) {
+  return !!game?.definition?.settings.astra && game.id !== 'custom' && !game.versionId
+}
+export function choosePlacement(game: Choice, byPlayers: boolean) {
+  if (!canChoosePlacement(game)) return game
+  const definition = structuredClone(game.definition!)
+  const field = definition.settings.astra!.field
+  if (byPlayers) field.starts = builder.startingAreas(definition)
+  else delete field.starts
+  return { ...game, definition }
 }
 export const games: Choice[] = [
   choice('duel', duel()),

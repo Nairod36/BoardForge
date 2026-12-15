@@ -259,6 +259,7 @@ export type RoomView = {
 export type Patch = {
   base: number
   revision: number
+  deployment?: NonNullable<GameState['astra']>['deployment'] | null
   scouting?: boolean
   allocation?: NonNullable<GameState['astra']>['allocation'] | null
   stats?: NonNullable<GameState['astra']>['stats']
@@ -286,6 +287,9 @@ export function difference(previous: GameState, s: GameState): Patch {
   return {
     base: previous.revision,
     revision: s.revision,
+    ...(s.astra && !!s.astra.deployment !== !!previous.astra?.deployment
+      ? { deployment: s.astra.deployment ?? null }
+      : {}),
     ...(s.astra && s.astra.scouting !== previous.astra?.scouting
       ? { scouting: !!s.astra.scouting }
       : {}),
@@ -331,11 +335,16 @@ export function applyPatch(previous: GameState, p: Patch): GameState | undefined
     revision: p.revision,
     variables: p.variables ?? previous.variables,
     players,
-    ...((p.stats || p.allocation !== undefined || p.scouting !== undefined) && previous.astra
+    ...((p.stats ||
+      p.deployment !== undefined ||
+      p.allocation !== undefined ||
+      p.scouting !== undefined) &&
+    previous.astra
       ? {
           astra: {
             ...previous.astra,
             ...(p.scouting !== undefined ? { scouting: p.scouting || undefined } : {}),
+            ...(p.deployment !== undefined ? { deployment: p.deployment ?? undefined } : {}),
             stats: p.stats ?? previous.astra.stats,
             ...(p.allocation !== undefined ? { allocation: p.allocation ?? undefined } : {}),
           },

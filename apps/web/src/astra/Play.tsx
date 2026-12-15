@@ -22,6 +22,13 @@ export const at = (b: Board, p: Vec) => {
   return q.i + q.j * b.cols
 }
 const reasons: Record<string, string> = {
+  'Invalid starting areas': 'Zones de départ manquantes, superposées ou hors du plateau',
+  'Outside starting area': 'Hors de la zone de départ du camp',
+  'Deployment in progress': 'Placement des armées en cours',
+  'Not your miniature': 'Cette figurine appartient à un autre camp',
+  'Incomplete army': 'Il reste des figurines à placer',
+  'Army ready': 'Armée prête',
+  'Not placed': 'Figurine en réserve',
   ability: 'Capacité',
   'Grid mismatch': 'Grille incompatible',
   Profile: 'Profil incompatible',
@@ -171,6 +178,7 @@ export function useAstraPlay(
     e = s?.entities.find((o) => o.id === selected && A.live(o)),
     active =
       !!e &&
+      !s?.astra?.deployment &&
       !s?.astra?.allocation &&
       e.components.Ownership === seat &&
       enabled &&
@@ -199,6 +207,8 @@ export function useAstraPlay(
     if (event?.rolls && event.revision === s?.revision) show(event.revision)
     else show(undefined)
   }, [s?.revision, seat])
+  const deployment = useDeployment(b, s, seat, enabled, selected)
+  if (deployment) return deployment
   if (!s?.astra || !a) return
   const { select, send } = useEditor.getState(),
     area = b.cols * b.rows
@@ -752,4 +762,169 @@ export function useAstraPlay(
     destinations: paths.map(([, path]) => path.positions[e!.id].at(-1)!),
     targets: opponent ? [opponent.id] : [],
   }
+}
+
+// The workshop and a live room use the same projected, seat-specific roster.
+function useDeployment(
+  b: Board,
+  s: GameState | undefined,
+  seat: number,
+  enabled: boolean,
+  selected: string,
+) {
+  const draft = s?.astra?.deployment
+  const roster = draft?.roster
+  const active = enabled && seat === s?.active
+  const [warning, warn] = useState('')
+  const [deck, onDeck] = useState(false)
+  useEffect(() => {
+    warn('')
+    onDeck(false)
+  }, [seat, selected, s?.revision])
+  const placed = new Map(s?.entities.map((e) => [e.id, e]))
+  const remaining = roster?.filter((e) => !placed.has(e.id)) ?? []
+  const current = roster?.find((e) => e.id === selected) ?? remaining[0]
+  const options = useMemo(() => {
+    const result = new Map<number, { dest: number; reason: string; point?: Vec }>()
+    if (!s || !current || !active || !draft) return result
+    const area = b.rows * b.cols
+    const surface = A.geometry(b, s.astra!.books, s.entities)
+    for (const n of s.astra!.books.field.starts![seat]) {
+      const bridge = surface(n + area)
+      const dest = bridge && (deck || !surface(n)) ? n + area : n
+      const { reason, figure } = A.deploymentSpot(b, s, current, dest)
+      result.set(n, { dest, reason, point: figure?.components.Transform.position })
+    }
+    return result
+  }, [b, s, current, active, deck, seat, draft])
+  if (!s || !roster || !draft) return
+  const { select, send } = useEditor.getState()
+  const player = s.players[s.active]
+  const complete = !remaining.length
+  const bridge = s.entities.some(
+    (e) => A.profile(s.astra!.books, e).role === 'bridge' && options.has(A.piece(e).at),
+  )
+  const tactical: SceneProps['tactical'] = {
+    hover: () => {},
+    select: (id, pos) => {
+      if (!active) return
+      const hit = placed.get(id)
+      if (hit && A.live(hit) && hit.components.Ownership === seat) {
+        select(hit.id)
+        return
+      }
+      if (!current) return
+      const n = hit ? A.piece(hit).at : at(b, pos)
+      const spot = options.get(n)
+      if (!spot || spot.reason) {
+        warn(label(spot?.reason || 'Outside starting area'))
+        return
+      }
+      send({
+        type: 'deployment',
+        kind: 'place',
+        revision: s.revision,
+        id: current.id,
+        dest: spot.dest,
+      })
+      select('')
+    },
+    cells: [...options.values()].flatMap((o) => (!o.reason && o.point ? [o.point] : [])),
+  }
+  const panel = (
+    <div className="as-panel deployment-panel">
+      <small>
+        {l('Avant le premier tour', 'Before turn one')} · {s.active + 1}/{s.players.length}
+      </small>
+      <h3>{l('Déploiement', 'Deployment')}</h3>
+      <strong style={{ color: player.color }}>{sideLabel(player.name)}</strong>
+      {!active ? (
+        <p role="status">
+          {seat === s.active
+            ? l('En attente des joueurs…', 'Waiting for players…')
+            : l(
+                'Ce camp place ses figurines. Les positions seront révélées quand tous les camps auront validé.',
+                'This side is placing its miniatures. Positions are revealed once all sides confirm.',
+              )}
+        </p>
+      ) : (
+        <>
+          <p>
+            {complete
+              ? l(
+                  'Clique sur une figurine pour la déplacer ou confirme ton placement.',
+                  'Select a miniature to move it or confirm your layout.',
+                )
+              : l(
+                  'Choisis une figurine puis clique sur une case dorée. Les autres camps ne voient pas encore tes positions.',
+                  'Choose a miniature and click a gold space. Your positions are still hidden from other sides.',
+                )}
+          </p>
+          <strong role="status">
+            {l('Figurines placées', 'Miniatures placed')} · {roster.length - remaining.length}/
+            {roster.length}
+          </strong>
+          {warning && (
+            <p role="alert" className="as-error">
+              {warning}
+            </p>
+          )}
+          <div className="deployment-roster">
+            {roster.map((e, i) => {
+              const q = placed.get(e.id)
+              return (
+                <button
+                  key={e.id}
+                  aria-pressed={current === e}
+                  onClick={() => {
+                    select(e.id)
+                    warn('')
+                  }}
+                >
+                  <span>
+                    {i + 1}. {templateLabel(e.name)}
+                  </span>
+                  <small>{q ? '✓ #' + (A.piece(q).at + 1) : l('En réserve', 'Reserve')}</small>
+                </button>
+              )
+            })}
+          </div>
+          {bridge && (
+            <label className="as-flag">
+              <input type="checkbox" checked={deck} onChange={(ev) => onDeck(ev.target.checked)} />
+              {l('Sur le pont', 'On deck')}
+            </label>
+          )}
+          {current && placed.has(current.id) && (
+            <button
+              onClick={() => {
+                send({ type: 'deployment', kind: 'reserve', id: current.id, revision: s.revision })
+              }}
+            >
+              {l('Remettre en réserve', 'Return to reserve')}
+            </button>
+          )}
+          <button
+            onClick={() => {
+              select('')
+              send({ type: 'deployment', kind: 'default', revision: s.revision })
+            }}
+          >
+            {l('Placement par défaut', 'Default layout')}
+          </button>
+          <button
+            className="as-go"
+            disabled={!complete}
+            onClick={() => {
+              select('')
+              send({ type: 'deployment', kind: 'ready', revision: s.revision })
+            }}
+          >
+            {l('Valider mon déploiement', 'Confirm deployment')}
+          </button>
+        </>
+      )}
+    </div>
+  )
+  return { tactical, panel, targets: [], destinations: [] }
 }

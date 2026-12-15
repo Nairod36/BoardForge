@@ -458,6 +458,11 @@ export function Inspector({
   const grouped = members.some((q) => objects.groupOf(q))
   const sameGroup =
     grouped && members.every((q) => objects.groupOf(q) === objects.groupOf(members[0]))
+  const army = doc.settings.astra?.army
+  const miniatures =
+    army && members.length > 1 && members.every((q) => q.components.Ownership !== undefined)
+  const sameSide =
+    miniatures && members.every((q) => q.components.Ownership === members[0].components.Ownership)
   const locked = members.some((q) => q.locked || q.hidden)
   function change(f: (e: Entity) => void) {
     edit(translate('Propriétés ·') + ' ' + e!.name, (d) =>
@@ -477,7 +482,7 @@ export function Inspector({
       <div className="scroll" key={selected.join(',')}>
         {objectTools}
         {doc.settings.astra && e && selected.length === 1 && !brush && !e.components.Dice && (
-          <Section name={locale === 'fr' ? 'Rôle sur la carte' : 'Role on the map'}>
+          <Section name={locale === 'fr' ? 'Rôle sur le plateau' : 'Role on the board'}>
             <label>
               {locale === 'fr' ? 'Camp' : 'Side'}
               <select
@@ -505,6 +510,11 @@ export function Inspector({
             <Button variant="outline" onClick={() => useEditor.getState().goTo('army')}>
               {locale === 'fr' ? 'Modifier le profil' : 'Edit profile'}
             </Button>
+            {e.components.Ownership !== undefined && (
+              <Button variant="outline" onClick={() => useEditor.getState().goTo('armies')}>
+                {locale === 'fr' ? 'Armées et zones de départ' : 'Armies and starting areas'}
+              </Button>
+            )}
           </Section>
         )}
         {path ? (
@@ -591,6 +601,72 @@ export function Inspector({
                   ? 'Faites glisser une pièce pour déplacer l’ensemble.'
                   : 'Drag any selected piece to move them together.'}
             </p>
+            {miniatures && (
+              <>
+                <label>
+                  {locale === 'fr' ? 'Camp' : 'Side'}
+                  <select
+                    disabled={locked}
+                    value={sameSide ? members[0].components.Ownership : ''}
+                    onChange={(ev) =>
+                      edit('Army Book', (d) => {
+                        for (const id of selected) assignSide(d, id, Number(ev.target.value))
+                      })
+                    }
+                  >
+                    <option value="" disabled>
+                      {locale === 'fr' ? 'Plusieurs camps' : 'Multiple sides'}
+                    </option>
+                    {doc.players.map((p, i) => (
+                      <option key={i} value={i}>
+                        {sideLabel(p.name)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {doc.settings.astra?.mode === 'wargame' && (
+                  <>
+                    <Button
+                      variant="outline"
+                      disabled={
+                        !sameSide ||
+                        members.length > army.maxMembers ||
+                        (army.formations?.length ?? 0) >= 32
+                      }
+                      onClick={() => {
+                        const name = 'Formation ' + ((army.formations?.length ?? 0) + 1)
+                        edit(name, (d) => {
+                          const a = d.settings.astra!.army
+                          ;(a.formations ??= []).push(builder.formationTemplate(d, members, name))
+                        })
+                        if (useEditor.getState().doc !== doc)
+                          useEditor
+                            .getState()
+                            .notify(
+                              name +
+                                ' · ' +
+                                (locale === 'fr' ? 'Armées → Formations' : 'Armies → Formations'),
+                            )
+                      }}
+                    >
+                      {locale === 'fr' ? 'Enregistrer la formation' : 'Save formation'}
+                    </Button>
+                    {!sameSide && (
+                      <p>
+                        {locale === 'fr'
+                          ? 'Choisis le même camp pour ces figurines.'
+                          : 'Choose the same side for these miniatures.'}
+                      </p>
+                    )}
+                    {members.length > army.maxMembers && (
+                      <p>
+                        {locale === 'fr' ? 'Taille maximale' : 'Maximum size'} · {army.maxMembers}
+                      </p>
+                    )}
+                  </>
+                )}
+              </>
+            )}
             {center && !locked && (
               <div className="vector">
                 <div>{locale === 'fr' ? 'Position du centre' : 'Center position'}</div>
@@ -701,8 +777,8 @@ export function Inspector({
             </Section>
             {doc.settings.astra ? (
               <Section name={translate('Partie')}>
-                <Button variant="outline" onClick={() => useEditor.getState().goTo('map')}>
-                  {locale === 'fr' ? 'Camps et déploiement' : 'Sides and deployment'}
+                <Button variant="outline" onClick={() => useEditor.getState().goTo('armies')}>
+                  {locale === 'fr' ? 'Armées et zones de départ' : 'Armies and starting areas'}
                 </Button>
                 <Button variant="outline" onClick={() => useEditor.getState().goTo('rules')}>
                   {locale === 'fr' ? 'Phases et victoire' : 'Phases and victory'}

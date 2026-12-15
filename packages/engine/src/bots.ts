@@ -239,6 +239,12 @@ export function decide(
   const deadline = performance.now() + budget
   if (state.astra) {
     if (state.active !== seat) return
+    if (state.astra.deployment) {
+      const complete = state.astra.deployment.roster.every(
+        (e) => e.components.Ownership !== seat || state.entities.some((q) => q.id === e.id),
+      )
+      return { type: 'deployment', kind: complete ? 'ready' : 'default', revision: state.revision }
+    }
     if (!state.astra.allocation && turnActions >= 18) return { type: 'end' }
     const choice = astraDecision(d.board, state, level, rng, deadline)
     try {

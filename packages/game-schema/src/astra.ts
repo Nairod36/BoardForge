@@ -113,6 +113,8 @@ const scatter = z.strictObject({
   exclude: tags,
 })
 const field = z.strictObject({
+  // Absent on fixed scenarios. Each cell belongs to at most one starting area.
+  starts: z.array(cells).max(8).optional(),
   name: title,
   zones: z.array(zone).max(48),
   generation: z.array(scatter).max(16),

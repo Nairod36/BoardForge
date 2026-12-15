@@ -4,14 +4,26 @@ Le scénario **Première lueur** présente les [mots-clés de la vague 1](mots-c
 
 ## Ouvrir les livres depuis son plateau
 
-1. Dans l’atelier, ouvrez **Livre de règles**, **Livre de plateau** ou **Livre d’armée** sous la barre du projet. Les deux premiers outils se nomment **Build** et **Deploy** en anglais. Les trois livres sont **Rule Book**, **Board Book** et **Army Book**. Le sélecteur **FR / EN** se trouve à droite.
+1. Dans l’atelier, ouvrez **Livre de règles**, **Livre de plateau** ou **Livre d’armée** sous la barre du projet. En anglais, les outils de préparation sont dans **Build → Armies**. Les trois livres sont **Rule Book**, **Board Book** et **Army Book**. Le sélecteur **FR / EN** se trouve à droite.
 2. À la première ouverture, choisissez **Escarmouche** ou **Jeu de guerre**. Si le plateau est libre, choisissez une grille. Contrôlez l’aperçu, puis cliquez sur **Activer et ouvrir**. L’activation se fait en une seule modification annulable et laisse un plateau vide sans figurines de démonstration.
-3. Dans **Construire**, sélectionnez une figurine pour modifier son camp ou ouvrir son profil. Les figurines sans propriétaire sont réparties automatiquement. **Déployer** permet de choisir les cases de départ de chaque camp sur cette même grille. Ajoutez des adversaires avant de tester la partie.
+3. Dans **Construire**, sélectionnez une figurine pour modifier son camp ou ouvrir son profil. Les figurines sans propriétaire sont réparties automatiquement. **Construire → Armées** permet de placer les figurines de chaque camp sur cette même grille. Ajoutez des adversaires avant de tester la partie.
 4. Ouvrez **Mots-clés** pour composer des règles ou **Livres** pour réutiliser une création. Un changement de langue conserve les données saisies.
 
 Si des règles classiques, un parcours, des zones, des unités spécifiques, des cartes ou des objets privés empêchent l’activation, l’atelier indique les incompatibilités et laisse votre projet intact. Les dés déjà placés restent décoratifs. Les jets de la partie se règlent depuis les livres.
 
+## Laisser chacun placer son armée
+
+1. Dans **Construire → Objets 3D**, attribuez un camp à chaque figurine dans l’inspecteur. En mode **Jeu de guerre**, sélectionnez plusieurs figurines du même camp avec **Maj + clic** pour enregistrer leur disposition comme formation.
+2. Dans **Construire → Armées**, activez **Placement par les joueurs**. L’atelier propose une zone autour des figurines de chaque camp. Sélectionnez un camp, puis cliquez ou faites glisser la souris pour lui attribuer des cases. Une case change ainsi de camp. La gomme retire les cases du camp sélectionné. **Recalculer autour des figurines** remplace les zones peintes.
+3. Gardez les positions initiales dans les zones de leurs camps. Elles restent disponibles pour le placement par défaut et les robots. Cliquez sur **Tester** pour vérifier les positions. En cas d’erreur, l’atelier indique le problème sur le même plateau.
+4. Chaque joueur choisit une figurine puis une case dorée. Il peut reprendre une pièce, la déplacer ou rétablir le placement par défaut jusqu’à ce qu’il clique sur **Valider mon déploiement**. La validation exige une armée complète et passe la main au camp suivant.
+5. Les positions sont privées jusqu’à la dernière validation. Les effets de terrain, la visibilité, les éventuels mouvements d’éclaireurs puis le premier tour s’appliquent aux positions finales. Le placement ne consomme aucune action.
+
+Les projets existants gardent leurs positions fixes tant que cette option reste désactivée. Désactiver l’option supprime les zones de départ personnalisées. **Annuler** les restaure.
+
 ## Jouer à deux
+
+Pour les quatre jeux de figurines intégrés, choisissez **Positions fixes** ou **Placement par les joueurs** à la création du salon ou au lancement depuis la table. Les brouillons et les versions publiées utilisent le réglage de leur créateur.
 
 Dans un salon, asseyez-vous à la même table et choisissez l’un des jeux de la catégorie **Jeu de guerre**. Pour le modifier, ouvrez **Atelier → Créer un jeu** et choisissez le préréglage correspondant. **Tester** démarre une simulation locale. **Reculer** revient sur la dernière action de cette simulation. **Multijoueur** ouvre une salle avec le projet actuel.
 
@@ -36,9 +48,9 @@ Une importation fusionne les mots-clés, vérifie les références et signale le
 
 ### Réutiliser une formation
 
-1. Dans **Déployer → Inspecter**, sélectionnez une figurine d’une unité ou d’un escadron existant. Cliquez sur **Enregistrer l’unité** ou **Enregistrer l’escadron**. Cette figurine devient le point d’ancrage.
+1. Dans **Construire → Armées → Inspecter**, sélectionnez une figurine d’une unité ou d’un escadron existant. Cliquez sur **Enregistrer l’unité** ou **Enregistrer l’escadron**. Cette figurine devient le point d’ancrage.
 2. Dans **Livre d’armée → Formations enregistrées**, nommez la formation, remplacez les profils si besoin et choisissez les mots-clés hérités par ses membres. Les filtres de zone et les règles peuvent cibler ces mots-clés.
-3. Dans **Déployer → Formations**, sélectionnez le modèle, le camp et l’orientation. Le survol matérialise la disposition. Le clic valide l’ensemble, y compris les limites de carte, les socles, les niveaux, les zones et la cohésion autour de l’ancre. Si un membre est bloqué, aucune pièce n’est ajoutée. **Annuler** retire tout le déploiement.
+3. Dans **Construire → Armées → Formations**, sélectionnez le modèle, le camp et l’orientation. Le survol matérialise la disposition. Le clic valide l’ensemble, y compris les limites de carte, les socles, les niveaux, les zones et la cohésion autour de l’ancre. Si un membre est bloqué, aucune pièce n’est ajoutée. **Annuler** retire tout le déploiement.
 4. Chaque nouvelle formation garde ses sous-groupes et reçoit des noms disponibles. Ses quotas sont donc indépendants des exemplaires précédents. Une grille hexagonale tourne par pas de 60°, une grille carrée par pas de 90°. Un modèle reste lié à sa géométrie de grille. Un livre peut contenir jusqu’à 32 modèles.
 
 ### Proposer un objectif de contrôle
@@ -63,7 +75,7 @@ Les règles s’exécutent dans l’ordre décroissant de priorité, puis dans l
 
 ### Construire le plateau
 
-1. Dans **Construire → Relief**, choisissez **Case**, **Bloc** ou **Zone libre**. En zone libre, chaque passage ajoute des cases. Réglez la hauteur puis cliquez sur **Monter**, **Abaisser** ou **Aplanir**. **Colline** ajuste les cases autour de la sélection selon le rayon et la pente. Le relief fonctionne dès que le plateau a une grille.
+1. Dans **Construire → Relief**, choisissez **Case**, **Bloc** ou **Zone libre**. En zone libre, chaque passage ajoute des cases. Réglez la hauteur puis cliquez sur **Monter**, **Abaisser** ou **Aplanir**. **Colline** fixe toute la sélection à la hauteur choisie. La pente automatique divise cette hauteur par le rayon en cases. Pour une hauteur de 2 et un rayon de 6, le terrain descend d’un tiers par case et atteint zéro à la sixième case. L’outil recalcule le relief dans ce rayon. Les cases au-delà restent intactes. Le relief fonctionne dès que le plateau a une grille.
 2. Dans **Construire → Objets 3D**, cliquez sur une pièce, même importée. Dans l’inspecteur, choisissez **Assembler**, puis **Répéter** ou **Étirer**. Choisissez l’axe X ou Z et tirez une poignée violette. **Raccord automatique** rapproche les extrémités pendant le déplacement. Ces commandes sont disponibles dès le premier objet, avec ou sans livres.
 3. Pour empiler des décors, sélectionnez celui du dessous et cochez **Assembler → Utiliser comme support**. Sélectionnez ensuite celui du dessus, choisissez **Assembler → Empiler** et cliquez sur le support.
 4. Pour répartir des copies sur le plateau, sélectionnez une pièce et cliquez sur **Générer**. **Ajouter un objet** permet de combiner plusieurs modèles. Réglez la quantité, la fréquence par case, la distance minimale et la hauteur maximale. **Aperçu** et **Relancer** laissent le plateau intact jusqu’à **Appliquer**. La graine reproduit le résultat à paramètres identiques. L’original reste en place. Déplacez une copie ou cliquez sur **Conserver aux prochaines générations** pour la garder. Les réglages de génération par profil restent accessibles dans le **Livre de plateau**.
@@ -112,9 +124,9 @@ Les tests `astraScenario` couvrent la réutilisation de groupes, la portée entr
 
 ```sh
 pnpm typecheck
-pnpm exec vitest run tests/workshopBooks.test.ts tests/astra.test.ts tests/astraScenario.test.ts tests/astraRoom.test.ts
+pnpm exec vitest run tests/deployment.test.ts tests/workshopBooks.test.ts tests/astra.test.ts tests/astraScenario.test.ts tests/astraRoom.test.ts
 pnpm --filter @tableverse/web build
-pnpm exec playwright test tests/workshopBooks.spec.ts tests/language.spec.ts tests/astra.spec.ts tests/astraScenario.spec.ts tests/dice.spec.ts tests/projectInteraction.spec.ts
+pnpm exec playwright test tests/deployment.spec.ts tests/workshopBooks.spec.ts tests/language.spec.ts tests/astra.spec.ts tests/astraScenario.spec.ts tests/dice.spec.ts tests/projectInteraction.spec.ts
 ```
 
 ## Limites à connaître

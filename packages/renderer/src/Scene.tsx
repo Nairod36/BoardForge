@@ -44,6 +44,7 @@ export type SceneProps = {
     objectives?: { point: Vec; color: string; name: string; points: number }[]
     badges?: Record<string, Badge>
     cells?: Vec[]
+    cellColors?: string[]
     volume?: { point: Vec; size: Vec; yaw: number; round: boolean }
   }
   tray?: number
@@ -1222,7 +1223,12 @@ export function BoardLayer({
           <circleGeometry
             args={[props.board.cellSize * 0.46, props.board.grid === 'hex' ? 6 : 32]}
           />
-          <meshBasicMaterial color="#fac96e" transparent opacity={0.5} depthWrite={false} />
+          <meshBasicMaterial
+            color={props.tactical?.cellColors?.[i] ?? '#fac96e'}
+            transparent
+            opacity={0.5}
+            depthWrite={false}
+          />
         </mesh>
       ))}
       {props.handles?.map((v, i) => (
