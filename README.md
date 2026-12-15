@@ -153,6 +153,8 @@ Le micro fonctionne en HTTPS ou sur localhost. Le vocal reste désactivé à l�
 
 Dans **Créer un jeu**, ouvrez **Astra · Escarmouche** ou **Astra · Wargame**. Les deux cartes sont jouables immédiatement avec **Tester**. Dans un salon, recherchez **Mist crossing**, **Twin banners** ou **Beacon run** à la table. Ce dernier scénario propose trois balises à contrôler et une capacité collective. Le [guide Astra](docs/astra.md) explique les trois livres, les formations, la visibilité et les jets.
 
+Pour essayer les [mots-clés de la vague 1](docs/mots-cles.md), lancez **Astra · First light** depuis l’atelier ou une table du salon. Dans les autres projets Astra, ouvrez **Mots-clés → Composer** pour activer la vague sur le jeu courant.
+
 ## Créer et lancer un dé
 
 1. Ouvrez l’atelier. Dans **Objets → Accessoires**, ajoutez un **Dé**. Sélectionnez un modèle illustré ou saisissez un nombre entier de 2 à 100 dans **Faces du dé** (**Faces** en mode expert). Validez avec **Entrée**.

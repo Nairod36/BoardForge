@@ -16,6 +16,7 @@ import { builder, draftOwner, useEditor } from '@tableverse/editor'
 import { assets, miniature, zone } from '@tableverse/asset-library'
 import { uid } from '@tableverse/shared'
 import { l, label } from './Play'
+import { WordSlots } from './Keywords'
 import { Text, Num, Select, Flag, Tags, Size } from './Fields'
 type Book = keyof Pick<Astra, 'rules' | 'army' | 'field'>
 export type Update = (edit: (a: Astra, d: GameDefinition) => void) => void
@@ -574,6 +575,15 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
             value={army.cohesion}
             on={(v) => update((x) => (x.army.cohesion = v))}
           />
+          {a.mode === 'wargame' && a.rules.language && (
+            <Num
+              name={l('Effectif min.', 'Min. unit size')}
+              min={1}
+              max={army.maxMembers}
+              value={army.minUnit ?? 1}
+              on={(n) => update((x) => (x.army.minUnit = n))}
+            />
+          )}
           <Num
             name={l('Membres max.', 'Member cap')}
             min={1}
@@ -731,6 +741,13 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
           })
         }
       />
+      {a.rules.language && (
+        <WordSlots
+          kind={p.role === 'figure' ? 'figure' : 'terrain'}
+          values={p.traits}
+          set={(traits) => put({ traits })}
+        />
+      )}
       <Size value={p.scale} on={(scale) => put({ scale })} />
       <Tags
         name={l('Mots-clés', 'Keywords')}
@@ -784,6 +801,18 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
                   {v.name} · {v.dice}d{v.sides}
                 </summary>
                 <Text name={l('Nom', 'Name')} value={v.name} on={(name) => gear({ name })} />
+                {a.rules.language?.combat && (
+                  <Num
+                    name={l('Exemplaires', 'Copies')}
+                    min={1}
+                    max={6}
+                    value={v.copies ?? 1}
+                    on={(copies) => gear({ copies })}
+                  />
+                )}
+                {a.rules.language && (
+                  <WordSlots kind="item" values={v.traits} set={(traits) => gear({ traits })} />
+                )}
                 <div className="as-grid">
                   {(['dice', 'sides', 'threshold', 'bonus', 'range', 'damage'] as const).map(
                     (k, j) => (
@@ -971,6 +1000,9 @@ export function Field({
                 </p>
               )}
             </section>
+          )}
+          {a.rules.language && (
+            <WordSlots kind="terrain" values={z.traits} set={(traits) => change({ traits })} />
           )}
           <Tags
             name={l('Terrain · mots-clés', 'Terrain tags')}

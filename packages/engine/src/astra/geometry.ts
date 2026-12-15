@@ -80,7 +80,7 @@ export function footprint(b: Board, n: number, r: number) {
 export function tagged(p: AstraProfile, e: Entity, tag: string) {
   return p.tags.includes(tag) || !!piece(e).formationTags?.includes(tag)
 }
-export function matches(r: AstraRule, p: AstraProfile, e: Entity) {
+export function matches(r: Pick<AstraRule, 'selector' | 'who'>, p: AstraProfile, e: Entity) {
   return (
     !r.who ||
     (r.selector === 'profile'
@@ -269,7 +269,11 @@ export function collision(
     bz = to[2] - z
   if (p.role === 'figure')
     return live(other) && dist(ax, az, bx, bz) < (r + radius(a, other)) * b.cellSize - 0.001
-  if (['prop', 'stairs', 'bridge'].includes(p.role) || (p.role === 'door' && piece(other).open))
+  if (
+    (['prop', 'stairs', 'bridge'].includes(p.role) &&
+      !(piece(other).traits?.TER01 ?? p.traits?.TER01)) ||
+    (p.role === 'door' && piece(other).open)
+  )
     return false
   const theta = (t.rotation[1] * Math.PI) / 180,
     c = Math.cos(theta),

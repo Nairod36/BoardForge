@@ -1,7 +1,7 @@
 import { playerOnly } from './platform'
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, UsersRound, ArrowUpRight, Search, Box } from 'lucide-react'
-import { assets, duel, astraKit, beaconRun } from '@tableverse/asset-library'
+import { assets, duel, astraKit, beaconRun, firstLight } from '@tableverse/asset-library'
 import { CoverArt } from './CoverArt'
 import {
   titles,
@@ -71,6 +71,7 @@ export const games: Choice[] = [
   choice('astraMist', astraKit('skirmish')),
   choice('astraBanners', astraKit('wargame')),
   choice('astraBeacon', beaconRun()),
+  choice('astraLight', firstLight()),
   ...([0, 5, 3, 4, 1, 2] as const).map((i) =>
     choice(['path', 'path3', 'path4', 'kingdom', 'arcane', 'ether'][i], parseProject(demos[i])),
   ),
@@ -80,6 +81,7 @@ const art: Record<string, Kind[]> = {
   astraMist: ['tree', 'wizard', 'bridge'],
   astraBanners: ['knight', 'seer', 'flag'],
   astraBeacon: ['crystal', 'flag', 'wizard'],
+  astraLight: ['tree', 'seer', 'knight'],
   ether: ['ember', 'gate', 'warden'],
   kingdom: ['oak', 'castle', 'coins'],
   arcane: ['potion', 'wizard', 'deck'],

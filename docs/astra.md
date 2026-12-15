@@ -1,5 +1,7 @@
 # Astra dans BoardForge
 
+Le scénario **First light** présente les [mots-clés de la vague 1](mots-cles.md), les mouvements avant le premier tour, les jets de blessure et d’armure et le choix du défenseur. Les règles classiques ci-dessous restent les valeurs par défaut pour les projets sans la vague 1.
+
 ## Jouer à deux
 
 Dans un salon, asseyez-vous à la même table et choisissez l’un des jeux de la catégorie **Wargame**. Pour le modifier, ouvrez **Atelier → Créer un jeu** et choisissez le préréglage correspondant. **Tester** démarre une simulation locale. **Reculer** revient sur la dernière action de cette simulation. **Multijoueur** ouvre une salle avec le projet actuel.
@@ -94,6 +96,6 @@ pnpm exec playwright test tests/astra.spec.ts tests/astraScenario.spec.ts tests/
 
 - La carte accepte jusqu’à 24 × 24 cases, 250 objets, huit joueurs dans l’interface et douze membres par formation. La limite réseau de 256 000 octets pour une table peut être atteinte avant la limite du fichier de projet de 2 Mo.
 - Il existe deux niveaux de circulation par case au maximum. Les socles sont circulaires et les obstacles utilisent des volumes orientés. Les collisions ne suivent pas chaque triangle d’un modèle. Les formations se déplacent en bloc, sans éclatement ni réorganisation automatique.
-- Les rôles physiques sont prédéfinis. Les mots-clés et profils sont libres. Les règles combinent sept déclencheurs et huit effets fournis. Ajouter un nouveau type de déclencheur ou un effet inédit demande encore une extension du moteur. Les conditions de fin disponibles sont l’élimination, le score cible et la limite de manches.
+- Les rôles physiques sont prédéfinis. Les mots-clés et profils sont libres. Les règles classiques combinent sept déclencheurs et huit effets fournis. La vague 1 propose en complément dix verbes et des conditions composées. Ajouter un nouveau type de déclencheur ou un effet inédit demande encore une extension du moteur. Les conditions de fin disponibles sont l’élimination, le score cible et la limite de manches.
 - La bibliothèque de livres indépendants ne se synchronise pas entre appareils. Les libellés des exemples et certaines traces du moteur sont en anglais. Le journal conserve les trente derniers événements avant filtrage. Le retour en arrière est réservé au test local.
 - Les tests locaux ne couvrent pas tous les assemblages de modèles, les performances aux limites de taille, une longue session en production, les appareils physiques ou le client Discord.

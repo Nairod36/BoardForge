@@ -7,6 +7,7 @@ import {
   type AstraEvent,
 } from './astra'
 export * from './astra'
+export * from './keywordRules'
 import { workshopSchema, patternsSchema, powerSchema, type Runtime } from './mechanics'
 export * from './mechanics'
 import { Variant, validVariant, mechanicOptions } from './variant'
@@ -546,6 +547,8 @@ export type GameEvent = AstraEvent & {
 }
 export type GameState = {
   astra?: {
+    scouting?: boolean
+    allocation?: import('./keywordRules').Allocation
     books: Astra
     cols: number
     hex: boolean

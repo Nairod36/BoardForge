@@ -1,3 +1,11 @@
+import {
+  keywordBook,
+  traitMap,
+  figureWords,
+  groundWords,
+  gearWords,
+  type KeywordMemory,
+} from './keywordRules'
 import { z } from 'zod'
 import type { Entity, Board, Vec } from './index'
 
@@ -59,6 +67,7 @@ const rule = z.strictObject({
   priority: integer(100),
 })
 const rules = z.strictObject({
+  language: keywordBook.optional(),
   name: title,
   phases: z.array(phase).min(1).max(12),
   rules: z.array(rule).max(60),
@@ -75,6 +84,7 @@ const rules = z.strictObject({
   fromBases: z.boolean().optional(),
 })
 const zone = z.strictObject({
+  traits: traitMap(groundWords).optional(),
   name: title,
   cells,
   tags,
@@ -109,7 +119,9 @@ const field = z.strictObject({
   seed: integer(2147483647, 1),
 })
 const item = z.strictObject({
+  traits: traitMap(gearWords).optional(),
   name: title,
+  copies: integer(6, 1).optional(),
   dice: integer(12, 1),
   sides: integer(100, 2),
   threshold: integer(100, 1),
@@ -119,6 +131,7 @@ const item = z.strictObject({
   color: z.string().regex(/^#[\da-f]{6}$/i),
 })
 const profile = z.strictObject({
+  traits: traitMap([...figureWords, ...groundWords]).optional(),
   id: key,
   name: title,
   role: z.enum(roles),
@@ -166,6 +179,7 @@ const army = z.strictObject({
   profiles: z.array(profile).min(1).max(100),
   cohesion: integer(24, 1),
   activation: z.enum(['individual', 'unit', 'squad', 'choice']),
+  minUnit: integer(12, 1).optional(),
   maxMembers: integer(12, 1),
 })
 export const Astra = z.strictObject({
@@ -182,6 +196,7 @@ export type AstraRule = z.infer<typeof rule>
 export type AstraGear = z.infer<typeof item>
 export type Formation = 'individual' | 'unit' | 'squad'
 export const AstraPiece = z.strictObject({
+  traits: traitMap([...figureWords, ...groundWords]).optional(),
   profile: key,
   at: integer(575),
   level: integer(1),
@@ -202,6 +217,7 @@ export type Status = {
   source: string
 }
 export type FigureState = {
+  memory?: KeywordMemory
   status: Status[]
   abilities?: number[]
   individual: number
@@ -227,7 +243,7 @@ export const AstraAction = z.strictObject({
   type: z.literal('astra'),
   revision: integer(Number.MAX_SAFE_INTEGER),
   id: key,
-  kind: z.enum(['move', 'attack', 'open', 'ability']),
+  kind: z.enum(['move', 'attack', 'open', 'ability', 'advance', 'allocate']),
   ability: integer(59).optional(),
   group: z.enum(['individual', 'unit', 'squad']),
   dest: integer(1151).optional(),
@@ -248,8 +264,25 @@ export function astraDependencies(
     tags = new Set(a.keywords)
   const missing = (s: string) => errors.push('Missing · ' + s)
   const check = (items: string[]) => items.filter((t) => !tags.has(t)).forEach(missing)
+  if ((a.army.minUnit ?? 1) > a.army.maxMembers) errors.push('ENT10')
   if (ids.size !== list.length || tags.size !== a.keywords.length)
     errors.push('Duplicate profile or keyword')
+  for (const rule of a.rules.language?.rules ?? []) {
+    if (rule.by === 'tag') check([rule.who])
+    if (
+      (rule.by === 'profile' && !ids.has(rule.who)) ||
+      (rule.by === 'object' && !entities.some((e) => e.id === rule.who))
+    )
+      missing(rule.who)
+    check(
+      [...rule.conditions, ...rule.except]
+        .flat()
+        .map((c) => c.key)
+        .concat(rule.key)
+        .filter((k) => k.startsWith('@') || k.startsWith('area@'))
+        .map((k) => k.slice(k.indexOf('@') + 1)),
+    )
+  }
   for (const p of list) {
     if (!modelOK(p.model)) missing(p.model)
     if (p.role === 'figure' && !p.gear.length) missing(p.name + ' · equipment')

@@ -45,6 +45,7 @@ export const LobbyVote = z.strictObject({
       'astraMist',
       'astraBanners',
       'astraBeacon',
+      'astraLight',
       'again',
     ])
     .nullable(),
@@ -258,6 +259,8 @@ export type RoomView = {
 export type Patch = {
   base: number
   revision: number
+  scouting?: boolean
+  allocation?: NonNullable<GameState['astra']>['allocation'] | null
   stats?: NonNullable<GameState['astra']>['stats']
   history?: GameState['events']
   changed: Entity[]
@@ -283,6 +286,12 @@ export function difference(previous: GameState, s: GameState): Patch {
   return {
     base: previous.revision,
     revision: s.revision,
+    ...(s.astra && s.astra.scouting !== previous.astra?.scouting
+      ? { scouting: !!s.astra.scouting }
+      : {}),
+    ...(s.astra && differs(s.astra.allocation, previous.astra?.allocation)
+      ? { allocation: s.astra.allocation ?? null }
+      : {}),
     ...(s.astra && differs(s.astra.stats, previous.astra?.stats) ? { stats: s.astra.stats } : {}),
     // Concealment can also remove earlier events from this viewer's log.
     ...(s.astra && changedOrder ? { history: s.events } : {}),
@@ -322,7 +331,16 @@ export function applyPatch(previous: GameState, p: Patch): GameState | undefined
     revision: p.revision,
     variables: p.variables ?? previous.variables,
     players,
-    ...(p.stats && previous.astra ? { astra: { ...previous.astra, stats: p.stats } } : {}),
+    ...((p.stats || p.allocation !== undefined || p.scouting !== undefined) && previous.astra
+      ? {
+          astra: {
+            ...previous.astra,
+            ...(p.scouting !== undefined ? { scouting: p.scouting || undefined } : {}),
+            stats: p.stats ?? previous.astra.stats,
+            ...(p.allocation !== undefined ? { allocation: p.allocation ?? undefined } : {}),
+          },
+        }
+      : {}),
     events: p.history ?? events,
     entities: p.order ? p.order.map((id) => pieces.get(id)!) : Array.from(pieces.values()),
   }

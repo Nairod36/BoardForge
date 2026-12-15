@@ -15,6 +15,7 @@ import {
   Library,
   Scan,
   Mountain,
+  Tags,
 } from 'lucide-react'
 import { useEditor, builder } from '@tableverse/editor'
 import { blank, placeAstra, refit } from '@tableverse/asset-library'
@@ -29,6 +30,7 @@ import { Gallery } from '../Gallery'
 import { hosted, RoomDialog } from '../Rooms'
 import { MeasurePanel } from '../MeasurePanel'
 import { Army, Field, Files, Rules, type Update } from './Books'
+import { KeywordLab, WordSlots } from './Keywords'
 import { Num, Select, Flag, Text, Size } from './Fields'
 import { l, label, at, useAstraPlay } from './Play'
 
@@ -278,6 +280,7 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
   const tabs = [
     ['map', l('Carte', 'Map'), Map],
     ['rules', 'Rule Book', BookOpen],
+    ['keywords', l('Mots-clés', 'Keywords'), Tags],
     ['field', 'Board Book', Mountain],
     ['army', 'Army Book', Boxes],
     ['books', l('Livres', 'Books'), Library],
@@ -558,7 +561,9 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
                 ))}
               </div>
             )}
-            {tab === 'rules' ? (
+            {tab === 'keywords' ? (
+              <KeywordLab a={a} update={update} />
+            ) : tab === 'rules' ? (
               <Rules {...{ a, update }} />
             ) : tab === 'army' ? (
               <Army {...{ a, update, pick }} id={p.id} />
@@ -861,6 +866,20 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
                             {l('Retirer', 'Remove')}
                           </button>
                         </div>
+                        {a.rules.language && (
+                          <WordSlots
+                            object
+                            kind={model.role === 'figure' ? 'figure' : 'terrain'}
+                            values={e.traits}
+                            set={(traits) =>
+                              update((_, d) => {
+                                d.entities.find(
+                                  (ent) => ent.id === o.id,
+                                )!.components.Astra!.traits = traits
+                              })
+                            }
+                          />
+                        )}
                         {tool === 'move' && model.role === 'figure' && (
                           <Flag name={l('Sur le pont', 'On deck')} value={deck} on={upper} />
                         )}

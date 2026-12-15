@@ -181,3 +181,80 @@ it('synchronizes a group power and credits both allies on a three-player objecti
     await server.gracefullyShutdown(false)
   }
 }, 30000)
+it('keeps the allocation private through reconnect and processes duplicated rolls only once', async () => {
+  const { newKeywordBook, keywordRule } = await import('../packages/game-schema/src')
+  const d = astraKit('wargame')
+  d.entities = d.entities.filter((e) => e.components.Unit)
+  d.entities[3].components.Astra!.at = 49
+  const a = d.settings.astra!
+  a.rules.language = newKeywordBook()
+  for (const key of ['JET01', 'JET02'])
+    a.rules.language.rules.push(
+      keywordRule.parse({
+        name: 'Auto',
+        verb: 'EFF07',
+        key,
+        by: 'all',
+        who: '',
+        priority: 0,
+        enabled: true,
+        conditions: [],
+        except: [],
+      }),
+    )
+  a.army.profiles[0].gear[0].traits = { STA11: 10 }
+  refit(d)
+  const server = createServer(),
+    rooms: Room[] = []
+  const endpoint = 'ws://127.0.0.1:26844'
+  await server.listen(26844, '127.0.0.1')
+  try {
+    const { a: first, b, observer, id } = await tablePlayers(endpoint, rooms, d)
+    const intent = {
+      revision: 0,
+      action: {
+        type: 'astra',
+        id: 'scout-0',
+        kind: 'attack',
+        target: 'scout-1',
+        revision: 0,
+        group: 'individual',
+      },
+    }
+    first.room.send('intent', intent)
+    first.room.send('intent', intent)
+    await until(() => [first, b, observer].every((o) => o.view().game.revision === 1))
+    expect(b.view().game.astra!.allocation!.pool[0].count).toBe(2)
+    for (const o of [first, observer]) expect(o.view().game.astra!.allocation).toBeUndefined()
+    await b.room.leave()
+    await until(() => first.view().connected === 1)
+    const back = await new Client(endpoint).joinById(id, { token: b.token })
+    rooms.push(back)
+    let resumed: RoomView | undefined
+    back.onMessage('view', (v: RoomView) => {
+      resumed = v
+    })
+    back.onMessage('*', () => {})
+    await until(() => !!resumed?.game.astra?.allocation && first.view().connected === 2)
+    const answer = {
+      revision: 1,
+      action: { type: 'astra', id: 'mystic-1', kind: 'allocate', group: 'individual', revision: 1 },
+    }
+    back.send('intent', answer)
+    back.send('intent', answer)
+    await until(
+      () =>
+        [first, observer].every((c) => c.view().game.revision === 2) &&
+        resumed?.game.revision === 2,
+    )
+    for (const view of [resumed!, first.view(), observer.view()]) {
+      expect(view.game.active).toBe(0)
+      expect(view.game.astra!.allocation).toBeUndefined()
+      expect(view.game.events[0].rolls).toEqual(first.view().game.events[0].rolls)
+      expect(view.game.entities.find((e) => e.id === 'mystic-1')!.components.Unit!.health).toBe(3)
+    }
+  } finally {
+    await Promise.allSettled(rooms.filter((r) => r.connection.isOpen).map((r) => r.leave()))
+    await server.gracefullyShutdown(false)
+  }
+}, 30000)

@@ -1,4 +1,6 @@
 export * from './geometry'
+export * from './language'
+export * from './resolution'
 export * from './routes'
 export * from './effects'
 export * from './action'
