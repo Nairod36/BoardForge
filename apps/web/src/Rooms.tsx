@@ -651,7 +651,12 @@ export function RoomDialog({
               ? { salon: 'Duel des remparts', definition: duel() }
               : versionId
                 ? { salon: 'Partie' }
-                : {}),
+                : useEditor.getState().doc.settings.astra
+                  ? {
+                      salon: useEditor.getState().doc.metadata.name.slice(0, 40),
+                      definition: useEditor.getState().doc,
+                    }
+                  : {}),
           })
         }
       >

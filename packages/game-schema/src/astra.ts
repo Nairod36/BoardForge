@@ -1,0 +1,279 @@
+import { z } from 'zod'
+import type { Entity, Board, Vec } from './index'
+
+const key = z
+  .string()
+  .regex(/^[a-zA-Z0-9_-]{1,64}$/)
+  .refine((v) => !(v in Object.prototype))
+const title = z.string().trim().min(1).max(60)
+const tag = z.string().trim().min(1).max(32)
+const tags = z.array(tag).max(32)
+const integer = (max = 24, min = 0) => z.int().min(min).max(max)
+const positive = (max = 8) => z.number().min(0.1).max(max)
+const cells = z.array(integer(575)).max(576)
+export const gates = ['deploy', 'enter', 'cross', 'stop', 'interact'] as const
+export const impacts = [
+  'hide',
+  'reveal',
+  'slow',
+  'inspire',
+  'stun',
+  'heal',
+  'harm',
+  'remove',
+] as const
+export const triggersAstra = ['enter', 'pass', 'leave', 'hit', 'miss', 'open'] as const
+export const roles = [
+  'figure',
+  'solid',
+  'wall',
+  'door',
+  'bridge',
+  'stairs',
+  'prop',
+  'building',
+] as const
+const phase = z.strictObject({
+  name: title,
+  individual: integer(),
+  unit: integer(),
+  squad: integer(),
+  reset: z.enum(['turn', 'phase']),
+  payEach: z.boolean(),
+  capSingles: z.boolean(),
+  move: integer(12),
+  attack: integer(12),
+  open: integer(12),
+})
+const rule = z.strictObject({
+  name: title,
+  when: z.enum(triggersAstra),
+  where: z.string().max(64),
+  selector: z.enum(['tag', 'profile', 'object']),
+  who: z.string().max(64),
+  effect: z.enum(impacts),
+  duration: integer(20),
+  amount: integer(12, 1),
+  stack: z.boolean(),
+  priority: integer(100),
+})
+const rules = z.strictObject({
+  name: title,
+  phases: z.array(phase).min(1).max(12),
+  rules: z.array(rule).max(60),
+  step: z.number().min(0).max(3),
+  tolerance: z.number().min(0).max(0.15),
+  reveal: integer(),
+  allies: z.boolean(),
+  spectators: z.enum(['public', 'all']),
+  goal: integer(100),
+  rounds: integer(100),
+  blockSight: z.boolean(),
+  distance: z.enum(['cells', 'cm']),
+})
+const zone = z.strictObject({
+  name: title,
+  cells,
+  tags,
+  radius: integer(6),
+  cost: integer(12, 1),
+  cover: integer(6),
+  seat: integer(15, -1),
+  keyword: z.string().max(32),
+  profile: z.string().max(64),
+  phase: integer(11, -1),
+  deny: z.array(z.enum(gates)).max(5),
+  color: z.string().regex(/^#[\da-f]{6}$/i),
+})
+const scatter = z.strictObject({
+  profile: key,
+  count: integer(100),
+  frequency: integer(100),
+  spacing: integer(),
+  maxHeight: z.number().min(0).max(3),
+  exclude: tags,
+})
+const field = z.strictObject({
+  name: title,
+  zones: z.array(zone).max(48),
+  generation: z.array(scatter).max(16),
+  seed: integer(2147483647, 1),
+})
+const item = z.strictObject({
+  name: title,
+  dice: integer(12, 1),
+  sides: integer(100, 2),
+  threshold: integer(100, 1),
+  range: integer(1000, 1),
+  bonus: integer(12, -12),
+  damage: integer(12, 1),
+  color: z.string().regex(/^#[\da-f]{6}$/i),
+})
+const profile = z.strictObject({
+  id: key,
+  name: title,
+  role: z.enum(roles),
+  model: z.string().min(1).max(128),
+  folder: title,
+  tags,
+  scale: positive(),
+  base: positive(),
+  height: positive(),
+  width: positive(),
+  depth: positive(),
+  health: integer(30, 1),
+  speed: integer(24, 1),
+  gear: z.array(item).max(8),
+  surfaces: tags,
+  support: z.boolean(),
+  clear: z.number().min(0).max(6),
+  under: z.boolean(),
+  stop: z.boolean(),
+  access: z.enum(['all', 'axis']),
+})
+const army = z.strictObject({
+  name: title,
+  profiles: z.array(profile).min(1).max(100),
+  cohesion: integer(24, 1),
+  activation: z.enum(['individual', 'unit', 'squad', 'choice']),
+  maxMembers: integer(12, 1),
+})
+export const Astra = z.strictObject({
+  mode: z.enum(['skirmish', 'wargame']),
+  keywords: z.array(tag).max(100),
+  rules,
+  field,
+  army,
+})
+export type Astra = z.infer<typeof Astra>
+export type AstraProfile = z.infer<typeof profile>
+export type AstraZone = z.infer<typeof zone>
+export type AstraRule = z.infer<typeof rule>
+export type AstraGear = z.infer<typeof item>
+export type Formation = 'individual' | 'unit' | 'squad'
+export const AstraPiece = z.strictObject({
+  profile: key,
+  at: integer(575),
+  level: integer(1),
+  unit: z.string().max(32),
+  squad: z.string().max(32),
+  span: positive(48),
+  open: z.boolean(),
+  generated: z.boolean(),
+  support: key.optional(),
+})
+export type AstraPiece = z.infer<typeof AstraPiece>
+export type Status = {
+  name: string
+  kind: AstraRule['effect']
+  left: number
+  amount: number
+  source: string
+}
+export type FigureState = {
+  status: Status[]
+  individual: number
+  unit: number
+  squad: number
+}
+export type AstraRoll = {
+  name: string
+  item: string
+  sides: number
+  color: string
+  values: number[]
+  threshold: number
+  bonus: number
+  hits: number
+}
+export type AstraEvent = {
+  routes?: Record<string, Vec[]>
+  rolls?: AstraRoll[]
+  participants?: string[]
+}
+export const AstraAction = z.strictObject({
+  type: z.literal('astra'),
+  revision: integer(Number.MAX_SAFE_INTEGER),
+  id: key,
+  kind: z.enum(['move', 'attack', 'open']),
+  group: z.enum(['individual', 'unit', 'squad']),
+  dest: integer(1151).optional(),
+  target: key.optional(),
+  gear: z.record(key, integer(7)).optional(),
+})
+export type AstraAction = z.infer<typeof AstraAction>
+
+export function astraDependencies(
+  a: Astra,
+  b: Board,
+  entities: Entity[],
+  modelOK: (name: string) => boolean,
+) {
+  const errors: string[] = []
+  const list = a.army.profiles,
+    ids = new Set(list.map((p) => p.id)),
+    tags = new Set(a.keywords)
+  const missing = (s: string) => errors.push('Missing · ' + s)
+  const check = (items: string[]) => items.filter((t) => !tags.has(t)).forEach(missing)
+  if (ids.size !== list.length || tags.size !== a.keywords.length)
+    errors.push('Duplicate profile or keyword')
+  for (const p of list) {
+    if (!modelOK(p.model)) missing(p.model)
+    if (p.role === 'figure' && !p.gear.length) missing(p.name + ' · equipment')
+    check([...p.tags, ...p.surfaces])
+  }
+  for (const z of a.field.zones) {
+    check([...z.tags, ...(z.keyword ? [z.keyword] : [])])
+    if (z.profile && !ids.has(z.profile)) missing(z.profile)
+    if (z.cells.some((n) => n >= b.cols * b.rows) || z.phase >= a.rules.phases.length)
+      missing(z.name + ' · map / phase')
+  }
+  for (const g of a.field.generation) {
+    if (!list.some((p) => p.id === g.profile && p.role !== 'figure')) missing(g.profile)
+    check(g.exclude)
+  }
+  for (const r of a.rules.rules) {
+    if (r.where && !tags.has(r.where)) missing(r.where)
+    if (
+      r.who &&
+      !(r.selector === 'tag'
+        ? tags.has(r.who)
+        : r.selector === 'profile'
+          ? ids.has(r.who)
+          : entities.some((e) => e.id === r.who))
+    )
+      missing(r.who)
+  }
+  for (const e of entities) {
+    const x = e.components.Astra,
+      p = list.find((p) => p.id === x?.profile)
+    if (!x || !p) {
+      missing(x?.profile ?? e.name)
+      continue
+    }
+    if (x.at >= b.cols * b.rows || (p.role === 'figure') !== (e.components.Ownership !== undefined))
+      missing(e.name + ' · placement')
+    if (x.open && p.role !== 'door') errors.push('Invalid door state')
+    if (x.support && p.role === 'figure') errors.push('Invalid figure support')
+    if (
+      x.support &&
+      !entities.some(
+        (o) =>
+          o.id === x.support &&
+          o.id !== e.id &&
+          list.find((p) => p.id === o.components.Astra?.profile)?.support,
+      )
+    )
+      missing(x.support)
+    if (
+      e.components.Deck ||
+      e.components.Card ||
+      e.components.Dice ||
+      e.components.Zone ||
+      e.components.Visibility ||
+      e.hidden
+    )
+      errors.push('Invalid Astra component')
+  }
+  return Array.from(new Set(errors))
+}

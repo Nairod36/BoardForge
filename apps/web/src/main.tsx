@@ -1,8 +1,9 @@
+import { AstraStudio } from './astra/Studio'
 import { Mechanics } from './Mechanics'
 import { VariantWorkshop } from './VariantWorkshop'
 import { TablePeople } from './TablePeople'
 import { CampaignWorkshop } from './CampaignWorkshop'
-import { CampaignTemplates } from './CampaignTemplates'
+import { CampaignTemplates, AstraTemplates } from './CampaignTemplates'
 import { ProfileCodePage } from './RoomAccount'
 import { Companion } from './Companion'
 import { DiscordActivity, inDiscord } from './DiscordActivity'
@@ -120,6 +121,7 @@ function NewProject({ close }: { close: () => void }) {
     [name, setName] = useState('')
   return (
     <Modal title={translate('Créer un plateau')} close={close}>
+      <AstraTemplates close={close} />
       <label>
         {translate('Nom')}
         <input
@@ -192,7 +194,11 @@ function App() {
   if (remote)
     return (
       <>
-        {remote.game.match || remote.salon ? <Salon view={remote} /> : <Studio />}
+        {remote.game.match || remote.salon || remote.game.astra ? (
+          <Salon view={remote} />
+        ) : (
+          <Studio />
+        )}
         {results}
       </>
     )
@@ -216,6 +222,7 @@ function App() {
 }
 
 function Studio() {
+  const astra = useEditor((s) => !!s.doc.settings.astra)
   const campaign = useEditor((s) => s.doc.settings.campaign?.mode)
   const remote = useRoom((s) => !!s.view)
   const template = useEditor(
@@ -223,6 +230,7 @@ function Studio() {
       s.doc.settings.edition ??
       (s.doc.settings.duel && s.doc.settings.variant ? 'duel' : undefined),
   )
+  if (!remote && astra) return <AstraStudio download={exportJSON} />
   if (!remote && !campaign && template)
     return <VariantWorkshop key={template} id={template} download={exportJSON} />
   return campaign && !remote ? (

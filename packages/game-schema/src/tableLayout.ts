@@ -10,7 +10,7 @@ export type ProjectSurface = {
   revision: number
   facing: number[]
   duel?: boolean
-  event?: Pick<GameEvent, 'revision' | 'pulse' | 'dieId'>
+  event?: Pick<GameEvent, 'revision' | 'pulse' | 'dieId' | 'routes'>
 }
 export type TableFit = { width: number; depth: number; scale: number; top: number }
 export function dimensions(b: Board) {

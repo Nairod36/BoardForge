@@ -1,3 +1,12 @@
+import {
+  Astra,
+  AstraAction,
+  AstraPiece,
+  astraDependencies,
+  type FigureState,
+  type AstraEvent,
+} from './astra'
+export * from './astra'
 import { workshopSchema, patternsSchema, powerSchema, type Runtime } from './mechanics'
 export * from './mechanics'
 import { Variant, validVariant, mechanicOptions } from './variant'
@@ -76,7 +85,7 @@ export const kinds = [
   ...atelierKinds,
 ] as const
 export type Kind = (typeof kinds)[number]
-const size = z.number().min(0.1).max(8)
+const size = z.number().min(0.01).max(128)
 export const maxCards = 250
 export const duelRoles = ['attack', 'shield', 'life'] as const
 export type DuelRole = (typeof duelRoles)[number]
@@ -101,7 +110,12 @@ export const Entity = z
     locked: z.boolean(),
     components: z
       .object({
-        Transform: z.object({ position: vec, rotation: vec, scale: z.tuple([size, size, size]) }),
+        Astra: AstraPiece.optional(),
+        Transform: z.object({
+          position: vec,
+          rotation: vec,
+          scale: z.tuple([size, size, size]),
+        }),
         Mesh: z.object({
           kind: z.enum(kinds),
           kit: z
@@ -185,6 +199,7 @@ export const Entity = z
   .strict()
   .superRefine(({ components: c }, ctx) => {
     if (
+      (!c.Astra && c.Transform.scale.some((v) => v < 0.1 || v > 8)) ||
       (c.Mesh.kit !== undefined && (c.Mesh.kind !== 'cube' || c.Mesh.triangles !== undefined)) ||
       (c.Mesh.triangles !== undefined && c.Mesh.kind !== 'cube') ||
       (c.Mesh.texture !== undefined && !!(c.Card || c.Deck || c.Dice)) ||
@@ -352,6 +367,7 @@ export const GameDefinition = z
       variant: Variant.optional(),
       workshop: workshopSchema.optional(),
       campaign: Campaign.optional(),
+      astra: Astra.optional(),
       actions: z.int().min(1).max(10).optional(),
       gameMaster: z.boolean().optional(),
       phases: z.array(name).min(1).max(20).optional(),
@@ -364,6 +380,30 @@ export const GameDefinition = z
   })
   .strict()
   .superRefine((d, ctx) => {
+    if (d.settings.astra) {
+      const errors = astraDependencies(
+        d.settings.astra,
+        d.board,
+        d.entities,
+        (n) => catalog.has(n) || kinds.some((k) => k === n && !['card', 'deck', 'die'].includes(k)),
+      )
+      if (
+        d.settings.edition ||
+        d.settings.duel ||
+        d.settings.gameMaster ||
+        d.settings.workshop ||
+        !d.settings.turns ||
+        d.board.grid === 'none' ||
+        d.rules.nodes.length
+      )
+        errors.push('Incompatible Astra configuration')
+      if (errors.length)
+        ctx.addIssue({
+          code: 'custom',
+          message: errors.slice(0, 8).join(' · '),
+        })
+    } else if (d.entities.some((e) => e.components.Astra))
+      ctx.addIssue({ code: 'custom', message: 'Missing Astra books' })
     const w = d.settings.workshop
     if (w) {
       const valid = mechanicOptions(d)
@@ -452,6 +492,7 @@ export const GameDefinition = z
   })
 export type GameDefinition = z.infer<typeof GameDefinition>
 export const GameAction = z.discriminatedUnion('type', [
+  AstraAction,
   z.object({ type: z.literal('move'), id, position: vec }).strict(),
   z.object({ type: z.literal('pulse'), id, target: id }).strict(),
   z.object({ type: z.literal('claim'), id }).strict(),
@@ -492,7 +533,7 @@ export const GameAction = z.discriminatedUnion('type', [
   ),
 ])
 export type GameAction = z.infer<typeof GameAction>
-export type GameEvent = {
+export type GameEvent = AstraEvent & {
   audience?: number[]
   dieId?: string
   pieceId?: string
@@ -504,6 +545,12 @@ export type GameEvent = {
   trace: string[]
 }
 export type GameState = {
+  astra?: {
+    books: Astra
+    cols: number
+    hex: boolean
+    stats: Record<string, FigureState>
+  }
   match?: Match
   duel?: true
   runtime?: Runtime

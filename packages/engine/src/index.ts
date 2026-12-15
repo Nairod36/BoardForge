@@ -1,3 +1,5 @@
+import { setup, playAstra, deploymentIssues } from './astra'
+export * as astra from './astra'
 import {
   advanceWorkshop,
   checkStage,
@@ -39,7 +41,7 @@ function shuffle<T>(cards: T[], s: GameState) {
     ;[cards[i], cards[j]] = [cards[j], cards[i]]
   }
 }
-export function start(raw: GameDefinition, seed = raw.settings.seed): GameState {
+export function start(raw: GameDefinition, seed = raw.settings.seed, draft = false): GameState {
   const d = GameDefinition.parse(raw)
   const state: GameState = {
     entities: d.entities,
@@ -100,6 +102,13 @@ export function start(raw: GameDefinition, seed = raw.settings.seed): GameState 
       d.settings.variant,
     )
   if (d.settings.duel) dealDuel(state, d.settings.variant)
+  if (d.settings.astra) {
+    setup(state, d)
+    if (!draft) {
+      const issues = deploymentIssues(d.board, state)
+      if (issues.length) throw Error(issues.slice(0, 4).join(' · '))
+    }
+  }
   if (d.settings.workshop) prepareRuntime(state, d.settings.workshop)
   return state
 }
@@ -111,6 +120,8 @@ export function onBoard(board: GameDefinition['board'], [x, y, z]: [number, numb
 
 export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor = prev.active) {
   const a = GameAction.parse(raw)
+  if (prev.astra) return playAstra(d.board, prev, a, actor)
+  if (a.type === 'astra') throw Error('Missing Astra')
   const w = d.settings.workshop
   if (a.type === 'craft' && (!w || !prev.runtime)) throw Error('Mécanique indisponible')
   if (!w || !prev.runtime) return base(d, prev, a, actor)
@@ -124,6 +135,7 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
   return advanceWorkshop(d, prev, result, actor, a, context(a, prev, actor, move))
 }
 function base(d: GameDefinition, prev: GameState, a: GameAction, actor: number): GameState {
+  if (a.type === 'astra') throw Error('Missing Astra')
   if (a.type === 'gale') {
     if (d.settings.edition !== 'gale') throw Error('Réaction réservée à Rafale')
     return reactGale(prev, actor, a.choice)
@@ -452,5 +464,13 @@ export function project(s: GameState, viewer: number): GameState {
       }
       return e
     })
+  if (result.astra) {
+    const shown = new Set(result.entities.map((e) => e.id))
+    for (const id of Object.keys(result.astra.stats))
+      if (!shown.has(id)) delete result.astra.stats[id]
+    result.events = result.events.filter(
+      (ev) => !ev.participants || ev.participants.every((id) => shown.has(id)),
+    )
+  }
   return result
 }

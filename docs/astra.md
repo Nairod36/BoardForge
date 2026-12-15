@@ -1,0 +1,73 @@
+# Astra dans BoardForge
+
+## Jouer à deux
+
+Dans un salon, asseyez-vous à la même table et choisissez l’un des jeux de la catégorie **Wargame**. Pour le modifier, ouvrez **Atelier → Créer un jeu** et choisissez le préréglage correspondant. **Tester** démarre une simulation locale. **Reculer** revient sur la dernière action de cette simulation. **Multijoueur** ouvre une salle avec le projet actuel.
+
+| Préréglage | Jeu | Premier essai |
+| --- | --- | --- |
+| Escarmouche | Mist crossing | Chaque camp dispose d’un Scout et d’un Guardian à 150 %. Comparez leurs passages possibles au centre de la carte. Amenez le Scout dans le bosquet pour déclencher Camouflage. |
+| Wargame | Twin banners | Chaque camp dispose aussi d’un Oracle. Sélectionnez le Scout, puis **Unité** pour déplacer le binôme. **Escadron** inclut le Guardian. Avant le jet, vérifiez la portée de chaque membre. |
+
+Dans ces exemples, chaque figurine a deux actions au début de son tour. Éliminer une figurine rapporte un point. Éliminer tous les adversaires donne la victoire. À la fin de la huitième manche, les points puis les points de vie restants départagent les joueurs encore en lice. Une égalité complète donne une partie nulle. Le nombre de manches, l’objectif de points et les profils sont modifiables. Les deux jeux partagent volontairement la même carte initiale pour comparer l’activation individuelle et les formations.
+
+## Personnaliser sans code
+
+- **Rule Book** règle les phases, les quotas, le coût des actions, la réinitialisation, le relief franchissable, la portée, la visibilité et les effets. Un coût d’action nul désactive cette action dans la phase. Choisissez si chaque participant paie l’action collective et si le plafond de groupe s’applique aussi aux actions individuelles.
+- **Board Book** contient la grille, le relief, les décors placés, les zones et le générateur. Une zone peut interdire séparément déploiement, entrée, traversée, arrêt ou interaction. Les filtres limitent son application selon le camp, la phase, le profil ou un mot-clé. Le rayon étend la zone autour de chaque case peinte.
+- **Army Book** contient les profils de figurines et de décors. Dupliquez un profil pour réutiliser le même modèle avec une autre taille, un autre socle ou un autre équipement. Classez les profils par dossier et retrouvez les modèles par recherche ou catégorie. Pour composer une formation, donnez le même nom d’unité ou d’escadron aux figurines d’un même joueur dans **Carte**. Le livre définit les limites et le mode d’activation. Les affectations et les positions des figurines appartiennent au projet.
+- **Livres** permet de nommer, enregistrer, dupliquer, exporter et importer chaque livre. Partez d’un livre fourni, modifiez-le et enregistrez une copie. **Utiliser** copie les données dans le brouillon. La copie d’origine et les autres jeux restent indépendants. Les modèles enregistrés sont locaux au navigateur, séparés par compte. Exportez un fichier `.astra.json` pour les transférer. Le projet entier contient ses trois livres et reste compatible avec les brouillons, versions et exports JSON de BoardForge.
+
+Une importation fusionne les mots-clés, vérifie les références et signale les dépendances manquantes avant de remplacer le brouillon. Importez d’abord les profils dont les décors dépendent. Augmenter le nombre de colonnes conserve les coordonnées des objets et des zones. Une réduction qui supprimerait un élément ou une case de terrain renseignée est refusée.
+
+### Exemple de règle
+
+Dans **Rule Book**, ouvrez **Camouflage**. Quand une figurine entre dans une zone marquée **Forest**, si son profil possède le mot-clé **Scout**, elle reçoit l’effet de masquage. La durée zéro d’un effet d’entrée ou de passage le lie à la zone jusqu’à sa sortie. Sur les autres événements, zéro donne un effet sans échéance. Les durées positives diminuent à la fin du tour du propriétaire. L’option de cumul additionne les valeurs d’un même effet de même source. La révélation prévaut sur le masquage.
+
+Les règles s’exécutent dans l’ordre décroissant de priorité, puis dans l’ordre de création. Un avertissement indique les superpositions possibles. L’entrée, le passage intérieur et la sortie sont évalués sur le chemin validé, une fois par traversée continue. Les images de l’animation ne déclenchent aucun effet.
+
+### Construire la carte
+
+1. Dans **Carte → Relief**, cliquez sur une case, tirez un rectangle ou utilisez **Multi**. Montez, abaissez ou aplanissez. **Colline** applique une hauteur centrale et une décroissance selon le rayon et la pente.
+2. Placez séparément figurines et décors. Réglez la taille du profil par curseur ou saisie en pourcentage. Vérifiez sur la carte l’emprise, le volume et les erreurs de déploiement. Une figurine utilise son socle. Un décor peut s’empiler sur un support compatible.
+3. Choisissez **Dungeon · Barrier** et tirez depuis une extrémité. La pose répétée ou étirée est prévisualisée puis validée en une opération annulable. L’accroche utilise les extrémités du modèle et l’orientation de la grille. Elle peut être désactivée.
+4. Dans **Board Book**, créez ou peignez les zones, puis réglez le générateur par profil. La graine reproduit les choix pour une carte et des contraintes identiques. L’aperçu signale les quantités manquantes. Appliquez ou annulez, puis retouchez. Déplacer manuellement un objet généré le conserve lors de la génération suivante.
+
+## Comprendre une action
+
+**cm** mesure à plat selon les centimètres par case. **Cases** compte les transitions, avec zéro au départ, six voisins sur les hexagones et quatre sur une grille carrée. **Trajet** utilise la figurine sélectionnée. En partie, sélectionnez la figurine, survolez une destination puis cliquez sur une case autorisée. Le panneau affiche distance, pas, coût, surcoût, solde et motif de refus. La vitesse fixe le budget d’un déplacement. Les points d’action contrôlent le nombre de déplacements.
+
+Le moteur recherche un trajet de coût minimal par l’algorithme de Dijkstra. Un pas coûte le maximum des coûts de terrain applicables. Une formation garde ses décalages sur la grille, utilise le plus petit budget des membres et paie le plus grand coût de chaque pas. Le moteur vérifie le socle et la hauteur de chaque membre, y compris le volume balayé entre cases. La tolérance concerne les bords et le relief. Un obstacle solide reste bloquant.
+
+Un pont a un tablier, une largeur, une hauteur libre et des accès. Sur un pont axial, le tablier suit l’axe local X et le passage inférieur se fait en travers. L’option d’arrêt peut être désactivée indépendamment. Basculez entre dessus et dessous quand les deux sont disponibles. Un escalier relie deux niveaux par une case intermédiaire à mi-hauteur. Une porte s’ouvre depuis une case voisine et libère le passage dans le nouvel état.
+
+Choisissez une cible par clic ou dans **Cibles et portes**. Chaque membre peut choisir son équipement. La prévisualisation indique les membres exclus, les dés regroupés par nombre de faces, les bonus, le couvert, les seuils et les effets. Chaque dé dont la valeur modifiée atteint le seuil compte une réussite. Le moteur applique les dégâts puis les règles de réussite ou d’échec par participant. La table de dés utilise une scène séparée, par pages de dix dés. Le journal permet de rouvrir un jet sans modifier la partie.
+
+## Architecture et visibilité
+
+- Le schéma optionnel `settings.astra` et les composants `Astra` sont définis dans `packages/game-schema/src/astra.ts`. Les anciens projets n’ont aucune migration à effectuer. Les modèles initiaux sont dans `packages/asset-library/src/astra.ts`.
+- `packages/editor/src/astra.ts` gère les copies et la construction. `apps/web/src/astra` fournit les panneaux. Le studio, la table du salon et le serveur partagent les calculs de `packages/engine/src/astra`. Le rendu réutilise les points de passage validés dans `Scene.tsx` et `ProjectTable.tsx`.
+- Le client propose une action avec une révision. Le serveur vérifie le joueur, les quotas et les conditions, puis produit les valeurs et avance la révision une fois. Les dés animés illustrent ce résultat. La reconnexion restaure l’état autorisé et une révision périmée est refusée.
+- Le serveur filtre figurines, statuts et historique avant de calculer les différences réseau. Une figurine masquée reste visible pour son propriétaire. Les alliés, la proximité et les effets de révélation sont configurables. Les spectateurs voient par défaut la table publique. Le mode intégral donne accès aux figurines masquées. Un trajet qui active le camouflage réserve ses points de passage au joueur qui déplace la figurine.
+- Le calcul présenté au joueur ignore les unités invisibles. Si une collision cachée empêche le trajet choisi, le serveur refuse l’action sans en donner la position ni proposer un détour. Les livres, dont les profils, les zones et les conditions de règles, sont publics. Ils ne doivent pas contenir de secrets de scénario.
+
+## Validation
+
+Les scénarios de `tests/astra.test.ts` vérifient les six voisins, le détour de cinq pas pour une distance de trois et un coût de six, le refus avec cinq points, les tailles de socle, le passage sur et sous le pont, les escaliers, le relief, la continuité des barrières Donjon après rotation, les formations, les quotas, les portes, les déclenchements de proximité, la durée des statuts, la dissimulation, le jet mixte 2d6 et 1d8 avec exclusion du troisième membre, la copie des livres, le redimensionnement et la génération reproductible. Les deux exemples sont aussi joués jusqu’à leur terme par des bots.
+
+`tests/astraRoom.test.ts` connecte deux joueurs et un spectateur à un serveur Colyseus local. Il vérifie les reconnexions des deux camps, les demandes en double et l’identité des jets. `tests/astra.spec.ts` couvre dans Chromium la création, l’import local, le brouillon, la pose et l’annulation, un déplacement de groupe, le retour arrière et les dés dans l’atelier et le salon.
+
+```sh
+pnpm typecheck
+pnpm exec vitest run tests/astra.test.ts tests/astraRoom.test.ts
+pnpm --filter @tableverse/web build
+pnpm exec playwright test tests/astra.spec.ts tests/dice.spec.ts tests/projectInteraction.spec.ts
+```
+
+## Limites à connaître
+
+- La carte accepte jusqu’à 24 × 24 cases, 250 objets, huit joueurs dans l’interface et douze membres par formation. La limite réseau de 256 000 octets pour une table peut être atteinte avant la limite du fichier de projet de 2 Mo.
+- Il existe deux niveaux de circulation par case au maximum. Les socles sont circulaires et les obstacles utilisent des volumes orientés. Les collisions ne suivent pas chaque triangle d’un modèle. Les formations se déplacent en bloc, sans éclatement ni réorganisation automatique.
+- Les rôles physiques sont prédéfinis. Les mots-clés et profils sont libres. Les règles combinent six déclencheurs et huit effets fournis. Ajouter un nouveau type de déclencheur ou un effet inédit demande encore une extension du moteur. Les conditions de fin disponibles sont l’élimination, le score cible et la limite de manches.
+- La bibliothèque de livres indépendants ne se synchronise pas entre appareils. Les libellés des exemples et certaines traces du moteur sont en anglais. Le journal conserve les trente derniers événements avant filtrage. Le retour en arrière est réservé au test local.
+- Les tests locaux ne couvrent pas tous les assemblages de modèles, les performances aux limites de taille, une longue session en production, les appareils physiques ou le client Discord.

@@ -1,3 +1,4 @@
+import { useAstraPlay } from './astra/Play'
 import { TablePeople } from './TablePeople'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LogOut, PanelRight, Ruler, UsersRound, X } from 'lucide-react'
@@ -17,7 +18,8 @@ import { MeasurePanel } from './MeasurePanel'
 import { PlayPanel } from './Panels'
 import { translate as t } from './i18n'
 
-export function useProjectControls(view: RoomView, play?: Play): ProjectControls | undefined {
+type Controls = ProjectControls & { panel?: ReactNode }
+export function useProjectControls(view: RoomView, play?: Play): Controls | undefined {
   const { game, seat, board } = view
   const selection = useEditor((s) => s.selected)
   const retrying = useRoom((s) => s.retrying)
@@ -35,7 +37,7 @@ export function useProjectControls(view: RoomView, play?: Play): ProjectControls
     onMeasure(undefined)
     if (enabled) useEditor.setState({ selected: [] })
   }, [enabled, view.metadata.name, play?.index, seat])
-  if (!enabled) return
+
   const master = !!game.gameMaster && seat === 0
   const canMove =
     !game.runtime?.pending &&
@@ -44,8 +46,11 @@ export function useProjectControls(view: RoomView, play?: Play): ProjectControls
     seat >= 0 &&
     view.connected === game.players.length &&
     (master || !view.turns || seat === game.active)
+  const astra = useAstraPlay(board, enabled && game.astra ? game : undefined, seat, canMove)
+  if (!enabled) return
   const unit = game.entities.find((e) => e.id === selection[0])
   const choices =
+    !astra &&
     canMove &&
     game.active === seat &&
     (game.actions?.remaining ?? 1) > 0 &&
@@ -69,6 +74,7 @@ export function useProjectControls(view: RoomView, play?: Play): ProjectControls
     targets,
     destinations: choices?.points,
     onHold: hold,
+    ...astra,
     move,
     onPick(id, multi) {
       const { send, select } = useEditor.getState()
@@ -89,7 +95,7 @@ export function ProjectTools({
   play: Play
   members: () => void
   media: ReactNode
-  controls: ProjectControls
+  controls: Controls
 }) {
   const { game, seat } = view
   const [open, show] = useState(() => matchMedia('(min-width: 1040px)').matches)
@@ -102,6 +108,9 @@ export function ProjectTools({
   useEffect(() => {
     if (game.runtime?.pending?.seat === seat) show(true)
   }, [game.runtime?.pending?.seat, seat])
+  useEffect(() => {
+    if (game.astra && c.selection[0]) show(true)
+  }, [c.selection[0], !!game.astra])
   const player = game.players[seat]
   const hand = player?.hand
   const rack = hand?.length ? hand : undefined
@@ -161,7 +170,7 @@ export function ProjectTools({
           <Icon className="panel-close" title={t('Fermer')} onClick={() => show(false)}>
             <X />
           </Icon>
-          <PlayPanel online viewer={seat} />
+          {c.panel ?? <PlayPanel online viewer={seat} />}
         </aside>
       )}
       {!play.lens.overview && (

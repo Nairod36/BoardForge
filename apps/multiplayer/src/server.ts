@@ -264,7 +264,12 @@ class Session {
           e.components.Deck ? [[e.id, e.components.Deck.cards.length]] : [],
         ),
       ),
-      event: event && { revision: event.revision, dieId: event.dieId, pulse: event.pulse },
+      event: event && {
+        revision: event.revision,
+        dieId: event.dieId,
+        pulse: event.pulse,
+        routes: event.routes,
+      },
       entities: state.entities.map(({ id, components: c }) => ({
         id,
         locked: true,
@@ -1029,7 +1034,8 @@ class Session {
       const { id, release, position } = req.data
       const e = game.entities.find((item) => item.id === id)
       const lock = this.locks.get(id)
-      if (!e || !visible(game, e, seat) || e.locked || (lock && lock.seat !== seat)) return
+      if (game.astra || !e || !visible(game, e, seat) || e.locked || (lock && lock.seat !== seat))
+        return
       if (release) {
         if (!lock) return
         this.locks.delete(id)

@@ -1,3 +1,4 @@
+import { astraDecision } from './astra/bot'
 import { boardSearch, goDecision, lineDecision } from './boardBot'
 import { cardPlan, positionScore } from './botStrategy'
 import { chessDecision } from './chessBot'
@@ -236,6 +237,17 @@ export function decide(
   if (state.winner !== null || !state.players[seat]) return
   const budget = Math.max(0, budgetMs ?? (level === 'hard' ? 900 : 250))
   const deadline = performance.now() + budget
+  if (state.astra) {
+    if (state.active !== seat) return
+    if (turnActions >= 18) return { type: 'end' }
+    const choice = astraDecision(d.board, state, level, rng, deadline)
+    try {
+      act(d, state, choice, seat)
+      return choice
+    } catch {
+      return { type: 'end' }
+    }
+  }
   const m = state.match
   if (m && state.active !== seat && m.id !== 'gale') return
   const basic = m && !m.variant?.rules.length && !d.settings.workshop && !m.mission

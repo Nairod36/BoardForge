@@ -34,7 +34,8 @@ test('a projected board supports real drag, measurement and reset from the far s
     await page.goto('/?room=' + id)
     await page.getByRole('button', { name: 'Rejoindre', exact: true }).click()
     await expect(page.locator('.project-panel')).toBeVisible()
-    const el = page.locator('.hall-stage canvas')
+    // The canvas can be visible before the projected board has mounted its controls.
+    const el = page.locator('.hall-stage canvas[data-project-ready="true"]')
     await expect(el).toBeVisible()
     const start = (await el.boundingBox())!
     const cx = start.x + start.width / 2,
