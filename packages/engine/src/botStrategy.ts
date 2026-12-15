@@ -5,6 +5,7 @@ import {
   galeSuit,
   homeCell,
   isAdventure,
+  plausible,
   totals,
   type Match,
   type GameState,
@@ -73,6 +74,11 @@ function objectives(m: Match, seat: number) {
     mode = c?.book.mode
   const coop = mode && isAdventure(mode)
   let value = coop ? c!.cleared.length * 36 - c!.threat * 6 : 0
+  if (c?.flags)
+    c.flags.forEach((cell, owner) => {
+      if (cell >= 0) value += allied(m, seat, owner) ? 5 : -5
+    })
+  if (c?.alibis) value += c.alibis.length * 8
   const distance = (i: number, j: number) =>
     Math.abs((i % m.width) - (j % m.width)) +
     Math.abs(Math.floor(i / m.width) - Math.floor(j / m.width))
@@ -84,15 +90,20 @@ function objectives(m: Match, seat: number) {
     let targets: number[] = []
     if (m.id === 'courier' || m.id === 'armada' || mode === 'rift') {
       if (f.cargo >= 0) {
-        value += sign * 20
+        value += sign * (20 + (c?.shielded?.includes(i) ? 6 : 0))
         targets = [
           c ? c.book.bases[f.owner] : homeCell(m.id === 'courier' ? f.cargo : f.owner, m.width),
         ]
       } else targets = m.market.filter((v) => v >= 0)
     } else if (m.id === 'basalt') targets = [22, 24, 26]
     else if (c) {
-      if (coop) targets = c.book.sites.filter((_, k) => !c.cleared.includes(k))
-      else targets = c.book.sites
+      if (coop) {
+        targets = c.book.sites.filter((_, k) => !c.cleared.includes(k))
+        if (mode === 'masque' && c.cleared.length >= 2 && plausible(c).length === 1)
+          targets = [c.book.throne]
+        if (mode === 'briar' && !targets.length)
+          targets = m.figures.filter((g) => g.role === 5).map((g) => g.cell)
+      } else targets = c.book.sites
       value += sign * (c.traits[i].level * 3 + Number(c.traits[i].guard) * 2)
     }
     if (targets.length) {

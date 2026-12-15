@@ -232,3 +232,72 @@
     flex-shrink: 0;
   }
 }
+
+.chip-wallet {
+  font-size: 12px;
+  color: #ffe3a9;
+  font-weight: 650;
+}
+.stake-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.stake-control input {
+  accent-color: #a488ff;
+  min-width: 0;
+}
+.stake-control input[type='range'] {
+  width: clamp(60px, 13vw, 152px);
+  padding: 0;
+  cursor: pointer;
+}
+.stake-control input[type='number'] {
+  color: #fff3d9;
+  background: #151427;
+  border: 1px solid #77649c;
+  border-radius: 7px;
+  width: 68px;
+  height: 35px;
+  padding: 4px 6px;
+  text-align: center;
+  font-weight: 700;
+}
+@media (max-height: 590px) {
+  .felt-status:has(.chip-wallet) {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px 8px;
+  }
+}
+button.chip-wallet {
+  background: #ffda8412;
+  border: 1px solid #ffda8440;
+  border-radius: 10px;
+  cursor: pointer;
+  min-height: 26px;
+  padding: 3px 10px;
+}
+button.chip-wallet:hover,
+button.chip-wallet:focus-visible {
+  background: #ffda842d;
+}
+.chip-ledger {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: clamp(11px, 3.4vw, 14px);
+  font-variant-numeric: tabular-nums;
+}
+.chip-ledger td,
+.chip-ledger th {
+  padding: 10px 5px;
+  border-bottom: 1px solid #ffffff21;
+}
+.chip-ledger th:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}

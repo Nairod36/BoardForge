@@ -7,8 +7,8 @@ import { CoverArt } from './CoverArt'
 import {
   titles,
   isClassic,
+  partyCards,
   supportsTeams,
-  isCampaign,
   collection,
   type Title,
   parseProject,
@@ -74,7 +74,12 @@ export function choosePlacement(game: Choice, byPlayers: boolean) {
 // Keep the three boards for their distinct pawn offsets, but present a single race.
 const races = demos.slice(0, 3).map((raw) => tableGame('path', parseProject(raw)))
 export function definitionFor(game: Choice, players: number) {
-  if (game.edition) return edition(game.edition, players)
+  if (game.edition) {
+    const gameDoc = edition(game.edition, players)
+    if (!game.versionId && (game.edition === 'blackjack' || game.edition === 'poker'))
+      gameDoc.settings.variant = { values: { buyIn: 500 }, rules: [], guide: '' }
+    return gameDoc
+  }
   if (game.id === 'path') return races[players - 2]
   return game.definition
 }
@@ -213,22 +218,19 @@ export function GameShelf({
   const entries: Choice[] = compact
     ? games.filter((g) => ['gale', 'aurora', 'chess', 'four'].includes(g.id))
     : tab === 0
-      ? games
-          .filter((g) => !g.edition || isClassic(g.edition) || isCampaign(g.edition))
-          .filter(
-            (g) =>
-              category === 'Tous' ||
-              (category === 'Classiques' &&
-                isClassic(g.id) &&
-                !['aurora', 'gale'].includes(g.id)) ||
-              (g.edition
-                ? collection[g.edition].category
-                : g.id === 'duel' || g.id === 'arcane'
-                  ? 'Cartes'
-                  : g.id === 'ether' || g.definition?.settings.astra
-                    ? 'Wargame'
-                    : 'Plateau') === category,
-          )
+      ? games.filter(
+          (g) =>
+            category === 'Tous' ||
+            (category === 'Soirée' && partyCards(g.id)) ||
+            (category === 'Classiques' && isClassic(g.id) && !['aurora', 'gale'].includes(g.id)) ||
+            (g.edition
+              ? collection[g.edition].category
+              : g.id === 'duel' || g.id === 'arcane'
+                ? 'Cartes'
+                : g.id === 'ether' || g.definition?.settings.astra
+                  ? 'Wargame'
+                  : 'Plateau') === category,
+        )
       : tab === 1
         ? list.map((g) => ({
             ...g,
@@ -313,7 +315,7 @@ export function GameShelf({
       {login && <MemberDialog close={finishLogin} dress={finishLogin} />}
       {!compact && tab === 0 && (
         <nav className="ed-filters" aria-label={t('Types de jeux')}>
-          {['Tous', 'Classiques', 'Cartes', 'Plateau', 'Wargame', 'JDR'].map((label) => (
+          {['Tous', 'Classiques', 'Cartes', 'Plateau', 'Wargame', 'JDR', 'Soirée'].map((label) => (
             <button key={label} aria-pressed={category === label} onClick={() => filter(label)}>
               {t(label)}
             </button>

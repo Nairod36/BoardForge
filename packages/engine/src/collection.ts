@@ -1,3 +1,5 @@
+import { socialMoves, setupSocial } from './socialGames'
+import { isSocialGame } from '@tableverse/game-schema'
 import { applyExtras } from './extraRules'
 import { value as optionValue } from '@tableverse/game-schema'
 import { prepare, missionMoves, redactMission } from './expedition'
@@ -77,6 +79,7 @@ export function dealEdition(
     wind: s.seed % 4,
   }
   s.match = m
+  if (isSocialGame(id)) return setupSocial(s, m)
   if (book) return prepare(s, m, book)
   if (isClassic(id)) {
     m.limit = 0
@@ -298,6 +301,7 @@ function cardMoves(s: GameState, m: Match): Option[] {
 }
 
 function legal(s: GameState, m: Match) {
+  if (isSocialGame(m.id)) return socialMoves(s, m)
   if (m.mission) return missionMoves(s, m)
   if (m.classic) return m.width ? classicBoardMoves(s, m) : classicCardMoves(s, m)
   return m.width ? boardMoves(s, m) : cardMoves(s, m)
@@ -344,5 +348,12 @@ export function filterEdition(result: GameState, viewer: number) {
   m.deck = []
   m.handSizes = m.hands.map((h) => h.length)
   m.hands = m.hands.map((h, i) => (viewer >= 0 && allied(m, i, viewer) ? h : []))
+  if (
+    m.id === 'pyramid' &&
+    (viewer !== result.active || !['memory', 'refresh'].includes(m.social!.phase))
+  )
+    m.hands = m.hands.map(() => [])
+  if (m.id === 'pyramid' && m.social?.phase === 'refresh' && viewer === result.active)
+    m.hands[viewer] = [m.hands[viewer][m.step]]
   m.sealed = m.sealed.map((v, i) => (i === viewer ? v : v < 0 ? -1 : -2))
 }

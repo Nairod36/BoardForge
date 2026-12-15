@@ -10,6 +10,7 @@ import { assets, blank, edition } from '@tableverse/asset-library'
 import { thumbnail } from '@tableverse/renderer'
 import {
   abilities,
+  campaignOptions,
   address,
   collection,
   fromJSON,
@@ -726,6 +727,14 @@ export function CampaignWorkshop({
                       />
                     )}
                   </div>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!b.advanced}
+                      onChange={(e) => update((c) => (c.advanced = e.target.checked))}
+                    />{' '}
+                    {translate(campaignOptions[b.mode])}
+                  </label>
                   {!party && (
                     <label>
                       <input

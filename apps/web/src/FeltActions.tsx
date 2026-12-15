@@ -243,7 +243,9 @@ function HandStrip({ m, play }: { m: Match; play: Play }) {
           <div>
             {play.can && !move
               ? translate('Carte indisponible')
-              : cardText(m, selected).effect || face(m.id, selected, m.variant)}
+              : m.id === 'thirteen' && move
+                ? gameText(move.detail ?? '')
+                : cardText(m, selected).effect || face(m.id, selected, m.variant)}
           </div>
           {move && (
             <Button variant="default" onClick={() => play.choose(move)}>
@@ -334,26 +336,72 @@ function TeamHands({ m, play, name }: TeamHandsProps) {
     </div>
   )
 }
+export function StakeControl({ m, choose }: { m: Match; choose: Play['choose'] }) {
+  const wagers = m.choices.filter((o) => o.amount !== undefined)
+  const [amount, set] = useState(
+    String(wagers.find((o) => o.amount! >= 20)?.amount ?? wagers[0]?.amount ?? 0),
+  )
+  if (!wagers.length) return null
+  const pick = wagers.find((o) => o.amount === Number(amount))
+  const low = wagers[0].amount!,
+    high = wagers[wagers.length - 1].amount!
+  const step = m.id === 'poker' ? 5 : 2
+  const label = translate(wagers[0].label === 'Miser' ? 'Placer la mise' : wagers[0].label)
+  return (
+    <div className="stake-control">
+      <input
+        type="range"
+        min={low}
+        max={high}
+        step={step}
+        aria-label={translate('Régler la mise')}
+        value={pick?.amount ?? low}
+        onChange={(e) => set(e.target.value)}
+      />
+      <input
+        type="number"
+        inputMode="numeric"
+        min={low}
+        max={high}
+        step={step}
+        aria-label={translate('Montant en jetons')}
+        value={amount}
+        onChange={(e) => set(e.target.value)}
+      />
+      <Button onClick={() => set(String(high))}>Max</Button>
+      <Button variant="default" disabled={!pick} onClick={() => pick && choose(pick)}>
+        {label}
+      </Button>
+      {!pick && (
+        <b role="alert">
+          {low} – {high} (×{step})
+        </b>
+      )}
+    </div>
+  )
+}
 export function FeltActions({ m, play, revision, name }: TeamHandsProps & { revision: number }) {
   const [mode, setMode] = useState<'hand' | 'team'>()
   const open = mode === 'hand'
   const team = m.teams?.[play.seat]
   const share = team && !m.width && m.handSizes.some((n) => n > 0)
   const hand = m.hands[play.seat]
-  const hasHand = !!hand?.length && !m.width && !m.classic?.result
+  const hasHand = !!hand?.length && !m.social && !m.width && !m.classic?.result
   const actions = play.can
     ? m.choices.filter(
         (o) =>
+          o.amount === undefined &&
           o.card === undefined &&
           o.cell === undefined &&
           m.id !== 'tides' &&
           o.label !== 'Rafale !',
       )
     : []
-  if (!hasHand && !share && !actions.length) return null
+  if (!hasHand && !share && !actions.length && !(play.can && m.stakes)) return null
   return (
     <>
       <div className="felt-extra">
+        {play.can && m.stakes && <StakeControl key={revision} m={m} choose={play.choose} />}
         {hasHand && (
           <Button
             aria-expanded={open}
@@ -408,8 +456,14 @@ export function FeltActions({ m, play, revision, name }: TeamHandsProps & { revi
                 ? translate('Passer et compter')
                 : o.label.startsWith('Encaisser +')
                   ? translate('Encaisser') + o.label.slice('Encaisser'.length)
-                  : gameText(o.label)}
+                  : m.social?.phase === 'claim' && o.label.startsWith('Défier J')
+                    ? translate('Défier') + ' ' + name(Number(o.label.slice(-1)) - 1)
+                    : gameText(o.label)}
               {o.detail && ' · ' + gameText(o.detail)}
+              {o.label === 'Suivre' &&
+                m.stakes &&
+                ' +' + (Math.max(...m.stakes.paid) - m.stakes.paid[play.seat])}
+              {o.label === 'Doubler' && m.stakes && ' +' + m.stakes.paid[play.seat]}
             </Button>
           )
         })}

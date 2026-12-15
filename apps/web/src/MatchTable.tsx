@@ -14,6 +14,7 @@ import { CameraMenu } from './CameraMenu'
 import {
   type Match,
   teamWin,
+  palmTasks,
   value,
   totals,
   isAdventure,
@@ -36,9 +37,28 @@ import { Social } from './Social'
 import { ReturnToSalon } from './Salon'
 import { CoverArt } from './CoverArt'
 function prompt(m: Match) {
+  if (m.id === 'atolls') return translate('Posez un îlot. Les nombres indiquent le gain immédiat.')
+  if (m.id === 'thirteen') return translate('Visez 13. Un dépassement récompense votre voisin.')
+  if (m.social) {
+    return translate(
+      {
+        memory: 'Retenez les quatre positions avant de cacher votre main.',
+        claim: 'Même valeur ? Défiez un rival ou bluffez.',
+        answer: 'Acceptez ou exigez une preuve pour le double de points.',
+        proof: 'Retrouvez la carte annoncée parmi les quatre positions.',
+        refresh: 'Retenez la nouvelle carte avant de continuer.',
+        draw: 'Touchez une flèche pour tirer une carte du cercle.',
+        task: 'Défi facultatif, avec ou sans boisson.',
+        balance: 'Compensez le décalage. Pose courte +1 ou longue +3.',
+      }[m.social.phase],
+    )
+  }
   if (m.mission) return instruction(m)
   if (m.classic?.result)
     return translate('Vérifiez les scores puis lancez la distribution suivante.')
+  if (m.stakes?.phase === 'wager')
+    return translate('Misez avant la donne. Jetons fictifs, sans valeur réelle.')
+  if (m.stakes?.phase === 'bet') return translate('Le montant inclut les jetons déjà engagés.')
   if (m.classic?.pending) return translate('Choisissez la couleur suivante.')
   if (!m.width && m.choices.length === 1 && m.choices[0].label === 'Passer')
     return translate('Aucune carte compatible. Passez la main.')
@@ -152,6 +172,25 @@ function prompt(m: Match) {
   }
 }
 function subScore(m: Match, i: number) {
+  if (m.social) return translate('J') + (i + 1)
+  if (m.id === 'thirteen') return m.handSizes[i] + ' ' + translate('cartes')
+  if (m.id === 'atolls') return m.owners.filter((x) => x === i).length + ' ' + translate('îlots')
+  if (m.stakes) {
+    const b = m.stakes
+    if (b.net)
+      return (
+        (b.net[i] > 0 ? '+' : '') +
+        b.net[i] +
+        (m.sets[i].length
+          ? ' · ' +
+            (m.id === 'blackjack'
+              ? m.tricks[i] + '/21'
+              : m.sets[i].map((v) => face(m.id, v)).join(' '))
+          : '')
+      )
+    if (b.folded[i]) return translate(b.paid[i] ? 'Couché' : 'Hors jeu')
+    return translate('Mise') + ' ' + b.paid[i]
+  }
   if (m.mission) {
     const c = m.mission,
       f = m.figures[i]
@@ -278,9 +317,57 @@ export function usePlay(view: RoomView) {
   return { play }
 }
 function info(m: Match, seat: number) {
+  if (m.id === 'pyramid') {
+    const h = m.hands[seat] ?? []
+    if (h.length)
+      return h
+        .map((v, i) => (m.social!.phase === 'refresh' ? m.step + 1 : i + 1) + ' · ' + face(m.id, v))
+        .join('   /   ')
+    return m.table.length ? face(m.id, m.table.at(-1)!) + ' · ' + m.round + ' pts' : ''
+  }
+  if (m.id === 'palm') {
+    const p = m.social!,
+      top = p.pile.at(-1)
+    if (p.phase === 'task')
+      return face(m.id, m.table[0]) + ' · ' + translate(palmTasks[m.table[0] % 13])
+    return (
+      translate('Pile') +
+      ' · ' +
+      p.pile.length +
+      (top
+        ? ' · ' +
+          (top.x < 0 ? '←' : '→') +
+          Math.abs(top.x) +
+          ' ' +
+          (top.z < 0 ? '↑' : '↓') +
+          Math.abs(top.z)
+        : '')
+    )
+  }
+  if (m.id === 'thirteen') return translate('Compteur') + ' · ' + m.step + ' / 13'
+  if (m.id === 'atolls')
+    return translate('Perle +3') + ' · ' + translate('Jonction') + ' +' + value(m, 'bridge', 4)
   if (m.mission) return objective(m)
   if (m.classic) {
-    if (m.classic.result) return m.classic.result
+    if (m.classic.result) return gameText(m.classic.result)
+    if (m.stakes?.phase === 'wager')
+      return seat >= 0 && m.stakes.paid[seat]
+        ? translate('Mise validée')
+        : seat >= 0 && m.stakes.folded[seat]
+          ? translate('Hors jeu')
+          : translate('Mise') +
+            ' · 2 – ' +
+            Math.min(200, Math.floor((m.stakes.opening[seat] ?? 200) / 2) * 2)
+    if (m.stakes?.phase === 'bet')
+      return (
+        'Pot · ' +
+        m.stakes.paid.reduce((a, b) => a + b, 0) +
+        ' · ' +
+        translate('Mise') +
+        ' ' +
+        Math.max(...m.stakes.paid) +
+        (m.hands[seat]?.length ? ' · ' + translate(pokerHand(m.hands[seat], m.variant)) : '')
+      )
     const hand = m.hands[seat]
     if (m.id === 'blackjack')
       return hand?.length
@@ -382,11 +469,23 @@ function info(m: Match, seat: number) {
       )
     case 'courier':
     case 'armada':
-      return translate('Vent') + ' ' + translate(winds[m.wind]) + ' ' + ['→', '↓', '←', '↑'][m.wind]
+      return (
+        translate('Vent') +
+        ' ' +
+        translate(winds[m.wind]) +
+        ' ' +
+        ['→', '↓', '←', '↑'][m.wind] +
+        (m.id === 'armada' && seat >= 0 ? ' · ↻ ×' + m.tokens[seat] : '')
+      )
     case 'prism':
       return translate('4 cristaux alignés')
     case 'basalt':
-      return 2 - m.step + (m.step ? ' action' : ' actions')
+      return (
+        2 -
+        m.step +
+        (m.step ? ' action' : ' actions') +
+        (seat >= 0 ? ' · ' + translate('Charges') + ' ×' + m.tokens[seat] : '')
+      )
     case 'garden':
       return translate('Terrasse ×2')
   }
@@ -405,7 +504,7 @@ export function TableTools({
   const { game, seat } = view,
     m = game.match!,
     detail = collection[m.id]
-  const [panel, set] = useState<'Règles' | 'Journal'>()
+  const [panel, set] = useState<'Règles' | 'Journal' | 'Jetons fictifs'>()
   const room = useRoom((s) => s.room)
   const retrying = useRoom((s) => s.retrying)
   const name = (i: number) => view.presence[i]?.name || game.players[i]?.name || translate('Invité')
@@ -436,7 +535,8 @@ export function TableTools({
         <ReturnToSalon view={view} />
         <div className="felt-title">
           <b>
-            {m.variant || (m.mission && view.metadata.name !== detail.name)
+            {(m.variant && view.metadata.name !== detail.name) ||
+            (m.mission && view.metadata.name !== detail.name)
               ? view.metadata.name
               : translate(detail.name)}
           </b>
@@ -475,7 +575,7 @@ export function TableTools({
                   (won && ['go', 'rummy'].includes(m.id))) &&
                 (scores
                   ? translate('Équipe') + ' ' + Number(scores[i].toFixed(2))
-                  : Number(game.players[i].points.toFixed(2))) + ' pts · '}
+                  : Number(game.players[i].points.toFixed(2))) + (m.stakes ? ' ◉ · ' : ' pts · ')}
               {subScore(m, i)}
             </>
           )}
@@ -503,6 +603,25 @@ export function TableTools({
               <b>{lead}</b>
               {!won && !waiting && <span>{info(m, seat)}</span>}
             </div>
+            {m.stakes && (
+              <button
+                type="button"
+                className="chip-wallet"
+                onClick={() => set('Jetons fictifs')}
+                aria-haspopup="dialog"
+              >
+                {translate('Jetons fictifs')}
+                {seat >= 0 && (
+                  <>
+                    {' '}
+                    · {game.players[seat].points} ◉ · {translate('Mise')} {m.stakes.paid[seat]}{' '}
+                    {m.stakes.net &&
+                      ' · Δ ' + (m.stakes.net[seat] > 0 ? '+' : '') + m.stakes.net[seat]}
+                  </>
+                )}{' '}
+                ›
+              </button>
+            )}
             {play.can && (!m.mission || m.mission.phase !== 'draft') && (
               <div className="felt-tip">{prompt(m)}</div>
             )}
@@ -546,7 +665,54 @@ export function TableTools({
       {panel && (
         <Modal title={translate(panel)} close={() => set(undefined)}>
           <div className="ed-rules">
-            {panel === 'Règles' ? (
+            {panel === 'Jetons fictifs' && m.stakes ? (
+              <>
+                <table className="chip-ledger">
+                  <thead>
+                    <tr>
+                      {['Joueur', 'Mise', 'Solde', 'Gain net'].map((key) => (
+                        <th key={key}>{translate(key)}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {game.players.map((p, i) => {
+                      const b = m.stakes!,
+                        diff = b.net?.[i]
+                      return (
+                        <tr key={i}>
+                          <th scope="row" style={{ color: p.color }}>
+                            {name(i)}
+                            {b.folded[i]
+                              ? ' · ' + translate(b.paid[i] ? 'Couché' : 'Hors jeu')
+                              : ''}
+                          </th>
+                          <td>{b.paid[i]}</td>
+                          <td>{p.points}</td>
+                          <td>{diff === undefined ? '—' : (diff > 0 ? '+' : '') + diff}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                {m.sets.map(
+                  (cards, i) =>
+                    cards.length > 0 && (
+                      <p key={i}>
+                        {name(i)} · {cards.map((v) => face(m.id, v)).join(' ')} ·{' '}
+                        {m.id === 'poker'
+                          ? translate(pokerHand(cards, m.variant))
+                          : twentyOne(cards) + '/21'}
+                      </p>
+                    ),
+                )}
+                <p>
+                  {translate(
+                    'Les jetons sont propres à cette partie, sans valeur réelle et sans achat. Le solde ne se transfère pas.',
+                  )}
+                </p>
+              </>
+            ) : panel === 'Règles' ? (
               <>
                 <CoverArt id={m.id} />
                 <h3>
@@ -581,8 +747,8 @@ export function TableTools({
                     </p>
                   </div>
                 )}
-                {m.mission && <p>{m.mission.book.intro}</p>}
-                {!m.classic && (
+                {m.mission && <p>{translate(m.mission.book.intro)}</p>}
+                {!m.classic && !m.social && m.id !== 'atolls' && (
                   <p>
                     {m.width
                       ? translate(
@@ -593,17 +759,29 @@ export function TableTools({
                         )}
                   </p>
                 )}
-                {m.variant && (
-                  <>
-                    <h3>{translate('Règles de cette variante')}</h3>
-                    <VariantSummary settings={m.variant} id={m.id} />
-                    <p>
-                      {translate(
-                        'Les réglages de la variante priment sur les règles du modèle ci-dessous.',
-                      )}
-                    </p>
-                  </>
+                {m.stakes && (
+                  <p>
+                    {translate(
+                      'Les jetons sont propres à cette partie, sans valeur réelle et sans achat. Le solde ne se transfère pas.',
+                    )}
+                  </p>
                 )}
+                {m.variant &&
+                  (!m.stakes ||
+                    m.variant.guide ||
+                    m.variant.ranking ||
+                    m.variant.combos ||
+                    Object.keys(m.variant.values).length > 1) && (
+                    <>
+                      <h3>{translate('Règles de cette variante')}</h3>
+                      <VariantSummary settings={m.variant} id={m.id} />
+                      <p>
+                        {translate(
+                          'Les réglages de la variante priment sur les règles du modèle ci-dessous.',
+                        )}
+                      </p>
+                    </>
+                  )}
                 {detail.rules.map((r, i) => (
                   <p key={r}>
                     <b>{i + 1}</b>

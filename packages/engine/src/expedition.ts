@@ -2,6 +2,8 @@ import { landings } from '@tableverse/game-schema'
 import { value as tune } from '@tableverse/game-schema'
 import {
   address,
+  gifts,
+  plausible,
   allied,
   totals,
   abilities,
@@ -66,6 +68,9 @@ export function prepare(s: GameState, m: Match, book: Campaign) {
   m.tokens.fill(book.energy)
   m.mission = {
     book,
+    ...(book.advanced && book.mode === 'citadels' ? { flags: order.map(() => -1) } : {}),
+    ...(book.advanced && book.mode === 'masque' ? { alibis: [], checked: [] } : {}),
+    ...(book.advanced && book.mode === 'rift' ? { shielded: [] } : {}),
     phase: 'draft',
     left: 0,
     selected: -1,
@@ -161,6 +166,9 @@ function control(m: Match, i: number) {
     if (f.hp > 0 && cellDistance(f.cell, i) <= 1)
       power[f.owner] += sheet(c.book, f).control + Number(c.traits[n].guard)
   })
+  c.flags?.forEach((cell, owner) => {
+    if (cell === i && power[owner] > 0) power[owner] += 2
+  })
   const sides = totals(
     m,
     power.map((points) => ({ points })),
@@ -177,6 +185,11 @@ export function damage(s: GameState, m: Match, i: number, amount: number, by = -
     c = m.mission!,
     b = c.book
   if (!amount || !f.hp) return
+  if (c.shielded?.includes(i)) {
+    c.shielded = c.shielded.filter((j) => j !== i)
+    log(c, 'Impact absorbé · ' + sheet(b, f).name)
+    return
+  }
   if (f.cargo >= 0) {
     restoreCrystal(m, free(m, f.cell, m.market))
     f.cargo = -1
@@ -203,9 +216,19 @@ function strike(s: GameState, m: Match, i: number, j: number) {
   const a = sheet(b, f),
     d = sheet(b, target)
   const cover = Number(m.tiles[target.cell] === 2) * tune(m, 'cover', 1)
-  const shield = Number(u.guard) + Number(u.gear === 2)
+  const forest = b.advanced && b.mode === 'briar'
+  const shield =
+    Number(u.guard) + Number(u.gear === 2) + Number(forest && target.owner >= 0 && c.paths[1] === 1)
   const low = Number(f.hp * 2 < f.max)
-  const count = Math.max(1, a.dice + Number(t.boost) + Number(t.gear === 1) + t.rank[0] - low)
+  const count = Math.max(
+    1,
+    a.dice +
+      Number(forest && f.owner >= 0 && c.paths[2] === 0) +
+      Number(t.boost) +
+      Number(t.gear === 1) +
+      t.rank[0] -
+      low,
+  )
   const accuracy = a.ability === 'focus' && !c.moved ? 3 : 4
   const rolls = range(count).map(() => die(s, 6))
   const saves = rolls.filter((r) => r >= accuracy).map(() => die(s, 6))
@@ -280,7 +303,7 @@ function enemies(s: GameState, m: Match) {
       if (a.ability === 'arc' && m.round % 2 === 0) {
         for (const g of targets)
           if (cellDistance(g.cell, f.cell) <= 3 && clearLine(m, f.cell, g.cell))
-            damage(s, m, g.owner, 2)
+            damage(s, m, g.owner, b.advanced && f.role === 5 && c.paths[2] === 1 ? 1 : 2)
         log(c, a.name + ' invoque un éclair autour de sa case.')
       } else strike(s, m, i, victim.owner)
     }
@@ -313,7 +336,7 @@ function begin(s: GameState, m: Match) {
     if (m.round > 1) t.energy = Math.min(b.energy, t.energy + 1)
   }
   if (!adventure && m.round > 1) m.tokens = m.tokens.map((p) => Math.min(b.energy, p + 1))
-  s.active = c.order.find((i) => m.figures[i].hp > 0)!
+  s.active = c.order.find((i) => m.figures.some((f) => f.owner === i && f.hp > 0))!
   c.turn = c.order.indexOf(s.active)
   c.phase = adventure ? 'act' : 'orders'
   c.left = adventure ? b.actions : 1
@@ -477,6 +500,7 @@ function encounter(s: GameState, m: Match, i: number, k: number): Option[] {
     const safe = alt && t.energy > 0
     const reward = alt ? scene.alternatePrize : scene.prize
     const label = alt ? scene.alternative : scene.action
+    const gift = b.advanced && b.mode === 'briar' ? gifts[k][Number(alt)] : ''
     options.push({
       label,
       detail:
@@ -487,7 +511,8 @@ function encounter(s: GameState, m: Match, i: number, k: number): Option[] {
         dc +
         (safe ? ' · avantage, 1 énergie' : alt ? ' · échec +2' : '') +
         ' · ' +
-        prizes[reward],
+        prizes[reward] +
+        (gift ? ' · ' + gift : ''),
       apply() {
         if (safe) t.energy--
         const rolls = [die(s, 20)]
@@ -504,6 +529,18 @@ function encounter(s: GameState, m: Match, i: number, k: number): Option[] {
           s.players.forEach((_, j) => c.traits[j].xp++)
           t.items.push(reward)
           c.paths[k] = Number(alt)
+          if (gift) {
+            if (k === 0) {
+              for (const [j, g] of m.figures.entries())
+                if (g.hp && g.owner >= 0) {
+                  if (alt) c.traits[j].energy = b.energy
+                  else g.hp = Math.min(g.max, g.hp + 4)
+                }
+            }
+            if (alt && k !== 1) c.threat = Math.max(0, c.threat - (k === 0 ? 2 : 3))
+            log(c, gift)
+            result += ' · ' + gift
+          }
           s.players[i].points += 2
           const clue =
             b.mode === 'masque'
@@ -541,6 +578,8 @@ function collect(s: GameState, m: Match, f: Figure) {
   const spawn = b.sites.find((x) => !m.market.includes(x) && living(m, x) < 0)
   restoreCrystal(m, spawn ?? free(m, b.sites[1], m.market))
   f.cargo = -1
+  const c = m.mission!
+  if (c.shielded) c.shielded = c.shielded.filter((j) => j !== m.figures.indexOf(f))
   log(m.mission!, 'J' + (f.owner + 1) + ' livre un noyau · +4 points')
   return ' · livraison +4'
 }
@@ -690,6 +729,26 @@ export function missionMoves(s: GameState, m: Match): Option[] {
       if (!c.cleared.includes(k) && cellDistance(cell, f.cell) <= 1)
         choices.push(...encounter(s, m, i, k))
     })
+    if (b.mode === 'masque' && c.checked && ready() && plausible(c).length > 1) {
+      for (const k of c.cleared) {
+        if (c.checked.includes(k) || cellDistance(f.cell, b.sites[k]) > 1) continue
+        action(
+          'Vérifier un alibi · ' + square(b.sites[k]),
+          'Écarter un innocent · 1 énergie · +1 soupçon',
+          () => {
+            const options = plausible(c).filter((j) => j !== c.culprit)
+            const innocent = options[die(s, options.length) - 1]
+            pay()
+            c.threat++
+            c.checked!.push(k)
+            c.alibis!.push(innocent)
+            const note = 'Alibi confirmé · ' + b.suspects[innocent]
+            log(c, note)
+            return note
+          },
+        )
+      }
+    }
     if (b.mode === 'masque' && c.cleared.length >= 2 && cellDistance(f.cell, b.throne) <= 1)
       choices.push({
         label: 'Accuser',
@@ -734,6 +793,32 @@ export function missionMoves(s: GameState, m: Match): Option[] {
         c.threat--
       })
   } else {
+    if (c.flags && ready()) {
+      for (const cell of b.sites) {
+        if (cellDistance(cell, f.cell) > 1 || c.flags[a] === cell) continue
+        action('Planter la bannière · ' + square(cell), '+2 au contrôle si défendu · 1 PC', () => {
+          pay()
+          c.flags = c.flags!.map((old, j) => (j === a ? cell : old === cell ? -1 : old))
+          log(c, 'Bannière · J' + (a + 1) + ' · ' + square(cell))
+        })
+      }
+    }
+    if (c.shielded && ready()) {
+      if (f.cargo < 0) {
+        for (const cell of m.market)
+          if (cellDistance(cell, f.cell) <= 2 && clearLine(m, f.cell, cell)) {
+            action('Attirer le noyau · ' + square(cell), 'Charger à distance · 1 PC', () => {
+              pay()
+              f.cargo = m.market.splice(m.market.indexOf(cell), 1)[0]
+              return 'Noyau attiré' + collect(s, m, f)
+            })
+          }
+      } else if (!c.shielded.includes(i))
+        action('Coque de phase', 'Absorber le prochain impact · 1 PC', () => {
+          pay()
+          c.shielded!.push(i)
+        })
+    }
     if (stats.ability !== 'dash' && m.tokens[a] > 0 && !t.boost && !c.moved)
       choices.push({
         label: 'Élan',
@@ -815,6 +900,7 @@ export function missionMoves(s: GameState, m: Match): Option[] {
       action('Relais à ' + name, 'Transmettre le noyau', () => {
         g.cargo = f.cargo
         f.cargo = -1
+        if (c.shielded) c.shielded = c.shielded.map((k) => (k === i ? j : k))
         return 'Relais à ' + name + collect(s, m, g)
       })
   }
@@ -835,6 +921,7 @@ export function missionMoves(s: GameState, m: Match): Option[] {
     const speed = Math.max(
       1,
       stats.speed +
+        Number(b.advanced && b.mode === 'briar' && c.paths[1] === 0) +
         Number(t.boost) * (stats.ability === 'dash' ? 2 : 1) -
         Number(t.slow) -
         Number(f.cargo >= 0),

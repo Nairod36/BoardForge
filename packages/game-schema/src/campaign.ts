@@ -6,6 +6,26 @@ export type CampaignId = (typeof campaignIds)[number]
 export const isCampaign = (id: unknown): id is CampaignId => campaignIds.some((x) => x === id)
 export const isAdventure = (id: CampaignId) => id === 'briar' || id === 'masque'
 
+export const campaignOptions = {
+  briar:
+    'Chaque sceau accorde un bienfait au groupe selon la voie choisie. Les deuxième et troisième sites modifient les capacités du groupe jusqu’au dénouement.',
+  masque:
+    'Près de chaque témoin déjà entendu, vérifiez un alibi une seule fois. Pour 1 énergie et 1 soupçon, le groupe écarte un innocent encore plausible.',
+  citadels:
+    'Pour 1 PC, plantez votre bannière sur un bastion proche. Elle ajoute 2 au contrôle tant que vous en défendez les abords. Une bannière par joueur, une seule par bastion. Un rival peut la remplacer.',
+  rift: 'Pour 1 PC, attirez un noyau libre visible à deux cases, ou protégez une cargaison. La coque absorbe le prochain impact et empêche la perte du noyau.',
+}
+export const gifts = [
+  [
+    'Source · chaque héros debout récupère 4 PV',
+    'Étoile · énergie du groupe restaurée et menace réduite de 2',
+  ],
+  ['Passage · +1 pas pour le groupe', 'Ramure · +1 en sauvegarde pour le groupe'],
+  [
+    'Mémoire · +1 dé de combat pour le groupe',
+    'Voile · éclairs du gardien réduits à 1 dégât et menace réduite de 3',
+  ],
+]
 export const campaigns: Record<CampaignId, Edition> = {
   citadels: {
     name: 'Les Bastions d’ambre',
@@ -176,6 +196,7 @@ export const Campaign = z
     budget: z.int().min(3).max(30),
     energy: z.int().min(1).max(6),
     actions: z.int().min(1).max(3),
+    advanced: z.boolean().optional(),
     contracts: z.boolean(),
     director: z.boolean(),
     notes: z.string().max(400),
@@ -235,6 +256,10 @@ export type Traits = {
   rank: number[]
 }
 export type Mission = {
+  flags?: number[]
+  alibis?: number[]
+  checked?: number[]
+  shielded?: number[]
   book: Campaign
   phase: 'draft' | 'orders' | 'act' | 'level' | 'director' | 'accuse' | 'end'
   selected: number
@@ -275,6 +300,19 @@ export function suspect(i: number, count = 6) {
     i < 2 ? 'lune' : 'soleil',
     ['iris', 'ambre', 'cèdre', 'rose'][i],
   ]
+}
+// Also used by bots and the casebook. This must depend only on public testimony.
+export function plausible(c: Mission) {
+  return c.book.suspects
+    .map((_, i) => i)
+    .filter(
+      (i) =>
+        !c.alibis?.includes(i) &&
+        c.cleared.every(
+          (k, j) =>
+            !c.clues[j] || c.clues[j] === clues[k] + ' · ' + suspect(i, c.book.suspects.length)[k],
+        ),
+    )
 }
 export function sheet(book: Campaign, f: Figure) {
   return f.owner >= 0 ? book.roster[f.role] : f.role === 5 ? book.boss : book.enemy

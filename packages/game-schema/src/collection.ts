@@ -1,3 +1,5 @@
+import { socialIds, socialGames, isSocialGame, partyCards, type SocialState } from './socialGames'
+export * from './socialGames'
 import type { Variant } from './variant'
 import {
   galeFace,
@@ -22,12 +24,16 @@ export const titles = [
   'armada',
   ...classicIds,
   ...campaignIds,
+  ...socialIds,
 ] as const
 export type Title = (typeof titles)[number]
 export const teamNames = ['Azur', 'Corail', 'Or'] as const
 export type Team = (typeof teamNames)[number]
 export const supportsTeams = (id: Title, seats: number) =>
-  (seats === 4 || seats === 6) && seats <= collection[id].max && collection[id].category !== 'JDR'
+  (seats === 4 || seats === 6) &&
+  seats <= collection[id].max &&
+  !partyCards(id) &&
+  collection[id].category !== 'JDR'
 export function balancedTeams(teams: Team[], seats: number) {
   const sides = new Set(teams)
   return (
@@ -58,6 +64,7 @@ export type Edition = {
 export const collection: Record<Title, Edition> = {
   ...classics,
   ...campaigns,
+  ...socialGames,
   tides: {
     name: 'Marées de jade',
     category: 'Cartes',
@@ -162,6 +169,7 @@ export const collection: Record<Title, Edition> = {
     rules: [
       'Deux activations par tour. Chaque golem agit une fois. Sélectionnez une figurine puis une case. Le Colosse résiste mieux, le Coureur avance jusqu’à trois cases et le Sage soigne ses alliés voisins.',
       'Un déplacement suit les cases libres sans diagonale. Une impulsion au contact retire 2 cœurs à un golem adverse. Le couvert des bois réduit la perte de 1. Un golem épuisé revient près de sa base à votre prochain tour.',
+      'Sur un sanctuaire, dépensez une activation et une charge pour marquer 1 point et récupérer 1 cœur. Deux charges par joueur. Vous pouvez ensuite perdre la case avant le décompte.',
       'À la fin de chaque manche, chaque sanctuaire occupé vaut 2 points. Repousser un golem à sa base vaut 1 point. Le premier à 12 après la manche, ou le mieux classé après 10 manches, l’emporte.',
     ],
   },
@@ -175,12 +183,14 @@ export const collection: Record<Title, Edition> = {
     rules: [
       'Deux vaisseaux par flotte, une action par vaisseau à chaque tour. Le Sillage se déplace de trois cases, la Nef de deux. Le vent offre une case supplémentaire en ligne droite. Les navires survolent la tempête mais ne peuvent s’y arrêter.',
       'Sur un cristal libre, le navire le charge. Rejoignez votre port pour gagner 5 points. Un navire chargé perd une case de portée. Une onde à deux cases ou moins repousse un rival, lui fait lâcher son cristal et lui retire 1 cœur.',
+      'Deux fois par partie, tournez le vent avant de partir. Le changement profite aussi aux flottes suivantes. Transmettez un cristal à un allié à deux cases ou moins pour accélérer une livraison.',
       'La Nef peut réparer son propre équipage. Un navire sans cœurs repart du port au prochain tour. Une livraison fait réapparaître un cristal. Meilleur score après la manche des 10 points ou après 12 manches.',
     ],
   },
 }
 export type Move = {
   label: string
+  amount?: number
   detail?: string
   card?: number
   cell?: number
@@ -203,7 +213,18 @@ export type Match = {
   variant?: Variant
   rulePoints?: number[]
   classic?: ClassicState
+  social?: SocialState
   mission?: Mission
+  stakes?: {
+    phase: 'wager' | 'draw' | 'bet' | 'settled'
+    opening: number[]
+    paid: number[]
+    folded: boolean[]
+    queue: number[]
+    raises: number
+    ceiling: number
+    net?: number[]
+  }
   round: number
   limit: number
   step: number
@@ -248,7 +269,7 @@ export const address = (i: number, w: number) =>
   String.fromCharCode(65 + (i % w)) + (1 + Math.floor(i / w))
 export const face = (id: Title, c: number, variant?: Variant) => {
   if (id === 'gale' && variant) return galeFace(c, variant).label
-  if (isClassic(id)) return standardFace(id, c)
+  if (isClassic(id) || isSocialGame(id)) return standardFace(id, c)
   if (id === 'fireflies') return insects[c]
   if (id === 'garden') return flora[c]
   const family = id === 'tides' ? symbols : id === 'masks' ? treasures : essences

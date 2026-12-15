@@ -125,6 +125,11 @@ export function MissionBoard({
                   ring={crown ? 0.037 : 0.016}
                 />
               )}
+              {c.flags?.includes(i) && (
+                <group position={[0.133, 0.024, -0.134]}>
+                  <Mini kind="flag" tint={colors[c.flags.indexOf(i)]} wide={0.15} height={0.32} />
+                </group>
+              )}
               {shrine && m.owners[i] >= 0 && (
                 <Disc r={0.155} y={0.005} ring={0.022} c={colors[m.owners[i]]} />
               )}
@@ -178,6 +183,17 @@ export function MissionBoard({
               yaw={((facing[f.owner] ?? 180) * Math.PI) / 180}
             />
             {(f.hp < f.max || active || detail) && <Health hp={f.hp} max={f.max} color={color} />}
+            {c.shielded?.includes(i) && (
+              <mesh position-y={0.17}>
+                <sphereGeometry args={[0.231, 20, 16]} />
+                <meshStandardMaterial
+                  color="#51efff"
+                  transparent
+                  opacity={0.33}
+                  depthWrite={false}
+                />
+              </mesh>
+            )}
             {f.cargo >= 0 && (
               <group position={[0.12, 0.25, 0.03]}>
                 <Mini kind="clubJewel" tint={gold} wide={0.13} />

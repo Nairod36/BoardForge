@@ -200,6 +200,7 @@ export function scenario(mode: CampaignId): Campaign {
     rounds: detective ? 9 : rpg ? 12 : mode === 'rift' ? 9 : 7,
     goal: detective ? 14 : rpg ? 18 : mode === 'rift' ? 12 : 16,
     actions: 2,
+    advanced: true,
     contracts: !rpg,
     budget: mode === 'rift' ? 12 : 11,
     energy: rpg ? 3 : 2,

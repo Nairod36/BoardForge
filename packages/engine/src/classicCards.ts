@@ -9,6 +9,7 @@ import {
   type Match,
   type GameState,
 } from '@tableverse/game-schema'
+import { openStakes, advanceStakeHand, closeStakes, doubleStake, stakeMoves } from './stakes'
 import { galeMoves } from './gale'
 import { finish, range, shuffle, take, type Option } from './editionHelpers'
 const rank = (v: number) => (v >= 52 ? 13 : v % 13)
@@ -42,6 +43,7 @@ export function setupCards(s: GameState, m: Match) {
   m.market = []
   m.table = []
   s.active = 0
+  if ((id === 'poker' || id === 'blackjack') && openStakes(s, m)) return
   if (id === 'battle') {
     m.market = range(n)
     m.deck.length -= m.deck.length % n
@@ -266,7 +268,9 @@ function blackjack(s: GameState, m: Match): Option[] {
   const h = m.hands[s.active],
     c = m.classic!
   const advance = () => {
-    if (s.active + 1 < s.players.length) {
+    if (m.stakes) {
+      if (advanceStakeHand(s, m)) return ''
+    } else if (s.active + 1 < s.players.length) {
       s.active++
       return ''
     }
@@ -291,11 +295,25 @@ function blackjack(s: GameState, m: Match): Option[] {
                 : v === bank
                   ? 1
                   : 0
-      s.players[i].points += gain
+      if (m.stakes) {
+        const payout =
+          v > 21
+            ? 0
+            : natural
+              ? Number(bj)
+              : bj
+                ? 2.5
+                : bank > 21 || v > bank
+                  ? 2
+                  : Number(v === bank)
+        s.players[i].points += m.stakes.paid[i] * payout
+        m.sets[i] = hand.slice()
+      } else s.players[i].points += gain
       m.tricks[i] = v
     })
     c.result = 'Banque ' + bank + ' · ' + m.tricks.join(' / ')
-    if (m.round === m.limit) finish(s)
+    if (m.stakes) closeStakes(s, m, c.result)
+    else if (m.round === m.limit) finish(s)
     else c.pending = true
     return ' · ' + c.result
   }
@@ -314,6 +332,21 @@ function blackjack(s: GameState, m: Match): Option[] {
       return 'Reste' + advance()
     },
   })
+  if (
+    m.stakes &&
+    h.length === 2 &&
+    twentyOne(h) < 21 &&
+    s.players[s.active].points >= m.stakes.paid[s.active]
+  ) {
+    options.push({
+      label: 'Doubler',
+      apply() {
+        doubleStake(s, m)
+        h.push(m.deck.pop()!)
+        return 'Double la mise' + advance()
+      },
+    })
+  }
   return options
 }
 export function pokerScore(h: number[], variant?: Variant) {
@@ -412,6 +445,10 @@ function poker(s: GameState, m: Match): Option[] {
     apply() {
       m.market = []
       m.step = 0
+      if (m.stakes) {
+        advanceStakeHand(s, m)
+        return 'Garde sa main'
+      }
       if (a < s.players.length - 1) {
         s.active++
         return 'Garde sa main'
@@ -503,6 +540,8 @@ export function classicCardMoves(s: GameState, m: Match): Option[] {
         },
       },
     ]
+  if (m.stakes && m.stakes.phase !== 'draw')
+    return stakeMoves(s, m, (h) => pokerScore(h, m.variant))
   switch (m.id) {
     case 'gale':
       return galeMoves(s, m)

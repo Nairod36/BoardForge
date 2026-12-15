@@ -2,6 +2,9 @@ import { gameText, translate } from './i18n'
 import { useState } from 'react'
 import {
   abilities,
+  gifts,
+  campaignOptions,
+  plausible,
   address,
   cellDistance,
   collection,
@@ -124,6 +127,7 @@ function instructionText(m: Match) {
 function Evidence({ m }: { m: Match }) {
   const { book, cleared, clues: found } = m.mission!
   const [marked, mark] = useState<number[]>([])
+  const candidates = plausible(m.mission!)
   return (
     <section className="casebook">
       <h3>{translate('Registre des invités')}</h3>
@@ -132,14 +136,17 @@ function Evidence({ m }: { m: Match }) {
           'Comparez les témoignages, puis touchez un nom pour le rayer de vos hypothèses. Ces marques restent ici jusqu’à la fermeture du registre.',
         )}
       </p>
+      <p className="quest-note">
+        {translate('Pistes compatibles')} · {candidates.map((i) => book.suspects[i]).join(' / ')}
+      </p>
       <div className="case-heading">
         <b>{translate('Indice')}</b>
         {clues.map((label, i) => {
           const clue = found[cleared.indexOf(i)]
           return (
             <div key={label}>
-              {label}
-              <strong>{clue?.split(' · ')[1] ?? '?'}</strong>
+              {translate(label)}
+              <strong>{translate(clue?.split(' · ')[1] ?? '?')}</strong>
             </div>
           )
         })}
@@ -154,9 +161,16 @@ function Evidence({ m }: { m: Match }) {
             mark((old) => (old.includes(i) ? old.filter((v) => v !== i) : [...old, i]))
           }
         >
-          <b>{name}</b>
+          <b>
+            {name}
+            {m.mission!.alibis?.includes(i)
+              ? ' · ' + translate('Alibi confirmé')
+              : !candidates.includes(i)
+                ? ' ×'
+                : ''}
+          </b>
           {suspect(i, book.suspects.length).map((value) => (
-            <span key={value}>{value}</span>
+            <span key={value}>{translate(value)}</span>
           ))}
         </button>
       ))}
@@ -169,6 +183,21 @@ function Dossier({ m }: { m: Match }) {
     rpg = isAdventure(b.mode)
   return (
     <div className="quest-paper">
+      {b.advanced && <p className="quest-note">{translate(campaignOptions[b.mode])}</p>}
+      {c.flags?.map(
+        (cell, i) =>
+          cell >= 0 && (
+            <p key={i}>
+              {translate('Bannière')} · {translate('J')}
+              {i + 1} · {address(cell, 9)}
+            </p>
+          ),
+      )}
+      {c.shielded?.map((i) => (
+        <p key={i}>
+          {translate('Coque de phase')} · {address(m.figures[i].cell, 9)}
+        </p>
+      ))}
       <p>{translate(b.intro)}</p>
       <h3>{objective(m)}</h3>
       <p>
@@ -237,6 +266,9 @@ function Dossier({ m }: { m: Match }) {
               {c.cleared.includes(k)
                 ? '✓ ' + translate(scene.success || scene.resolution)
                 : translate(scene.text || 'Approchez pour découvrir la rencontre.')}
+              {b.mode === 'briar' && b.advanced && c.paths[k] >= 0 && (
+                <strong> · {translate(gifts[k][c.paths[k]])}</strong>
+              )}
             </p>
           ))}
           <p>
@@ -362,6 +394,11 @@ export function MissionActions({
     <>
       <div className="quest-actions">
         <Button onClick={() => set('book')}>{translate('Dossier')}</Button>
+        {b.mode === 'masque' && c.cleared.length > 0 && (
+          <b>
+            {plausible(c).length} / {b.suspects.length}
+          </b>
+        )}
         {can && (
           <Button variant="default" onClick={() => set('options')}>
             {special ? translate(title) : scene ? translate('Rencontre') : 'Actions'}
@@ -370,7 +407,16 @@ export function MissionActions({
         {can &&
           !special &&
           available
-            .filter((o) => !o.label.startsWith('Contrat ·'))
+            .filter(
+              (o) =>
+                !o.label.startsWith('Contrat ·') &&
+                !(
+                  scene &&
+                  b.advanced &&
+                  b.mode === 'briar' &&
+                  [scene.action, scene.alternative].includes(o.label)
+                ),
+            )
             .map((o, k) => (
               <Button key={k} title={o.detail && gameText(o.detail)} onClick={() => go(o)}>
                 {gameText(o.label)}
@@ -416,6 +462,7 @@ export function MissionActions({
                   <b>{translate(scene.name)}</b> · {translate(scene.text)}
                 </p>
               )}
+              {c.phase === 'accuse' && <Evidence m={m} />}
               <div className="quest-list">
                 {available.map((o, k) => (
                   <button
