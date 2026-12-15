@@ -261,7 +261,7 @@ test('orthographic box selection and a custom playable path', async ({ page: p }
   await p.screenshot({ path: 'test-results/path.png' })
   await btn('Tester').click()
   await p.getByText('Lancer D6', { exact: false }).click()
-  await expect(p.getByText(/8 pts/)).toBeVisible()
+  await expect(p.getByText('8 pts', { exact: true })).toBeVisible()
   expect(errors).toEqual([])
 })
 

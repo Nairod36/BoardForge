@@ -1,8 +1,10 @@
+import { bindBoardZoom } from './boardZoom'
 import { useLayoutEffect, useRef } from 'react'
 import { useThree } from '@react-three/fiber'
 import type { Desk, Point } from '@tableverse/game-schema'
 import {
   clampLens,
+  preset,
   feltBasis,
   radians,
   shortAngle,
@@ -61,8 +63,17 @@ export function useTableGestures(
       e.preventDefault()
       e.stopPropagation()
     }
+    const releaseZoom = bindBoardZoom(
+      gl.domElement,
+      (factor, at) => {
+        if (owned.size || host.querySelector('.felt-input:active')) return
+        const point = at && offset(at)
+        steer((l) => zoomAt({ ...l, overview: false }, factor, point))
+      },
+      () => steer((l) => preset(l.mode)),
+    )
     const wheel = (e: WheelEvent) => {
-      if (e.ctrlKey || e.metaKey || owned.size || host.querySelector('.felt-input:active')) return
+      if (owned.size || host.querySelector('.felt-input:active')) return
       swallow(e)
       const amount = Math.max(-160, Math.min(160, e.deltaY * (e.deltaMode ? 16 : 1)))
       const at = offset({ x: e.clientX, y: e.clientY })
@@ -153,6 +164,7 @@ export function useTableGestures(
     window.addEventListener('blur', clear)
     return () => {
       clear()
+      releaseZoom()
       host.removeEventListener('wheel', wheel, true)
       host.removeEventListener('contextmenu', swallow, true)
       host.removeEventListener('pointerdown', down, true)

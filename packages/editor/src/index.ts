@@ -1,3 +1,5 @@
+import { syncObjects, detach, pin, groupOf, expandSelection } from './objects'
+export * as objectTools from './objects'
 import { syncLayout, type Workspace } from './workshop'
 export * from './workshop'
 import { create } from 'zustand'
@@ -35,13 +37,13 @@ export function openDraft(id: string | undefined) {
     clipboard: [],
     preview: undefined,
     timeline: undefined,
-    selected: doc.entities.length ? [doc.entities[0].id] : [],
+    selected: doc.entities.length ? expandSelection(doc, [doc.entities[0].id]) : [],
     status: 'Local',
     notice: '',
   })
   if (id) storageKey = portableKey + '.' + id
 }
-type Entry = { doc: GameDefinition; label: string }
+type Entry = { doc: GameDefinition; label: string; group?: symbol }
 type Model = { name: string } & ({ kit: string } | { triangles: number[] })
 type State = {
   profileToOpen?: string
@@ -58,7 +60,7 @@ type State = {
   game?: GameState
   status: string
   notice: string
-  edit: (label: string, f: (d: GameDefinition) => void) => void
+  edit: (label: string, f: (d: GameDefinition) => void, group?: symbol) => void
   select: (id: string, multi?: boolean) => void
   add: (kind: Kind, p?: Vec, model?: Model) => void
   remove: () => void
@@ -90,7 +92,7 @@ export const useEditor = create<State>((set, get) => ({
     if (workspace === 'layout' || workspace === 'relief' || get().doc.settings.astra)
       set({ workspace })
   },
-  selected: doc.entities.length ? [doc.entities[0].id] : [],
+  selected: doc.entities.length ? expandSelection(doc, [doc.entities[0].id]) : [],
   past: [],
   future: [],
   clipboard: [],
@@ -101,33 +103,42 @@ export const useEditor = create<State>((set, get) => ({
     clearTimeout(timeout)
     timeout = setTimeout(() => set({ notice: '' }), 3400)
   },
-  edit(label, f) {
+  edit(label, f, group) {
     const { doc, game, past, notify } = get()
     if (game) return
     try {
       const draft = structuredClone(doc)
       const books = draft.settings.astra
       f(draft)
+      if (get().workspace === 'layout' && books === draft.settings.astra) syncObjects(doc, draft)
       if (books && books === draft.settings.astra && get().workspace === 'layout')
         syncLayout(doc, draft)
       const next = parseProject(draft)
       if (JSON.stringify(doc) === JSON.stringify(next)) return
       if (JSON.stringify(doc.board) === JSON.stringify(next.board)) next.board = doc.board
-      set({ doc: next, past: [...past.slice(-59), { doc, label }], future: [] })
+      set({
+        doc: next,
+        past:
+          group && past.at(-1)?.group === group
+            ? past
+            : [...past.slice(-59), { doc, label, group }],
+        future: [],
+      })
     } catch (e) {
       notify((e as Error).message)
     }
   },
   select(id, multi = false) {
-    const { selected } = get()
+    const { selected, doc, game, workspace } = get()
+    const unit = !game && workspace === 'layout' ? expandSelection(doc, [id]) : [id]
     set({
-      selected: id
-        ? multi
-          ? selected.includes(id)
-            ? selected.filter((x) => x !== id)
-            : [...selected, id]
-          : [id]
-        : [],
+      selected: !id
+        ? []
+        : !multi
+          ? unit
+          : selected.includes(id)
+            ? selected.filter((x) => !unit.includes(x))
+            : [...new Set([...selected, ...unit])],
     })
   },
   add(kind, p, model) {
@@ -189,12 +200,30 @@ export const useEditor = create<State>((set, get) => ({
       duplicate ? doc.entities.filter((e) => selected.includes(e.id)) : clipboard,
     )
     if (!clones.length) return
+    const groups = new Map<string, string>()
+    const offset = doc.board.cellSize
+    const dx = clones.some(
+      (e) => e.components.Transform.position[0] + offset > (doc.board.cols * offset) / 2,
+    )
+      ? -offset
+      : offset
     for (const e of clones) {
+      const prior = groupOf(e)
+      if (prior) {
+        if (!groups.has(prior)) groups.set(prior, uid())
+        e.components.CustomProperties!.bfGroup = groups.get(prior)!
+      }
       e.id = uid()
+      detach(e)
+      pin(e)
       e.name = e.name.slice(0, 61) + ' · copie'
       e.locked = false
       const t = e.components.Transform,
         [x, , z] = t.position
+      if (clones.length > 1) {
+        t.position[0] += dx
+        continue
+      }
       t.position = place(doc.board, x + doc.board.cellSize, z, true)
       if (t.position[0] === x) t.position = place(doc.board, x - doc.board.cellSize, z, true)
     }
@@ -219,7 +248,10 @@ export const useEditor = create<State>((set, get) => ({
               : get().workspace,
       past: forward ? [...past, entry] : past.slice(0, -1),
       future: forward ? future.slice(1) : [entry, ...future],
-      selected: get().selected.filter((id) => item.doc.entities.some((e) => e.id === id)),
+      selected: expandSelection(
+        item.doc,
+        get().selected.filter((id) => item.doc.entities.some((e) => e.id === id)),
+      ),
     })
   },
   save() {
@@ -236,7 +268,7 @@ export const useEditor = create<State>((set, get) => ({
     const next = parseProject(doc)
     get().edit('Ouverture du projet', (d) => Object.assign(d, next))
     set({
-      selected: next.entities.length ? [next.entities[0].id] : [],
+      selected: next.entities.length ? expandSelection(next, [next.entities[0].id]) : [],
       profileToOpen: undefined,
       workspace: next.settings.astra ? 'map' : 'layout',
     })

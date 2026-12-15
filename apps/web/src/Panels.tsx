@@ -12,6 +12,7 @@ import { project } from '@tableverse/engine'
 import { Invitation, useRoom } from './Rooms'
 import { useState } from 'react'
 import {
+  Link2,
   Minus,
   ChevronDown,
   ChevronRight,
@@ -47,7 +48,7 @@ import {
 } from 'lucide-react'
 import { phaseAllows, kinds, type Entity, type Kind } from '@tableverse/game-schema'
 import { assets } from '@tableverse/asset-library'
-import { useEditor } from '@tableverse/editor'
+import { useEditor, objectTools } from '@tableverse/editor'
 
 import { Button, Icon, Section } from './controls'
 
@@ -65,9 +66,11 @@ const glyphs: Partial<Record<Kind, typeof Box>> = {
   card: Spade,
 }
 export function Tree({
+  multiple,
   menu,
   create,
 }: {
+  multiple: boolean
   menu: (x: number, y: number, id: string) => void
   create: () => void
 }) {
@@ -75,7 +78,9 @@ export function Tree({
   const [query, setQuery] = useState(''),
     [fold, setFold] = useState<Record<string, boolean>>({})
   const groups = [...new Set(doc.entities.map((e) => e.group))]
+  const links = [...new Set(doc.entities.map(objectTools.groupOf).filter(Boolean))]
   const row = (e: Entity) => {
+    const group = objectTools.groupOf(e)
     const Glyph = glyphs[e.components.Mesh.kind] ?? Box
     return (
       <div
@@ -83,10 +88,16 @@ export function Tree({
         className={'tree-row ' + (selected.includes(e.id) ? 'on ' : '') + (e.hidden ? 'off' : '')}
         onContextMenu={(ev) => menu(ev.clientX, ev.clientY, e.id)}
       >
-        <button onClick={(ev) => select(e.id, ev.shiftKey)}>
+        <button onClick={(ev) => select(e.id, multiple || ev.shiftKey)}>
           <Glyph style={{ color: e.components.Mesh.color }} />
           <span>{templateLabel(e.name)}</span>
         </button>
+        {group && (
+          <small className="group-number">
+            <Link2 />
+            {links.indexOf(group) + 1}
+          </small>
+        )}
         {e.locked && <Lock />}
         <button
           hidden={!!doc.settings.astra}
@@ -133,7 +144,9 @@ export function Tree({
         </button>
         {groups.map((g) => {
           const list = doc.entities.filter(
-            (e) => e.group === g && e.name.toLowerCase().includes(query.toLowerCase()),
+            (e) =>
+              e.group === g &&
+              templateLabel(e.name).toLowerCase().includes(query.trim().toLowerCase()),
           )
           const open = !!query || !(fold[g] ?? g === 'Décors')
           return list.length ? (

@@ -64,9 +64,19 @@ Les règles s’exécutent dans l’ordre décroissant de priorité, puis dans l
 ### Construire le plateau
 
 1. Dans **Construire → Relief**, choisissez **Case**, **Bloc** ou **Zone libre**. En zone libre, chaque passage ajoute des cases. Réglez la hauteur puis cliquez sur **Monter**, **Abaisser** ou **Aplanir**. **Colline** ajuste les cases autour de la sélection selon le rayon et la pente. Le relief fonctionne dès que le plateau a une grille.
-2. **Construire → Assemblage** et **Construire → Génération** utilisent les profils des livres. Si nécessaire, vérifiez l’aperçu et confirmez leur activation. Pour placer un mur, une barrière ou une porte, tracez un segment sur le plateau. Activez **Raccord automatique** pour accrocher les extrémités proches. Choisissez **Étirer** ou **Répéter** et tirez une poignée violette. Pour reprendre un segment déjà posé, utilisez **Retoucher**.
-3. Pour empiler deux décors, cochez **Ce modèle peut servir de support** pour le profil du dessous. Posez-le, choisissez le profil du dessus, activez **Empiler** et cliquez sur le support.
-4. Dans **Génération**, cliquez sur **+ Décor** pour chaque profil autorisé. Réglez la quantité, la fréquence par case et la distance minimale. **Aperçu** et **Relancer** laissent le plateau intact jusqu’à **Appliquer**. La graine reproduit les choix à contraintes identiques. Déplacez un décor à la main ou cliquez sur **Conserver aux prochaines générations** pour le garder. Les supports des objets conservés restent aussi en place.
+2. Dans **Construire → Objets 3D**, cliquez sur une pièce, même importée. Dans l’inspecteur, choisissez **Assembler**, puis **Répéter** ou **Étirer**. Choisissez l’axe X ou Z et tirez une poignée violette. **Raccord automatique** rapproche les extrémités pendant le déplacement. Ces commandes sont disponibles dès le premier objet, avec ou sans livres.
+3. Pour empiler des décors, sélectionnez celui du dessous et cochez **Assembler → Utiliser comme support**. Sélectionnez ensuite celui du dessus, choisissez **Assembler → Empiler** et cliquez sur le support.
+4. Pour répartir des copies sur le plateau, sélectionnez une pièce et cliquez sur **Générer**. **Ajouter un objet** permet de combiner plusieurs modèles. Réglez la quantité, la fréquence par case, la distance minimale et la hauteur maximale. **Aperçu** et **Relancer** laissent le plateau intact jusqu’à **Appliquer**. La graine reproduit le résultat à paramètres identiques. L’original reste en place. Déplacez une copie ou cliquez sur **Conserver aux prochaines générations** pour la garder. Les réglages de génération par profil restent accessibles dans le **Livre de plateau**.
+
+### Manipuler plusieurs pièces
+
+Sélectionnez des pièces avec **Maj + clic** sur le plateau ou dans la scène. Sans clavier, activez **Sélection multiple** dans la barre du plateau et touchez les pièces voulues. Vous pouvez aussi tracer un rectangle en partant d’un espace vide. Faites glisser une des pièces ou modifiez les coordonnées du centre dans l’inspecteur. Leur espacement reste identique, y compris sur une grille hexagonale. Appuyez sur **F** ou cliquez sur **Cadrer la sélection** pour voir les pièces de près. **Grouper** enregistre le lien dans le projet. Un clic sur un membre sélectionne ensuite tout le groupe. **Dégrouper** rend chaque pièce indépendante sans la déplacer. Les numéros dans la scène permettent de repérer les pièces liées. Les raccourcis sont **Ctrl + G** pour grouper et **Ctrl + Maj + G** pour dégrouper. Sur Mac, remplacez **Ctrl** par **⌘**.
+
+Sur téléphone, le bouton en bas à gauche bascule entre la bibliothèque et les propriétés sous le plateau.
+
+Pour régler la taille d’une pièce, saisissez une valeur ou faites glisser le curseur sous le champ. L’option **Lier les axes** conserve les proportions. Désactivez-la pour régler les axes séparément. Un seul **Ctrl + Z** ou **⌘ + Z** annule tout le geste.
+
+Utilisez la molette, le pincement à deux doigts ou les touches **+** et **−** pour zoomer sur le plateau. La touche **0** rétablit le cadrage. Si le navigateur avait déjà agrandi la page, **⌘ + 0** sur Mac ou **Ctrl + 0** sur PC rétablit également son zoom.
 
 ### Collections et profils des modèles
 

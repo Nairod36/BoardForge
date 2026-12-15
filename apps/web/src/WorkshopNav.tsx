@@ -1,13 +1,11 @@
 import type { AstraProfile } from '@tableverse/game-schema'
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
   Boxes,
   Box,
   Flag,
   Layers,
-  Blocks,
-  Dices,
   Mountain,
   Tags,
   Library,
@@ -89,8 +87,6 @@ function constructionTools() {
   return [
     ['layout', l('Objets 3D', '3D objects'), Box],
     ['relief', l('Relief', 'Terrain'), Layers],
-    ['assembly', l('Assemblage', 'Assembly'), Blocks],
-    ['generation', l('Génération', 'Generator'), Dices],
   ] as const
 }
 
@@ -112,25 +108,45 @@ export function WorkshopNav({ onChange }: { onChange?: (tab: Workspace) => void 
           aria-label={l('Outils de création', 'Creation tools')}
         >
           {sections().map(([key, title, I, hint, subtitle]) => (
-            <button
-              key={key}
-              type="button"
-              title={hint}
-              aria-pressed={key === 'layout' ? building : workspace === key}
-              aria-haspopup={key !== 'layout' && !books ? 'dialog' : undefined}
-              aria-label={subtitle ? title : undefined}
-              onClick={() => open(key)}
-            >
-              <I size={subtitle ? 18 : 16} />
-              {subtitle ? (
-                <span className="workshop-task">
-                  {title}
-                  <small>{subtitle}</small>
-                </span>
-              ) : (
-                title
+            <Fragment key={key}>
+              <button
+                type="button"
+                title={hint}
+                aria-pressed={key === 'layout' ? building : workspace === key}
+                aria-haspopup={key !== 'layout' && !books ? 'dialog' : undefined}
+                aria-label={subtitle ? title : undefined}
+                onClick={() => open(key)}
+              >
+                <I size={subtitle ? 18 : 16} />
+                {subtitle ? (
+                  <span className="workshop-task">
+                    {title}
+                    <small>{subtitle}</small>
+                  </span>
+                ) : (
+                  title
+                )}
+              </button>
+              {building && key === 'layout' && (
+                <div
+                  className="build-tools"
+                  role="group"
+                  aria-label={l('Outils du plateau', 'Board tools')}
+                >
+                  {constructionTools().map(([key, name, Icon]) => (
+                    <button
+                      type="button"
+                      key={key}
+                      aria-pressed={workspace === key}
+                      onClick={() => open(key)}
+                    >
+                      <Icon size={15} />
+                      {name}
+                    </button>
+                  ))}
+                </div>
               )}
-            </button>
+            </Fragment>
           ))}
           <span className="workshop-mode">
             {books ? (
@@ -144,28 +160,6 @@ export function WorkshopNav({ onChange }: { onChange?: (tab: Workspace) => void 
           </span>
           <LanguagePicker />
         </div>
-        {building && (
-          <div
-            className="build-tools"
-            role="group"
-            aria-label={l('Outils du plateau', 'Board tools')}
-          >
-            {constructionTools().map(([key, name, Icon]) => (
-              <button
-                type="button"
-                key={key}
-                aria-pressed={workspace === key}
-                aria-haspopup={
-                  !books && (key === 'assembly' || key === 'generation') ? 'dialog' : undefined
-                }
-                onClick={() => open(key)}
-              >
-                <Icon size={15} />
-                {name}
-              </button>
-            ))}
-          </div>
-        )}
       </nav>
       {target && !books && <ActivateBooks target={target} close={() => request(undefined)} />}
     </>
@@ -263,16 +257,6 @@ export function ActivateBooks({
         {preview ? (
           <>
             <p>
-              {target === 'assembly' &&
-                l(
-                  'Active les livres pour raccorder des murs ou empiler des décors. ',
-                  'Enable books to join walls and stack scenery. ',
-                )}
-              {target === 'generation' &&
-                l(
-                  'Active les livres pour choisir les décors à répartir sur ce plateau. ',
-                  'Enable books to choose the scenery to scatter across this board. ',
-                )}
               {target === 'map' &&
                 l(
                   'Active les livres pour choisir les cases de départ des figurines de chaque camp. ',
