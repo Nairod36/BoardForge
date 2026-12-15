@@ -397,14 +397,14 @@ export const GameDefinition = z
         d.board.grid === 'none' ||
         d.rules.nodes.length
       )
-        errors.push('Incompatible Astra configuration')
+        errors.push('Incompatible wargame configuration')
       if (errors.length)
         ctx.addIssue({
           code: 'custom',
           message: errors.slice(0, 8).join(' · '),
         })
     } else if (d.entities.some((e) => e.components.Astra))
-      ctx.addIssue({ code: 'custom', message: 'Missing Astra books' })
+      ctx.addIssue({ code: 'custom', message: 'Missing wargame books' })
     const w = d.settings.workshop
     if (w) {
       const valid = mechanicOptions(d)
@@ -584,6 +584,11 @@ export type GameState = {
 export type GameSnapshot = { versionId: string; state: GameState }
 export type GameVersion = Readonly<{ id: string; createdAt: string; definition: GameDefinition }>
 export const maxBytes = 2_000_000
+// Upgrade only the four former built-in titles. Keep author-defined titles intact.
+export function gameDisplayName(title: string) {
+  return title.replace(/^Astra · (Mist crossing|Twin banners|Beacon run|First light)$/, '$1')
+}
+
 export function parseProject(input: unknown): GameDefinition {
   if (
     input &&
@@ -606,6 +611,8 @@ export function parseProject(input: unknown): GameDefinition {
   }
   if (new TextEncoder().encode(JSON.stringify(result.data)).length > maxBytes)
     throw Error('Projet trop volumineux · maximum 2 Mo')
+  if (result.data.settings.astra)
+    result.data.metadata.name = gameDisplayName(result.data.metadata.name)
   return result.data
 }
 export function fromJSON(text: string) {

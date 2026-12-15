@@ -35,7 +35,7 @@ export function extract(d: GameDefinition, kind: Book) {
 export function importBook(d: GameDefinition, value: unknown) {
   const x = value as ReturnType<typeof extract>
   if (!x || x.astra !== 1 || !['army', 'field', 'rules'].includes(x.kind))
-    throw Error('Invalid Astra book')
+    throw Error('Invalid BoardForge book')
   const copy = structuredClone(d),
     a = copy.settings.astra!
   const next = booksSchema.shape[x.kind].parse(x.content)

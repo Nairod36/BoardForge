@@ -35,6 +35,7 @@ import {
 } from 'lucide-react'
 import { GradeBadge } from './Shop'
 import { LevelBadge } from './Progress'
+import { gameDisplayName } from '@tableverse/game-schema'
 import type {
   Contacts,
   Person,
@@ -591,7 +592,7 @@ function Story({ item }: { item: FeedItem }) {
               {translate('JEU PUBLIÉ ·')} {release.players} {translate('JOUEURS ·')}{' '}
               {release.duration} MIN
             </small>
-            <strong>{release.name}</strong>
+            <strong>{gameDisplayName(release.name)}</strong>
             <span>{release.summary}</span>
           </div>
           <ArrowUpRight />
@@ -605,7 +606,7 @@ function Story({ item }: { item: FeedItem }) {
               {translate('RÉSULTAT PARTAGÉ ·')} {result.players} {translate('JOUEURS')}
             </small>
             <strong>
-              {translate(outcomes[result.outcome])} · {result.game}
+              {translate(outcomes[result.outcome])} · {gameDisplayName(result.game)}
             </strong>
             <span>
               {result.turns} {translate('coups')}
@@ -713,7 +714,7 @@ function Feed() {
                 <option value="">{translate('Choisir un jeu public')}</option>
                 {games.data.map((g) => (
                   <option value={g.id} key={g.id}>
-                    {g.name} · {g.players} {translate('joueurs')}
+                    {gameDisplayName(g.name)} · {g.players} {translate('joueurs')}
                   </option>
                 ))}
               </select>

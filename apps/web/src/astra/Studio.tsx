@@ -26,6 +26,7 @@ import type { Measure } from '@tableverse/shared'
 import { Modal, Icon } from '../controls'
 import { CampaignTemplates } from '../CampaignTemplates'
 import { Projects } from '../Projects'
+import { Logo } from '../Logo'
 import { Gallery } from '../Gallery'
 import { hosted, RoomDialog } from '../Rooms'
 import { MeasurePanel } from '../MeasurePanel'
@@ -112,7 +113,7 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
   const session = useAstraPlay(b, shown, viewer, !game || !watching, measureMove)
   const update: Update = (f) => {
     previewSet(undefined)
-    edit('Astra · ' + tab, (d) => {
+    edit(tab, (d) => {
       f(d.settings.astra!, d)
       refit(d)
     })
@@ -227,7 +228,7 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
         builder.wallLine(d, p, from, to, snap, stretch)
         if (done) {
           ghostSet(undefined)
-          edit('Astra · ' + p.name, (q) => Object.assign(q, d))
+          edit(p.name, (q) => Object.assign(q, d))
         } else ghostSet(d)
       } catch (err) {
         ghostSet(undefined)
@@ -307,7 +308,7 @@ export function AstraStudio({ download }: { download: (name: string, d: GameDefi
             <ArrowLeft size={18} />
           </a>
         )}
-        <b>ASTRA</b>
+        <Logo />
         {game ? (
           <>
             <strong>{doc.metadata.name}</strong>

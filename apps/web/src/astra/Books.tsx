@@ -51,7 +51,7 @@ export function Files({ a, update }: { a: Astra; update: Update }) {
     )
     const el = document.createElement('a')
     el.href = url
-    el.download = x.name + '.astra.json'
+    el.download = x.name + '.boardforge.json'
     el.click()
     setTimeout(() => URL.revokeObjectURL(url), 1500)
   }

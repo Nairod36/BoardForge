@@ -201,7 +201,7 @@ export function astraKit(mode: Astra['mode']): GameDefinition {
   const d = blank(),
     war = mode === 'wargame'
   d.metadata = {
-    name: war ? 'Astra · Twin banners' : 'Astra · Mist crossing',
+    name: war ? 'Twin banners' : 'Mist crossing',
     description:
       'Control the crossing. Eliminate the opposing force or lead on points at the end of round 8. Each elimination scores one point.',
   }
@@ -399,7 +399,7 @@ export function astraKit(mode: Astra['mode']): GameDefinition {
 export function beaconRun() {
   const d = astraKit('wargame')
   d.metadata = {
-    name: 'Astra · Beacon run',
+    name: 'Beacon run',
     description:
       'Control the beacons. A lone side holds a flank for one point. The southern relay awards two for numerical superiority. First to five, or lead after six rounds.',
   }
@@ -445,7 +445,7 @@ export function firstLight() {
   const d = beaconRun(),
     a = d.settings.astra!
   d.metadata = {
-    name: 'Astra · First light',
+    name: 'First light',
     description:
       'Move your scouts before the first round. Use the grove to hide, protect your leader and hold the relay. Reach five points or lead after six rounds.',
   }

@@ -37,7 +37,7 @@ import {
 } from 'lucide-react'
 import { useEditor } from '@tableverse/editor'
 import { SalonName, spectatorLimit, type RoomListing } from '@tableverse/networking'
-import { type Profile } from '@tableverse/game-schema'
+import { gameDisplayName, type Profile } from '@tableverse/game-schema'
 import { LanguagePicker } from './LanguagePicker'
 import { translate as t } from './i18n'
 import { readIdentity, useIdentity } from './identity'
@@ -446,7 +446,7 @@ export function Home({ games }: { games: boolean }) {
                 }}
               >
                 <History />
-                {t('Mes salons récents')} <span>{recent[0].name}</span>
+                {t('Mes salons récents')} <span>{gameDisplayName(recent[0].name)}</span>
                 <ChevronRight />
               </button>
             )}
@@ -608,7 +608,7 @@ export function Home({ games }: { games: boolean }) {
             <div key={s.id} className="row">
               <Button className="room-row" disabled={busy} onClick={() => enter(s.id)}>
                 <History />
-                {s.name} · {s.id.slice(-6)}
+                {gameDisplayName(s.name)} · {s.id.slice(-6)}
               </Button>
               <Icon
                 title={t('Retirer de la liste')}

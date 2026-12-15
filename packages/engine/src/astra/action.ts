@@ -503,7 +503,7 @@ export function playAstra(b: Board, prev: GameState, a: GameAction, actor: numbe
     // moving side receives those waypoints if concealment was triggered.
     if (ev.routes && ev.trace.some((v) => v.endsWith('→ hide'))) ev.audience = [actor]
     else if (viewers.length !== s.players.length + 1) ev.audience = viewers
-  } else throw Error('Use Astra controls')
+  } else throw Error('Use the wargame controls')
   if (a.type === 'end' || a.type === 'phase') proximity(s)
   if (!s.astra!.allocation) finish(s)
   ev.trace = ev.trace.slice(0, 100)

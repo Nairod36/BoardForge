@@ -1,7 +1,7 @@
 import { translate } from './i18n'
 import { useState, useEffect, type FormEvent } from 'react'
 import { useEditor } from '@tableverse/editor'
-import { parseProject } from '@tableverse/game-schema'
+import { gameDisplayName, parseProject } from '@tableverse/game-schema'
 import {
   Gem,
   BookOpen,
@@ -221,7 +221,7 @@ export function Gallery({ close, account, launch, publicLink }: Props) {
               className="g-hero"
               style={{ background: 'linear-gradient(115deg,' + game.color + '88,#302551)' }}
             >
-              <h3>{game.name}</h3>
+              <h3>{gameDisplayName(game.name)}</h3>
               {signature(game)}
               <p>{game.owner.bio}</p>
             </div>
@@ -509,7 +509,7 @@ export function Gallery({ close, account, launch, publicLink }: Props) {
                         )}
                       </span>
                     </div>
-                    <b>{d.name}</b>
+                    <b>{gameDisplayName(d.name)}</b>
                     {signature(d)}
                     <p>{d.summary}</p>
                   </button>

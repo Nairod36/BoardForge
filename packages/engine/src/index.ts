@@ -121,7 +121,7 @@ export function onBoard(board: GameDefinition['board'], [x, y, z]: [number, numb
 export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor = prev.active) {
   const a = GameAction.parse(raw)
   if (prev.astra) return playAstra(d.board, prev, a, actor)
-  if (a.type === 'astra') throw Error('Missing Astra')
+  if (a.type === 'astra') throw Error('Missing wargame rules')
   const w = d.settings.workshop
   if (a.type === 'craft' && (!w || !prev.runtime)) throw Error('Mécanique indisponible')
   if (!w || !prev.runtime) return base(d, prev, a, actor)
@@ -135,7 +135,7 @@ export function act(d: GameDefinition, prev: GameState, raw: GameAction, actor =
   return advanceWorkshop(d, prev, result, actor, a, context(a, prev, actor, move))
 }
 function base(d: GameDefinition, prev: GameState, a: GameAction, actor: number): GameState {
-  if (a.type === 'astra') throw Error('Missing Astra')
+  if (a.type === 'astra') throw Error('Missing wargame rules')
   if (a.type === 'gale') {
     if (d.settings.edition !== 'gale') throw Error('Réaction réservée à Rafale')
     return reactGale(prev, actor, a.choice)
