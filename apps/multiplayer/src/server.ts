@@ -1197,7 +1197,7 @@ class Session {
         (action.type === 'duel' && action.choice === 'again'))
     )
       return client?.send('rejected', updating)
-    const lock = 'id' in action ? this.locks.get(action.id) : undefined
+    const lock = 'id' in action && action.id ? this.locks.get(action.id) : undefined
     const targetLock =
       (action.type === 'pulse' || action.type === 'craft') && action.target
         ? this.locks.get(action.target)

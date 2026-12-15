@@ -35,20 +35,10 @@ function sections() {
       translate('Construire'),
       Box,
       l(
-        'Régler la grille, peindre le plateau et ajouter des décors.',
-        'Set up the grid, paint the board and add scenery.',
+        'Créer le terrain, placer les figurines et définir les zones de départ.',
+        'Build terrain, place miniatures and define starting areas.',
       ),
-      translate('Grille et décors'),
-    ],
-    [
-      'map',
-      translate('Déployer'),
-      Flag,
-      l(
-        'Placer les figurines de chaque camp sur leurs cases de départ.',
-        'Place each side’s miniatures on their starting spaces.',
-      ),
-      translate('Cases de départ'),
+      l('Plateau et armées', 'Board and armies'),
     ],
     [
       'rules',
@@ -87,6 +77,7 @@ function constructionTools() {
   return [
     ['layout', l('Objets 3D', '3D objects'), Box],
     ['relief', l('Relief', 'Terrain'), Layers],
+    ['armies', l('Armées', 'Armies'), Flag],
   ] as const
 }
 
@@ -257,7 +248,7 @@ export function ActivateBooks({
         {preview ? (
           <>
             <p>
-              {target === 'map' &&
+              {target === 'armies' &&
                 l(
                   'Active les livres pour choisir les cases de départ des figurines de chaque camp. ',
                   'Enable books to choose the starting spaces for each side’s miniatures. ',
@@ -296,7 +287,7 @@ export function ActivateBooks({
               </label>
             )}
             <div className="book-contents">
-              {tabs.slice(2, 5).map(([key, title, I, desc]) => (
+              {tabs.slice(1, 4).map(([key, title, I, desc]) => (
                 <div key={key}>
                   <I size={17} />
                   <b>{title}</b>
@@ -361,9 +352,7 @@ export function ActivateBooks({
           </Button>
           {preview && (
             <Button variant="default" onClick={confirm}>
-              {target === 'map'
-                ? l('Activer et déployer', 'Enable and deploy')
-                : l('Activer et ouvrir', 'Enable and open') + ' ' + targetName}{' '}
+              {l('Activer et ouvrir', 'Enable and open') + ' ' + targetName}{' '}
               <ArrowRight size={16} />
             </Button>
           )}

@@ -258,3 +258,73 @@ it('keeps the allocation private through reconnect and processes duplicated roll
     await server.gracefullyShutdown(false)
   }
 }, 30000)
+
+it('keeps deployment private through seat reconnection, then switches the entire table to turn one', async () => {
+  const d = astraKit('skirmish')
+  d.entities = d.entities.filter((e) => e.id.startsWith('scout'))
+  d.settings.astra!.field.starts = [
+    [45, 46],
+    [52, 53],
+  ]
+  const server = createServer()
+  await server.listen(26848, '127.0.0.1')
+  const endpoint = 'ws://127.0.0.1:26848'
+  const rooms: Room[] = []
+  try {
+    const { a, b, observer, id } = await tablePlayers(endpoint, rooms, d)
+    const first = {
+      revision: 0,
+      action: { type: 'deployment', kind: 'place', id: 'scout-0', dest: 46, revision: 0 },
+    }
+    b.room.send('intent', first)
+    observer.room.send('intent', first)
+    a.room.send('intent', { ...first, action: { ...first.action, id: 'scout-1' } })
+    a.room.send('intent', { ...first, action: { ...first.action, dest: 52 } })
+    await until(
+      () => b.errors.length === 1 && observer.errors.length === 1 && a.errors.length === 2,
+    )
+    expect(a.view().game.revision).toBe(0)
+    a.room.send('intent', first)
+    await until(() => [a, b, observer].every((p) => p.view().game.revision === 1))
+    expect(a.view().game.entities[0].components.Astra?.at).toBe(46)
+    expect(JSON.stringify(observer.view())).not.toContain('scout-0')
+    expect(JSON.stringify(b.view())).not.toContain('scout-0')
+    await a.room.leave()
+    await until(() => b.view().connected === 1)
+    const again = await new Client(endpoint).joinById(id, { token: a.token })
+    rooms.push(again)
+    let back: RoomView | undefined
+    again.onMessage('view', (v: RoomView) => {
+      back = v
+    })
+    again.onMessage('*', () => {})
+    await until(() => back?.game.revision === 1 && b.view().connected === 2)
+    expect(back!.game.entities[0].components.Astra?.at).toBe(46)
+    expect(back!.game.astra?.deployment?.roster.map((e) => e.id)).toEqual(['scout-0'])
+    again.send('intent', {
+      revision: 1,
+      action: { type: 'deployment', kind: 'ready', revision: 1 },
+    })
+    await until(() => b.view().game.active === 1)
+    b.room.send('intent', {
+      revision: 2,
+      action: { type: 'deployment', kind: 'default', revision: 2 },
+    })
+    await until(() => b.view().game.revision === 3)
+    b.room.send('intent', {
+      revision: 3,
+      action: { type: 'deployment', kind: 'ready', revision: 3 },
+    })
+    await until(
+      () => back?.game.revision === 4 && [b, observer].every((p) => p.view().game.revision === 4),
+    )
+    for (const v of [back!, b.view(), observer.view()]) {
+      expect(v.game.astra?.deployment).toBeUndefined()
+      expect(v.game.entities.map((e) => e.components.Astra?.at)).toEqual([46, 53])
+      expect([v.game.turn, v.game.active]).toEqual([1, 0])
+    }
+  } finally {
+    await Promise.allSettled(rooms.filter((r) => r.connection.isOpen).map((r) => r.leave()))
+    await server.gracefullyShutdown(false)
+  }
+}, 30000)

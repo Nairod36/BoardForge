@@ -31,7 +31,7 @@ export function openDraft(id: string | undefined) {
   useEditor.setState({
     doc,
     profileToOpen: undefined,
-    workspace: doc.settings.astra ? 'map' : 'layout',
+    workspace: 'layout',
     past: [],
     future: [],
     clipboard: [],
@@ -87,7 +87,7 @@ const doc = initial(storageKey)
 let timeout: ReturnType<typeof setTimeout>
 export const useEditor = create<State>((set, get) => ({
   doc,
-  workspace: doc.settings.astra ? 'map' : 'layout',
+  workspace: 'layout',
   goTo(workspace) {
     if (workspace === 'layout' || workspace === 'relief' || get().doc.settings.astra)
       set({ workspace })
@@ -241,11 +241,9 @@ export const useEditor = create<State>((set, get) => ({
       workspace:
         get().workspace === 'relief' && !!doc.settings.astra === !!item.doc.settings.astra
           ? 'relief'
-          : !item.doc.settings.astra
+          : !item.doc.settings.astra || !doc.settings.astra
             ? 'layout'
-            : !doc.settings.astra
-              ? 'map'
-              : get().workspace,
+            : get().workspace,
       past: forward ? [...past, entry] : past.slice(0, -1),
       future: forward ? future.slice(1) : [entry, ...future],
       selected: expandSelection(
@@ -270,7 +268,7 @@ export const useEditor = create<State>((set, get) => ({
     set({
       selected: next.entities.length ? expandSelection(next, [next.entities[0].id]) : [],
       profileToOpen: undefined,
-      workspace: next.settings.astra ? 'map' : 'layout',
+      workspace: 'layout',
     })
   },
   play(on, preview = get().preview) {

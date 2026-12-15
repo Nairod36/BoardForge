@@ -607,8 +607,8 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
           </summary>
           <p>
             {l(
-              'Dans Déployer, sélectionnez une figurine pour enregistrer son unité. Placez ensuite le groupe avec Formations.',
-              'In Deploy, select a miniature to save its unit. Use Formations to place the group.',
+              'Dans Construire → Armées, sélectionnez une figurine pour enregistrer son unité. Placez ensuite le groupe avec Formations.',
+              'In Build → Armies, select a miniature to save its unit. Use Formations to place the group.',
             )}
           </p>
           {army.formations?.map((v, i) => (

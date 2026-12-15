@@ -493,6 +493,13 @@ export const GameDefinition = z
   })
 export type GameDefinition = z.infer<typeof GameDefinition>
 export const GameAction = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z.literal('deployment'),
+    kind: z.enum(['place', 'reserve', 'default', 'ready']),
+    revision: z.number().int().nonnegative(),
+    id: z.string().min(1).max(64).optional(),
+    dest: z.number().int().min(0).max(1151).optional(),
+  }),
   AstraAction,
   z.object({ type: z.literal('move'), id, position: vec }).strict(),
   z.object({ type: z.literal('pulse'), id, target: id }).strict(),
@@ -547,6 +554,7 @@ export type GameEvent = AstraEvent & {
 }
 export type GameState = {
   astra?: {
+    deployment?: { roster: Entity[] }
     scouting?: boolean
     allocation?: import('./keywordRules').Allocation
     books: Astra

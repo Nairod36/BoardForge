@@ -1,4 +1,4 @@
-import { useAstraPlay } from './astra/Play'
+import { useAstraPlay, l, label as armyLabel } from './astra/Play'
 import { TablePeople } from './TablePeople'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LogOut, PanelRight, Ruler, UsersRound, X } from 'lucide-react'
@@ -106,8 +106,9 @@ export function ProjectTools({
     return () => wide.removeEventListener('change', change)
   }, [])
   useEffect(() => {
-    if (game.runtime?.pending?.seat === seat) show(true)
-  }, [game.runtime?.pending?.seat, seat])
+    if (game.runtime?.pending?.seat === seat || (game.astra?.deployment && game.active === seat))
+      show(true)
+  }, [game.runtime?.pending?.seat, seat, !!game.astra?.deployment, game.active])
   useEffect(() => {
     if (game.astra && c.selection[0]) show(true)
   }, [c.selection[0], !!game.astra])
@@ -136,17 +137,24 @@ export function ProjectTools({
   const turn =
     view.connected < game.players.length
       ? t('En attente') + ' · ' + view.connected + '/' + game.players.length
-      : canPlay
-        ? t('À vous de jouer')
-        : (view.presence[game.active]?.name || game.players[game.active].name) + ' ' + t('joue')
+      : game.astra?.deployment
+        ? canPlay
+          ? l('Placez vos figurines', 'Place your miniatures')
+          : t('Déploiement') +
+            ' · ' +
+            (view.presence[game.active]?.name || t(game.players[game.active].name))
+        : canPlay
+          ? t('À vous de jouer')
+          : (view.presence[game.active]?.name || game.players[game.active].name) + ' ' + t('joue')
   return (
     <>
       <div className="felt-bar">
         <ReturnToSalon view={view} />
         <div className="felt-title">
-          <b>{view.metadata.name}</b>
+          <b>{game.astra ? t(view.metadata.name) : view.metadata.name}</b>
           <small>
-            {t('Table')} {play.index + 1} · {t('Tour')} {game.turn}
+            {t('Table')} {play.index + 1} ·{' '}
+            {game.astra?.deployment ? t('Déploiement') : t('Tour') + ' ' + game.turn}
           </small>
         </div>
         <Social inline />
@@ -227,7 +235,13 @@ export function ProjectTools({
               {!rack && (
                 <div className="felt-status" role="status">
                   <strong>{turn}</strong>
-                  {game.events[0] && <small>{gameText(game.events[0].message)}</small>}
+                  {game.events[0] && (
+                    <small>
+                      {game.events[0].type === 'deployment'
+                        ? armyLabel(game.events[0].message)
+                        : gameText(game.events[0].message)}
+                    </small>
+                  )}
                   {!open && (
                     <Button variant="default" onClick={() => show(true)}>
                       {t('Actions de jeu')}

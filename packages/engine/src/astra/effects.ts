@@ -28,6 +28,8 @@ export const gridOf = (s: GameState) => ({
 export function astraVisible(s: GameState, e: Entity, seat: number) {
   const { books: a, stats } = s.astra!,
     owner = e.components.Ownership
+  // Start zones can conceal units. Reveal the two layouts together, after entry effects.
+  if (s.astra!.deployment && owner !== undefined) return seat === owner
   if (
     owner === undefined ||
     seat === owner ||
@@ -223,7 +225,11 @@ export function setup(s: GameState, d: GameDefinition) {
       s.astra.stats[e.id] = { individual: 0, unit: 0, squad: 0, status: [] }
     } else delete c.Unit
   }
-  refreshPhase(s, -1, d.board)
+  if (!books.field.starts) beginBattle(s, d.board)
+}
+
+export function beginBattle(s: GameState, b: Board) {
+  refreshPhase(s, -1, b)
   boundary(s, 'DCL02')
   beginScouts(s)
   proximity(s)

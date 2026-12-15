@@ -46,7 +46,7 @@ import { MemberDialog, PortraitEditor } from './Wardrobe'
 import { Button, Icon, Modal } from './controls'
 import { Logo } from './Logo'
 import { MeetingTable } from './MeetingTable'
-import { GameShelf, type Choice } from './GameShelf'
+import { GameShelf, canChoosePlacement, choosePlacement, type Choice } from './GameShelf'
 
 const visitor: Profile = { name: '', animal: 'fox' }
 function roomCode(text: string) {
@@ -507,6 +507,18 @@ export function Home({ games }: { games: boolean }) {
                 placeholder={t('La table des amis')}
               />
             </label>
+            {game && canChoosePlacement(game) && (
+              <label>
+                {t('Placement des armées')}
+                <select
+                  value={game.definition?.settings.astra?.field.starts ? 'players' : 'fixed'}
+                  onChange={(e) => pick(choosePlacement(game, e.target.value === 'players'))}
+                >
+                  <option value="fixed">{t('Positions fixes')}</option>
+                  <option value="players">{t('Placement par les joueurs')}</option>
+                </select>
+              </label>
+            )}
             {game?.edition && (
               <label>
                 {t('Places à remplir pour commencer')}

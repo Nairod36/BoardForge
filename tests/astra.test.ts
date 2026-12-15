@@ -348,10 +348,15 @@ describe('Astra · construction', () => {
   })
   it('paints a graded hill without moving a piece to the wrong elevation', () => {
     const { d } = empty()
-    builder.terrain(d, [45], 'hill', 1, 2, 0.25)
+    builder.terrain(d, [45], 'hill', 1, 4)
     expect(A.center(d.board, 47)[1]).toBe(0.5)
     expect(d.entities[0].components.Transform.position[1]).toBe(1)
-    expect(A.center(d.board, 48)[1]).toBe(0)
+    expect(A.center(d.board, 48)[1]).toBe(0.25)
+    expect(A.center(d.board, 49)[1]).toBe(0)
+    builder.terrain(d, [45], 'hill', 2, 6)
+    expect(A.center(d.board, 48)[1]).toBe(1)
+    expect(A.center(d.board, 50)[1]).toBeCloseTo(1 / 3)
+    expect(A.center(d.board, 51)[1]).toBe(0)
   })
 })
 import { decide } from '../packages/engine/src'

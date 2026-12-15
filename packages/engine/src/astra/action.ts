@@ -27,6 +27,7 @@ import {
   zones,
 } from './geometry'
 import { routes } from './routes'
+import { deploy } from './deployment'
 import { awardObjectives, finish } from './objectives'
 import { astraVisible, refreshPhase, resolve, traverse } from './effects'
 
@@ -218,6 +219,10 @@ export function advanceReason(s: GameState, e: Entity, g: Formation) {
 }
 export function playAstra(b: Board, prev: GameState, a: GameAction, actor: number) {
   if (prev.winner !== null || actor !== prev.active || !prev.players[actor]) throw Error('Inactive')
+  if (prev.astra!.deployment) {
+    if (a.type !== 'deployment') throw Error('Deployment in progress')
+    return deploy(b, prev, a)
+  }
   const s = structuredClone(prev),
     { books, stats } = s.astra!,
     phase = books.rules.phases[s.phase]

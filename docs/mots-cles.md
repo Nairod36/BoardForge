@@ -21,7 +21,7 @@ Le lexique se recherche par nom français ou anglais, identifiant et liens. Les 
 | Livre de règles | Phases, autorisations et points d’action, registre des étiquettes personnalisées, règles et pouvoirs classiques |
 | Livre d’armée | Taille des groupes, chef, profils, gabarit, statistiques, capacités, nombre d’exemplaires et propriétés des équipements |
 | Livre de plateau → Zone | Cases, rayon, restrictions et mots-clés de terrain |
-| Déployer → Inspecter | Valeurs propres à un seul objet, prioritaires sur son profil |
+| Construire → Armées → Inspecter | Valeurs propres à un seul objet, prioritaires sur son profil |
 
 Les règles s’enregistrent dans le Livre de règles. Les valeurs des profils suivent le Livre d’armée et les zones suivent le Livre de plateau. Les trois livres se copient et s’importent indépendamment. Une règle attachée à un objet précis exige que cet identifiant existe dans le jeu de destination.
 

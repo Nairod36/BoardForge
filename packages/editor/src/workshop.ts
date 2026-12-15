@@ -14,7 +14,7 @@ import { nearest, uid } from '@tableverse/shared'
 export type Workspace =
   | 'relief'
   | 'layout'
-  | 'map'
+  | 'armies'
   | 'rules'
   | 'field'
   | 'army'
@@ -180,7 +180,7 @@ export function attachBooks(source: GameDefinition, mode: BookMode, grid?: 'squa
   return parseProject(d)
 }
 
-// The visual editor and the deployment view operate on the same entity IDs.
+// Keep tactical cells aligned with edits to 3D objects.
 export function syncLayout(before: GameDefinition, d: GameDefinition) {
   const a = d.settings.astra!
   const old = new Map(before.entities.map((e) => [e.id, e]))

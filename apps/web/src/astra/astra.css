@@ -527,3 +527,29 @@
 .kw-preview span {
   margin-top: 3px;
 }
+
+.as-panel .start-areas .as-flag {
+  justify-content: flex-start;
+  color: #eee8ff;
+  font-weight: 600;
+  font-size: 13px;
+}
+.start-areas .as-row i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.as-panel .deployment-roster {
+  display: grid;
+  gap: 5px;
+  max-height: 34dvh;
+  overflow: auto;
+}
+.as-panel .deployment-roster button {
+  justify-content: space-between;
+  text-align: left;
+  white-space: normal;
+}
+.deployment-roster small {
+  flex-shrink: 0;
+}

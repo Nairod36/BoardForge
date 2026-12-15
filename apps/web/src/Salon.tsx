@@ -35,7 +35,13 @@ import {
 import { translate as t } from './i18n'
 import { useRoom, leave, copy, copyInvite, sendTable } from './Rooms'
 import { Chat, PlayerList, Social } from './Social'
-import { games as catalog, GameShelf, type Choice } from './GameShelf'
+import {
+  games as catalog,
+  GameShelf,
+  canChoosePlacement,
+  choosePlacement,
+  type Choice,
+} from './GameShelf'
 import { MeetingTable } from './MeetingTable'
 import { Button, Icon, Modal } from './controls'
 import { Logo } from './Logo'
@@ -99,7 +105,7 @@ export function Salon({ view }: { view: RoomView }) {
     retrying = useRoom((s) => s.retrying)
   const paused = useRoom((s) => !!s.maintenance)
   const notice = useEditor((e) => e.notice)
-  const [games, choose] = useState(false),
+  const [games, choose] = useState<boolean | Choice>(false),
     [members, show] = useState(false)
   const salon = view.salon ?? { name: view.metadata.name, waiting: false, host: null }
   const { play: camera } = usePlay(view)
@@ -143,9 +149,13 @@ export function Salon({ view }: { view: RoomView }) {
     room?.send('vote', { revision: view.game.revision, choice, ready })
     choose(false)
   }
-  function launch(choice: Choice, teams?: Team[]) {
+  function launch(choice: Choice, teams?: Team[], byPlayers?: boolean) {
     if (paused) return
     if (!host) return propose(choice.id, true)
+    if (canChoosePlacement(choice)) {
+      if (byPlayers === undefined) return choose(choice)
+      choice = choosePlacement(choice, byPlayers)
+    }
     const revision = view.game.revision
     const formation = teams
       ? { teams, members: group.map((i) => view.presence[i].peer!) }
@@ -476,7 +486,25 @@ export function Salon({ view }: { view: RoomView }) {
       {!play && selected !== undefined && view.tables && (
         <TableMap view={view} index={selected} close={() => inspect(undefined)} />
       )}
-      {!play && games && seated && !free && !paused && (
+      {!play && typeof games === 'object' && host && seated && !free && !paused && (
+        <Modal title={t(games.name)} close={() => choose(true)}>
+          <h3>{t('Placement des armées')}</h3>
+          <p>
+            {t(
+              'Gardez les positions du scénario ou laissez chaque camp placer ses figurines dans sa zone avant le premier tour.',
+            )}
+          </p>
+          <div className="return-actions">
+            <Button variant="outline" onClick={() => launch(games, undefined, false)}>
+              {t('Positions fixes')}
+            </Button>
+            <Button variant="default" onClick={() => launch(games, undefined, true)}>
+              {t('Placement par les joueurs')}
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {!play && games === true && seated && !free && !paused && (
         <Modal title={t(host ? 'Choisir un jeu' : 'Proposer un jeu')} close={() => choose(false)}>
           <p>
             {t(
