@@ -3,7 +3,14 @@ import { useMemo, useEffect, useRef, type ReactNode } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as T from 'three'
 import { model } from './models'
-import { isClassic, face, type Point, type Kind, type Title } from '@tableverse/game-schema'
+import {
+  isClassic,
+  isSocialGame,
+  face,
+  type Point,
+  type Kind,
+  type Title,
+} from '@tableverse/game-schema'
 import { cardInk } from './cardInk'
 type Art = { faces: string; covers: string }
 // All silhouettes and tint slots use the same Blender import as the editor.
@@ -167,7 +174,8 @@ export function Print({
       c.clearRect(0, 0, 256, 352)
       c.textAlign = 'center'
       c.textBaseline = 'middle'
-      if (id && isClassic(id) && card !== undefined) cardInk(c, id, card, variant)
+      if (id && (isClassic(id) || isSocialGame(id)) && card !== undefined)
+        cardInk(c, id, card, variant)
       else if (id && card !== undefined) {
         c.fillStyle = '#fff0c9'
         c.beginPath()
@@ -219,7 +227,7 @@ export function Print({
       invalidate()
     }
     paint()
-    if (art && id && !isClassic(id) && card !== undefined) {
+    if (art && id && !isClassic(id) && !isSocialGame(id) && card !== undefined) {
       const family = Math.floor(card / 10)
       const mask = id === 'masks' && !bid && family === 2
       const slot = bid

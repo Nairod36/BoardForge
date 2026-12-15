@@ -78,7 +78,7 @@ export function gameText(message: string): string {
         .replace(/^pioche (\d+) et passe$/, 'draw $1 and skip')
         .replace(/^Budget de (\d+) points$/, 'Budget of $1 points')
         .replace(
-          /^(Colonne|Retourner|Annonce|Joue|Mise|Changer|Pioche|Encaisser|Bouclier à|Bouclier|Contrat|Activer|Accusation|Éclair|Soigner|Relais à|Défier|Aller en|Couronne|Objectif|Tempête ligne|Indices|Sceaux|Soupçon|Menace|Ouvre avec) (.+)$/,
+          /^(Carte|Banque|Colonne|Retourner|Annonce|Joue|Mise|Changer|Pioche|Encaisser|Bouclier à|Bouclier|Contrat|Activer|Accusation|Éclair|Soigner|Relais à|Défier|Aller en|Couronne|Objectif|Tempête ligne|Indices|Sceaux|Soupçon|Menace|Ouvre avec) (.+)$/,
           (_, verb: string, target: string) => translate(verb) + ' ' + translate(target),
         )
         .replace(/(\d+) carte\(s\)/, '$1 card(s)')

@@ -81,12 +81,21 @@ export const knobs: Record<Title | 'duel', Record<string, Field>> = {
     group: num('Taille maximale des groupes', 4, 1, 4),
     jokers: flag('Inclure les jokers'),
   },
+  pyramid: { rows: num('Rangées de cartes', 5, 3, 5) },
+  palm: { rounds: num('Tours de table', 4, 2, 8) },
+  thirteen: { rounds: rounds(3), hand: hand(5, 8) },
+  atolls: {
+    pearls: num('Perles sur le plateau', 6, 0, 12),
+    bridge: num('Bonus de jonction', 4, 1, 8),
+  },
   poker: {
+    buyIn: num('Jetons fictifs au départ (0 pour jouer au score)', 0, 0, 1000, 10),
     rounds: rounds(3),
     changes: num('Échanges par joueur', 3, 0, 3),
     reward: num('Points du gagnant', 1, 1, 10),
   },
   blackjack: {
+    buyIn: num('Jetons fictifs au départ (0 pour jouer au score)', 0, 0, 1000, 10),
     rounds: rounds(5),
     dealer: num('Seuil de la banque', 17, 12, 20),
     natural: num('Points du blackjack', 3, 1, 10),
@@ -163,6 +172,7 @@ export const knobs: Record<Title | 'duel', Record<string, Field>> = {
     tokens: num('Souffles initiaux', 2, 0, 10),
   },
   basalt: {
+    tokens: num('Charges de sanctuaire', 2, 0, 6),
     target: target(12),
     rounds: rounds(10),
     heal: num('Soin du sage', 2, 1, 6),
@@ -171,6 +181,7 @@ export const knobs: Record<Title | 'duel', Record<string, Field>> = {
     speed: num('Déplacement du coureur', 3, 1, 5),
   },
   armada: {
+    tokens: num('Changements de vent', 2, 0, 6),
     target: target(10),
     rounds: rounds(12),
     delivery: num('Valeur du cristal', 5, 1, 20),
@@ -273,11 +284,13 @@ export const value = (m: { variant?: Variant }, key: string, fallback: number) =
 export function enabledEvents(id: Title | 'duel') {
   const res: (keyof typeof events)[] = ['action', 'gain']
   if (id === 'duel') return ['action', 'strike', 'guard'] as (keyof typeof events)[]
-  if (['gale', 'eight', 'aurora', 'president', 'tides', 'rummy'].includes(id)) res.push('card')
+  if (['gale', 'eight', 'aurora', 'president', 'tides', 'thirteen', 'rummy'].includes(id))
+    res.push('card')
   if (['gale', 'eight', 'aurora', 'president'].includes(id)) res.push('last')
   if (['gale', 'eight', 'aurora', 'elixir', 'rummy', 'blackjack'].includes(id)) res.push('draw')
   if (['gale', 'eight', 'aurora', 'president', 'go'].includes(id)) res.push('pass')
-  if (['four', 'noughts', 'go', 'reversi', 'prism', 'garden'].includes(id)) res.push('drop')
+  if (['four', 'noughts', 'go', 'reversi', 'prism', 'atolls', 'garden'].includes(id))
+    res.push('drop')
   if (
     [
       'chess',
@@ -298,6 +311,9 @@ export function enabledEvents(id: Title | 'duel') {
   if (
     [
       'tides',
+      'thirteen',
+      'palm',
+      'pyramid',
       'masks',
       'fireflies',
       'blackjack',
@@ -327,7 +343,7 @@ export const cellCount = (id: Title | 'duel') =>
     ? 42
     : id === 'noughts'
       ? 9
-      : id === 'garden'
+      : id === 'garden' || id === 'atolls'
         ? 36
         : ['prism', 'armada', 'basalt', 'courier'].includes(id)
           ? 49
@@ -335,11 +351,13 @@ export const cellCount = (id: Title | 'duel') =>
             ? 64
             : 81
 export function cardIds(id: Title | 'duel') {
-  const count = id === 'gale' ? 68 : id === 'tides' ? 40 : id === 'rummy' ? 52 : 54
+  const count =
+    id === 'gale' ? 68 : id === 'tides' ? 40 : id === 'rummy' || id === 'thirteen' ? 52 : 54
   return Array.from({ length: count }, (_, i) => i).filter((c) => id !== 'tides' || c % 10 > 0)
 }
 export function validVariant(id: Title | 'duel', v: Variant) {
   return (
+    (!v.values.buyIn || !v.rules.length) &&
     (!v.movement ||
       v.movement.every(
         (x) =>

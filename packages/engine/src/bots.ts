@@ -1,5 +1,6 @@
 import { astraDecision } from './astra/bot'
 import { boardSearch, goDecision, lineDecision } from './boardBot'
+import { classicCardMoves, pokerScore, twentyOne } from './classicCards'
 import { cardPlan, positionScore } from './botStrategy'
 import { chessDecision } from './chessBot'
 // Computer players. They only ever submit actions through act(), so a bot can never
@@ -7,8 +8,7 @@ import { chessDecision } from './chessBot'
 // before any lookahead so that bots do not read other hands or the deck order.
 import {
   allied,
-  clues,
-  suspect,
+  plausible,
   teamWin,
   type GameAction,
   type GameDefinition,
@@ -145,13 +145,7 @@ function determinize(s: GameState, seat: number, rng: () => number) {
     } else shuffle(m.deck.sort((a, b) => a - b))
     const c = m.mission
     if (c && c.culprit !== undefined) {
-      const possible = c.book.suspects
-        .map((_, i) => i)
-        .filter((i) =>
-          c.clues.every((hint) =>
-            suspect(i, c.book.suspects.length).some((v, k) => clues[k] + ' · ' + v === hint),
-          ),
-        )
+      const possible = plausible(c)
       if (possible.length) c.culprit = pick(possible, rng)
     }
   }
@@ -261,6 +255,35 @@ export function decide(
   }
   const m = state.match
   if (m && state.active !== seat && m.id !== 'gale') return
+  if (m?.mission?.phase === 'accuse' && level !== 'easy') {
+    const remaining = plausible(m.mission)
+    if (remaining.length) return { type: 'choose', index: pick(remaining, rng) }
+  }
+  if (m?.stakes && state.active === seat && !m.classic?.result) {
+    const b = m.stakes
+    if (b.phase !== 'draw') {
+      const options = classicCardMoves(state, m)
+      const wager = b.phase === 'wager'
+      const strength = wager ? 0 : pokerScore(m.hands[seat], m.variant).type
+      const price = Math.max(...b.paid) - b.paid[seat]
+      const risk = level === 'easy' ? rng() * 130 : 20 + strength * 25 + (rng() < 0.1 ? 60 : 0)
+      const wanted = wager ? Math.max(2, Math.min(100, b.opening[seat] * 0.1)) : risk
+      let index = !wager && price > risk && options[1]?.label === 'Se coucher' ? 1 : 0
+      if (wager || (!index && (strength > 1 || rng() < 0.15)))
+        options.forEach((o, i) => {
+          if (o.amount && o.amount <= wanted) index = i
+        })
+      return { type: 'choose', index }
+    }
+    if (
+      m.id === 'blackjack' &&
+      level === 'hard' &&
+      twentyOne(m.hands[seat]) === 11 &&
+      twentyOne(m.table) < 11 &&
+      classicCardMoves(state, m).length === 3
+    )
+      return { type: 'choose', index: 2 }
+  }
   const basic = m && !m.variant?.rules.length && !d.settings.workshop && !m.mission
   if (basic && m.id === d.settings.edition && seat === state.active) {
     const index =

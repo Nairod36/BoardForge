@@ -129,6 +129,13 @@ export function Knobs({ id }: { id: Template }) {
       </div>
       <div className="variant-fields">
         {Object.entries(knobs[id]).map(([key, field]) => {
+          if (key === 'buyIn' && config.variant?.rules.length)
+            return (
+              <p key={key}>
+                {translate('Retirez les règles supplémentaires pour activer les mises.')}
+              </p>
+            )
+          if (config.variant?.values.buyIn && ['reward', 'natural'].includes(key)) return null
           const n = value(config, key, field.initial)
           const change = (x: number) =>
             editRule((v) => {
@@ -171,6 +178,10 @@ export function Triggers({ id }: { id: Template }) {
   const size = useEditor((s) => s.doc.settings.variant?.values.size ?? 2)
   const settings = useEditor((s) => s.doc.settings.variant)
   const rules = settings?.rules ?? []
+  if (settings?.values.buyIn)
+    return (
+      <p>{translate('Pour ajouter des règles de score, réglez les jetons de départ sur zéro.')}</p>
+    )
   return (
     <div className="variant-triggers">
       <h3>

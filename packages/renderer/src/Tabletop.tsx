@@ -96,6 +96,103 @@ function handAt(i: number, total: number, seat: number, count: number, paging: b
   }
 }
 
+const proofAt = (i: number) => ({ x: 2.03 + (i % 2) * 0.75, z: -0.5 + Math.floor(i / 2) })
+const palmAt = (i: number) => ({ x: [-2.1, 0, 2.1, 0][i], z: [0, -1.46, 0, 1.46][i] })
+function PartyFelt({ m, art, play }: { m: Match; art: Art; play?: Play }) {
+  const p = m.social!,
+    ink = collection[m.id].accent
+  if (m.id === 'pyramid') {
+    const hand = m.hands[play?.seat ?? -1] ?? []
+    let index = 0
+    return (
+      <>
+        {Array.from({ length: m.limit }, (_, k) => {
+          const count = m.limit - k
+          return Array.from({ length: count }, (_, i) => {
+            const slot = index++,
+              current = slot === m.table.length - 1
+            return (
+              <group
+                key={slot}
+                position={[
+                  center(i, count, 0.68) - 0.73,
+                  0.03,
+                  center(m.limit - k - 1, m.limit, 0.72),
+                ]}
+              >
+                {current && <Disc r={0.424} c={gold} y={0.01} />}
+                <Card
+                  id={m.id}
+                  art={art}
+                  w={0.49}
+                  tint={current ? gold : ink}
+                  card={m.table[slot]}
+                />
+              </group>
+            )
+          })
+        })}
+        {Array.from({ length: 4 }, (_, i) => {
+          const at = proofAt(i)
+          const v = p.phase === 'refresh' ? (i === m.step ? hand[0] : undefined) : hand[i]
+          return (
+            <group key={i} position={[at.x, 0.035, at.z]}>
+              <Card id={m.id} art={art} w={0.56} tint="#ab94ff" card={v} />
+              <Print label={String(i + 1)} y={0.09} z={0.408} color={gold} h={0.17} w={0.24} />
+            </group>
+          )
+        })}
+        {m.table.length > 0 && (
+          <group position={[-2.92, 0.04, 0]}>
+            <Card id={m.id} art={art} tint={gold} card={m.table.at(-1)} w={0.96} />
+          </group>
+        )}
+      </>
+    )
+  }
+  return (
+    <>
+      <Disc c={ink} r={1.46} y={0.018} ring={0.019} />
+      {Array.from({ length: Math.min(24, m.stock) }, (_, k) => {
+        const angle = (2 * Math.PI * k) / Math.min(24, m.stock)
+        return (
+          <group key={k} position={[Math.cos(angle) * 2.1, 0.025, Math.sin(angle) * 1.46]}>
+            <Card id={m.id} art={art} w={0.31} tint={ink} angle={Math.PI / 2 - angle} />
+          </group>
+        )
+      })}
+      <mesh position-y={0.19}>
+        <cylinderGeometry args={[0.26, 0.42, 0.38, 32]} />
+        <meshStandardMaterial color="#24675e" metalness={0.4} roughness={0.25} />
+      </mesh>
+      <Disc c={gold} r={0.26} ring={0.04} y={0.39} />
+      {p.pile.map((v, i) => (
+        <group key={i} position={[v.x / 100, 0.41 + i * 0.059, v.z / 100]}>
+          <Card
+            id={m.id}
+            art={art}
+            w={0.76}
+            card={v.card}
+            tint={ink}
+            angle={-Math.PI / 2 + (v.direction * Math.PI) / 2}
+          />
+        </group>
+      ))}
+      {p.phase === 'draw' &&
+        ['←', '↑', '→', '↓'].map((arrow, i) => (
+          <group key={i} position={[palmAt(i).x, 0.07, palmAt(i).z]}>
+            <Disc r={0.233} y={0.02} c="#152338" />
+            <Print w={0.38} h={0.32} color={gold} label={arrow} y={0.04} />
+          </group>
+        ))}
+      {m.table.length > 0 && (
+        <group position={[-2.96, 0.04, 0]}>
+          <Card id={m.id} art={art} tint={gold} card={m.table[0]} w={0.93} />
+        </group>
+      )}
+    </>
+  )
+}
 function Deck({
   paging,
   m,
@@ -139,7 +236,18 @@ function Deck({
         {(selected?.kind === 'card' || holding) && (
           <Disc r={0.84} y={0.004} c={hue} opacity={0.29} />
         )}
-        {!exposed.length && !chips && (
+        {m.stakes && !exposed.length && (
+          <Print
+            w={1.42}
+            h={0.33}
+            y={0.02}
+            label={
+              id === 'poker' ? 'Pot · ' + m.stakes.paid.reduce((v, x) => v + x, 0) : 'Blackjack'
+            }
+            color={gold}
+          />
+        )}
+        {!exposed.length && !chips && !m.stakes && (
           <Print
             w={1.3}
             h={0.37}
@@ -168,6 +276,27 @@ function Deck({
           )}
         </group>
       ))}
+      {m.stakes?.paid.map(
+        (paid, i) =>
+          paid > 0 && (
+            <group
+              key={'chips' + i}
+              rotation-y={yaw}
+              position={[center(i, colors.length, 0.72), 0.03, -1.05]}
+            >
+              {Array.from({ length: Math.min(6, Math.ceil(paid / 20)) }, (_, k) => (
+                <group key={k} position-y={k * 0.036}>
+                  <Mini
+                    kind="clubSeal"
+                    wide={0.42}
+                    tint={m.stakes!.folded[i] ? '#857d8f' : colors[i]}
+                  />
+                </group>
+              ))}
+              <Print w={0.46} h={0.22} label={String(paid)} y={0.34} color="#fff3c2" />
+            </group>
+          ),
+      )}
       {chips &&
         Array.from({ length: 6 }, (_, i) => (
           <group key={i} rotation-y={yaw} position={[center(i, 6, 0.82), 0.03, -0.32]}>
@@ -330,6 +459,24 @@ function Ground({
 }) {
   const tile = m.tiles[i],
     size = boardSize / m.width
+  if (m.id === 'atolls') {
+    const owner = m.owners[i]
+    if (owner >= 0)
+      return (
+        <Mini
+          kind={tile ? 'clubShrine' : 'clubPines'}
+          wide={size * 0.69}
+          height={size * 0.47}
+          tint={tile ? gold : colors[owner]}
+        />
+      )
+    return tile ? (
+      <group position-z={-0.083}>
+        <Disc c={gold} y={0.012} ring={0.021} r={0.193} />
+        <Mini kind="clubJewel" tint={gold} wide={size * 0.43} />
+      </group>
+    ) : null
+  }
   if (m.id === 'prism')
     return tile < 0 ? (
       <Disc r={size * 0.378} y={0.006} c="#100e24" />
@@ -457,7 +604,7 @@ function Board({
               <Ground m={m} i={i} colors={colors} occupied={!!f} />
               {i === m.lastCell && <Disc c={gold} r={size * 0.487} y={0.021} ring={0.027} />}
               {opt && (
-                <group position={[0, 0.02, m.id === 'garden' ? 0.127 : 0]}>
+                <group position={[0, 0.02, m.id === 'garden' || m.id === 'atolls' ? 0.127 : 0]}>
                   <Disc r={size * (f ? 0.479 : 0.15)} ring={f ? 0.038 : 0} y={0.027} c={tint} />
                   {!detail &&
                     !f &&
@@ -465,10 +612,11 @@ function Board({
                       opt.kind === 'heal' ||
                       opt.kind === 'remove' ||
                       m.id === 'garden' ||
+                      (m.id === 'atolls' && opt.detail !== '+1') ||
                       opt.label.includes('Souffle')) && (
                       <Print
-                        w={0.338}
-                        h={0.161}
+                        w={m.id === 'atolls' ? 0.41 : 0.338}
+                        h={m.id === 'atolls' ? 0.2 : 0.161}
                         y={0.099}
                         color={tint}
                         label={
@@ -548,9 +696,15 @@ function Board({
           <Mini kind="clubJewel" tint={colors[active]} wide={0.79} />
         </Rest>
       )}
-      <group position={[2.86, 0, 0.03]} rotation-y={-0.113}>
-        <Mini kind="compass" tint={collection[m.id].accent} wide={0.94} />
-      </group>
+      {m.id === 'atolls' ? (
+        <group position={[2.74, 0, 0]}>
+          <Mini kind="clubPines" wide={0.87} tint={colors[active]} />
+        </group>
+      ) : (
+        <group position={[2.86, 0, 0.03]} rotation-y={-0.113}>
+          <Mini kind="compass" tint={collection[m.id].accent} wide={0.94} />
+        </group>
+      )}
     </>
   )
 }
@@ -818,7 +972,17 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
     } else mark(undefined)
   }
   if (play?.can) {
-    if (m.width) {
+    if (m.social?.phase === 'proof' || m.social?.phase === 'draw') {
+      available.forEach((o, i) =>
+        targets.push({
+          ...(m.id === 'pyramid' ? proofAt(i) : palmAt(i)),
+          w: 0.69,
+          d: 0.88,
+          label: o.label,
+          tap: () => act(o),
+        }),
+      )
+    } else if (m.width) {
       const side = boardSize / m.width
       m.tiles.forEach((_, i) => {
         const f = m.figures.find((u) => u.cell === i && u.hp > 0)
@@ -938,6 +1102,8 @@ export function Tabletop({ surface, play, scale, motion, art, animate }: Props) 
           motion={motion}
           animate={animate}
         />
+      ) : m.social ? (
+        <PartyFelt m={m} art={art} play={play} />
       ) : (
         <Deck paging={!!paging} {...{ m, art, colors, active, play, motion, selected, animate }} />
       )}

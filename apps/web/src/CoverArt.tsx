@@ -4,6 +4,7 @@ import {
   type Title,
   collection,
   isClassic,
+  isSocialGame,
   type Classic,
   skyInk,
 } from '@tableverse/game-schema'
@@ -266,12 +267,117 @@ function ClassicArt({ id }: { id: Classic }) {
     </i>
   )
 }
+function SocialArt({ id }: { id: Title }) {
+  const ink = collection[id].accent
+  const pyramid = id === 'pyramid',
+    palm = id === 'palm'
+  return (
+    <i
+      className="classic-art"
+      style={{ background: 'radial-gradient(ellipse at 50% 115%,' + ink + ',#302544 75%,#14152a)' }}
+    >
+      <svg viewBox="0 0 300 200" width="100%" height="100%">
+        <circle cx="150" cy="101" r="88" fill="none" stroke={ink} strokeDasharray="2 6" />
+        {id === 'atolls' ? (
+          <g transform="translate(150 46) scale(1 .61) rotate(45)">
+            {Array.from({ length: 16 }, (_, i) => (
+              <g
+                key={i}
+                transform={'translate(' + (i % 4) * 31 + ' ' + Math.floor(i / 4) * 31 + ')'}
+              >
+                <rect
+                  width="30"
+                  height="30"
+                  rx="6"
+                  fill={
+                    ['#5de1c2', '#286491', '#ffaf65', '#286491'][
+                      [0, 0, 1, 2, 1, 0, 1, 2, 2, 1, 1, 2, 2, 1, 0, 0][i]
+                    ]
+                  }
+                  stroke="#252645"
+                  strokeWidth="2"
+                />
+                {[2, 5, 10, 13].includes(i) && (
+                  <circle cx="15" cy="15" r="9" fill="#fff7af" stroke="#d6932e" strokeWidth="3" />
+                )}
+              </g>
+            ))}
+          </g>
+        ) : (
+          <>
+            {palm && (
+              <path
+                d="M130 176L140 122V78H160V122L170 176Z"
+                fill="#0b4b55"
+                stroke={ink}
+                strokeWidth="3"
+              />
+            )}
+            {Array.from({ length: pyramid ? 10 : palm ? 9 : 3 }, (_, i) => {
+              const row = Math.floor((Math.sqrt(8 * i + 1) - 1) / 2)
+              const x = 150 + (i - (row * (row + 1)) / 2 - row / 2) * 49
+              return (
+                <g
+                  key={i}
+                  transform={
+                    pyramid
+                      ? 'translate(' + x + ' ' + (46 + row * 36) + ') scale(.58)'
+                      : palm
+                        ? 'translate(150 85) rotate(' + i * 40 + ') translate(0 -39) scale(.62)'
+                        : 'translate(' +
+                          (78 + 72 * i) +
+                          ' ' +
+                          (i === 1 ? 92 : 108) +
+                          ') rotate(' +
+                          (i - 1) * 14 +
+                          ')'
+                  }
+                >
+                  <rect
+                    x="-36"
+                    y="-50"
+                    width="72"
+                    height="100"
+                    rx="9"
+                    fill="#fff1dc"
+                    stroke="#36203b"
+                    strokeWidth="3"
+                  />
+                  <rect
+                    x="-31"
+                    y="-45"
+                    width="62"
+                    height="90"
+                    rx="7"
+                    fill="none"
+                    stroke="#dc9976"
+                  />
+                  <text
+                    textAnchor="middle"
+                    fontSize="31"
+                    fontWeight="bold"
+                    y="10"
+                    fill={i % 2 ? '#b4304d' : '#272042'}
+                  >
+                    {id === 'thirteen' ? ['6', '13', '7'][i] : ['♣', '♥', '♠', '♦'][i % 4]}
+                  </text>
+                </g>
+              )
+            })}
+          </>
+        )}
+      </svg>
+    </i>
+  )
+}
 export function CoverArt({ id, bare = false }: { id: Title; bare?: boolean }) {
   const i = titles.indexOf(id)
   return (
     <span aria-hidden className={'illustration' + (bare ? ' bare' : '')}>
       {isCampaign(id) ? (
         <CampaignArt id={id} />
+      ) : isSocialGame(id) ? (
+        <SocialArt id={id} />
       ) : isClassic(id) ? (
         <ClassicArt id={id} />
       ) : (

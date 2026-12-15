@@ -31,6 +31,7 @@ import {
 } from '@tableverse/game-schema'
 import type { RoomView } from '@tableverse/networking'
 import { Icon, Button, Modal } from './controls'
+import { StakeControl } from './FeltActions'
 import { variant, VariantSummary, TeamSettings, Knobs, Triggers } from './VariantRules'
 import { MeetingTable } from './MeetingTable'
 import { Projects } from './Projects'
@@ -184,15 +185,25 @@ function TestPanel({ game }: { game: GameState }) {
             </Button>
           </>
         )}
-        {m?.choices.map((o, i) => (
-          <button key={i} onClick={() => send({ type: 'choose', index: i })}>
-            {gameText(o.label)}
-            {o.cell !== undefined
-              ? ' · ' + (o.from !== undefined ? o.from + 1 + ' → ' : '') + (o.cell + 1)
-              : ''}
-            {o.detail && <small>{gameText(o.detail)}</small>}
-          </button>
-        ))}
+        {m?.stakes && (
+          <StakeControl
+            key={game.revision}
+            m={m}
+            choose={(o) => send({ type: 'choose', index: m.choices.indexOf(o) })}
+          />
+        )}
+        {m?.choices.map(
+          (o, i) =>
+            o.amount === undefined && (
+              <button key={i} onClick={() => send({ type: 'choose', index: i })}>
+                {gameText(o.label)}
+                {o.cell !== undefined
+                  ? ' · ' + (o.from !== undefined ? o.from + 1 + ' → ' : '') + (o.cell + 1)
+                  : ''}
+                {o.detail && <small>{gameText(o.detail)}</small>}
+              </button>
+            ),
+        )}
       </div>
       <h3>{translate('Journal')}</h3>
       {game.events.slice(0, 6).map((e) => (

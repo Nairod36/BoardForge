@@ -224,6 +224,7 @@ function advance(s: GameState, m: Match) {
         .sort((a, b) => distance(a, origin, m.width) - distance(b, origin, m.width))[0]
     }
   }
+  m.guard = false
   m.step = 0
 }
 
@@ -320,10 +321,25 @@ function manoeuvres(s: GameState, m: Match) {
   const own = m.figures.filter((f) => f.owner === a && f.hp > 0 && !f.spent)
   const free = (i: number) => m.tiles[i] !== 1 && !m.figures.some((g) => g.cell === i)
   const options: Option[] = []
+  // Append optional orders so existing board move indices (including End turn) stay stable.
+  const orders: Option[] = []
   function activate(f: Figure) {
     f.spent = true
     m.step++
     if (m.step >= 2 || own.length === 1) advance(s, m)
+  }
+  if (id === 'armada' && m.step === 0 && m.tokens[a] > 0 && !m.guard) {
+    for (const delta of [1, 3])
+      orders.push({
+        label: delta === 1 ? 'Vent ↻' : 'Vent ↺',
+        detail: ['→', '↓', '←', '↑'][(m.wind + delta) % 4],
+        apply() {
+          m.tokens[a]--
+          m.guard = true
+          m.wind = (m.wind + delta) % 4
+          return 'Vent · ' + ['→', '↓', '←', '↑'][m.wind]
+        },
+      })
   }
   for (const f of own) {
     const name = units[id][f.role],
@@ -353,11 +369,34 @@ function manoeuvres(s: GameState, m: Match) {
       })
     }
     if (id === 'courier') continue
+    if (id === 'basalt' && m.tiles[from] === 3 && m.tokens[a] > 0)
+      orders.push({
+        label: 'Canaliser · ' + address(from, w),
+        detail: '+1 pt · +1 ♥',
+        apply() {
+          m.tokens[a]--
+          s.players[a].points++
+          f.hp = Math.min(f.max, f.hp + 1)
+          activate(f)
+          return 'Sanctuaire · +1'
+        },
+      })
     for (const target of m.figures) {
       if (target.hp <= 0) continue
       const cell = target.cell,
         d = distance(from, cell, w)
       if (allied(m, target.owner, a)) {
+        if (id === 'armada' && f.cargo >= 0 && target.cargo < 0 && d <= 2)
+          orders.push({
+            label: 'Relais · ' + address(from, w) + ' → ' + address(cell, w),
+            apply() {
+              target.cargo = f.cargo
+              f.cargo = -1
+              const delivered = cell === homeCell(target.owner, w) ? land(s, m, target) : ''
+              activate(f)
+              return 'Relais · ' + address(cell, w) + delivered
+            },
+          })
         if (
           target.hp < target.max &&
           (id === 'basalt' ? f.role === 2 && target !== f && d === 1 : f.role === 0 && f === target)
@@ -420,7 +459,7 @@ function manoeuvres(s: GameState, m: Match) {
         return 'Fin du tour'
       },
     })
-  return options
+  return options.concat(orders)
 }
 export function boardMoves(s: GameState, m: Match) {
   if (m.id === 'garden') return garden(s, m)
