@@ -172,7 +172,8 @@ test('register, save and reopen a copy in PostgreSQL', async ({ page: p }) => {
   await p.getByText('Jouer en ligne').click()
   await p.getByText('Créer une salle').click()
   await expect(p.getByText('Salle privée · 1/2')).toBeVisible({ timeout: 9000 })
-  await p.getByText('Quitter la salle').click()
+  await p.getByRole('button', { name: 'Quitter la salle', exact: true }).click()
+  await expect(p.locator('.project-panel')).toHaveCount(0)
 })
 
 test('tablet layout and drag an asset onto the scene', async ({ page: p }) => {
