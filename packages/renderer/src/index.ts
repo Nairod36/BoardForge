@@ -1,5 +1,5 @@
 export { useModel } from './kits'
-export { Scene, type Tool, type SceneProps } from './Scene'
+export { DiceTray, Scene, type Tool, type SceneProps } from './Scene'
 export { thumbnail } from './models'
 export { miniatureGLB } from './export'
 export { AvatarPreview } from './Lounge'

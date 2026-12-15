@@ -1,3 +1,4 @@
+import { astraVisible } from './astra/effects'
 import type { Entity, GameState } from '@tableverse/game-schema'
 
 export const master = (s: GameState, seat: number) => s.gameMaster && seat === 0
@@ -11,6 +12,7 @@ function allowed(s: GameState, e: Entity, seat: number) {
   )
 }
 export function visible(s: GameState, e: Entity, seat: number) {
+  if (s.astra) return astraVisible(s, e, seat)
   if (e.hidden || !allowed(s, e, seat)) return false
   const [x, , z] = e.components.Transform.position
   return !s.entities.some((zone) => {

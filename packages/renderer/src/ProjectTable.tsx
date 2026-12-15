@@ -8,6 +8,7 @@ import { BoardLayer, type SceneProps } from './Scene'
 export type ProjectControls = Pick<
   SceneProps,
   | 'selection'
+  | 'tactical'
   | 'locks'
   | 'viewer'
   | 'master'
@@ -82,6 +83,10 @@ export function ProjectTable({
         .applyMatrix4(new Matrix4().copy(group.matrixWorld).invert())
         .intersectPlane(new Plane(new Vector3(0, 1, 0), -y), new Vector3())
     }
+    const ground = (p: Vector3) => {
+      const terrain = ray.intersectObject(group!, true).find((o) => o.object.userData.terrain)
+      return (terrain ? group!.worldToLocal(terrain.point.clone()) : p).toArray()
+    }
     const hit = () =>
       ray.intersectObject(group!, true).find((o) => o.object.userData.id)?.object.userData.id as
         | string
@@ -91,6 +96,10 @@ export function ProjectTable({
         const id = hit()
         const entity = entities.find((e) => e.id === id)
         if (entity) return entity.components.Transform.position
+      }
+      if (current.current?.tactical) {
+        const point = ground(p) as Vec
+        return snap ? place(board, point[0], point[2], true) : point
       }
       return place(board, p.x, p.z, snap)
     }
@@ -132,6 +141,7 @@ export function ProjectTable({
         el.setPointerCapture(e.pointerId)
         return
       }
+      if (c.tactical) return c.tactical.select(id, ground(q), e.shiftKey)
       if (c.canMove && !c.targets?.includes(id)) {
         const dest = c.destinations?.find(
           ([x, , z]) => Math.hypot(q.x - x, q.z - z) < board.cellSize * 0.45,
@@ -153,6 +163,11 @@ export function ProjectTable({
     const move = (e: PointerEvent) => {
       const g = gesture,
         c = current.current
+      if (c?.tactical && !c.readMeasure() && !e.buttons) {
+        const p = coords(e)
+        if (p) c.tactical.hover(ground(p))
+        return
+      }
       if (!c || !g || g.pointer !== e.pointerId || Math.hypot(e.clientX - g.x, e.clientY - g.y) < 3)
         return
       const measure = c.readMeasure()
@@ -194,7 +209,9 @@ export function ProjectTable({
     el.addEventListener('pointercancel', cancel)
     el.addEventListener('lostpointercapture', cancel)
     window.addEventListener('keydown', esc)
+    el.dataset.projectReady = 'true'
     return () => {
+      delete el.dataset.projectReady
       cancel()
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
@@ -228,6 +245,7 @@ export function ProjectTable({
           destinations: controls?.destinations,
           targets: controls?.targets,
           measure: controls?.measure,
+          tactical: controls?.tactical,
           grips: controls?.grips ?? grips,
           roll: event?.dieId ? { id: event.dieId, revision: event.revision } : undefined,
         }}

@@ -7,7 +7,7 @@ import type { Measure } from '@tableverse/shared'
 import { Pulse, UnitMark } from './Effects'
 import type { GameEvent } from '@tableverse/game-schema'
 import { Canvas, useThree } from '@react-three/fiber'
-import { Grid, Line } from '@react-three/drei'
+import { Grid, Line, Html } from '@react-three/drei'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -21,7 +21,18 @@ import { model } from './models'
 
 export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'paint' | 'path'
 type Transform = Entity['components']['Transform']
+type Badge = { text: string; icons: string }
 export type SceneProps = {
+  tactical?: {
+    hover: (p: Vec) => void
+    select: (id: string, p: Vec, multi: boolean) => void
+    drag?: (from: Vec, to: Vec, done: boolean) => void
+    paths?: Vec[][]
+    badges?: Record<string, Badge>
+    cells?: Vec[]
+    volume?: { point: Vec; size: Vec; yaw: number; round: boolean }
+  }
+  tray?: number
   measure?: Measure
   onMeasure?: (v?: Measure) => void
   animate?: boolean
@@ -196,7 +207,11 @@ function Piece({
   target,
   hit,
   path,
+  route,
+  badge,
 }: {
+  route?: Vec[]
+  badge?: Badge
   playing: boolean
   animate: boolean
   target: boolean
@@ -272,6 +287,8 @@ function Piece({
         }
       }
     }
+    if (route && animate && route.at(-1)?.every((v, i) => v === t.position[i]))
+      waypoints.push(...route.slice(1, -1))
     waypoints.push([x, y, z])
     const count = waypoints.length - 1
     function motion(now: number) {
@@ -290,7 +307,7 @@ function Piece({
         a[1] + (b[1] - a[1]) * t,
         a[2] + (b[2] - a[2]) * t,
       )
-      if (animate && !grip) moving.current!.position.y = 0.27 * 4 * u * (1 - u)
+      if (animate && !grip && !route) moving.current!.position.y = 0.27 * 4 * u * (1 - u)
       last.current = group.position.toArray()
       invalidate()
       if (progress < 1) frame = requestAnimationFrame(motion)
@@ -363,6 +380,22 @@ function Piece({
             (geo.boundingBox ?? (geo.computeBoundingBox(), geo.boundingBox!)).max.y * t.scale[1]
           }
         />
+      )}
+      {badge && (
+        <Html
+          center
+          position={[
+            0,
+            (geo.boundingBox ?? (geo.computeBoundingBox(), geo.boundingBox!)).max.y * t.scale[1] +
+              0.49,
+            0,
+          ]}
+          zIndexRange={[6, 2]}
+        >
+          <span className="as-badge" title={badge.text} role="img" aria-label={badge.text}>
+            {badge.icons}
+          </span>
+        </Html>
       )}
       <group ref={moving}>
         <group ref={pulseGroup}>
@@ -611,6 +644,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       const { x, y, z } = hit.point
       return p.measure?.snap && p.board.grid !== 'none' ? place(p.board, x, z, true) : [x, y, z]
     }
+    let brush: Vec | undefined
     function down(ev: PointerEvent) {
       if (ev.button === 1) return
       if (!ev.isPrimary) {
@@ -637,6 +671,18 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         hit = ray
           .intersectObjects(scene.children, true)
           .find((h) => h.object.userData.axis || h.object.userData.id)
+      if (ev.button === 0 && p.tactical) {
+        const at = measurePoint(ev)
+        const id = hit?.object.userData.id ?? ''
+        const point = at ?? p.entities.find((e) => e.id === id)?.components.Transform.position
+        if (!point) return
+        if (p.tactical.drag) {
+          brush = point
+          el.setPointerCapture(ev.pointerId)
+          p.tactical.drag(point, point, false)
+        } else p.tactical.select(id, point, ev.shiftKey)
+        return
+      }
       if (ev.button === 0 && p.playing && p.canMove && p.destinations?.length) {
         if (hit && p.targets?.includes(hit.object.userData.id)) {
           p.onPick(hit.object.userData.id, false)
@@ -690,6 +736,12 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     function move(ev: PointerEvent) {
       const g = gesture,
         p = latest.current
+      if (!p.measure && p.tactical && ev.isPrimary) {
+        const point = measurePoint(ev)
+        if (point && brush) p.tactical.drag?.(brush, point, false)
+        else if (point && !ev.buttons) p.tactical.hover(point)
+        return
+      }
       if (p.measure && !g && (ev.buttons === 0 || ev.buttons === 1) && ev.isPrimary) {
         const m = p.measure
         const first = measuring?.first ?? (m.fixed ? undefined : m.from)
@@ -747,6 +799,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       setDrag({ id: g.id, t })
     }
     function cancel() {
+      brush = undefined
       measuring = undefined
       box.style.display = 'none'
       if (gesture?.next) latest.current.onHold?.(gesture.id, true)
@@ -757,6 +810,12 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       if (e.key === 'Escape') cancel()
     }
     function up(ev: PointerEvent) {
+      if (brush) {
+        const start = brush
+        brush = undefined
+        latest.current.tactical?.drag?.(start, measurePoint(ev) ?? start, true)
+        return
+      }
       if (measuring && ev.button === 0) {
         const p = latest.current
         if (
@@ -826,7 +885,9 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     window.addEventListener('dragend', leave)
     el.addEventListener('drop', drop)
     window.addEventListener('keydown', key)
+    el.dataset.sceneReady = camera instanceof T.OrthographicCamera ? 'top' : 'perspective'
     return () => {
+      delete el.dataset.sceneReady
       box.remove()
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
@@ -889,6 +950,8 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
 type LayerProps = Pick<
   SceneProps,
   | 'board'
+  | 'tactical'
+  | 'tray'
   | 'grid'
   | 'measure'
   | 'animate'
@@ -916,6 +979,26 @@ export function BoardLayer({
   return (
     <>
       <Table b={props.board} grid={props.grid} wide={wide} />
+      {props.tactical?.paths?.map(
+        (path, i) =>
+          path.length > 1 && (
+            <Line
+              key={i}
+              points={path.map(([x, y, z]) => new T.Vector3(x, y + 0.16, z))}
+              color={i ? '#9de9ff' : '#fff09c'}
+              lineWidth={3}
+            />
+          ),
+      )}
+      {props.tactical?.cells?.map(([x, y, z], i) => (
+        <mesh key={i} position={[x, y + 0.047, z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry
+            args={[props.board.cellSize * 0.46, props.board.grid === 'hex' ? 6 : 32]}
+          />
+          <meshBasicMaterial color="#fac96e" transparent opacity={0.5} depthWrite={false} />
+        </mesh>
+      ))}
+      {props.tactical?.volume && <Volume {...props.tactical.volume} />}
       {props.measure && <MeasureOverlay measure={props.measure} scale={props.board.cellSize} />}
       {props.animate && props.event?.pulse && (
         <Pulse hit={props.event.pulse} key={props.event.revision} />
@@ -978,6 +1061,8 @@ export function BoardLayer({
           <Suspense key={e.id} fallback={null}>
             <Piece
               e={e}
+              route={props.event?.routes?.[e.id]}
+              badge={props.tactical?.badges?.[e.id]}
               deckSize={props.deckSizes?.[e.id]}
               grip={props.grips && Object.values(props.grips).find((g) => g.id === e.id)?.position}
               interpolate={props.online && props.animate}
@@ -990,7 +1075,7 @@ export function BoardLayer({
                   ? props.event.revision
                   : undefined
               }
-              roll={props.roll?.id === e.id ? props.roll.revision : undefined}
+              roll={props.tray ?? (props.roll?.id === e.id ? props.roll.revision : undefined)}
               selected={props.selection.includes(e.id)}
               tool={props.tool}
               preview={drag?.id === e.id ? drag.t : undefined}
@@ -1019,5 +1104,75 @@ export function Scene(props: SceneProps) {
     >
       <World props={props} latest={latest} />
     </Canvas>
+  )
+}
+
+function Volume({
+  point,
+  size,
+  yaw,
+  round,
+}: NonNullable<NonNullable<SceneProps['tactical']>['volume']>) {
+  return (
+    <mesh
+      position={[point[0], point[1] + size[1] / 2, point[2]]}
+      rotation={[0, (yaw * Math.PI) / 180, 0]}
+    >
+      {round ? (
+        <cylinderGeometry args={[size[0] / 2, size[0] / 2, size[1], 28]} />
+      ) : (
+        <boxGeometry args={size} />
+      )}
+      <meshBasicMaterial color="#9beaff" transparent opacity={0.21} depthWrite={false} />
+    </mesh>
+  )
+}
+export function DiceTray(props: { entities: Entity[]; revision: number }) {
+  return (
+    <Canvas
+      orthographic
+      frameloop="demand"
+      dpr={[1, 1.5]}
+      camera={{ position: [0, 10, 0.01], zoom: 41, near: 0.1, far: 25 }}
+    >
+      <hemisphereLight intensity={1.7} />
+      <directionalLight position={[3, 6, 4]} intensity={2} />
+      <TrayLayer {...props} />
+    </Canvas>
+  )
+}
+// Start the throw only after Fiber has mounted the die meshes.
+function TrayLayer({ entities, revision }: { entities: Entity[]; revision: number }) {
+  const [roll, set] = useState<number>()
+  useEffect(() => {
+    const t = requestAnimationFrame(() => set(revision))
+    return () => cancelAnimationFrame(t)
+  }, [revision])
+  const rows = Math.ceil(entities.length / 5),
+    cols = Math.min(5, entities.length)
+  const board: Board = {
+    cols: Math.max(2, cols),
+    rows: Math.max(rows, 2),
+    grid: 'none',
+    color: '#214b46',
+    thickness: 0.24,
+    cellSize: 1.2,
+    terrain: {},
+  }
+  return (
+    <BoardLayer
+      wide
+      props={{
+        board,
+        entities,
+        selection: [],
+        tool: 'select',
+        path: [],
+        grid: false,
+        animate: true,
+        playing: true,
+        tray: roll,
+      }}
+    />
   )
 }

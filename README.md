@@ -149,6 +149,10 @@ Dans **Multijoueur**, créez une salle et copiez son lien pour inviter les autre
 
 Le micro fonctionne en HTTPS ou sur localhost. Le vocal reste désactivé à l’arrivée et après une reconnexion. Consultez le [fonctionnement des salles](docs/api/rooms.md) pour les détails sur la confidentialité et le réseau.
 
+## Créer une escarmouche ou un wargame avec Astra
+
+Dans **Créer un jeu**, ouvrez **Astra · Escarmouche** ou **Astra · Wargame**. Les deux cartes sont jouables immédiatement avec **Tester**. Dans un salon, recherchez **Mist crossing** ou **Twin banners** à la table. Le [guide Astra](docs/astra.md) explique les trois livres, les formations, la visibilité et les jets.
+
 ## Créer et lancer un dé
 
 1. Ouvrez l’atelier. Dans **Objets → Accessoires**, ajoutez un **Dé**. Sélectionnez un modèle illustré ou saisissez un nombre entier de 2 à 100 dans **Faces du dé** (**Faces** en mode expert). Validez avec **Entrée**.

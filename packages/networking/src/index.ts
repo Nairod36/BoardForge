@@ -33,7 +33,19 @@ export const LobbyVote = z.strictObject({
   revision: z.int().nonnegative(),
   ready: z.boolean(),
   choice: z
-    .enum([...titles, 'duel', 'path', 'path3', 'path4', 'kingdom', 'arcane', 'ether', 'again'])
+    .enum([
+      ...titles,
+      'duel',
+      'path',
+      'path3',
+      'path4',
+      'kingdom',
+      'arcane',
+      'ether',
+      'astraMist',
+      'astraBanners',
+      'again',
+    ])
     .nullable(),
 })
 export type Presence = Profile & {
@@ -245,6 +257,8 @@ export type RoomView = {
 export type Patch = {
   base: number
   revision: number
+  stats?: NonNullable<GameState['astra']>['stats']
+  history?: GameState['events']
   changed: Entity[]
   removed: string[]
   order?: string[]
@@ -264,12 +278,16 @@ export function difference(previous: GameState, s: GameState): Patch {
   const order = s.entities.map((e) => e.id)
   const removed = Array.from(old.keys()).filter((id) => !order.includes(id))
   const { active, turn, phase, used, winner } = s
+  const changedOrder = differs(order, Array.from(old.keys()))
   return {
     base: previous.revision,
     revision: s.revision,
+    ...(s.astra && differs(s.astra.stats, previous.astra?.stats) ? { stats: s.astra.stats } : {}),
+    // Concealment can also remove earlier events from this viewer's log.
+    ...(s.astra && changedOrder ? { history: s.events } : {}),
     changed: s.entities.filter((e) => differs(old.get(e.id), e)),
     removed,
-    ...(differs(order, Array.from(old.keys())) ? { order } : {}),
+    ...(changedOrder ? { order } : {}),
     players: s.players.flatMap((p, i) =>
       differs(p, previous.players[i]) ? [[i, p] as [number, typeof p]] : [],
     ),
@@ -303,7 +321,8 @@ export function applyPatch(previous: GameState, p: Patch): GameState | undefined
     revision: p.revision,
     variables: p.variables ?? previous.variables,
     players,
-    events,
+    ...(p.stats && previous.astra ? { astra: { ...previous.astra, stats: p.stats } } : {}),
+    events: p.history ?? events,
     entities: p.order ? p.order.map((id) => pieces.get(id)!) : Array.from(pieces.values()),
   }
 }

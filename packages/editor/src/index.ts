@@ -262,3 +262,4 @@ useEditor.subscribe((state, prev) => {
   if (state.doc !== prev.doc) state.save()
 })
 export { prepare, propose, type CreationProvider } from './commands'
+export * as builder from './astra'

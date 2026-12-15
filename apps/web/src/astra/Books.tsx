@@ -1,0 +1,967 @@
+import { useRef, useState } from 'react'
+import {
+  Astra,
+  impacts,
+  triggersAstra,
+  roles,
+  kits,
+  kinds,
+  gates,
+  type AstraProfile,
+  type AstraRule,
+  type AstraZone,
+  type GameDefinition,
+} from '@tableverse/game-schema'
+import { builder, draftOwner, useEditor } from '@tableverse/editor'
+import { assets, miniature, zone } from '@tableverse/asset-library'
+import { uid } from '@tableverse/shared'
+import { l, label } from './Play'
+import { Text, Num, Select, Flag, Tags, Size } from './Fields'
+type Book = keyof Pick<Astra, 'rules' | 'army' | 'field'>
+export type Update = (edit: (a: Astra, d: GameDefinition) => void) => void
+type Props = { a: Astra; update: Update }
+const heading = { rules: 'Rule Book', army: 'Army Book', field: 'Board Book' }
+export function Files({ a, update }: { a: Astra; update: Update }) {
+  const { doc, edit, notify } = useEditor(),
+    key = 'astra.books.' + (draftOwner() ?? 'local')
+  const [kind, pick] = useState<Book>('army'),
+    [error, alert] = useState('')
+  const file = useRef<HTMLInputElement>(null)
+  type RecordBook = ReturnType<typeof builder.extract>
+  const [list, set] = useState<RecordBook[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? '[]')
+    } catch {
+      return []
+    }
+  })
+  const store = (books: RecordBook[]) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(books))
+      set(books)
+      alert('')
+    } catch {
+      alert(l('Stockage plein', 'Storage full'))
+    }
+  }
+  const save = (x: RecordBook) => {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(x, null, 2)], { type: 'application/json' }),
+    )
+    const el = document.createElement('a')
+    el.href = url
+    el.download = x.name + '.astra.json'
+    el.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1500)
+  }
+  const load = (x: unknown) => {
+    try {
+      const next = builder.importBook(doc, x)
+      edit('Import', (d) => Object.assign(d, next))
+      alert('')
+      notify(l('Copie importée', 'Copy imported'))
+    } catch (err) {
+      alert((err as Error).message.slice(0, 440))
+    }
+  }
+  return (
+    <>
+      <h3>{l('Mes livres', 'My books')}</h3>
+      <p>
+        {l(
+          'Chaque import crée une copie indépendante. Les modèles restent dans ce navigateur.',
+          'Imports are independent copies. Templates stay in this browser.',
+        )}
+      </p>
+      <Select
+        name="Book"
+        items={['rules', 'field', 'army'] as const}
+        value={kind}
+        names={['Rule Book', 'Board Book', 'Army Book']}
+        on={pick}
+      />
+      <Text
+        name={l('Nom', 'Name')}
+        value={a[kind].name}
+        on={(name) => update((v) => (v[kind].name = name))}
+      />
+      <div className="as-row">
+        <button className="as-go" onClick={() => store([builder.extract(doc, kind), ...list])}>
+          {l('Enregistrer une copie', 'Save copy')}
+        </button>
+        <button onClick={() => save(builder.extract(doc, kind))}>{l('Exporter', 'Export')}</button>
+        <button onClick={() => file.current?.click()}>{l('Importer', 'Import')}</button>
+      </div>
+      <input
+        hidden
+        type="file"
+        ref={file}
+        accept=".json"
+        onChange={async (e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (!f) return
+          try {
+            if (f.size > 2000000) throw Error('Max 2 MB')
+            load(JSON.parse(await f.text()))
+          } catch (err) {
+            alert(String(err))
+          }
+        }}
+      />
+      {error && (
+        <p className="as-error" role="alert">
+          {error}
+        </p>
+      )}
+      {list.map((x, i) => (
+        <section key={i}>
+          <small>{heading[x.kind]}</small>
+          <b>{x.name}</b>
+          <div className="as-row">
+            <button onClick={() => load(x)}>{l('Utiliser', 'Use')}</button>
+            <button
+              onClick={() => {
+                const copy = structuredClone(x)
+                copy.content.name = copy.name = x.name.slice(0, 55) + ' (2)'
+                store([copy, ...list])
+              }}
+            >
+              {l('Dupliquer', 'Duplicate')}
+            </button>
+            <button onClick={() => save(x)}>JSON</button>
+            <button onClick={() => store(list.filter((_, n) => i !== n))}>
+              {l('Retirer', 'Remove')}
+            </button>
+          </div>
+        </section>
+      ))}
+    </>
+  )
+}
+export function Registry({ a, update }: Props) {
+  const [name, set] = useState('')
+  return (
+    <details>
+      <summary>
+        {l('Registre des mots-clés', 'Keyword registry')} · {a.keywords.length}
+      </summary>
+      <div className="as-row">
+        {a.keywords.map((t) => (
+          <button
+            key={t}
+            onClick={() => update((x) => (x.keywords = x.keywords.filter((k) => k !== t)))}
+          >
+            {t} ×
+          </button>
+        ))}
+      </div>
+      <form
+        className="as-row"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name.trim() && !a.keywords.includes(name.trim()))
+            update((x) => x.keywords.push(name.trim()))
+          set('')
+        }}
+      >
+        <input
+          aria-label={l('Mot-clé', 'Keyword')}
+          maxLength={32}
+          value={name}
+          onChange={(e) => set(e.target.value)}
+        />
+        <button>+</button>
+      </form>
+    </details>
+  )
+}
+export function Rules({ a, update }: Props) {
+  const r = a.rules,
+    { doc } = useEditor(),
+    change = (v: Partial<Astra['rules']>) => update((x) => Object.assign(x.rules, v))
+  const [phase, go] = useState(0),
+    i = Math.min(phase, r.phases.length - 1),
+    ph = r.phases[i]
+  const patch = (v: Partial<typeof ph>) => update((x) => Object.assign(x.rules.phases[i], v))
+  return (
+    <>
+      <h3>{r.name}</h3>
+      <Registry {...{ a, update }} />
+      <details open>
+        <summary>{l('Phases et actions', 'Phases and actions')}</summary>
+        <div className="as-row">
+          {r.phases.map((p, j) => (
+            <button key={j} aria-pressed={i === j} onClick={() => go(j)}>
+              {j + 1} · {p.name}
+            </button>
+          ))}
+          <button
+            disabled={r.phases.length >= 12}
+            onClick={() => {
+              change({
+                phases: [...r.phases, { ...ph, name: 'Phase ' + (r.phases.length + 1) }],
+              })
+              go(r.phases.length)
+            }}
+          >
+            +
+          </button>
+          <button
+            disabled={r.phases.length === 1}
+            onClick={() =>
+              update((x) => {
+                x.rules.phases.splice(i, 1)
+                for (const z of x.field.zones)
+                  if (z.phase >= i) z.phase = z.phase === i ? -1 : z.phase - 1
+              })
+            }
+          >
+            −
+          </button>
+        </div>
+        <Text name={l('Nom', 'Name')} value={ph.name} on={(name) => patch({ name })} />
+        <div className="as-grid">
+          {(['individual', 'unit', 'squad'] as const).map((k) => (
+            <Num key={k} name={label(k)} value={ph[k]} on={(v) => patch({ [k]: v })} />
+          ))}
+        </div>
+        <small>{l('Coûts en PA · 0 désactive l’action', 'AP cost · 0 disables the action')}</small>
+        <div className="as-grid">
+          {(['move', 'attack', 'open'] as const).map((k, j) => (
+            <Num
+              key={k}
+              name={[l('Avancer', 'Move'), l('Attaquer', 'Attack'), l('Ouvrir', 'Open')][j]}
+              max={12}
+              value={ph[k]}
+              on={(v) => patch({ [k]: v })}
+            />
+          ))}
+        </div>
+        <Select
+          name={l('Réinitialiser en fin de', 'Reset at end of')}
+          items={['phase', 'turn']}
+          value={ph.reset}
+          on={(reset) => patch({ reset })}
+        />
+        <Flag
+          name={l(
+            'Le groupe dépense aussi les PA individuels',
+            'Charge each member for group actions',
+          )}
+          value={ph.payEach}
+          on={(payEach) => patch({ payEach })}
+        />
+        <Flag
+          name={l(
+            'Appliquer les plafonds du groupe aux actions solo',
+            'Apply group caps to individual actions',
+          )}
+          value={ph.capSingles}
+          on={(capSingles) => patch({ capSingles })}
+        />
+      </details>
+      <details>
+        <summary>{l('Terrain, visibilité et victoire', 'Terrain, visibility and victory')}</summary>
+        <div className="as-grid">
+          <Num
+            name={l('Marche max.', 'Max step')}
+            value={r.step}
+            step={0.05}
+            max={3}
+            on={(step) => change({ step })}
+          />
+          <Num
+            name={l('Tolérance', 'Tolerance')}
+            value={r.tolerance}
+            max={0.15}
+            step={0.01}
+            on={(tolerance) => change({ tolerance })}
+          />
+          <Num
+            name={l('Détection', 'Detection')}
+            value={r.reveal}
+            on={(reveal) => change({ reveal })}
+          />
+        </div>
+        <Select
+          name={l('Portée', 'Range')}
+          value={r.distance}
+          items={['cells', 'cm']}
+          on={(distance) => change({ distance })}
+        />
+        <Select
+          name={l('Spectateurs', 'Observers')}
+          value={r.spectators}
+          items={['public', 'all']}
+          on={(spectators) => change({ spectators })}
+        />
+        <Flag
+          name={l('Les alliés voient les unités masquées', 'Share concealed units with allies')}
+          value={r.allies}
+          on={(allies) => change({ allies })}
+        />
+        <Flag
+          name={l('Obstacles opaques', 'Opaque obstacles')}
+          value={r.blockSight}
+          on={(blockSight) => change({ blockSight })}
+        />
+        <small>
+          {l(
+            'Élimination ou seuil · 0 désactive la limite',
+            'Elimination or threshold · 0 disables a limit',
+          )}
+        </small>
+        <div className="as-grid">
+          <Num
+            name={l('Manches', 'Rounds')}
+            value={r.rounds}
+            max={100}
+            on={(rounds) => change({ rounds })}
+          />
+          <Num name="Points" value={r.goal} max={100} on={(goal) => change({ goal })} />
+        </div>
+      </details>
+      <h4>{l('Effets par priorité', 'Effects in priority order')}</h4>
+      <small>
+        {l(
+          'Priorité la plus haute en premier. Durée 0 dans une zone = jusqu’à la sortie.',
+          'Highest first. A duration of 0 in a zone lasts until exit.',
+        )}
+      </small>
+      {r.rules
+        .map((v, j) => ({ v, j }))
+        .sort((x, y) => y.v.priority - x.v.priority)
+        .map(({ v, j }) => {
+          const put = (p: Partial<AstraRule>) => update((x) => Object.assign(x.rules.rules[j], p))
+          const conflict = r.rules.some(
+            (o) =>
+              o !== v &&
+              o.when === v.when &&
+              (!o.where || !v.where || o.where === v.where) &&
+              (!o.who || !v.who || o.selector !== v.selector || o.who === v.who),
+          )
+          const list =
+            v.selector === 'object'
+              ? doc.entities.map((o) => o.id)
+              : v.selector === 'profile'
+                ? a.army.profiles.map((p) => p.id)
+                : a.keywords
+          return (
+            <details key={j} open={r.rules.length === 1}>
+              <summary>
+                {v.priority} · {v.name} {conflict ? '⚠' : ''}
+              </summary>
+              {conflict && (
+                <p className="as-error">
+                  {l(
+                    'Règles superposées. À égalité, ordre de création.',
+                    'Overlapping rules. Creation order breaks priority ties.',
+                  )}
+                </p>
+              )}
+              <Text name={l('Nom', 'Name')} value={v.name} on={(name) => put({ name })} />
+              <div className="as-grid">
+                <Select
+                  name={l('Quand', 'When')}
+                  items={triggersAstra}
+                  value={v.when}
+                  on={(when) => put({ when })}
+                />
+                <Select
+                  name={l('Zone ou type', 'Area or type')}
+                  value={v.where}
+                  items={['', ...a.keywords]}
+                  on={(where) => put({ where })}
+                />
+              </div>
+              <div className="as-grid">
+                <Select
+                  name={l('Si', 'If')}
+                  items={['tag', 'profile', 'object']}
+                  value={v.selector}
+                  on={(selector) => put({ selector, who: '' })}
+                />
+                <Select
+                  name={l('Cible', 'Target')}
+                  items={['', ...list]}
+                  value={v.who}
+                  names={[
+                    l('Tous', 'Any'),
+                    ...list.map((id) =>
+                      v.selector === 'object'
+                        ? doc.entities.find((o) => o.id === id)!.name + ' · ' + id.slice(0, 10)
+                        : v.selector === 'profile'
+                          ? a.army.profiles.find((p) => p.id === id)!.name
+                          : id,
+                    ),
+                  ]}
+                  on={(who) => put({ who })}
+                />
+              </div>
+              <Select
+                name={l('Alors', 'Then')}
+                items={impacts}
+                value={v.effect}
+                on={(effect) => put({ effect })}
+              />
+              <div className="as-grid">
+                <Num
+                  name={l('Priorité', 'Priority')}
+                  max={100}
+                  value={v.priority}
+                  on={(priority) => put({ priority })}
+                />
+                <Num
+                  name={l('Durée', 'Duration')}
+                  value={v.duration}
+                  max={20}
+                  on={(duration) => put({ duration })}
+                />
+                <Num
+                  name={l('Valeur', 'Amount')}
+                  min={1}
+                  max={12}
+                  value={v.amount}
+                  on={(amount) => put({ amount })}
+                />
+              </div>
+              <Flag name={l('Cumul', 'Stack')} value={v.stack} on={(stack) => put({ stack })} />
+              <button onClick={() => update((x) => x.rules.rules.splice(j, 1))}>
+                {l('Retirer', 'Remove')}
+              </button>
+            </details>
+          )
+        })}
+      <button
+        onClick={() =>
+          change({
+            rules: [
+              ...r.rules,
+              {
+                name: l('Effet', 'Effect') + ' ' + (r.rules.length + 1),
+                when: 'enter',
+                where: '',
+                who: '',
+                selector: 'tag',
+                effect: 'inspire',
+                priority: 5,
+                amount: 1,
+                duration: 1,
+                stack: false,
+              },
+            ],
+          })
+        }
+      >
+        + {l('Ajouter une règle', 'Add rule')}
+      </button>
+    </>
+  )
+}
+const catalog = [
+  ...kinds.filter((n) => !['die', 'deck', 'card'].includes(n)),
+  ...Object.entries(kits).flatMap(([k, p]) => p.names.map((n) => k + ':' + n)),
+]
+export function Army({ a, update, pick, id }: Props & { pick: (id: string) => void; id: string }) {
+  const army = a.army,
+    p = army.profiles.find((q) => q.id === id) ?? army.profiles[0]
+  const put = (next: Partial<AstraProfile>) =>
+    update((x) => Object.assign(x.army.profiles.find((q) => q.id === p.id)!, next))
+  const [term, set] = useState(''),
+    [category, filter] = useState(''),
+    [folder, show] = useState(''),
+    [kind, choose] = useState('')
+  const found = catalog.filter(
+    (m) =>
+      (!category ||
+        m.startsWith(category + ':') ||
+        (!m.includes(':') && category === assets[m as keyof typeof assets]?.[2])) &&
+      m.toLowerCase().includes(term.toLowerCase()),
+  )
+  const add = (q: AstraProfile) => {
+    update((x) => x.army.profiles.push(q))
+    pick(q.id)
+    show('')
+    choose('')
+  }
+  return (
+    <>
+      <h3>{army.name}</h3>
+      <Registry {...{ a, update }} />
+      <details>
+        <summary>{l('Formation et cohésion', 'Formation and cohesion')}</summary>
+        <Select
+          name="Mode"
+          items={['skirmish', 'wargame']}
+          value={a.mode}
+          on={(mode) =>
+            update((x) => {
+              x.mode = mode
+              x.army.activation = mode === 'skirmish' ? 'individual' : 'choice'
+            })
+          }
+        />
+        <Select
+          name="Activation"
+          items={a.mode === 'skirmish' ? ['individual'] : ['individual', 'unit', 'squad', 'choice']}
+          value={a.mode === 'skirmish' ? 'individual' : army.activation}
+          on={(v) => update((x) => (x.army.activation = v))}
+        />
+        <div className="as-grid">
+          <Num
+            name={l('Cohésion', 'Cohesion')}
+            min={1}
+            value={army.cohesion}
+            on={(v) => update((x) => (x.army.cohesion = v))}
+          />
+          <Num
+            name={l('Membres max.', 'Member cap')}
+            min={1}
+            max={12}
+            value={army.maxMembers}
+            on={(v) => update((x) => (x.army.maxMembers = v))}
+          />
+        </div>
+      </details>
+      <div className="as-grid">
+        <Select
+          name={l('Collection', 'Collection')}
+          value={folder}
+          items={['', ...new Set(army.profiles.map((v) => v.folder))]}
+          on={show}
+        />
+        <Select name="Type" value={kind} items={['', ...roles]} on={choose} />
+      </div>
+      <div className="as-row">
+        {army.profiles
+          .filter((o) => (!folder || o.folder === folder) && (!kind || o.role === kind))
+          .map((o) => (
+            <button key={o.id} aria-pressed={p === o} onClick={() => pick(o.id)}>
+              {o.name}
+            </button>
+          ))}
+      </div>
+      <div className="as-row">
+        <button
+          onClick={() =>
+            add({
+              ...structuredClone(p),
+              name: p.name.slice(0, 56) + ' 2',
+              id: uid(),
+            })
+          }
+        >
+          + {l('Dupliquer', 'Duplicate')}
+        </button>
+        <button
+          onClick={() =>
+            update((x) => (x.army.profiles = x.army.profiles.filter((q) => q.id !== p.id)))
+          }
+        >
+          {l('Retirer', 'Remove')}
+        </button>
+      </div>
+      <details>
+        <summary>
+          {l('Bibliothèque 3D', '3D library')} · {p.model}
+        </summary>
+        <div className="as-grid">
+          <label>
+            {l('Recherche', 'Search')}
+            <input value={term} onChange={(e) => set(e.target.value)} />
+          </label>
+          <Select
+            name={l('Source', 'Source')}
+            value={category}
+            items={['', ...new Set(Object.values(assets).map((v) => v[2])), ...Object.keys(kits)]}
+            on={filter}
+          />
+        </div>
+        <div className="as-picker">
+          {found.map((m) => (
+            <button key={m} aria-pressed={m === p.model} onClick={() => put({ model: m })}>
+              {m}
+            </button>
+          ))}
+        </div>
+        <button
+          disabled={!found.length}
+          onClick={() =>
+            add(
+              miniature(
+                uid(),
+                found[0].slice(0, 60),
+                found[0],
+                (kind as AstraProfile['role']) || p.role,
+              ),
+            )
+          }
+        >
+          + {l('Créer avec le premier modèle', 'Create from first model')}
+        </button>
+      </details>
+      <div className="as-grid">
+        <Text name={l('Profil', 'Profile')} value={p.name} on={(name) => put({ name })} />
+        <Text name={l('Dossier', 'Folder')} value={p.folder} on={(folder) => put({ folder })} />
+      </div>
+      <Select
+        name="Type"
+        items={roles}
+        value={p.role}
+        on={(role) =>
+          put({
+            role,
+            ...(role === 'figure' && !p.gear.length
+              ? { gear: miniature('x', 'x', 'wizard').gear }
+              : {}),
+          })
+        }
+      />
+      <Size value={p.scale} on={(scale) => put({ scale })} />
+      <Tags
+        name={l('Mots-clés', 'Keywords')}
+        items={a.keywords}
+        value={p.tags}
+        on={(tags) => put({ tags })}
+      />
+      <div className="as-grid">
+        {(p.role === 'figure'
+          ? (['base', 'height', 'speed', 'health'] as const)
+          : (['width', 'height', 'depth'] as const)
+        ).map((k) => (
+          <Num
+            key={k}
+            name={l(
+              {
+                base: 'Socle',
+                height: 'Hauteur',
+                speed: 'Mouvement',
+                health: 'PV',
+                depth: 'Profondeur',
+                width: 'Largeur',
+              }[k],
+              k,
+            )}
+            value={p[k]}
+            min={k === 'health' || k === 'speed' ? 1 : 0.1}
+            max={k === 'health' ? 30 : k === 'speed' ? 24 : 8}
+            step={k === 'health' || k === 'speed' ? 1 : 0.05}
+            on={(v) => put({ [k]: v })}
+          />
+        ))}
+      </div>
+      {p.role === 'figure' ? (
+        <>
+          <Tags
+            name={l('Surfaces requises · aucune = libre', 'Required surfaces · empty allows all')}
+            items={a.keywords}
+            value={p.surfaces}
+            on={(surfaces) => put({ surfaces })}
+          />
+          <h4>{l('Équipements', 'Equipment')}</h4>
+          {p.gear.map((v, i) => {
+            const gear = (q: Partial<typeof v>) =>
+              put({
+                gear: p.gear.map((item, j) => (i === j ? { ...item, ...q } : item)),
+              })
+            return (
+              <details key={i}>
+                <summary>
+                  {v.name} · {v.dice}d{v.sides}
+                </summary>
+                <Text name={l('Nom', 'Name')} value={v.name} on={(name) => gear({ name })} />
+                <div className="as-grid">
+                  {(['dice', 'sides', 'threshold', 'bonus', 'range', 'damage'] as const).map(
+                    (k, j) => (
+                      <Num
+                        key={k}
+                        name={l(['Dés', 'Faces', 'Seuil', 'Bonus', 'Portée', 'Dégâts'][j], k)}
+                        min={[1, 2, 1, -12, 1, 1][j]}
+                        max={[12, 100, 100, 12, 1000, 12][j]}
+                        value={v[k]}
+                        on={(n) => gear({ [k]: n })}
+                      />
+                    ),
+                  )}
+                </div>
+                <input
+                  aria-label={l('Couleur', 'Color')}
+                  type="color"
+                  value={v.color}
+                  onChange={(e) => gear({ color: e.target.value })}
+                />
+                <button
+                  disabled={p.gear.length < 2}
+                  onClick={() => put({ gear: p.gear.filter((_, j) => i !== j) })}
+                >
+                  {l('Retirer', 'Remove')}
+                </button>
+              </details>
+            )
+          })}
+          <button
+            onClick={() =>
+              put({
+                gear: [...p.gear, { ...p.gear[0], name: 'Focus ' + (p.gear.length + 1) }],
+              })
+            }
+          >
+            + {l('Équipement', 'Equipment')}
+          </button>
+        </>
+      ) : (
+        <>
+          <Flag
+            name={l('Support empilable', 'Stacking support')}
+            value={p.support}
+            on={(support) => put({ support })}
+          />
+          {['bridge', 'stairs'].includes(p.role) && (
+            <>
+              <Num
+                name={l('Dénivelé ou hauteur libre', 'Rise or clearance')}
+                value={p.clear}
+                step={0.05}
+                max={6}
+                on={(clear) => put({ clear })}
+              />
+              <Select
+                name={l('Accès', 'Access')}
+                items={['all', 'axis']}
+                value={p.access}
+                on={(access) => put({ access })}
+              />
+              {p.role === 'bridge' && (
+                <>
+                  <Flag
+                    name={l('Passage dessous', 'Underpass')}
+                    value={p.under}
+                    on={(under) => put({ under })}
+                  />
+                  <Flag
+                    name={l('Autoriser l’arrêt', 'Allow stopping')}
+                    value={p.stop}
+                    on={(stop) => put({ stop })}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </>
+  )
+}
+export function Field({
+  a,
+  update,
+  index,
+  set,
+  paint,
+  generate,
+}: Props & {
+  index: number
+  set: (i: number) => void
+  paint: () => void
+  generate: (seed: number) => void
+}) {
+  const sides = useEditor((s) => s.doc.players)
+  const { field: f } = a,
+    i = Math.min(index, f.zones.length - 1),
+    z = f.zones[i],
+    scenery = a.army.profiles.filter((p) => p.role !== 'figure')
+  function change(p: Partial<AstraZone>) {
+    update((x, d) => {
+      Object.assign(x.field.zones[i], p)
+      builder.recolor(d, z.cells)
+    })
+  }
+  return (
+    <>
+      <h3>{f.name}</h3>
+      <Registry {...{ a, update }} />
+      <div className="as-row">
+        {f.zones.map((v, j) => (
+          <button key={j} aria-pressed={v === z} onClick={() => set(j)}>
+            {v.name} · {v.cells.length}
+          </button>
+        ))}
+        <button
+          onClick={() => {
+            update((x) => x.field.zones.push(zone('Zone ' + (f.zones.length + 1))))
+            set(f.zones.length)
+          }}
+        >
+          +
+        </button>
+      </div>
+      {z && (
+        <>
+          <div className="as-row">
+            <input
+              aria-label={l('Couleur', 'Color')}
+              type="color"
+              value={z.color}
+              onChange={(e) => change({ color: e.target.value })}
+            />
+            <button className="as-go" onClick={paint}>
+              {l('Peindre', 'Paint')}
+            </button>
+            <button
+              onClick={() =>
+                update((x, d) => {
+                  x.field.zones.splice(i, 1)
+                  builder.recolor(d, z.cells)
+                })
+              }
+            >
+              {l('Retirer', 'Remove')}
+            </button>
+          </div>
+          <Text name={l('Nom', 'Name')} value={z.name} on={(name) => change({ name })} />
+          <Tags
+            name={l('Terrain · mots-clés', 'Terrain tags')}
+            items={a.keywords}
+            value={z.tags}
+            on={(tags) => change({ tags })}
+          />
+          <div className="as-grid">
+            <Num
+              name={l('Coût', 'Cost')}
+              min={1}
+              max={12}
+              value={z.cost}
+              on={(cost) => change({ cost })}
+            />
+            <Num
+              name={l('Couvert', 'Cover')}
+              max={6}
+              value={z.cover}
+              on={(cover) => change({ cover })}
+            />
+            <Num
+              name={l('Rayon', 'Radius')}
+              max={6}
+              value={z.radius}
+              on={(radius) => change({ radius })}
+            />
+          </div>
+          <div className="as-grid">
+            <Select
+              name={l('Camp', 'Side')}
+              value={String(z.seat)}
+              items={['-1', ...sides.map((_, j) => String(j))]}
+              names={[l('Tous', 'Any'), ...sides.map((v) => v.name)]}
+              on={(s) => change({ seat: +s })}
+            />
+            <Select
+              name="Phase"
+              value={String(z.phase)}
+              items={['-1', ...a.rules.phases.map((_, j) => String(j))]}
+              names={[l('Toutes', 'Any'), ...a.rules.phases.map((p) => p.name)]}
+              on={(s) => change({ phase: +s })}
+            />
+            <Select
+              name={l('Mot-clé', 'Keyword')}
+              items={['', ...a.keywords]}
+              value={z.keyword}
+              on={(keyword) => change({ keyword })}
+            />
+            <Select
+              name={l('Profil', 'Profile')}
+              items={['', ...a.army.profiles.map((p) => p.id)]}
+              names={[l('Tous', 'Any'), ...a.army.profiles.map((p) => p.name)]}
+              value={z.profile}
+              on={(profile) => change({ profile })}
+            />
+          </div>
+          <Tags
+            name={l('Interdire', 'Forbid')}
+            items={gates}
+            value={z.deny}
+            on={(deny) => change({ deny: deny as AstraZone['deny'] })}
+          />
+        </>
+      )}
+      <details>
+        <summary>{l('Générateur de décors', 'Scenery generator')}</summary>
+        <Num
+          name={l('Graine', 'Seed')}
+          value={f.seed}
+          min={1}
+          max={2147483647}
+          on={(v) => update((x) => (x.field.seed = v))}
+        />
+        {f.generation.map((r, j) => {
+          const edit = (next: Partial<typeof r>) =>
+            update((x) => Object.assign(x.field.generation[j], next))
+          return (
+            <section key={j}>
+              <Select
+                name={l('Décor', 'Scenery')}
+                value={r.profile}
+                items={scenery.map((p) => p.id)}
+                names={scenery.map((p) => p.name)}
+                on={(profile) => edit({ profile })}
+              />
+              <div className="as-grid">
+                {(['count', 'frequency', 'spacing', 'maxHeight'] as const).map((k, u) => (
+                  <Num
+                    key={k}
+                    name={
+                      [
+                        l('Quantité', 'Count'),
+                        l('Fréquence %', 'Frequency %'),
+                        l('Écart', 'Spacing'),
+                        l('Hauteur max.', 'Max height'),
+                      ][u]
+                    }
+                    value={r[k]}
+                    max={[100, 100, 24, 3][u]}
+                    step={u === 3 ? 0.1 : 1}
+                    on={(v) => edit({ [k]: v })}
+                  />
+                ))}
+              </div>
+              <Tags
+                name={l('Exclure', 'Exclude')}
+                value={r.exclude}
+                items={a.keywords}
+                on={(exclude) => edit({ exclude })}
+              />
+              <button onClick={() => update((x) => x.field.generation.splice(j, 1))}>
+                {l('Retirer', 'Remove')}
+              </button>
+            </section>
+          )
+        })}
+        <button
+          disabled={!scenery.length}
+          onClick={() =>
+            update((x) =>
+              x.field.generation.push({
+                profile: scenery[0].id,
+                count: 4,
+                frequency: 50,
+                spacing: 2,
+                maxHeight: 1,
+                exclude: [],
+              }),
+            )
+          }
+        >
+          + {l('Décor', 'Scenery')}
+        </button>
+        <div className="as-row">
+          <button className="as-go" onClick={() => generate(f.seed)}>
+            {l('Aperçu', 'Preview')}
+          </button>
+          <button onClick={() => generate((f.seed % 2147483647) + 1)}>
+            {l('Autre graine', 'Next seed')}
+          </button>
+        </div>
+      </details>
+    </>
+  )
+}

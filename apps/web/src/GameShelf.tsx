@@ -1,7 +1,7 @@
 import { playerOnly } from './platform'
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, UsersRound, ArrowUpRight, Search, Box } from 'lucide-react'
-import { assets, duel } from '@tableverse/asset-library'
+import { assets, duel, astraKit } from '@tableverse/asset-library'
 import { CoverArt } from './CoverArt'
 import {
   titles,
@@ -68,12 +68,16 @@ export const games: Choice[] = [
       summary: collection[id].summary,
     }),
   ),
+  choice('astraMist', astraKit('skirmish')),
+  choice('astraBanners', astraKit('wargame')),
   ...([0, 5, 3, 4, 1, 2] as const).map((i) =>
     choice(['path', 'path3', 'path4', 'kingdom', 'arcane', 'ether'][i], parseProject(demos[i])),
   ),
 ]
 const art: Record<string, Kind[]> = {
   path: ['flag', 'crystal', 'pawn'],
+  astraMist: ['tree', 'wizard', 'bridge'],
+  astraBanners: ['knight', 'seer', 'flag'],
   ether: ['ember', 'gate', 'warden'],
   kingdom: ['oak', 'castle', 'coins'],
   arcane: ['potion', 'wizard', 'deck'],
@@ -201,7 +205,7 @@ export function GameShelf({
                 ? collection[g.edition].category
                 : g.id === 'duel' || g.id === 'arcane'
                   ? 'Cartes'
-                  : g.id === 'ether'
+                  : g.id === 'ether' || g.definition?.settings.astra
                     ? 'Wargame'
                     : 'Plateau') === category,
           )

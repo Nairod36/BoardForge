@@ -1,7 +1,7 @@
-import { translate } from './i18n'
+import { locale, translate } from './i18n'
 import { useState } from 'react'
 import { titles, campaignIds, collection, isCampaign } from '@tableverse/game-schema'
-import { duel, edition } from '@tableverse/asset-library'
+import { astraKit, duel, edition } from '@tableverse/asset-library'
 import { useEditor } from '@tableverse/editor'
 import { CoverArt } from './CoverArt'
 import './campaign.css'
@@ -14,6 +14,7 @@ export function CampaignTemplates({ close }: { close: () => void }) {
       : titles.filter((id) => !isCampaign(id) && collection[id].category === filter)
   return (
     <section className="quest-templates">
+      {(filter === 'JDR & Wargames' || filter === 'Wargame') && <AstraTemplates close={close} />}
       <h3>{translate('Créer une variante')}</h3>
       <nav className="model-tabs">
         {['JDR & Wargames', 'Cartes', 'Plateau', 'Wargame'].map((label) => (
@@ -64,5 +65,24 @@ export function CampaignTemplates({ close }: { close: () => void }) {
         )}
       </div>
     </section>
+  )
+}
+
+export function AstraTemplates({ close }: { close: () => void }) {
+  return (
+    <div className="as-templates">
+      {(['skirmish', 'wargame'] as const).map((key, i) => (
+        <button
+          key={key}
+          onClick={() => {
+            useEditor.getState().load(astraKit(key))
+            close()
+          }}
+        >
+          <b>Astra · {i ? 'Wargame' : locale === 'fr' ? 'Escarmouche' : 'Skirmish'}</b>
+          <small>{i ? 'Twin banners' : 'Mist crossing'}</small>
+        </button>
+      ))}
+    </div>
   )
 }
