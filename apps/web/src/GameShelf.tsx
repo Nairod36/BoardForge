@@ -6,6 +6,7 @@ import { TableArt, hasTableArt } from './TableArt'
 import { CoverArt } from './CoverArt'
 import {
   titles,
+  isCommunityEdition,
   isClassic,
   partyCards,
   supportsTeams,
@@ -50,6 +51,39 @@ type Release = {
   mine: boolean
   catalogEdition: Title | null
 }
+const listedGame = (g: Release): Choice => ({
+  ...g,
+  name: gameDisplayName(g.name),
+  id: g.catalogEdition ?? 'release-' + g.id,
+  versionId: g.id,
+  edition: g.catalogEdition ?? undefined,
+  release: g,
+})
+
+// A community vote identifies a title. Resolve its public release before launching it.
+export function useVotedReleases(enabled: boolean) {
+  const [rows, setRows] = useState<Choice[]>([])
+  useEffect(() => {
+    if (!enabled) return
+    let live = true
+    request<Release[]>('releases?tab=public&catalog=1&page=0&sort=popular')
+      .then((data) => {
+        if (live)
+          setRows(
+            data
+              .filter((r) => r.catalogEdition && isCommunityEdition(r.catalogEdition))
+              .map(listedGame),
+          )
+      })
+      .catch(() => {
+        if (live) setRows([])
+      })
+    return () => {
+      live = false
+    }
+  }, [enabled])
+  return enabled ? rows : []
+}
 function choice(id: string, d: GameDefinition): Choice {
   return {
     id,
@@ -85,15 +119,19 @@ export function definitionFor(game: Choice, players: number) {
 }
 export const games: Choice[] = [
   choice('duel', duel()),
-  ...(['gale', 'aurora', ...titles.filter((id) => id !== 'gale' && id !== 'aurora')] as const).map(
-    (id) => ({
-      id,
-      edition: id,
-      name: collection[id].name,
-      players: collection[id].max,
-      summary: collection[id].summary,
-    }),
-  ),
+  ...(
+    [
+      'gale',
+      'aurora',
+      ...titles.filter((id) => !isCommunityEdition(id) && id !== 'gale' && id !== 'aurora'),
+    ] as const
+  ).map((id) => ({
+    id,
+    edition: id,
+    name: collection[id].name,
+    players: collection[id].max,
+    summary: collection[id].summary,
+  })),
   choice('astraMist', astraKit('skirmish')),
   choice('astraBanners', battlefield('banners')),
   choice('astraBeacon', battlefield('beacon')),
@@ -232,14 +270,7 @@ export function GameShelf({
                   : 'Plateau') === category,
         )
       : tab === 1
-        ? list.map((g) => ({
-            ...g,
-            name: gameDisplayName(g.name),
-            id: g.catalogEdition ?? 'release-' + g.id,
-            versionId: g.id,
-            edition: g.catalogEdition ?? undefined,
-            release: g,
-          }))
+        ? list.map(listedGame)
         : !playerOnly && access.state === 'member'
           ? [choice('custom', savedDraft(access.account))]
           : []

@@ -115,7 +115,11 @@ export function TablePeople({ view, score }: { view: RoomView; score?: (i: numbe
                 )}
                 {game.match?.sealed[i] !== undefined && game.match.sealed[i] !== -1 ? ' ✓' : ''}
               </b>
-              {score && <span>{score(i)}</span>}
+              {score && (
+                <span className="seat-score" key={p.points}>
+                  {score(i)}
+                </span>
+              )}
             </div>
           </div>
         )

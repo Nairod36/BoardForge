@@ -1,4 +1,17 @@
 import type { Edition } from './collection'
+export const traditionalIds = ['hearts', 'oldmaid', 'gofish', 'mills', 'kalah', 'boxes'] as const
+export const isTraditional = (id: string): id is (typeof traditionalIds)[number] =>
+  traditionalIds.some((t) => t === id)
+// Clockwise from each square’s top-left corner on the seven-by-seven layout.
+export const millRings = [
+  [0, 3, 6, 27, 48, 45, 42, 21],
+  [8, 10, 12, 26, 40, 38, 36, 22],
+  [16, 17, 18, 25, 32, 31, 30, 23],
+]
+export const millLines = [
+  ...millRings.flatMap((r) => [0, 2, 4, 6].map((i) => [r[i], r[i + 1], r[(i + 2) % 8]])),
+  ...[1, 3, 5, 7].map((i) => millRings.map((r) => r[i])),
+]
 export const classicIds = [
   'chess',
   'go',
@@ -14,6 +27,7 @@ export const classicIds = [
   'rummy',
   'aurora',
   'gale',
+  ...traditionalIds,
 ] as const
 export type Classic = (typeof classicIds)[number]
 export const isClassic = (id: string): id is Classic =>
@@ -52,6 +66,9 @@ export function standardFace(id: string, card: number) {
 }
 export const chessNames = ['', 'Pion', 'Cavalier', 'Fou', 'Tour', 'Dame', 'Roi']
 export type ClassicState = {
+  outgoing?: number[][]
+  target?: number
+  broken?: boolean
   positions?: string[]
   castle?: number
   ep?: number
@@ -92,6 +109,63 @@ function cards(
   return { name, category: 'Cartes', max, minutes, accent, summary, rules }
 }
 export const classics: Record<Classic, Edition> = {
+  hearts: cards(
+    'Dame de pique',
+    4,
+    '15–30',
+    '#ff8fb3',
+    'Évitez les cœurs et la dame de pique, ou tentez de tout prendre en une manche.',
+    'Passez trois cartes en secret à gauche, à droite, puis en face à quatre joueurs. Gardez votre main à la quatrième donne. À trois, retirez le 2♦. À deux, chacun reçoit 26 cartes.',
+    'Le 2♣ ouvre. Suivez la couleur si possible. La plus forte carte de cette couleur remporte le pli et ouvre le suivant. Évitez les pénalités au premier pli et attendez qu’un cœur soit tombé pour ouvrir à cœur, sauf si vous êtes bloqué.',
+    'Chaque cœur vaut 1, la dame de pique 13. Prenez les 26 pour les donner à chaque adversaire. Le plus petit total après quatre manches gagne.',
+  ),
+  oldmaid: cards(
+    'Pouilleux',
+    6,
+    '5–10',
+    '#f1b572',
+    'Tirez une carte cachée chez votre voisin. Qui gardera le valet de pique ?',
+    'Le valet de trèfle est retiré. Les paires de même valeur et même couleur rouge ou noire sont écartées automatiquement.',
+    'Choisissez un dos de carte chez le prochain joueur encore en jeu. Votre main est mélangée après le tirage. Les mains vides sortent. Le dernier à garder le valet de pique perd.',
+  ),
+  gofish: cards(
+    'Pêche aux cartes',
+    6,
+    '5–15',
+    '#5ddbc7',
+    'Retrouvez les quatre cartes de chaque valeur en vous souvenant des demandes adverses.',
+    'Choisissez un adversaire puis une valeur présente dans votre main. Il vous donne toutes ses cartes de cette valeur. Sinon, piochez une carte.',
+    'Rejouez après une demande réussie ou une bonne pêche. Posez chaque carré pour un point. La partie se termine quand une main est vide ou la pioche épuisée. Le plus de carrés gagne.',
+  ),
+  mills: board(
+    'Jeu du moulin',
+    '10–20',
+    '#f0c47b',
+    'Alignez trois pions pour prendre un pion adverse. Bloquez les dernières issues.',
+    'Posez vos neuf pions à tour de rôle. Ensuite, déplacez un pion vers un point voisin relié et libre. Avec trois pions, vous pouvez sauter sur tout point libre.',
+    'Chaque moulin formé permet de prendre un pion adverse hors moulin, sauf si tous sont protégés. Avec moins de trois pions ou aucun coup possible, vous perdez.',
+    'La troisième répétition ou 60 déplacements sans prise donnent une partie nulle.',
+  ),
+  kalah: board(
+    'Kalah',
+    '5–15',
+    '#f4ba70',
+    'Semez les graines, enchaînez les tours et capturez la réserve d’en face.',
+    'J1 joue en bas vers la droite, J2 en haut vers la gauche. Videz un de vos six creux et semez dans le sens inverse des aiguilles d’une montre en sautant le grenier adverse.',
+    'Terminez dans votre grenier pour rejouer. Terminez dans un creux vide de votre camp pour capturer la dernière graine et celles du creux opposé s’il en contient.',
+    'Dès qu’un côté est vide, chacun récolte ses graines restantes. Le grenier le plus rempli gagne.',
+  ),
+  boxes: {
+    ...board(
+      'Pipopipette',
+      '5–10',
+      '#75d9ff',
+      'Tracez un côté à la fois. Fermez deux carrés d’un trait et enchaînez les prises.',
+      'Reliez deux points voisins horizontalement ou verticalement. Chaque carré fermé rapporte un point et vous fait rejouer.',
+      'Quand la grille est pleine, le meilleur score gagne. À quatre, vous pouvez jouer en équipes.',
+    ),
+    max: 4,
+  },
   chess: board(
     'Échecs',
     '10–60',

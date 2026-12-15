@@ -1,6 +1,12 @@
 import { locale, translate } from './i18n'
 import { useState } from 'react'
-import { titles, campaignIds, collection, isCampaign } from '@tableverse/game-schema'
+import {
+  isCommunityEdition,
+  titles,
+  campaignIds,
+  collection,
+  isCampaign,
+} from '@tableverse/game-schema'
 import { astraKit, beaconRun, firstLight, duel, edition } from '@tableverse/asset-library'
 import { useEditor } from '@tableverse/editor'
 import { CoverArt } from './CoverArt'
@@ -11,7 +17,9 @@ export function CampaignTemplates({ close }: { close: () => void }) {
   const list =
     filter === 'JDR & Wargames'
       ? campaignIds
-      : titles.filter((id) => !isCampaign(id) && collection[id].category === filter)
+      : titles.filter(
+          (id) => !isCommunityEdition(id) && !isCampaign(id) && collection[id].category === filter,
+        )
   return (
     <section className="quest-templates">
       {(filter === 'JDR & Wargames' || filter === 'Wargame') && <AstraTemplates close={close} />}

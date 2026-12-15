@@ -3,7 +3,7 @@ import { gameText, translate } from './i18n'
 import { MechanicMenu } from './MechanicActions'
 import { VariantSummary } from './VariantRules'
 import { playerOnly } from './platform'
-import { FeltActions, GaleSignal } from './FeltActions'
+import { FeltActions, GaleSignal, SelectionHint } from './FeltActions'
 import { goScore, matched, pokerHand, twentyOne } from '@tableverse/engine'
 import { TablePeople } from './TablePeople'
 import { MissionActions, objective, instruction } from './CampaignPanel'
@@ -56,6 +56,27 @@ function prompt(m: Match) {
   if (m.mission) return instruction(m)
   if (m.classic?.result)
     return translate('Vérifiez les scores puis lancez la distribution suivante.')
+  if (m.id === 'hearts') {
+    if (m.classic?.outgoing) return translate('Passez trois cartes face cachée.')
+    if (!m.step && !m.table.length) return translate('Ouvrez avec le 2♣.')
+    return m.table.length
+      ? translate('Suivez la couleur si possible.')
+      : translate('Ouvrez le pli. Évitez les cœurs et la dame de pique.')
+  }
+  if (m.id === 'oldmaid')
+    return translate('Touchez une carte face cachée ou choisissez son numéro.')
+  if (m.id === 'gofish')
+    return m.classic?.target === undefined
+      ? translate('Choisissez à qui demander une carte.')
+      : translate('Touchez une carte de votre main pour demander sa valeur.')
+  if (m.id === 'boxes') return translate('Tracez un côté. Fermez un carré pour rejouer.')
+  if (m.id === 'mills')
+    return m.classic?.pending
+      ? translate('Moulin formé. Prenez un pion adverse.')
+      : m.tokens.some(Boolean)
+        ? translate('Posez un pion sur un point libre.')
+        : translate('Sélectionnez un pion puis sa destination.')
+  if (m.id === 'kalah') return translate('Touchez un creux éclairé pour semer ses graines.')
   if (m.stakes?.phase === 'wager')
     return translate('Misez avant la donne. Jetons fictifs, sans valeur réelle.')
   if (m.stakes?.phase === 'bet') return translate('Le montant inclut les jetons déjà engagés.')
@@ -209,6 +230,19 @@ function subScore(m: Match, i: number) {
       : m.tokens[i] + ' ' + translate('PC')
   }
   if (m.classic) {
+    if (m.id === 'mills')
+      return m.tokens[i]
+        ? m.tokens[i] + ' ' + translate('à poser')
+        : m.tiles.filter((x) => x === i).length + ' ' + translate('pions')
+    if (m.id === 'kalah') return translate('Grenier')
+    if (m.id === 'boxes') return translate('Carrés')
+    if (m.id === 'hearts') return translate('Donne') + ' +' + m.tricks[i]
+    if (m.id === 'gofish' && m.sets[i].length)
+      return (
+        translate('Carrés de cartes') +
+        ' · ' +
+        m.sets[i].map((r) => face(m.id, r).slice(0, -1)).join(' ')
+      )
     if (m.width) {
       if (m.id === 'four') return i ? translate('Jaune') : translate('Rouge')
       if (m.id === 'noughts') return i ? translate('Cercle') : translate('Croix')
@@ -259,6 +293,7 @@ function subScore(m: Match, i: number) {
 
 export function usePlay(view: RoomView) {
   const [lens, steer] = useState(() => preset(view.game.match?.mission ? 'close' : 'table'))
+  const [inspection, inspect] = useState<Play['inspection']>()
   const last = useRef(0)
   const retrying = useRoom((s) => s.retrying)
   const game = view.game
@@ -269,6 +304,7 @@ export function usePlay(view: RoomView) {
     !retrying &&
     view.seat === game.active
   useEffect(() => {
+    inspect(undefined)
     steer(preset(view.game.match?.mission ? 'close' : 'table'))
   }, [game.match?.id, view.salon?.waiting, view.seat, view.metadata.name, index])
   function preview(lift: Lift | null) {
@@ -302,6 +338,8 @@ export function usePlay(view: RoomView) {
           lens,
           steer,
           preview,
+          inspect,
+          inspection: can && inspection?.revision === game.revision ? inspection : undefined,
           choose(move) {
             const room = useRoom.getState().room
             if (!game.match) return
@@ -350,6 +388,39 @@ function info(m: Match, seat: number) {
   if (m.mission) return objective(m)
   if (m.classic) {
     if (m.classic.result) return gameText(m.classic.result)
+    if (m.id === 'hearts') {
+      const pass = m.classic.outgoing?.[seat]
+      if (pass && pass.length < 3)
+        return (
+          translate('Vers') +
+          ' ' +
+          translate('J') +
+          (((seat + m.classic.direction!) % m.hands.length) + 1) +
+          ' · ' +
+          pass.length +
+          '/3'
+        )
+      return (
+        translate('Donne') +
+        ' ' +
+        m.round +
+        '/' +
+        m.limit +
+        (m.table.length ? ' · ' + suits[Math.floor(m.table[0] / 13)] : '')
+      )
+    }
+    if (m.id === 'gofish' || m.id === 'oldmaid')
+      return m.classic.target === undefined
+        ? translate('Pioche') + ' · ' + m.stock
+        : translate('Adversaire') + ' · ' + translate('J') + (m.classic.target + 1)
+    if (m.id === 'boxes') return m.step + ' / ' + (m.width ** 2 - 1) / 2 + ' ' + translate('traits')
+    if (m.id === 'mills')
+      return m.classic.pending
+        ? translate('Prise')
+        : m.tokens.some(Boolean)
+          ? translate('Placement')
+          : translate('Déplacement')
+    if (m.id === 'kalah') return translate('Graines') + ' · ' + m.tiles[6] + ' – ' + m.tiles[13]
     if (m.stakes?.phase === 'wager')
       return seat >= 0 && m.stakes.paid[seat]
         ? translate('Mise validée')
@@ -516,10 +587,14 @@ export function TableTools({
       ? translate('Victoire collective')
       : translate('Mission échouée')
     : won
-      ? teamWin(m)
-        ? translate('Victoire · équipe') + ' ' + m.teams![m.victors[0]]
-        : (m.victors.length > 1 ? translate('Égalité ·') + ' ' : translate('Victoire ·') + ' ') +
-          m.victors.map(name).join(' · ')
+      ? m.id === 'oldmaid' && m.victors.length === game.players.length - 1 && !value(m, 'first', 0)
+        ? translate('Pouilleux') +
+          ' · ' +
+          name(game.players.findIndex((_, i) => !m.victors.includes(i)))
+        : teamWin(m)
+          ? translate('Victoire · équipe') + ' ' + m.teams![m.victors[0]]
+          : (m.victors.length > 1 ? translate('Égalité ·') + ' ' : translate('Victoire ·') + ' ') +
+            m.victors.map(name).join(' · ')
       : retrying
         ? translate('Reconnexion…')
         : waiting
@@ -571,17 +646,31 @@ export function TableTools({
                 m.id !== 'prism' &&
                 (!!m.variant?.rules.length ||
                   !m.classic ||
-                  ['poker', 'battle', 'blackjack', 'reversi'].includes(m.id) ||
+                  [
+                    'hearts',
+                    'kalah',
+                    'boxes',
+                    'gofish',
+                    'poker',
+                    'battle',
+                    'blackjack',
+                    'reversi',
+                  ].includes(m.id) ||
                   (won && ['go', 'rummy'].includes(m.id))) &&
                 (scores
                   ? translate('Équipe') + ' ' + Number(scores[i].toFixed(2))
-                  : Number(game.players[i].points.toFixed(2))) + (m.stakes ? ' ◉ · ' : ' pts · ')}
-              {subScore(m, i)}
+                  : Number(game.players[i].points.toFixed(2))) + (m.stakes ? ' ◉' : ' pts')}
+              <span className="score-detail">{subScore(m, i)}</span>
             </>
           )}
         />
       )}
-      <div className={'felt-status' + (m.mission ? ' mission-status' : '')}>
+      <div
+        data-turn={
+          overview || waiting || retrying ? 'idle' : won ? 'end' : play.can ? 'mine' : 'other'
+        }
+        className={'felt-status' + (m.mission ? ' mission-status' : '')}
+      >
         {m.id === 'gale' && !won && !waiting && !retrying && <GaleSignal view={view} play={play} />}
         {overview ? (
           <>
@@ -599,8 +688,8 @@ export function TableTools({
           </>
         ) : (
           <>
-            <div role="status">
-              <b>{lead}</b>
+            <div className="turn-heading" role="status">
+              <b key={lead}>{lead}</b>
               {!won && !waiting && <span>{info(m, seat)}</span>}
             </div>
             {m.stakes && (
@@ -623,7 +712,7 @@ export function TableTools({
               </button>
             )}
             {play.can && (!m.mission || m.mission.phase !== 'draft') && (
-              <div className="felt-tip">{prompt(m)}</div>
+              <SelectionHint m={m} play={play} fallback={prompt(m)} />
             )}
             {waiting && !won && !inDiscord && room && seat >= 0 && (
               <>
@@ -644,7 +733,8 @@ export function TableTools({
             )}
             {event && (
               <small
-                className={event.type === 'gale' ? 'gale-report' : undefined}
+                key={event.revision}
+                className={event.type === 'gale' ? 'gale-report' : 'last-action'}
                 role={event.type === 'gale' ? 'status' : undefined}
               >
                 {name(event.player)} · {gameText(event.message)}

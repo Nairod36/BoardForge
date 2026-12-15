@@ -12,7 +12,7 @@ import {
 export * from './classics'
 import { campaignIds, campaigns, type Mission } from './campaign'
 export * from './campaign'
-export const titles = [
+export const communityEditions = [
   'tides',
   'masks',
   'elixir',
@@ -22,10 +22,9 @@ export const titles = [
   'prism',
   'basalt',
   'armada',
-  ...classicIds,
-  ...campaignIds,
-  ...socialIds,
 ] as const
+export const isCommunityEdition = (id: string) => communityEditions.some((x) => x === id)
+export const titles = [...communityEditions, ...classicIds, ...campaignIds, ...socialIds] as const
 export type Title = (typeof titles)[number]
 export const teamNames = ['Azur', 'Corail', 'Or'] as const
 export type Team = (typeof teamNames)[number]
@@ -33,6 +32,7 @@ export const supportsTeams = (id: Title, seats: number) =>
   (seats === 4 || seats === 6) &&
   seats <= collection[id].max &&
   !partyCards(id) &&
+  !['hearts', 'oldmaid', 'gofish'].includes(id) &&
   collection[id].category !== 'JDR'
 export function balancedTeams(teams: Team[], seats: number) {
   const sides = new Set(teams)

@@ -1,3 +1,5 @@
+import { traditionalBot } from './traditional'
+import { isTraditional } from '@tableverse/game-schema'
 import { astraDecision } from './astra/bot'
 import { boardSearch, goDecision, lineDecision } from './boardBot'
 import { classicCardMoves, pokerScore, twentyOne } from './classicCards'
@@ -255,6 +257,8 @@ export function decide(
   }
   const m = state.match
   if (m && state.active !== seat && m.id !== 'gale') return
+  if (m && isTraditional(m.id))
+    return { type: 'choose', index: traditionalBot(project(state, seat).match!, seat, level, rng) }
   if (m?.mission?.phase === 'accuse' && level !== 'easy') {
     const remaining = plausible(m.mission)
     if (remaining.length) return { type: 'choose', index: pick(remaining, rng) }

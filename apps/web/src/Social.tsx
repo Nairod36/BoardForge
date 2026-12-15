@@ -2,7 +2,7 @@ import { LanguagePicker } from './LanguagePicker'
 import { RoomAccount } from './RoomAccount'
 import { inDiscord } from './DiscordActivity'
 import { Portrait } from './Portrait'
-import { proximity } from '@tableverse/game-schema'
+import { proximity, communityEditions, collection } from '@tableverse/game-schema'
 import { games as catalog } from './GameShelf'
 import { PortraitEditor as ProfileEditor } from './Wardrobe'
 import { useEffect, useRef, useState } from 'react'
@@ -27,6 +27,11 @@ import { translate as t } from './i18n'
 import { useRoom, requestCompanion, spectatorColor, spectatorName, spectatorSlots } from './Rooms'
 import { useVoice } from './voice'
 import { emotes, EmoteWheel } from './Emotes'
+
+function voteTitle(choice: string) {
+  const community = communityEditions.find((id) => id === choice)
+  return community ? collection[community].name : (catalog.find((g) => g.id === choice)?.name ?? '')
+}
 
 export function PlayerList() {
   const { view, voice, retrying, room, reactions, positions } = useRoom()
@@ -111,7 +116,7 @@ export function PlayerList() {
                         t(
                           person.vote.choice === 'again'
                             ? 'Rejouer'
-                            : (catalog.find((g) => g.id === person.vote?.choice)?.name ?? ''),
+                            : voteTitle(person.vote.choice),
                         )}
                     </small>
                   )}

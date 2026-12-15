@@ -4,7 +4,8 @@ import { applyExtras } from './extraRules'
 import { value as optionValue } from '@tableverse/game-schema'
 import { prepare, missionMoves, redactMission } from './expedition'
 import type { Campaign } from '@tableverse/game-schema'
-import { isClassic, allied, totals } from '@tableverse/game-schema'
+import { setupTraditional, traditionalMoves } from './traditional'
+import { isTraditional, isClassic, allied, totals } from '@tableverse/game-schema'
 import { setupBoard, classicBoardMoves } from './classicBoard'
 import { setupCards, classicCardMoves } from './classicCards'
 import { type GameState, type Title, type Match, face } from '@tableverse/game-schema'
@@ -84,6 +85,7 @@ export function dealEdition(
   if (isClassic(id)) {
     m.limit = 0
     m.classic = {}
+    if (isTraditional(id)) return setupTraditional(s, m)
     if (!setupBoard(s, m)) setupCards(s, m)
     return
   }
@@ -303,6 +305,7 @@ function cardMoves(s: GameState, m: Match): Option[] {
 function legal(s: GameState, m: Match) {
   if (isSocialGame(m.id)) return socialMoves(s, m)
   if (m.mission) return missionMoves(s, m)
+  if (isTraditional(m.id)) return traditionalMoves(s, m)
   if (m.classic) return m.width ? classicBoardMoves(s, m) : classicCardMoves(s, m)
   return m.width ? boardMoves(s, m) : cardMoves(s, m)
 }
@@ -339,6 +342,8 @@ export function filterEdition(result: GameState, viewer: number) {
   if (viewer === result.active && result.winner === null)
     m.choices = legal(result, m).map(({ apply, ...choice }) => choice)
   if (m.classic) {
+    if (m.classic.outgoing)
+      m.classic.outgoing = m.classic.outgoing.map((h, i) => (i === viewer ? h : []))
     delete m.classic.positions
     delete m.classic.waste
     if (m.id === 'poker') m.market = []
