@@ -1,3 +1,4 @@
+import { ScaleSlider } from './ScaleSlider'
 import { DieFields } from './DieFields'
 import { useEditor } from '@tableverse/editor'
 import { assets } from '@tableverse/asset-library'
@@ -194,19 +195,12 @@ export function Quick({ e, change, expert }: { e: Entity; change: Change; expert
           <label>
             {t('Taille')}
             <div className="row">
-              <input
-                aria-label={t('Taille')}
-                type="range"
-                min={0.2}
+              <ScaleSlider
+                e={e}
+                label={t('Taille')}
+                axis={0}
+                linked
                 max={Math.max(2.5, ...transform.scale)}
-                step={0.05}
-                value={transform.scale[0]}
-                onChange={(ev) =>
-                  change((o) => {
-                    const s = +ev.target.value
-                    o.components.Transform.scale = [s, s, s]
-                  })
-                }
               />
               <small>{Math.round(transform.scale[0] * 100)}%</small>
             </div>

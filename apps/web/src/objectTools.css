@@ -1,0 +1,102 @@
+.object-tools,
+.object-tools section {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.object-tools {
+  padding: 12px 14px;
+  border-bottom: 1px solid #323443;
+  color: #cccedf;
+  font-size: 12px;
+}
+.object-actions,
+.object-tools section > div:first-child,
+.object-tools > label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+}
+.object-tools strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #f2efff;
+}
+.object-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 31px;
+  border-radius: 7px;
+  border: 1px solid #414154;
+  background: #282938;
+  font-size: 12px;
+  padding: 4px 6px;
+  font-weight: 550;
+}
+.object-actions button {
+  flex: 1;
+}
+.object-tools button:hover,
+.object-tools button[aria-pressed='true'] {
+  color: #ebdeff;
+  background: #453268;
+  border-color: #9b73ee;
+}
+.object-tools button.object-apply {
+  background: #7950d7;
+  color: white;
+  border-color: #ac81ff;
+}
+.object-tools button:disabled {
+  opacity: 0.5;
+}
+.object-tools p,
+.object-tools output {
+  line-height: 1.45;
+  margin: 0;
+  color: #b6bacf;
+}
+.object-tools > label {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.object-tools section {
+  background: #20212e;
+  padding: 9px;
+  border: 1px solid #383848;
+  border-radius: 8px;
+}
+.object-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.object-options label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  font-size: 11px;
+}
+.object-tools input[type='number'],
+.object-tools select {
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+  height: 30px;
+}
+.studio .object-tools input[type='checkbox'] {
+  accent-color: #8960e2;
+  height: 16px;
+  width: 16px;
+  margin: 0;
+  flex: none;
+}
+.studio .object-tools .object-options label {
+  align-items: flex-start;
+  line-height: 1.15;
+}

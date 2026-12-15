@@ -1,3 +1,4 @@
+import { bindBoardZoom } from './boardZoom'
 import { kitGeometry, useModel } from './kits'
 import { Suspense } from 'react'
 import { Lounge, layout, type Seat, type Spectator } from './Lounge'
@@ -23,6 +24,16 @@ export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'paint' | 'path'
 type Transform = Entity['components']['Transform']
 type Badge = { text: string; icons: string }
 export type SceneProps = {
+  moveTogether?: (id: string, t: Transform) => Map<string, Transform>
+  onBounds?: (id: string, bounds: { min: Vec; max: Vec }) => void
+  align?: (id: string, t: Transform) => Transform
+  handles?: {
+    point: Vec
+    name: string
+    drag: (p: Vec, done: boolean) => void
+    cancel: () => void
+  }[]
+
   tactical?: {
     hover: (p: Vec) => void
     select: (id: string, p: Vec, multi: boolean) => void
@@ -188,6 +199,16 @@ function Axis({ color, rot, axis }: { color: string; rot: Vec; axis: string }) {
     </group>
   )
 }
+function Axes() {
+  return (
+    <group position={[0, 0.29, 0]}>
+      <Axis color="#ff526b" axis="x" rot={[0, 0, -Math.PI / 2]} />
+      <Axis color="#61dc95" axis="y" rot={[0, 0, 0]} />
+      <Axis color="#5096ff" axis="z" rot={[Math.PI / 2, 0, 0]} />
+    </group>
+  )
+}
+
 const shadeData = new Uint8Array(64 * 64 * 4)
 for (let i = 0; i < 64 * 64; i++) {
   const distance = Math.hypot((i % 64) - 31.5, Math.floor(i / 64) - 31.5) / 32
@@ -196,10 +217,15 @@ for (let i = 0; i < 64 * 64; i++) {
 const shadow = new T.DataTexture(shadeData, 64, 64)
 shadow.magFilter = T.LinearFilter
 shadow.needsUpdate = true
+// Reuse one outline for all members. Its parent mesh supplies the actual
+// rotation and scale, including for off-centre imported models.
+const outline = new T.EdgesGeometry(new T.BoxGeometry())
 function Piece({
   e,
+  onBounds,
   deckSize = e.components.Deck?.cards.length,
   selected,
+  multiple,
   tool,
   preview,
   grip,
@@ -213,6 +239,7 @@ function Piece({
   route,
   badge,
 }: {
+  onBounds?: SceneProps['onBounds']
   route?: Vec[]
   badge?: Badge
   playing: boolean
@@ -223,6 +250,7 @@ function Piece({
   path: Vec[]
   e: Entity
   selected: boolean
+  multiple: boolean
   tool: Tool
   grip?: Vec
   preview?: Transform
@@ -339,7 +367,17 @@ function Piece({
         : model(m.kind, m.color, d?.value, d?.sides, c?.faceUp)
     return texture ? mappedUV(geometry) : geometry
   }, [packed, m.kind, m.color, m.triangles, d?.value, d?.sides, c?.faceUp, texture])
+  useLayoutEffect(() => {
+    if (!onBounds) return
+    if (!geo.boundingBox) geo.computeBoundingBox()
+    const bounds = geo.boundingBox!
+    onBounds(e.id, { min: bounds.min.toArray(), max: bounds.max.toArray() })
+  }, [geo, onBounds, e.id])
   useEffect(() => () => geo.dispose(), [geo])
+  const frame =
+    selected && multiple
+      ? (geo.boundingBox ?? (geo.computeBoundingBox(), geo.boundingBox!))
+      : undefined
   const mesh = (
     <mesh
       rotation={
@@ -356,6 +394,7 @@ function Piece({
     >
       <meshStandardMaterial
         vertexColors
+        emissive={frame ? '#35214c' : '#000000'}
         map={texture ?? null}
         side={m.triangles ? T.DoubleSide : T.FrontSide}
         alphaTest={texture ? 0.1 : 0}
@@ -364,6 +403,16 @@ function Piece({
         transparent={m.opacity < 1}
         opacity={m.opacity}
       />
+      {frame && (
+        <lineSegments
+          geometry={outline}
+          position={frame.getCenter(new T.Vector3())}
+          scale={frame.getSize(new T.Vector3()).multiplyScalar(1.015)}
+          renderOrder={4}
+        >
+          <lineBasicMaterial color="#c8a5ff" transparent opacity={0.96} depthWrite={false} />
+        </lineSegments>
+      )}
       {c?.faceUp && <CardFace card={c.data} role={c.role} />}
     </mesh>
   )
@@ -411,7 +460,7 @@ function Piece({
           )}
         </group>
       </group>
-      {selected && (
+      {selected && !multiple && (
         <>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.036, 0]}>
             <ringGeometry args={[0.47 * size, 0.53 * size, 64]} />
@@ -421,13 +470,7 @@ function Piece({
             <ringGeometry args={[0.413 * size, 0.585 * size, 64]} />
             <meshBasicMaterial color="#9e5cff" transparent opacity={0.85} />
           </mesh>
-          {tool === 'move' && !e.locked && (
-            <group position={[0, 0.29, 0]}>
-              <Axis color="#ff526b" axis="x" rot={[0, 0, -Math.PI / 2]} />
-              <Axis color="#61dc95" axis="y" rot={[0, 0, 0]} />
-              <Axis color="#5096ff" axis="z" rot={[Math.PI / 2, 0, 0]} />
-            </group>
-          )}
+          {tool === 'move' && !e.locked && <Axes />}
         </>
       )}
     </group>
@@ -475,7 +518,8 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     controls.minZoom = baseZoom.current * 0.16
     controls.maxZoom = baseZoom.current * 12
     const name = command.name
-    controls.maxDistance = Math.max(180, distance.current * 2)
+    controls.minDistance = Math.min(2, distance.current / 2)
+    controls.maxDistance = distance.current * 6.25
     camera.far = Math.max(400, controls.maxDistance * 1.6)
     camera.updateProjectionMatrix()
     const transition = lastWide.current !== !!count && latest.current.animate && !orthographic
@@ -504,12 +548,26 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           .multiplyScalar(name === 'zoomIn' ? 0.82 : 1.22)
           .add(controls.target)
     } else if (name === 'focus') {
-      const p = latest.current.entities.find((e) => latest.current.selection.includes(e.id))
-        ?.components.Transform.position
-      if (p) {
+      // Frame the entire selection, including scaled or off-centre imports.
+      const ids = new Set(latest.current.selection)
+      const bounds = new T.Box3()
+      scene.traverse((node) => {
+        if (node instanceof T.Mesh && ids.has(node.userData.id)) {
+          node.updateWorldMatrix(true, false)
+          if (!node.geometry.boundingBox) node.geometry.computeBoundingBox()
+          bounds.union(node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld))
+        }
+      })
+      if (!bounds.isEmpty()) {
+        const { center, radius } = bounds.getBoundingSphere(new T.Sphere())
+        const span = Math.max(0.5, 2.6 * radius) / Math.min(1, aspect)
         camera.position.sub(controls.target)
-        controls.target.set(...p)
-        camera.position.add(controls.target)
+        controls.target.copy(center)
+        if (orthographic) {
+          camera.zoom = T.MathUtils.clamp(size.height / span, controls.minZoom, controls.maxZoom)
+          camera.updateProjectionMatrix()
+        } else camera.position.setLength(span / (2 * Math.tan((16 * Math.PI) / 180)))
+        camera.position.add(center)
       }
     } else {
       if (orthographic) {
@@ -533,6 +591,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         .normalize()
         .multiplyScalar(distance.current)
         .add(controls.target)
+      controls.saveState()
       if (transition) {
         const goal = camera.position.clone(),
           target = controls.target.clone()
@@ -583,7 +642,6 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     controls.mouseButtons = { LEFT: null, MIDDLE: T.MOUSE.PAN, RIGHT: T.MOUSE.ROTATE }
     controls.touches = { ONE: null, TWO: T.TOUCH.DOLLY_ROTATE }
     controls.maxPolarAngle = 1.475
-    controls.minDistance = 2
     const update = () => {
       invalidate()
       latest.current.onView(
@@ -598,6 +656,27 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     controls.addEventListener('change', update)
     const el = gl.domElement,
       ray = new T.Raycaster()
+    const releaseZoom = bindBoardZoom(
+      el,
+      (factor) => {
+        controls.dispatchEvent({ type: 'start' })
+        if (camera instanceof T.OrthographicCamera) {
+          camera.zoom = T.MathUtils.clamp(camera.zoom * factor, controls.minZoom, controls.maxZoom)
+          camera.updateProjectionMatrix()
+        } else
+          camera.position
+            .sub(controls.target)
+            .multiplyScalar(1 / factor)
+            .add(controls.target)
+        controls.update()
+        update()
+      },
+      () => {
+        controls.dispatchEvent({ type: 'start' })
+        controls.reset()
+        update()
+      },
+    )
     function coords(ev: { clientX: number; clientY: number }) {
       const rect = el.getBoundingClientRect()
       ray.setFromCamera(
@@ -624,6 +703,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           x: number
           y: number
           id: string
+          pickOnRelease?: boolean
           extend?: string[]
           axis?: string
           start: T.Vector3
@@ -647,12 +727,19 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       const { x, y, z } = hit.point
       return p.measure?.snap && p.board.grid !== 'none' ? place(p.board, x, z, true) : [x, y, z]
     }
+    let tap: (() => void) | undefined
     let brush: Vec | undefined
     function down(ev: PointerEvent) {
       if (ev.button === 1) return
       if (!ev.isPrimary) {
         cancel()
         return
+      }
+      // A second finger switches the interaction to navigation. Do not paint,
+      // stack, place or play a piece on the first finger of a pinch.
+      const act = (fn: () => void) => {
+        if (ev.pointerType === 'touch') tap = fn
+        else fn()
       }
       const state = latest.current.measure
       if (state && ev.button === 0) {
@@ -683,12 +770,12 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           brush = point
           el.setPointerCapture(ev.pointerId)
           p.tactical.drag(point, point, false)
-        } else p.tactical.select(id, point, ev.shiftKey)
+        } else act(() => p.tactical?.select(id, point, ev.shiftKey))
         return
       }
       if (ev.button === 0 && p.playing && p.canMove && p.destinations?.length) {
         if (hit && p.targets?.includes(hit.object.userData.id)) {
-          p.onPick(hit.object.userData.id, false)
+          act(() => p.onPick(hit.object.userData.id, false))
           return
         }
         const q = plane(),
@@ -696,7 +783,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
             ([x, , z]) => Math.hypot(x - q.x, z - q.z) < p.board.cellSize * 0.45,
           )
         if (dest) {
-          p.onDestination?.(dest)
+          act(() => p.onDestination?.(dest))
           return
         }
       }
@@ -717,7 +804,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       el.setPointerCapture(ev.pointerId)
       if (p.tool === 'paint' || p.tool === 'path') {
         const q = plane()
-        p.onPaint([q.x, 0, q.z])
+        act(() => p.onPaint([q.x, 0, q.z]))
         gesture = undefined
         return
       }
@@ -725,7 +812,11 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         gesture.extend = ev.shiftKey ? p.selection : []
         return
       }
-      if (!axis) p.onPick(id, ev.shiftKey)
+      if (!axis) {
+        if (p.moveTogether && !ev.shiftKey && p.selection.length > 1 && p.selection.includes(id))
+          gesture.pickOnRelease = true
+        else p.onPick(id, ev.shiftKey)
+      }
       if (
         !e ||
         e.locked ||
@@ -793,6 +884,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           z + (g.axis === 'x' ? 0 : delta.z),
           p.snap,
         )
+        if (p.align) Object.assign(t, p.align(g.id, t))
       }
       if (!g.next || performance.now() - (g.previewAt ?? 0) >= 80) {
         g.previewAt = performance.now()
@@ -802,6 +894,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       setDrag({ id: g.id, t })
     }
     function cancel() {
+      tap = undefined
       if (brush) latest.current.tactical?.cancel?.()
       brush = undefined
       measuring = undefined
@@ -814,6 +907,11 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       if (e.key === 'Escape') cancel()
     }
     function up(ev: PointerEvent) {
+      if (tap) {
+        const fn = tap
+        tap = undefined
+        fn()
+      }
       if (brush) {
         const start = brush
         brush = undefined
@@ -857,6 +955,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       )
         latest.current.onMenu(ev.clientX, ev.clientY, g.id)
       if (g?.next) latest.current.onTransform(g.id, g.next)
+      else if (g?.pickOnRelease) latest.current.onPick(g.id, false)
       cancel()
     }
     function leave() {
@@ -891,6 +990,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     window.addEventListener('keydown', key)
     el.dataset.sceneReady = camera instanceof T.OrthographicCamera ? 'top' : 'perspective'
     return () => {
+      releaseZoom()
       delete el.dataset.sceneReady
       box.remove()
       el.removeEventListener('pointerdown', down)
@@ -954,6 +1054,9 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
 type LayerProps = Pick<
   SceneProps,
   | 'board'
+  | 'onBounds'
+  | 'moveTogether'
+  | 'handles'
   | 'tactical'
   | 'tray'
   | 'grid'
@@ -1060,9 +1163,29 @@ export function BoardLayer({
   drag?: { id: string; t: Transform }
   wide: boolean
 }) {
+  const moving = drag && props.moveTogether?.(drag.id, drag.t)
+  const members =
+    props.moveTogether && props.selection.length > 1
+      ? props.entities.filter((q) => props.selection.includes(q.id))
+      : []
+  const center =
+    members.length > 1 && props.tool === 'move' && !members.some((e) => e.locked || e.hidden)
+      ? ([0, 1, 2].map(
+          (i) =>
+            members.reduce(
+              (sum, e) => sum + (moving?.get(e.id) ?? e.components.Transform).position[i],
+              0,
+            ) / members.length,
+        ) as Vec)
+      : undefined
   return (
     <>
       <Table b={props.board} grid={props.grid} wide={wide} />
+      {center && (
+        <group position={center}>
+          <Axes />
+        </group>
+      )}
       {(props.tactical?.objectives ?? props.objectives)?.map(({ point: [x, y, z], color }, i) => (
         <mesh key={'objective-' + i} position={[x, y + 0.06, z]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[props.board.cellSize * 0.395, props.board.cellSize * 0.46, 32]} />
@@ -1101,6 +1224,9 @@ export function BoardLayer({
           />
           <meshBasicMaterial color="#fac96e" transparent opacity={0.5} depthWrite={false} />
         </mesh>
+      ))}
+      {props.handles?.map((v, i) => (
+        <SegmentHandle key={'object-' + i} {...v} />
       ))}
       {props.tactical?.handles?.map((v, i) => (
         <SegmentHandle key={i} {...v} cancel={props.tactical?.cancel} />
@@ -1183,9 +1309,11 @@ export function BoardLayer({
                   : undefined
               }
               roll={props.tray ?? (props.roll?.id === e.id ? props.roll.revision : undefined)}
+              onBounds={props.onBounds}
               selected={props.selection.includes(e.id)}
-              tool={props.tool}
-              preview={drag?.id === e.id ? drag.t : undefined}
+              multiple={members.length > 1}
+              tool={members.length > 1 ? 'select' : props.tool}
+              preview={moving?.get(e.id) ?? (drag?.id === e.id ? drag.t : undefined)}
             />
           </Suspense>
         ))}

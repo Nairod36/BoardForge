@@ -1,3 +1,4 @@
+import { ScaleSlider, scaled } from './ScaleSlider'
 import { DieFields } from './DieFields'
 import { CardFields, DeckFields } from './Cards'
 import { assetTitle } from './Library'
@@ -17,7 +18,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react'
-import { useEditor, assignSide, builder } from '@tableverse/editor'
+import { useEditor, assignSide, builder, objectTools as objects } from '@tableverse/editor'
 import { palette, readTexture } from '@tableverse/asset-library'
 import type { Entity, Board } from '@tableverse/game-schema'
 import { place } from '@tableverse/shared'
@@ -194,12 +195,13 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
                       <NumberBox
                         label={label + ' ' + 'XYZ'[j]}
                         value={v}
-                        min={i === 2 ? 0.1 : -10000}
-                        max={i === 2 ? 8 : 10000}
-                        step={i === 1 ? 15 : 0.1}
+                        min={i === 2 ? Math.min(0.1, v) : -10000}
+                        max={i === 2 ? Math.max(8, v) : 10000}
+                        step={i === 1 ? 15 : i === 2 ? 0.01 : 0.1}
                         onChange={(n) =>
                           change((x) => {
-                            if (k === 'scale' && linked) x.components.Transform.scale = [n, n, n]
+                            if (k === 'scale')
+                              x.components.Transform.scale = scaled(t.scale, j, n, linked)
                             else x.components.Transform[k][j] = n
                           })
                         }
@@ -207,6 +209,19 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
                     </label>
                   ))}
                 </div>
+                {k === 'scale' && (
+                  <div className="axis-sliders">
+                    {t.scale.map((_, j) => (
+                      <ScaleSlider
+                        key={j}
+                        e={e}
+                        axis={j}
+                        linked={linked}
+                        label={(locale === 'fr' ? 'Ajuster la taille ' : 'Adjust size ') + 'XYZ'[j]}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             )
           })}
@@ -420,6 +435,7 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
   )
 }
 export function Inspector({
+  objectTools,
   simple,
   expert,
   boardOnly,
@@ -427,6 +443,7 @@ export function Inspector({
   brush,
   setBrush,
 }: {
+  objectTools?: React.ReactNode
   simple: boolean
   expert: () => void
   boardOnly: () => void
@@ -436,6 +453,12 @@ export function Inspector({
 }) {
   const { doc, selected, edit, paste, remove } = useEditor()
   const e = doc.entities.find((e) => selected.includes(e.id))
+  const members = doc.entities.filter((q) => selected.includes(q.id))
+  const center = members.length > 1 ? objects.centerOf(members) : undefined
+  const grouped = members.some((q) => objects.groupOf(q))
+  const sameGroup =
+    grouped && members.every((q) => objects.groupOf(q) === objects.groupOf(members[0]))
+  const locked = members.some((q) => q.locked || q.hidden)
   function change(f: (e: Entity) => void) {
     edit(translate('Propriétés ·') + ' ' + e!.name, (d) =>
       f(d.entities.find((x) => x.id === e!.id)!),
@@ -451,7 +474,8 @@ export function Inspector({
           </Button>
         )}
       </h2>
-      <div className="scroll">
+      <div className="scroll" key={selected.join(',')}>
+        {objectTools}
         {doc.settings.astra && e && selected.length === 1 && !brush && !e.components.Dice && (
           <Section name={locale === 'fr' ? 'Rôle sur la carte' : 'Role on the map'}>
             <label>
@@ -558,6 +582,69 @@ export function Inspector({
           </Section>
         ) : selected.length > 1 ? (
           <Section name={selected.length + ' ' + translate('objets sélectionnés')}>
+            <p>
+              {locked
+                ? locale === 'fr'
+                  ? 'Déverrouillez et affichez les pièces avant de les déplacer.'
+                  : 'Unlock and show the pieces before moving them.'
+                : locale === 'fr'
+                  ? 'Faites glisser une pièce pour déplacer l’ensemble.'
+                  : 'Drag any selected piece to move them together.'}
+            </p>
+            {center && !locked && (
+              <div className="vector">
+                <div>{locale === 'fr' ? 'Position du centre' : 'Center position'}</div>
+                <div className="triple">
+                  {center.map((v, i) => (
+                    <label key={i}>
+                      <b>{'XYZ'[i]}</b>
+                      <NumberBox
+                        label={(locale === 'fr' ? 'Centre ' : 'Center ') + 'XYZ'[i]}
+                        value={v}
+                        step={0.1}
+                        onChange={(n) =>
+                          edit(translate('Transformation'), (d) => {
+                            const first = members[0]
+                            const t = structuredClone(first.components.Transform)
+                            t.position[i] += n - v
+                            const positions = objects.moveTogether(d, selected, first.id, t)
+                            for (const q of d.entities) {
+                              const next = positions.get(q.id)
+                              if (next) q.components.Transform = next
+                            }
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+            {!sameGroup && (
+              <Button
+                variant="outline"
+                disabled={locked}
+                onClick={() =>
+                  edit(locale === 'fr' ? 'Grouper' : 'Group', (d) =>
+                    objects.groupSelection(d, selected, true),
+                  )
+                }
+              >
+                <Link2 /> {locale === 'fr' ? 'Grouper' : 'Group'}
+              </Button>
+            )}
+            {grouped && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  edit(locale === 'fr' ? 'Dégrouper' : 'Ungroup', (d) =>
+                    objects.groupSelection(d, selected, false),
+                  )
+                }
+              >
+                <Unlink /> {locale === 'fr' ? 'Dégrouper' : 'Ungroup'}
+              </Button>
+            )}
             <Button variant="outline" onClick={() => paste(true)}>
               <Copy /> {translate('Dupliquer')}
             </Button>

@@ -1,3 +1,5 @@
+import { objectTools as objects } from '@tableverse/editor'
+import { useObjectTools } from './ObjectTools'
 import { useRelief } from './Relief'
 import { WorkshopNav } from './WorkshopNav'
 import { AstraStudio } from './astra/Studio'
@@ -69,6 +71,7 @@ import {
   Minus,
   Maximize,
   Focus,
+  MousePointerSquareDashed,
   Mouse,
   Download,
   Upload,
@@ -301,9 +304,19 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
   const [command, issue] = useState({ name: 'home' }),
     [view, setView] = useState({ angle: 0.38, zoom: 100 }),
     [camera, setCamera] = useState('Perspective')
+  const [multiple, setMultiple] = useState(false)
+  const [mobileProperties, showProperties] = useState(false)
   const [collapsed, collapse] = useState(false),
     [left, showLeft] = useState(innerWidth > 980),
     [right, showRight] = useState(true)
+  const selectedKey = selected.join(',')
+  useEffect(() => {
+    if (selectedKey && !game) {
+      showRight(true)
+      showProperties(true)
+      if (innerWidth <= 720) showLeft(false)
+    }
+  }, [selectedKey])
   const [widths, resize] = useState([224, 274])
   const modelFile = useRef<HTMLInputElement>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -315,10 +328,14 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
   const actTool = (v: Tool) => {
     setMeasure(undefined)
     setTool(v)
-    if (v === 'paint' || v === 'path') showRight(true)
+    if (v === 'paint' || v === 'path') {
+      showRight(true)
+      showProperties(true)
+    }
+    setMultiple(false)
   }
   const context = (x: number, y: number, id: string) => {
-    select(id)
+    if (!selected.includes(id)) select(id)
     if (id && !game) setMenu({ x, y, id })
   }
   const entity = doc.entities.find((e) => e.id === menu?.id)
@@ -366,13 +383,19 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
       if (
         document.querySelector('dialog[open], .book-setup') ||
         (linked && document.querySelector('.shade')) ||
-        e.target instanceof HTMLInputElement ||
+        (e.target instanceof HTMLInputElement &&
+          !(
+            e.target.type === 'range' &&
+            (e.ctrlKey || e.metaKey) &&
+            ['z', 'y'].includes(e.key.toLowerCase())
+          )) ||
         e.target instanceof HTMLSelectElement ||
         e.target instanceof HTMLTextAreaElement
       )
         return
       const k = e.key.toLowerCase()
       if (k === 'escape') {
+        setMultiple(false)
         setMeasure(undefined)
         if (rulesOpen) navigate('/studio')
         close()
@@ -383,6 +406,22 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
         toggleMeasure()
       if (popup || game || rulesOpen) return
       if (e.ctrlKey || e.metaKey) {
+        if (k === 'g' && selected.length > 1 && useEditor.getState().workspace === 'layout') {
+          e.preventDefault()
+          const members = doc.entities.filter((q) => selected.includes(q.id))
+          if (e.shiftKey || !members.some((q) => q.locked || q.hidden))
+            edit(
+              e.shiftKey
+                ? locale === 'fr'
+                  ? 'Dégrouper'
+                  : 'Ungroup'
+                : locale === 'fr'
+                  ? 'Grouper'
+                  : 'Group',
+              (d) => objects.groupSelection(d, selected, !e.shiftKey),
+            )
+          return
+        }
         if (!['s', 'd', 'v', 'c', 'z', 'y'].includes(k)) return
         e.preventDefault()
         if (k === 's') saveLocal()
@@ -392,7 +431,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
       } else {
         if (keys.includes(k) && !(linked && k === 'p')) actTool(tools[keys.indexOf(k)][0])
         if (k === 'delete' || k === 'backspace') remove()
-        if (k === 'f') commandView('focus')
+        if (k === 'f' && selected.length && !e.altKey) commandView('focus')
       }
     }
     window.addEventListener('keydown', key)
@@ -465,12 +504,17 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
     expand(false)
   }
   const relief = useRelief(useEditor((s) => s.workspace) === 'relief' && !game && !remote)
+  const objectTools = useObjectTools(
+    !game && !remote && !relief && !rulesOpen && !measure && tool !== 'paint' && tool !== 'path',
+    () => actTool('select'),
+  )
   const l = !simple && left && !game && !relief,
     r = remote || game?.duel ? panel : right || !!game || !!relief
   return (
     <div
       className={
         'studio ' +
+        (mobileProperties && r && !game && !relief ? 'properties-open ' : '') +
         (relief ? 'sculpt ' : '') +
         (simple ? 'simple ' : 'expert ') +
         (expanded && !collapsed && !game ? 'expanded ' : '') +
@@ -775,7 +819,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
       )}
       {l && (
         <aside className="left">
-          <Tree menu={context} create={create} />
+          <Tree multiple={multiple} menu={context} create={create} />
           <div className="sizer" onPointerDown={(e) => dragWidth(0, e.clientX)} />
         </aside>
       )}
@@ -830,14 +874,22 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
                     remote.connected === remote.game.players.length &&
                     (gm || !remote.turns || remote.seat === remote.game.active)),
             orthographic: camera !== 'Perspective',
-            onBox: (selected) => useEditor.setState({ selected }),
+            onBox: (ids) => {
+              useEditor.setState({
+                selected: objects.expandSelection(
+                  doc,
+                  multiple && ids.length ? [...selected, ...ids] : ids,
+                ),
+              })
+              if (ids.length) showRight(true)
+            },
             path: remote?.path ?? doc.settings.path,
             onPick: (id, multi) => {
               if (choices?.targets.some((e) => e.id === id))
                 send({ type: 'pulse', id: selected[0], target: id })
               else {
-                select(id, multi)
-                if (simple && id && !remote) showRight(true)
+                select(id, multi || (!game && !remote && multiple))
+                if (id && !remote && !game) showRight(true)
               }
             },
             onDrop: (kind, p) => {
@@ -870,14 +922,28 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
                   }
                 })
           }
+          moveTogether={
+            !game && !remote
+              ? (id, t) => objects.moveTogether(doc, useEditor.getState().selected, id, t)
+              : undefined
+          }
           onTransform={(id, t) => {
             if (game) send({ type: 'move', id, position: t.position })
             else
               edit(translate('Transformation'), (d) => {
-                const e = d.entities.find((e) => e.id === id)
-                if (e && !e.locked) e.components.Transform = t
+                const many = objects.moveTogether(d, useEditor.getState().selected, id, t)
+                if (many.size) {
+                  for (const e of d.entities) {
+                    const transform = many.get(e.id)
+                    if (transform) e.components.Transform = transform
+                  }
+                } else {
+                  const e = d.entities.find((e) => e.id === id)
+                  if (e && !e.locked) e.components.Transform = t
+                }
               })
           }}
+          {...objectTools?.scene}
         />
         {remote && !wide && (
           <>
@@ -944,6 +1010,17 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
         </div>
         {!game && !relief && (
           <div className="toolbar">
+            <Icon
+              active={multiple}
+              aria-pressed={multiple}
+              title={locale === 'fr' ? 'Sélection multiple' : 'Multi-select'}
+              onClick={() => {
+                actTool('select')
+                setMultiple(!multiple)
+              }}
+            >
+              <MousePointerSquareDashed />
+            </Icon>
             {simple ? (
               <>
                 {(
@@ -957,7 +1034,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
                   .map(([id, label, I]) => (
                     <Button
                       key={id}
-                      variant={id === tool ? 'active' : 'ghost'}
+                      variant={!multiple && id === tool ? 'active' : 'ghost'}
                       onClick={() => actTool(id)}
                     >
                       <I />
@@ -971,7 +1048,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
                 .map(([v, title, I]) => (
                   <Icon
                     key={v}
-                    active={tool === v}
+                    active={!multiple && tool === v}
                     title={translate(title)}
                     onClick={() => actTool(v)}
                   >
@@ -1024,6 +1101,14 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
           <MeasurePanel board={board} entities={entities} value={measure} set={setMeasure} />
         )}
         <div className="camera-bar">
+          {!game && !relief && selected.length > 0 && (
+            <Icon
+              title={locale === 'fr' ? 'Cadrer la sélection · F' : 'Frame selection · F'}
+              onClick={() => commandView('focus')}
+            >
+              <Focus />
+            </Icon>
+          )}
           {!relief && (
             <>
               <Icon title={translate('Mesurer · M')} active={!!measure} onClick={toggleMeasure}>
@@ -1057,7 +1142,22 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
         )}
         {display?.duel && <DuelControls game={display} />}
         <div className="guide" hidden={!!measure || !!rack || !!display?.duel}>
-          <Mouse /> {translate('Clic droit · Orbite')} <i /> {translate('Molette · Zoom')} <i />{' '}
+          <Mouse />
+          {!game &&
+            !relief &&
+            (multiple
+              ? locale === 'fr'
+                ? 'Cliquez pour ajouter ou retirer une pièce · Échap pour terminer'
+                : 'Click to add or remove a piece · Esc to finish'
+              : selected.length
+                ? locale === 'fr'
+                  ? 'F · Cadrer la sélection   /   0 · Vue d’ensemble'
+                  : 'F · Frame selection   /   0 · Full board'
+                : locale === 'fr'
+                  ? 'Maj + clic · Sélection multiple'
+                  : 'Shift + click · Multi-select')}
+          {!game && !relief && <i />} {translate('Clic droit · Orbite')} <i />{' '}
+          {translate('Molette · Zoom')} <i />
           {translate('Clic milieu · Panoramique')}
         </div>
         {game && (
@@ -1076,6 +1176,7 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
             relief.panel
           ) : (
             <Inspector
+              objectTools={objectTools?.panel}
               simple={simple}
               expert={mode}
               boardOnly={() => {
@@ -1101,6 +1202,19 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
         />
       )}
       <footer>
+        {!game && !relief && (
+          <Button
+            className="mobile-properties"
+            onClick={() => {
+              showRight(true)
+              showLeft(false)
+              showProperties(!mobileProperties || !r)
+            }}
+          >
+            <PanelRight />
+            {mobileProperties && r ? translate('Bibliothèque') : translate('Inspecteur')}
+          </Button>
+        )}
         {!game ? (
           <Button className="mode" title={translate('Changer de mode')} onClick={mode}>
             {simple ? <Settings2 /> : <Sparkles />}
@@ -1271,6 +1385,9 @@ function BaseStudio({ linked = false }: { linked?: boolean }) {
             'Parcours|P',
             'Mesurer le terrain|M',
             'Centrer la sélection|F',
+            (locale === 'fr' ? 'Vue d’ensemble' : 'Full board') + '|0',
+            (locale === 'fr' ? 'Grouper' : 'Group') + '|Ctrl / ⌘ + G',
+            (locale === 'fr' ? 'Dégrouper' : 'Ungroup') + '|Ctrl / ⌘ + Shift + G',
             'Ajouter à la sélection|Maj + clic',
             'Annuler / rétablir|Ctrl + Z / Maj + Z',
             'Copier / coller / dupliquer|Ctrl + C / V / D',

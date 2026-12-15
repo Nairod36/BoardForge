@@ -28,7 +28,7 @@ import { Logo } from '../Logo'
 import { Gallery } from '../Gallery'
 import { hosted, RoomDialog } from '../Rooms'
 import { MeasurePanel } from '../MeasurePanel'
-import { Army, Field, Files, Generator, Rules, type Update } from './Books'
+import { Army, Field, Files, Rules, type Update } from './Books'
 import { KeywordLab, WordSlots } from './Keywords'
 import { Num, Select, Flag, Text, Size } from './Fields'
 import { l, label, at, useAstraPlay } from './Play'
@@ -64,7 +64,7 @@ export function AstraStudio({
   } = useEditor()
   const a = doc.settings.astra!,
     b = doc.board
-  const [tool, choose] = useState(tab === 'assembly' ? 'decor' : 'select'),
+  const [tool, choose] = useState('select'),
     [watch, viewpoint] = useState('active'),
     [pattern, setPattern] = useState(0),
     [turns, spin] = useState(0),
@@ -72,12 +72,8 @@ export function AstraStudio({
     [view, look] = useState({ name: 'home' })
   const [modal, show] = useState(''),
     [version, publish] = useState<{ id: string; listed: boolean }>()
-  const [profile, pick] = useState(() =>
-      tab === 'assembly'
-        ? (a.army.profiles.find((q) => q.role === 'wall')?.id ??
-          a.army.profiles.find((q) => q.role !== 'figure')?.id ??
-          '')
-        : (doc.entities.find((e) => e.id === selected[0])?.components.Astra?.profile ?? 'scout'),
+  const [profile, pick] = useState(
+      () => doc.entities.find((e) => e.id === selected[0])?.components.Astra?.profile ?? 'scout',
     ),
     [seat, side] = useState(0),
     [angle, rotate] = useState(0)
@@ -112,8 +108,7 @@ export function AstraStudio({
   const display = preview?.doc ?? ghost ?? doc
   const p = a.army.profiles.find((q) => q.id === profile) ?? a.army.profiles[0]
   const z = a.field.zones[Math.min(index, a.field.zones.length - 1)]
-  const constructing =
-    tab === 'layout' || tab === 'relief' || tab === 'assembly' || tab === 'generation'
+  const constructing = tab === 'layout' || tab === 'relief'
   const measureMove = tool === 'route' && !game
   const template = a.army.formations?.[pattern]
   const arranging = tool === 'formation' && !!template
@@ -146,14 +141,7 @@ export function AstraStudio({
   function change(key: Workspace) {
     page(key)
     attach(false)
-    if (key === 'assembly') {
-      const first =
-        a.army.profiles.find((q) => q.role === 'wall') ??
-        a.army.profiles.find((q) => q.role !== 'figure')
-      if (first) pick(first.id)
-      select('')
-      mode(first ? 'decor' : 'select')
-    } else mode('select')
+    mode('select')
     if (key === 'army' && model) pick(model.id)
   }
   const type = tool === 'figure' || tool === 'decor'
@@ -324,7 +312,7 @@ export function AstraStudio({
           mark([])
         },
         handles:
-          tab === 'assembly' &&
+          tab === 'map' &&
           !measure &&
           !stack &&
           o &&
@@ -345,8 +333,7 @@ export function AstraStudio({
             : undefined,
         drag: line || brush ? drag : undefined,
         cells: highlights.map((n) => A.center(b, n)),
-        volume:
-          measureMove || arranging || brush || preview || tab === 'generation' ? undefined : volume,
+        volume: measureMove || arranging || brush || preview ? undefined : volume,
         paths: session?.tactical?.paths,
       }
   const missing = doc.players
@@ -530,11 +517,7 @@ export function AstraStudio({
             <Scene
               board={b}
               entities={game ? state.entities : measureMove ? shown!.entities : display.entities}
-              selection={
-                !game && (preview || tab === 'generation' || tactical?.handles?.length)
-                  ? []
-                  : selected
-              }
+              selection={!game && (preview || tactical?.handles?.length) ? [] : selected}
               grid
               tool="select"
               playing={!!game}
@@ -623,11 +606,6 @@ export function AstraStudio({
                   onClick={() => {
                     edit(l('Génération', 'Generation'), (d) => Object.assign(d, preview.doc))
                     previewSet(undefined)
-                    if (tab === 'generation') {
-                      page('assembly')
-                      mode('select')
-                      select('')
-                    }
                   }}
                 >
                   {l('Appliquer', 'Apply')}
@@ -701,21 +679,7 @@ export function AstraStudio({
                     ))}
                   </div>
                 )}
-                {tab === 'generation' ? (
-                  <>
-                    <h3>{l('Génération', 'Generator')}</h3>
-                    <p>
-                      {l(
-                        'L’aperçu conserve les objets placés à la main. Appliquez la proposition pour la retoucher.',
-                        'Preview keeps hand-placed objects. Apply the result to edit it.',
-                      )}
-                    </p>
-                    <Generator
-                      {...{ a, update, generate }}
-                      previewSeed={preview?.doc.settings.astra!.field.seed}
-                    />
-                  </>
-                ) : tab === 'keywords' ? (
+                {tab === 'keywords' ? (
                   <KeywordLab a={a} update={update} />
                 ) : tab === 'rules' ? (
                   <Rules {...{ a, update }} />
@@ -741,29 +705,15 @@ export function AstraStudio({
                         : translate('Jeu de guerre')}{' '}
                       · {b.cols} × {b.rows}
                     </small>
-                    <h3>
-                      {tab === 'assembly'
-                        ? l('Assemblage', 'Assembly')
-                        : templateLabel(a.field.name)}
-                    </h3>
+                    <h3>{templateLabel(a.field.name)}</h3>
                     <div className="as-row">
-                      {(tab === 'assembly'
-                        ? [
-                            ['decor', l('Placer', 'Place')],
-                            ['select', l('Retoucher', 'Edit')],
-                          ]
-                        : tools
-                      ).map(([key, title]) => (
+                      {tools.map(([key, title]) => (
                         <button
                           key={key}
                           aria-pressed={tool === key}
                           onClick={() => {
                             if (key === 'relief') {
                               change('relief')
-                              return
-                            }
-                            if (key === 'decor' && tab !== 'assembly') {
-                              change('assembly')
                               return
                             }
                             mode(key)
@@ -781,7 +731,7 @@ export function AstraStudio({
                         </button>
                       ))}
                     </div>
-                    {tab === 'assembly' && (
+                    {tab === 'map' && (
                       <>
                         {(line || (tool === 'select' && model && builder.linear(model))) && (
                           <>
@@ -981,15 +931,10 @@ export function AstraStudio({
                     ) : (
                       <>
                         <p>
-                          {tab === 'assembly'
-                            ? l(
-                                'Sélectionnez un décor pour le déplacer, le faire pivoter ou le retirer.',
-                                'Select scenery to move, rotate or remove it.',
-                              )
-                            : l(
-                                'Pour changer une position de départ, sélectionnez une figurine, puis cliquez sur Déplacer et sur la case voulue.',
-                                'To change a starting position, select a miniature, choose Move, then click the new space.',
-                              )}
+                          {l(
+                            'Pour changer une position de départ, sélectionnez une figurine, puis cliquez sur Déplacer et sur la case voulue.',
+                            'To change a starting position, select a miniature, choose Move, then click the new space.',
+                          )}
                         </p>
                         <Select
                           name={l('Sélection', 'Selection')}

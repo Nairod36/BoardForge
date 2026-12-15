@@ -210,7 +210,16 @@ export function refit(d: GameDefinition) {
     )
     if (p) {
       const [x, y, z] = support.components.Transform.position
-      e.components.Transform.position = [x, y + p.height * p.scale * d.board.cellSize, z]
+      // A measured mesh can have an off-centre pivot and a different height
+      // from its profile. Keep the contact point chosen in the 3D inspector.
+      const props = e.components.CustomProperties
+      const dx = props?.bfStackX,
+        dy = props?.bfStackY,
+        dz = props?.bfStackZ
+      e.components.Transform.position =
+        typeof dx === 'number' && typeof dy === 'number' && typeof dz === 'number'
+          ? [x + dx, y + dy, z + dz]
+          : [x, y + p.height * p.scale * d.board.cellSize, z]
       e.components.Astra!.at = support.components.Astra!.at
     }
     done.add(e.id)

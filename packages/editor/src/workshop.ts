@@ -13,8 +13,6 @@ import { nearest, uid } from '@tableverse/shared'
 
 export type Workspace =
   | 'relief'
-  | 'assembly'
-  | 'generation'
   | 'layout'
   | 'map'
   | 'rules'
@@ -218,7 +216,6 @@ export function syncLayout(before: GameDefinition, d: GameDefinition) {
     ) {
       x.generated = false
       if (shifted) {
-        delete x.support
         x.level = 0
         moved = true
       }

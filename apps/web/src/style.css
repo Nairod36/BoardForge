@@ -1351,8 +1351,12 @@ footer .sep {
   height: 28px;
   font-size: 11px;
 }
-.simple .guide {
-  background: #161824a6;
+.studio .guide {
+  background: #161824de;
+  color: #dedfed;
+  pointer-events: none;
+  max-width: calc(100% - 100px);
+  line-height: 1.4;
   border: 1px solid #343742aa;
   border-radius: 18px;
   padding: 6px 11px;
@@ -2699,5 +2703,137 @@ main:has(.measure-ui) canvas {
 @media (max-width: 550px) {
   #root:has(> .maintenance-note) {
     --warning-height: calc(48px + env(safe-area-inset-top));
+  }
+}
+
+.vector .axis-sliders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.axis-sliders input[type='range'] {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.axis-sliders input:nth-child(1) {
+  accent-color: #ff738b;
+}
+.axis-sliders input:nth-child(2) {
+  accent-color: #62dfa4;
+}
+.axis-sliders input:nth-child(3) {
+  accent-color: #70a7ff;
+}
+/* Keep native single-finger scrolling and prevent smart zoom over the editor chrome. */
+body:has(canvas[data-board-zoom]) {
+  touch-action: pan-x pan-y;
+}
+@media (pointer: coarse) {
+  body:has(canvas[data-board-zoom])
+    :is(input:not([type='range']):not([type='checkbox']), textarea, select):focus {
+    font-size: 16px;
+  }
+}
+.tree-row .group-number {
+  color: #c9b1ff;
+  background: #9771e619;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.tree-row .group-number svg {
+  height: 12px;
+  width: 12px;
+}
+.tree-row > button:first-child {
+  min-width: 0;
+}
+.studio footer .mobile-properties {
+  display: none;
+}
+@media (max-width: 720px) {
+  /* Keep the board usable above the properties, even with a selection. */
+  .studio:not(.playing, .sculpt) footer .mobile-properties {
+    display: inline-flex;
+    flex: none;
+    color: #d7c8ff;
+    background: #3b2e58;
+    padding-inline: 9px;
+  }
+  .studio:not(.playing, .sculpt) footer {
+    padding: 0 5px;
+    gap: 3px;
+    font-size: 0;
+    overflow-x: auto;
+  }
+  .studio:not(.playing, .sculpt) footer > svg,
+  .studio:not(.playing, .sculpt) footer .coords,
+  .studio:not(.playing, .sculpt) footer > .btn:last-child {
+    display: none;
+  }
+  .studio:not(.playing, .sculpt) > .right {
+    display: none;
+  }
+  .studio:not(.playing, .sculpt).properties-open {
+    grid-template-rows: auto minmax(0, 1fr) min(35dvh, 310px) 32px;
+  }
+  .studio:not(.playing, .sculpt).properties-open > .right {
+    width: auto;
+    top: auto;
+    bottom: auto;
+    position: relative;
+    grid-column: 1/-1;
+    grid-row: 3;
+    display: flex;
+    box-shadow: none;
+    border-top: 1px solid var(--line);
+  }
+  .studio.properties-open > .dock,
+  .studio:not(.playing) .sizer {
+    display: none;
+  }
+  .studio:not(.playing) .camera-bar {
+    bottom: 7px;
+    right: 7px;
+    display: flex;
+    flex-direction: row;
+    gap: 2px;
+    padding: 2px;
+  }
+  .studio:not(.playing) .camera-bar hr {
+    height: 18px;
+    width: 1px;
+  }
+  .studio:not(.playing) .axis {
+    display: none;
+  }
+  .studio:not(.playing) .toolbar {
+    max-width: calc(100% - 12px);
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .studio:not(.playing) .toolbar button {
+    flex-shrink: 0;
+  }
+  .studio:not(.playing) .view-picker {
+    left: 8px;
+    top: 55px;
+  }
+  .studio:not(.playing) .right h2 {
+    min-height: 37px;
+    height: 37px;
+  }
+  .studio:not(.playing) .right .object-tools {
+    padding: 8px 12px;
+  }
+  .studio:not(.playing) .right .object-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

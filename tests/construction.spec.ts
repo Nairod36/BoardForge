@@ -46,8 +46,8 @@ test('drag a visible wall handle, preview two generation seeds and retouch', asy
   await openStudio(page, attachBooks(blank(), 'skirmish'))
   const btn = (name: string) => page.getByRole('button', { name, exact: true })
   const d = async () => JSON.parse((await storedDraft(page))!)
-  await btn('Construire').click()
-  await btn('Assemblage').click()
+  await btn('Décors').click()
+  await btn('Rempart').click()
   await expect(btn('Répéter')).toHaveAttribute('aria-pressed', 'true')
   await btn('Plan').click()
   const canvas = page.locator('canvas[data-scene-ready="top"]')
@@ -83,20 +83,20 @@ test('drag a visible wall handle, preview two generation seeds and retouch', asy
   expect((await d()).entities.at(-1).components.Transform.position[1]).toBeGreaterThan(
     base.components.Transform.position[1],
   )
-  await btn('Génération').click()
-  await btn('+ Décor').click()
+  await btn('Construire').click()
+  await btn('Générer').click()
   await expect(page.getByLabel('Distance min. (cases)')).toBeVisible()
   const configured = await d()
   await btn('Aperçu').click()
   await btn('Relancer').click()
   await btn('Relancer').click()
-  await expect(page.locator('.as-confirm')).toContainText(
-    'Graine ' + (configured.settings.astra.field.seed + 2),
+  await expect(page.locator('.object-tools').getByLabel('Graine')).toHaveValue(
+    String(configured.settings.seed + 2),
   )
   expect(await d()).toEqual(configured)
   await page.screenshot({ path: info.outputPath('generator.png') })
   await btn('Appliquer').click()
-  await expect(btn('Retoucher')).toHaveAttribute('aria-pressed', 'true')
+  await expect(btn('Objets 3D')).toHaveAttribute('aria-pressed', 'true')
   await expect
     .poll(async () => (await d()).entities.length)
     .toBeGreaterThan(configured.entities.length)
