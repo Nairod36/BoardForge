@@ -14,7 +14,9 @@ import {
   type GameDefinition,
   type GameState,
 } from '@tableverse/game-schema'
-import { act } from './index'
+import { act, project } from './index'
+import { seriesDecision } from './seriesBot'
+import { moves as seriesMoves } from './series'
 import { editionChoiceCount } from './collection'
 import { options } from './tactics'
 import { visible } from './visibility'
@@ -34,6 +36,7 @@ function candidates(
   rng: () => number,
 ): GameAction[] {
   if (s.winner !== null) return []
+  if (s.series) return s.active === seat ? seriesMoves(d.board, s) : []
   const list: GameAction[] = []
   if (s.match) {
     if (s.match.id === 'gale')
@@ -237,6 +240,8 @@ export function decide(
   if (state.winner !== null || !state.players[seat]) return
   const budget = Math.max(0, budgetMs ?? (level === 'hard' ? 900 : 250))
   const deadline = performance.now() + budget
+  if (state.series)
+    return state.active === seat ? seriesDecision(d, project(state, seat), level, rng) : undefined
   if (state.astra) {
     if (state.active !== seat) return
     if (state.astra.deployment) {

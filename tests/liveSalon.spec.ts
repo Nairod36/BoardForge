@@ -71,8 +71,12 @@ test('one salon, one canvas and one consented YouTube frame through different ga
           .first()
           .click()
         await expect(p.locator('.card-rack .hand-card')).toHaveCount(4)
-        await p.locator('.card-rack .hand-card').first().click()
-        await expect(p.locator('.project-panel .hand-card')).toHaveCount(3)
+        const spell = p.locator('.card-rack .hand-card').first()
+        const replacesItself =
+          (await spell.locator('.arcane-face').getAttribute('data-spell')) === 'echo'
+        await spell.click()
+        await expect(p.locator('.project-panel .series-last')).toContainText(/♥|PV|◇/)
+        await expect(p.locator('.project-panel .hand-card')).toHaveCount(replacesItself ? 4 : 3)
         await p.keyboard.press('2')
         await expect(p.locator('.at-table')).toHaveAttribute('data-camera', 'close')
         await expect(p.locator('.hall-stage .name-tag')).toHaveCount(2)

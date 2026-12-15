@@ -1,3 +1,4 @@
+import { spellText } from './SeriesPlay'
 import { useRef, useState } from 'react'
 import { Copy, Plus, Trash2, Upload, ChevronLeft, ChevronRight } from 'lucide-react'
 import { deckFile, pack, packs, type Pack } from '@tableverse/asset-library'
@@ -318,7 +319,17 @@ const ink: Record<string, string> = {
   Azur: '#2763b3',
   Ambre: '#ba520b',
 }
-export function CardRack({ cards, can, gold }: { cards: Card[]; can: boolean; gold?: number }) {
+export function CardRack({
+  cards,
+  can,
+  gold,
+  arcane,
+}: {
+  cards: Card[]
+  can: boolean
+  gold?: number
+  arcane?: boolean
+}) {
   const send = useEditor((s) => s.send)
   return (
     <div className="card-rack" aria-label={t('Ma main')}>
@@ -327,30 +338,42 @@ export function CardRack({ cards, can, gold }: { cards: Card[]; can: boolean; go
           key={index}
           className="hand-card"
           title={
-            card.ability
-              ? card.name + ' · ' + cardPowers[card.ability.kind]
-              : t('Jouer') + ' · ' + card.name
+            arcane
+              ? spellText(card)
+              : card.ability
+                ? card.name + ' · ' + cardPowers[card.ability.kind]
+                : t('Jouer') + ' · ' + card.name
           }
           disabled={
             !can ||
             ['counter', 'retaliate', 'shield'].includes(card.ability?.kind ?? '') ||
             (gold !== undefined && card.cost > gold)
           }
-          aria-label={[
-            t('Jouer'),
-            card.name,
-            card.effect !== 'none' &&
-              (card.effect === 'damage' ? '−' : '+') +
-                card.power +
-                ' ' +
-                t(card.effect === 'gain' ? 'or' : 'PV'),
-            card.cost > 0 && card.cost + ' ' + t('or'),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          aria-label={
+            arcane
+              ? [t('Jouer'), t(card.name), spellText(card), card.cost + ' ✦'].join(' · ')
+              : [
+                  t('Jouer'),
+                  card.name,
+                  card.effect !== 'none' &&
+                    (card.effect === 'damage' ? '−' : '+') +
+                      card.power +
+                      ' ' +
+                      t(card.effect === 'gain' ? 'or' : 'PV'),
+                  card.cost > 0 && card.cost + ' ' + t('or'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+          }
           onClick={() => send({ type: 'play', index })}
         >
-          {card.effect === 'none' ? (
+          {arcane ? (
+            <span className="card-face arcane-face" data-spell={card.family}>
+              <b>{t(card.name)}</b>
+              <strong>{card.cost} ✦</strong>
+              <small>{spellText(card)}</small>
+            </span>
+          ) : card.effect === 'none' ? (
             <span className="card-face" style={{ color: ink[card.family ?? ''] ?? '#302747' }}>
               <b>{card.name}</b>
               <strong>{card.rank ?? '★'}</strong>

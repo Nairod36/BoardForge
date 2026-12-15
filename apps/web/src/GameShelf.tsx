@@ -1,7 +1,8 @@
 import { playerOnly } from './platform'
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, UsersRound, ArrowUpRight, Search, Box } from 'lucide-react'
-import { assets, duel, astraKit, beaconRun, firstLight } from '@tableverse/asset-library'
+import { assets, duel, astraKit, battlefield, tableGame, edition } from '@tableverse/asset-library'
+import { TableArt, hasTableArt } from './TableArt'
 import { CoverArt } from './CoverArt'
 import {
   titles,
@@ -70,6 +71,13 @@ export function choosePlacement(game: Choice, byPlayers: boolean) {
   else delete field.starts
   return { ...game, definition }
 }
+// Keep the three boards for their distinct pawn offsets, but present a single race.
+const races = demos.slice(0, 3).map((raw) => tableGame('path', parseProject(raw)))
+export function definitionFor(game: Choice, players: number) {
+  if (game.edition) return edition(game.edition, players)
+  if (game.id === 'path') return races[players - 2]
+  return game.definition
+}
 export const games: Choice[] = [
   choice('duel', duel()),
   ...(['gale', 'aurora', ...titles.filter((id) => id !== 'gale' && id !== 'aurora')] as const).map(
@@ -82,26 +90,21 @@ export const games: Choice[] = [
     }),
   ),
   choice('astraMist', astraKit('skirmish')),
-  choice('astraBanners', astraKit('wargame')),
-  choice('astraBeacon', beaconRun()),
-  choice('astraLight', firstLight()),
-  ...([0, 5, 3, 4, 1, 2] as const).map((i) =>
-    choice(['path', 'path3', 'path4', 'kingdom', 'arcane', 'ether'][i], parseProject(demos[i])),
-  ),
+  choice('astraBanners', battlefield('banners')),
+  choice('astraBeacon', battlefield('beacon')),
+  choice('astraLight', battlefield('light')),
+  choice('path', races[2]),
+  choice('ether', tableGame('ether', parseProject(demos[5]))),
+  choice('kingdom', tableGame('kingdom', parseProject(demos[3]))),
+  choice('arcane', tableGame('arcane', parseProject(demos[4]))),
 ]
 const art: Record<string, Kind[]> = {
-  path: ['flag', 'crystal', 'pawn'],
   astraMist: ['tree', 'wizard', 'bridge'],
-  astraBanners: ['knight', 'seer', 'flag'],
-  astraBeacon: ['crystal', 'flag', 'wizard'],
-  astraLight: ['tree', 'seer', 'knight'],
-  ether: ['ember', 'gate', 'warden'],
-  kingdom: ['oak', 'castle', 'coins'],
-  arcane: ['potion', 'wizard', 'deck'],
   custom: ['tree', 'knight', 'die'],
 }
 function Cover({ id }: { id: string }) {
-  const name = id.startsWith('path') ? 'path' : id
+  if (hasTableArt(id)) return <TableArt id={id} />
+  const name = id
   const models = art[name] ?? art.custom
   return (
     <div aria-hidden className={'game-art art-' + name}>
@@ -355,7 +358,7 @@ export function GameShelf({
                   <b>{name}</b>
                   <small>
                     <UsersRound />
-                    {g.edition && g.players > 2 ? '2–' : ''}
+                    {(g.edition || g.id === 'path') && g.players > 2 ? '2–' : ''}
                     {g.players} {t('joueurs')}
                     {g.edition && ' · ' + collection[g.edition].minutes + ' min'}
                     {count > g.players && ' · ' + t('Trop de joueurs')}

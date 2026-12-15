@@ -419,6 +419,7 @@ export const GameDefinition = z
     rules: Graph,
     settings: z.object({
       turns: z.boolean(),
+      series: z.enum(['path', 'arcane', 'kingdom', 'ether']).optional(),
       duel: z.literal(true).optional(),
       edition: z.enum(titles).optional(),
       teams: TableTeams.optional(),
@@ -439,6 +440,50 @@ export const GameDefinition = z
   })
   .strict()
   .superRefine((d, ctx) => {
+    const { series } = d.settings
+    if (series) {
+      const owned = (seat: number) => d.entities.filter((e) => e.components.Ownership === seat)
+      if (
+        d.settings.astra ||
+        d.settings.duel ||
+        d.settings.edition ||
+        d.settings.workshop ||
+        d.settings.scenery ||
+        d.settings.gameMaster ||
+        !d.settings.turns ||
+        d.rules.nodes.length ||
+        d.players.length > (series === 'path' ? 4 : 2) ||
+        d.entities.some(
+          (e) =>
+            e.hidden ||
+            e.locked ||
+            (e.components.Visibility && e.components.Visibility !== 'public'),
+        ) ||
+        (series === 'path' &&
+          (d.settings.path.length < 2 ||
+            !d.entities.some((e) => e.components.Dice?.sides === 6) ||
+            d.players.some(
+              (_, i) => !owned(i).some((e) => e.components.CustomProperties?.runner),
+            ))) ||
+        (series === 'arcane' &&
+          d.players.some((_, i) => !owned(i).some((e) => e.components.Deck))) ||
+        (series === 'kingdom' &&
+          (d.board.cols !== 7 ||
+            d.board.rows !== 5 ||
+            d.entities.length > 40 ||
+            d.players.some(
+              (_, i) => !owned(i).some((e) => e.components.Mesh.kind === 'castle'),
+            ))) ||
+        (series === 'ether' &&
+          (d.settings.actions !== 2 ||
+            d.board.cols !== 9 ||
+            d.board.rows !== 7 ||
+            d.entities.filter((e) => e.components.Objective).length !== 3 ||
+            d.players.some((_, i) => !owned(i).some((e) => e.components.Unit))))
+      ) {
+        ctx.addIssue({ code: 'custom', message: 'Invalid table scenario' })
+      }
+    }
     if (d.settings.astra) {
       const errors = astraDependencies(
         d.settings.astra,
@@ -611,6 +656,7 @@ export type GameEvent = AstraEvent & {
   trace: string[]
 }
 export type GameState = {
+  series?: GameDefinition['settings']['series']
   astra?: {
     deployment?: { roster: Entity[] }
     scouting?: boolean

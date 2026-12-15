@@ -357,6 +357,17 @@ export function useAstraPlay(
             <div key={i} className="as-row">
               <span>
                 ⚑ {templateLabel(z.name)} · +{z.objective!.points}
+                <small style={{ display: 'block' }}>
+                  {[
+                    z.seat >= 0 ? sideName(z.seat) : '',
+                    z.keyword ? templateLabel(z.keyword) : '',
+                    z.objective!.mode === 'majority'
+                      ? l('Majorité', 'Majority')
+                      : l('Sans rival', 'Uncontested'),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
               </span>
               <b
                 style={{

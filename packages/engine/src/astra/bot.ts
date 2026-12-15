@@ -1,5 +1,5 @@
 import type { Board, GameState, GameAction, AstraAction, Formation } from '@tableverse/game-schema'
-import { count, piece, profile, team, live, loc } from './geometry'
+import { applies, count, piece, profile, team, live, loc } from './geometry'
 import { abilityPlan, interaction, volley } from './action'
 import { routes } from './routes'
 import { control } from './objectives'
@@ -33,7 +33,7 @@ export function astraDecision(
   const aims = a.field.zones
     .filter((z) => z.objective && z.cells.length)
     .map((z) => ({ z, held: control(s, z) }))
-    .filter(({ held }) => held.state !== 'held' || !team(s, held.seat, s.active))
+
   if (s.astra!.scouting) {
     for (const e of own)
       if (s.astra!.stats[e.id].memory?.free) {
@@ -100,7 +100,7 @@ export function astraDecision(
           12 + expected * 2 + (expected >= t.components.Unit!.health ? 5 : 0),
         )
       }
-      if (score >= 12) continue
+      if (score >= 12 && !aims.length) continue
       for (const door of s.entities.filter((o) => profile(a, o).role === 'door'))
         if (!interaction(b, s, e, door, group))
           choose({ ...base, kind: 'open', target: door.id }, 3)
@@ -116,13 +116,21 @@ export function astraDecision(
       for (const [dest, path] of plan.map) {
         if (plan.errors.has(dest)) continue
         let v = initial - distance(loc(b, dest))
-        for (const { z } of aims) {
+        let abandoning = false
+        for (const { z, held } of aims) {
+          if (!applies(z, profile(a, e), e, s.phase)) continue
           const steps = (n: number) =>
             Math.max(0, Math.min(...z.cells.map((t) => count(b, n, t))) - z.radius)
           const gain = steps(piece(e).at) - steps(loc(b, dest))
-          if (gain > 0) v = Math.max(v, gain + (steps(loc(b, dest)) === 0 ? 8 : 2))
+          if (held.state === 'held' && team(s, held.seat, s.active)) {
+            if (!steps(piece(e).at) && gain < 0) abandoning = true
+            continue
+          }
+          const points = z.objective!.points
+          if (gain > 0)
+            v = Math.max(v, gain + (steps(loc(b, dest)) === 0 ? 9 + 4 * points : 2 * points))
         }
-        if (v > 0) choose({ ...base, kind: 'move', dest }, v - path.cost * 0.05)
+        if (v > 0 && !abandoning) choose({ ...base, kind: 'move', dest }, v - path.cost * 0.05)
       }
       if (performance.now() > limit) return action
     }
