@@ -1,7 +1,12 @@
 import { randomInt } from 'node:crypto'
-import { parseProject, type Team, type GameDefinition } from '@tableverse/game-schema'
+import {
+  parseProject,
+  type Team,
+  type GameDefinition,
+  type GameState,
+} from '@tableverse/game-schema'
 import { tableBytes, tableLimit } from '@tableverse/networking'
-import { start } from '@tableverse/engine'
+import { startMatch } from '@tableverse/engine'
 
 // This neutral table has no rules or secret state. It is never playable.
 function emptyTable(): GameDefinition {
@@ -45,6 +50,7 @@ export function prepareTable(
   waiting: boolean,
   revision = 0,
   teams?: Team[] | 'preset',
+  previous?: GameState,
 ) {
   if (!waiting && (!raw || Buffer.byteLength(JSON.stringify(raw)) > tableBytes))
     throw Error('Projet invalide')
@@ -54,7 +60,7 @@ export function prepareTable(
     delete definition.settings.teams
     if (teams) definition.settings.teams = teams
   }
-  const game = start(definition, randomInt(1, 2147483647))
+  const { game } = startMatch(definition, () => randomInt(1, 2147483647), previous, tableBytes)
   // Revisions never repeat within a room, including across different games.
   game.revision = revision
   return { definition, game }

@@ -289,3 +289,32 @@ test('compact workshop keeps the inspector below the board and supports grouping
     await expect(btn('Relief')).toBeInViewport({ ratio: 1 })
   }
 })
+
+test('save board generation rules on an imported model and recover them after reopening', async ({
+  page,
+}, info) => {
+  test.setTimeout(120000)
+  await openStudio(page, blank(), true)
+  await imported(page)
+  const panel = page.locator('.object-tools')
+  const btn = (name: string) => panel.getByRole('button', { name, exact: true })
+  await btn('Générer').click()
+  await panel.getByLabel('Régénérer à chaque partie').check()
+  await panel.getByLabel('Quantité').fill('6')
+  await panel.getByLabel('Fréquence %').fill('100')
+  await btn('Aperçu').click()
+  await page.screenshot({ path: info.outputPath('rules.png') })
+  await btn('Appliquer').click()
+  await expect.poll(async () => (await draft(page)).settings.scenery?.rules[0]?.count).toBe(6)
+  const stored = await draft(page)
+  expect(stored.settings.scenery.rules[0].frequency).toBe(100)
+  await page.reload()
+  await btn('Générer').click()
+  await expect(panel.getByLabel('Régénérer à chaque partie')).toBeChecked()
+  await expect(panel.getByLabel('Quantité')).toHaveValue('6')
+  await panel.getByLabel('Régénérer à chaque partie').uncheck()
+  await btn('Aperçu').click()
+  await btn('Appliquer').click()
+  await expect.poll(async () => (await draft(page)).settings.scenery).toBeUndefined()
+  expect((await draft(page)).entities).toHaveLength(stored.entities.length)
+})

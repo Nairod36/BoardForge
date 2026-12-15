@@ -227,6 +227,10 @@ function ExpertShelf({ collapsed, collapse, openKits }: ShelfProps) {
               e.currentTarget.scrollLeft += e.deltaY
             }}
           >
+            {library.tiles(
+              search,
+              (mesh) => category === 'Tout' || category === assets[mesh.kind][2],
+            )}
             {kinds
               .filter(
                 (k) =>

@@ -118,6 +118,7 @@ const field = z.strictObject({
   name: title,
   zones: z.array(zone).max(48),
   generation: z.array(scatter).max(16),
+  reroll: z.boolean().optional(),
   seed: integer(2147483647, 1),
 })
 const item = z.strictObject({

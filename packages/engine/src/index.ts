@@ -1,3 +1,5 @@
+import { roll, variableMap } from './scenery'
+export * as scenery from './scenery'
 import { setup, playAstra, deploymentIssues } from './astra'
 export * as astra from './astra'
 import {
@@ -19,6 +21,7 @@ export { canRecharge, duelCard } from './duel'
 import { master, visible, audience } from './visibility'
 export { master, visible } from './visibility'
 import {
+  maxBytes,
   maxCards,
   GameAction,
   GameDefinition,
@@ -41,8 +44,42 @@ function shuffle<T>(cards: T[], s: GameState) {
     ;[cards[i], cards[j]] = [cards[j], cards[i]]
   }
 }
-export function start(raw: GameDefinition, seed = raw.settings.seed, draft = false): GameState {
-  const d = GameDefinition.parse(raw)
+function sceneryLayout(game: GameState) {
+  return JSON.stringify(
+    game.entities
+      .flatMap((e) => {
+        const c = e.components
+        const source =
+          c.CustomProperties?.bfScatter ?? (c.Astra?.generated ? c.Astra.profile : undefined)
+        return source ? [JSON.stringify([source, c.Transform.position])] : []
+      })
+      .sort(),
+  )
+}
+
+// Keep the winning seed so replaying a turn never triggers another roll.
+// A constrained board may only admit one layout, so retries are bounded.
+export function startMatch(
+  d: GameDefinition,
+  draw: () => number,
+  previous?: GameState,
+  limit = maxBytes,
+) {
+  const last = previous && variableMap(d) ? sceneryLayout(previous) : undefined
+  for (let attempt = 0; ; attempt++) {
+    const seed = draw()
+    const game = start(d, seed, false, limit)
+    if (last === undefined || attempt === 3 || sceneryLayout(game) !== last) return { seed, game }
+  }
+}
+export function start(
+  raw: GameDefinition,
+  seed = raw.settings.seed,
+  draft = false,
+  limit = maxBytes,
+): GameState {
+  const original = GameDefinition.parse(raw)
+  const d = !draft && variableMap(original) ? roll(original, seed, limit) : original
   const state: GameState = {
     entities: d.entities,
     players: d.players.map((p) => ({ ...p, hand: [], points: 0, progress: 0 })),

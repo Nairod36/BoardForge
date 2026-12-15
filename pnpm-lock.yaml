@@ -222,6 +222,9 @@ importers:
 
   packages/engine:
     dependencies:
+      '@tableverse/asset-library':
+        specifier: workspace:*
+        version: link:../asset-library
       '@tableverse/game-schema':
         specifier: workspace:*
         version: link:../game-schema

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import type { GameDefinition } from '../packages/game-schema/src'
 // Editor interaction tests can run against the static preview without a database.
 // The database suite exercises the real gate and cross-account isolation.
-export async function openStudio(page: Page, initial?: GameDefinition) {
+export async function openStudio(page: Page, initial?: GameDefinition, preserveDraft = false) {
   let id = 'editor-fixture'
   if (process.env.TEST_DATABASE === '1') {
     const url =
@@ -20,9 +20,12 @@ export async function openStudio(page: Page, initial?: GameDefinition) {
   } else await page.route('**/api/workshop', (route) => route.fulfill({ json: { account: id } }))
   if (initial)
     await page.addInitScript(
-      ({ id, initial }) =>
-        localStorage.setItem('tableverse.studio.v1.' + id, JSON.stringify(initial)),
-      { id, initial },
+      ({ id, initial, preserveDraft }) => {
+        const key = 'tableverse.studio.v1.' + id
+        if (!preserveDraft || !localStorage.getItem(key))
+          localStorage.setItem(key, JSON.stringify(initial))
+      },
+      { id, initial, preserveDraft },
     )
   return page.goto('/#/studio')
 }

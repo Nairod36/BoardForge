@@ -170,3 +170,86 @@ button.model-organize:has(small) {
   font-weight: 700;
   color: #dac5ff;
 }
+.btn.save-model {
+  width: 100%;
+  justify-content: center;
+  min-height: 34px;
+  height: auto;
+  padding: 7px;
+  color: #d8c9ff;
+  font-size: 12px;
+  border-color: #504271;
+  white-space: normal;
+}
+.scroll > .btn.save-model {
+  margin: 10px 14px;
+  width: calc(100% - 28px);
+}
+.preset-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: radial-gradient(circle at 12% 38%, #40385b, #262433 50%);
+  border: 1px solid #524768;
+  border-radius: 10px;
+  padding: 8px 14px;
+  overflow-wrap: anywhere;
+}
+.preset-summary img {
+  width: 76px;
+  height: 70px;
+  object-fit: contain;
+}
+.preset-summary strong {
+  font-size: 15px;
+}
+.preset-summary p {
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+button.preset-tile {
+  border: 1px solid #64558b;
+  color: #f0ebff;
+  background: radial-gradient(ellipse at 50% 32%, #433960, #272337 75%);
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 6px;
+  min-width: 0;
+  flex: none;
+}
+.shelf .preset-tile {
+  width: 118px;
+}
+.expanded .shelf .preset-tile {
+  width: 100%;
+}
+.preset-tile:hover,
+.preset-tile:focus-visible {
+  border-color: #bc9cff;
+  background: #433663;
+}
+.preset-tile img {
+  height: 54%;
+  min-height: 0;
+  width: 90%;
+  object-fit: contain;
+}
+.kit-grid .preset-tile img {
+  height: 86px;
+}
+.preset-tile strong,
+.preset-tile small {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+}
+.preset-tile small {
+  color: #d1baff;
+  font-size: 11px;
+}

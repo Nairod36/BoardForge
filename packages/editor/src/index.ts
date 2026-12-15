@@ -2,6 +2,7 @@ import { syncObjects, detach, pin, groupOf, expandSelection } from './objects'
 export * as objectTools from './objects'
 import { syncLayout, type Workspace } from './workshop'
 export * from './workshop'
+export * from './presets'
 import { create } from 'zustand'
 import {
   fromJSON,
@@ -15,7 +16,7 @@ import {
   type GameState,
 } from '@tableverse/game-schema'
 import { island, entity } from '@tableverse/asset-library'
-import { act, start } from '@tableverse/engine'
+import { act, start, startMatch, scenery } from '@tableverse/engine'
 import { uid, place, cell } from '@tableverse/shared'
 
 const portableKey = 'tableverse.studio.v1'
@@ -54,7 +55,12 @@ type State = {
   past: Entry[]
   future: Entry[]
   clipboard: Entity[]
-  timeline?: { actions: GameAction[]; actors?: (number | undefined)[]; cursor: number }
+  timeline?: {
+    seed: number
+    actions: GameAction[]
+    actors?: (number | undefined)[]
+    cursor: number
+  }
   seek: (cursor: number) => void
   preview?: GameDefinition
   game?: GameState
@@ -113,6 +119,13 @@ export const useEditor = create<State>((set, get) => ({
       if (get().workspace === 'layout' && books === draft.settings.astra) syncObjects(doc, draft)
       if (books && books === draft.settings.astra && get().workspace === 'layout')
         syncLayout(doc, draft)
+      const plan = draft.settings.scenery
+      if (plan) {
+        plan.rules = plan.rules.filter((r) =>
+          draft.entities.some((e) => e.id === r.id && scenery.isScenery(e)),
+        )
+        if (!plan.rules.length) delete draft.settings.scenery
+      }
       const next = parseProject(draft)
       if (JSON.stringify(doc) === JSON.stringify(next)) return
       if (JSON.stringify(doc.board) === JSON.stringify(next.board)) next.board = doc.board
@@ -272,18 +285,29 @@ export const useEditor = create<State>((set, get) => ({
     })
   },
   play(on, preview = get().preview) {
+    const source = preview ?? get().doc
+    const match = on
+      ? startMatch(
+          source,
+          () =>
+            scenery.variableMap(source)
+              ? 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 2147483647)
+              : source.settings.seed,
+          get().game,
+        )
+      : undefined
     set({
       preview: on ? preview : undefined,
-      game: on ? start(preview ?? get().doc) : undefined,
+      game: match?.game,
       selected: [],
-      timeline: on ? { actions: [], cursor: 0 } : undefined,
+      timeline: match ? { seed: match.seed, actions: [], cursor: 0 } : undefined,
     })
   },
   seek(cursor) {
     const { timeline, doc, game } = get()
     if (!timeline || !game || cursor < 0 || cursor > timeline.actions.length) return
     const source = get().preview ?? doc
-    let state = start(source)
+    let state = start(source, timeline.seed)
     for (const [i, action] of timeline.actions.slice(0, cursor).entries())
       state = act(source, state, action, timeline.actors?.[i])
     set({ game: state, timeline: { ...timeline, cursor }, selected: [] })
@@ -297,6 +321,7 @@ export const useEditor = create<State>((set, get) => ({
         const timeline =
           history && history.cursor < 128
             ? {
+                seed: history.seed,
                 actions: [...history.actions.slice(0, history.cursor), a],
                 ...(actor !== undefined || history.actors
                   ? {

@@ -1,3 +1,4 @@
+import { meshFromTriangles } from './imports'
 import { dieGeometry } from './dice'
 import { kitGeometry } from './kits'
 import library from './atelier.json'
@@ -296,8 +297,14 @@ export function model(kind: Kind, c: string, face = 5, sides = 6, front = false)
 
 let renderer: T.WebGLRenderer | undefined
 const icons = new Map<string, string>()
-export function thumbnail(kind: Kind, color: string, pack?: string, sides = 6) {
-  const key = (pack ?? kind) + color + sides
+export function thumbnail(
+  kind: Kind,
+  color: string,
+  pack?: string,
+  sides = 6,
+  triangles?: number[],
+) {
+  const key = (triangles?.join(',') ?? pack ?? kind) + color + sides
   if (icons.has(key)) return icons.get(key)!
   if (!renderer) {
     renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
@@ -305,8 +312,13 @@ export function thumbnail(kind: Kind, color: string, pack?: string, sides = 6) {
   }
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1.1, 1.1, 1, -1, 0.01, 50)
-  const g = pack ? kitGeometry(pack, color) : model(kind, color, sides === 6 ? 5 : sides, sides),
+  const g = triangles
+      ? meshFromTriangles(triangles, color)
+      : pack
+        ? kitGeometry(pack, color)
+        : model(kind, color, sides === 6 ? 5 : sides, sides),
     m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.58 })
+  if (triangles) m.side = T.DoubleSide
   const object = new T.Mesh(g, m)
   scene.add(object)
   const box = new T.Box3().setFromObject(object)
