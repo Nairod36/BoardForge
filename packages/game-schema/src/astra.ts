@@ -22,7 +22,7 @@ export const impacts = [
   'harm',
   'remove',
 ] as const
-export const triggersAstra = ['enter', 'pass', 'leave', 'hit', 'miss', 'open'] as const
+export const triggersAstra = ['enter', 'pass', 'leave', 'hit', 'miss', 'open', 'ability'] as const
 export const roles = [
   'figure',
   'solid',
@@ -44,6 +44,7 @@ const phase = z.strictObject({
   move: integer(12),
   attack: integer(12),
   open: integer(12),
+  ability: integer(12).optional(),
 })
 const rule = z.strictObject({
   name: title,
@@ -68,14 +69,22 @@ const rules = z.strictObject({
   spectators: z.enum(['public', 'all']),
   goal: integer(100),
   rounds: integer(100),
+  eliminationPoints: integer(12).optional(),
   blockSight: z.boolean(),
   distance: z.enum(['cells', 'cm']),
+  fromBases: z.boolean().optional(),
 })
 const zone = z.strictObject({
   name: title,
   cells,
   tags,
   radius: integer(6),
+  objective: z
+    .strictObject({
+      points: integer(24, 1),
+      mode: z.enum(['exclusive', 'majority']),
+    })
+    .optional(),
   cost: integer(12, 1),
   cover: integer(6),
   seat: integer(15, -1),
@@ -131,7 +140,28 @@ const profile = z.strictObject({
   stop: z.boolean(),
   access: z.enum(['all', 'axis']),
 })
+const formationTemplate = z.strictObject({
+  name: tag,
+  tags,
+  grid: z.enum(['hex', 'square']),
+  members: z
+    .array(
+      z.strictObject({
+        profile: key,
+        q: integer(47, -47),
+        r: integer(23, -23),
+        yaw: z.number().min(-360).max(360),
+        level: integer(1),
+        unit: z.string().max(32),
+        squad: z.string().max(32),
+      }),
+    )
+    .min(1)
+    .max(12),
+})
+export type FormationTemplate = z.infer<typeof formationTemplate>
 const army = z.strictObject({
+  formations: z.array(formationTemplate).max(32).optional(),
   name: title,
   profiles: z.array(profile).min(1).max(100),
   cohesion: integer(24, 1),
@@ -161,6 +191,7 @@ export const AstraPiece = z.strictObject({
   open: z.boolean(),
   generated: z.boolean(),
   support: key.optional(),
+  formationTags: tags.optional(),
 })
 export type AstraPiece = z.infer<typeof AstraPiece>
 export type Status = {
@@ -172,6 +203,7 @@ export type Status = {
 }
 export type FigureState = {
   status: Status[]
+  abilities?: number[]
   individual: number
   unit: number
   squad: number
@@ -195,7 +227,8 @@ export const AstraAction = z.strictObject({
   type: z.literal('astra'),
   revision: integer(Number.MAX_SAFE_INTEGER),
   id: key,
-  kind: z.enum(['move', 'attack', 'open']),
+  kind: z.enum(['move', 'attack', 'open', 'ability']),
+  ability: integer(59).optional(),
   group: z.enum(['individual', 'unit', 'squad']),
   dest: integer(1151).optional(),
   target: key.optional(),
@@ -221,6 +254,12 @@ export function astraDependencies(
     if (!modelOK(p.model)) missing(p.model)
     if (p.role === 'figure' && !p.gear.length) missing(p.name + ' · equipment')
     check([...p.tags, ...p.surfaces])
+  }
+  for (const template of a.army.formations ?? []) {
+    check(template.tags)
+    for (const m of template.members)
+      if (!list.some((p) => p.id === m.profile && p.role === 'figure'))
+        missing(template.name + ' · ' + m.profile)
   }
   for (const z of a.field.zones) {
     check([...z.tags, ...(z.keyword ? [z.keyword] : [])])
@@ -253,6 +292,7 @@ export function astraDependencies(
     }
     if (x.at >= b.cols * b.rows || (p.role === 'figure') !== (e.components.Ownership !== undefined))
       missing(e.name + ' · placement')
+    check(x.formationTags ?? [])
     if (x.open && p.role !== 'door') errors.push('Invalid door state')
     if (x.support && p.role === 'figure') errors.push('Invalid figure support')
     if (
@@ -274,6 +314,19 @@ export function astraDependencies(
       e.hidden
     )
       errors.push('Invalid Astra component')
+  }
+  const parents = new Map(entities.map((e) => [e.id, e.components.Astra?.support]))
+  for (const e of entities) {
+    const chain = new Set<string>()
+    let id: string | undefined = e.id
+    while (id) {
+      if (chain.has(id)) {
+        errors.push('Support cycle')
+        break
+      }
+      chain.add(id)
+      id = parents.get(id)
+    }
   }
   return Array.from(new Set(errors))
 }

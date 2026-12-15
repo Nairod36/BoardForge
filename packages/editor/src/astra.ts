@@ -1,6 +1,7 @@
 import {
   type Astra,
   type AstraProfile,
+  type FormationTemplate,
   type GameDefinition,
   type Board,
   type Entity,
@@ -260,4 +261,123 @@ export function generate(input: GameDefinition, seed: number) {
     if (left) report.push(p.name + ' · ' + left + ' / ' + rule.count)
   }
   return { doc: parseProject(d), report }
+}
+
+// Persist relative axial coordinates so an odd/even hex row change does not shear a group.
+export function captureFormation(
+  d: GameDefinition,
+  lead: Entity,
+  kind: 'unit' | 'squad',
+): FormationTemplate {
+  const b = d.board
+  const name = A.piece(lead)[kind]
+  if (!name || lead.components.Ownership === undefined || b.grid === 'none')
+    throw Error('Composition')
+  const origin = A.coord(b, A.piece(lead).at)
+  const axial = (c: typeof origin) => c.i - (b.grid === 'hex' ? Math.floor(c.j / 2) : 0)
+  const members = [
+    lead,
+    ...d.entities.filter(
+      (e) =>
+        e.id !== lead.id &&
+        e.components.Ownership === lead.components.Ownership &&
+        A.piece(e)[kind] === name,
+    ),
+  ]
+  if (members.length > d.settings.astra!.army.maxMembers) throw Error('Composition')
+  return {
+    name,
+    grid: b.grid,
+    tags: (A.piece(lead).formationTags ?? []).filter((t) =>
+      members.every((e) => A.piece(e).formationTags?.includes(t)),
+    ),
+    members: members.map((e) => {
+      const { profile, at, unit, squad, level } = A.piece(e)
+      const c = A.coord(b, at)
+      return {
+        profile,
+        unit,
+        squad,
+        level,
+        q: axial(c) - axial(origin),
+        r: c.j - origin.j,
+        yaw: e.components.Transform.rotation[1] % 360,
+      }
+    }),
+  }
+}
+
+export function formationCells(b: Board, template: FormationTemplate, at: number, turns: number) {
+  if (b.grid !== template.grid) throw Error('Grid mismatch')
+  const c = A.coord(b, at)
+  const shift = (r: number) => (b.grid === 'hex' ? Math.floor(r / 2) : 0)
+  return template.members.map((m) => {
+    let { q, r } = m
+    for (let i = 0; i < turns; i++) [q, r] = [-r, b.grid === 'hex' ? q + r : q]
+    const j = c.j + r,
+      i = c.i + q + shift(j) - shift(c.j)
+    return i < 0 || i >= b.cols || j < 0 || j >= b.rows ? -1 : j * b.cols + i
+  })
+}
+
+export function deployFormation(
+  input: GameDefinition,
+  template: FormationTemplate,
+  at: number,
+  seat: number,
+  turns = 0,
+) {
+  const d = structuredClone(input)
+  const army = d.settings.astra!.army
+  if (
+    !d.players[seat] ||
+    template.members.length > army.maxMembers ||
+    d.entities.length + template.members.length > 250
+  )
+    throw Error('Composition')
+  const cells = formationCells(d.board, template, at, turns)
+  if (cells.includes(-1)) throw Error('Board edge')
+  // Give each subgroup an independent activation pool, even on repeated deployment.
+  const unique = (kind: 'unit' | 'squad') => {
+    const used = new Set(
+      d.entities.filter((e) => e.components.Ownership === seat).map((e) => A.piece(e)[kind]),
+    )
+    const names = new Map<string, string>()
+    return (name: string) => {
+      if (!name) return ''
+      const existing = names.get(name)
+      if (existing) return existing
+      let fresh = name
+      for (let i = 2; used.has(fresh); i++) {
+        const suffix = ' ' + i
+        fresh = name.slice(0, 32 - suffix.length) + suffix
+      }
+      used.add(fresh)
+      names.set(name, fresh)
+      return fresh
+    }
+  }
+  const unit = unique('unit'),
+    squad = unique('squad')
+  const ids = template.members.map((m, i) => {
+    const p = army.profiles.find((p) => p.id === m.profile && p.role === 'figure')
+    if (!p) throw Error('Missing · ' + m.profile)
+    const e = placeAstra(d, p, cells[i], seat)
+    e.components.Transform.rotation[1] = (m.yaw - turns * (d.board.grid === 'hex' ? 60 : 90)) % 360
+    Object.assign(A.piece(e), {
+      unit: unit(m.unit),
+      squad: squad(m.squad),
+      level: m.level,
+      formationTags: [...template.tags],
+    })
+    return e.id
+  })
+  refit(d)
+  const state = start(d, d.settings.seed, true)
+  for (const e of state.entities.filter((e) => ids.includes(e.id))) {
+    const reason = A.routes(d.board, state, e, 'individual', true).reason
+    if (reason) throw Error(e.name + ' · ' + reason)
+    if (A.count(d.board, at, A.piece(e).at) > army.cohesion) throw Error(e.name + ' · Cohesion')
+  }
+  return { doc: parseProject(d), ids }
 }

@@ -44,6 +44,7 @@ export const LobbyVote = z.strictObject({
       'ether',
       'astraMist',
       'astraBanners',
+      'astraBeacon',
       'again',
     ])
     .nullable(),

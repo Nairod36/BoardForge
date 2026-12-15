@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { Client, type Room } from 'colyseus.js'
 import { createServer } from '../apps/multiplayer/src/server'
-import { astraKit, refit, zone } from '../packages/asset-library/src'
+import { astraKit, beaconRun, refit, zone } from '../packages/asset-library/src'
 import type { RoomView } from '../packages/networking/src'
 import { tablePlayers, until } from './tablePlayers'
 
@@ -115,6 +115,67 @@ it('charges and rolls once for duplicate requests and restores the roll after re
     expect(view!.game.revision).toBe(revision + 1)
     expect(view!.game.events).toEqual(result.events)
     expect(view!.game.astra!.stats).toEqual(result.astra!.stats)
+  } finally {
+    await Promise.allSettled(rooms.filter((r) => r.connection.isOpen).map((r) => r.leave()))
+    await server.gracefullyShutdown(false)
+  }
+}, 30000)
+
+it('synchronizes a group power and credits both allies on a three-player objective win', async () => {
+  const d = beaconRun()
+  d.players[0].team = 'Sky'
+  d.players.push({ ...d.players[0], name: 'Third', color: '#ffcf77' })
+  d.entities[2].components.Ownership = 2
+  d.settings.astra!.field.zones = [
+    { ...zone('Outpost', '#7766aa', [45]), objective: { points: 1, mode: 'exclusive' } },
+  ]
+  d.settings.astra!.rules.goal = 1
+  refit(d)
+  const server = createServer()
+  await server.listen(26843, '127.0.0.1')
+  const rooms: Room[] = []
+  const endpoint = 'ws://127.0.0.1:26843'
+  try {
+    const { a, b, observer, id } = await tablePlayers(endpoint, rooms, d)
+    const ally = await new Client(endpoint).joinById(id, {
+      profile: { name: 'Third', animal: 'fox' },
+    })
+    rooms.push(ally)
+    let allyView: RoomView | undefined
+    ally.onMessage('view', (v: RoomView) => {
+      allyView = v
+    })
+    ally.onMessage('*', () => {})
+    await until(() => a.view().connected === 3 && allyView?.seat === 2)
+    const ability = {
+      revision: 0,
+      action: {
+        type: 'astra',
+        id: 'scout-0',
+        kind: 'ability',
+        group: 'unit',
+        ability: 1,
+        revision: 0,
+      },
+    }
+    a.room.send('intent', ability)
+    a.room.send('intent', ability)
+    await until(() => observer.view().game.revision === 1)
+    for (const id of ['scout-0', 'mystic-0'])
+      expect(observer.view().game.astra!.stats[id]).toMatchObject({ individual: 1, abilities: [1] })
+    for (const [i, client] of [a.room, b.room, ally].entries()) {
+      await until(() => a.view().game.active === i && a.view().game.revision === i + 1)
+      client.send('intent', { revision: i + 1, action: { type: 'end' } })
+    }
+    await until(
+      () =>
+        !!allyView?.result && !!observer.view().result && !!b.view().result && !!a.view().result,
+    )
+    for (const v of [a.view(), b.view(), observer.view(), allyView!]) {
+      expect(v.result!.wins).toEqual([1, 0, 1])
+      expect(v.game.players.map((p) => p.points)).toEqual([1, 0, 0])
+      expect(v.game.revision).toBe(4)
+    }
   } finally {
     await Promise.allSettled(rooms.filter((r) => r.connection.isOpen).map((r) => r.leave()))
     await server.gracefullyShutdown(false)

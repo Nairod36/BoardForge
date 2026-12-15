@@ -325,6 +325,21 @@ export function astraKit(mode: Astra['mode']): GameDefinition {
       activation: war ? 'choice' : 'individual',
       cohesion: 4,
       maxMembers: 6,
+      ...(war
+        ? {
+            formations: [
+              {
+                name: 'Vanguard',
+                grid: 'hex' as const,
+                tags: [],
+                members: [
+                  { profile: 'scout', q: 0, r: 0, yaw: 0, level: 0, unit: 'A', squad: 'I' },
+                  { profile: 'mystic', q: 1, r: -2, yaw: 0, level: 0, unit: 'A', squad: 'I' },
+                ],
+              },
+            ],
+          }
+        : {}),
     },
     field: {
       name: 'Shrouded pass',
@@ -375,6 +390,51 @@ export function astraKit(mode: Astra['mode']): GameDefinition {
     pine.components.CustomProperties = { free: true }
     pine.components.Transform.position[2] -= 0.36
     pine.components.Transform.position[0] += 0.27
+  }
+  return d
+}
+
+// An editable objective scenario. The two introductory kits keep their original scoring.
+export function beaconRun() {
+  const d = astraKit('wargame')
+  d.metadata = {
+    name: 'Astra · Beacon run',
+    description:
+      'Control the beacons. A lone side holds a flank for one point. The southern relay awards two for numerical superiority. First to five, or lead after six rounds.',
+  }
+  const { rules, field } = d.settings.astra!
+  rules.name = 'Signal race'
+  rules.rounds = 6
+  rules.goal = 5
+  rules.eliminationPoints = 0
+  rules.fromBases = true
+  rules.rules.push({
+    when: 'ability',
+    name: 'Resonance',
+    selector: 'tag',
+    who: '',
+    where: '',
+    effect: 'inspire',
+    amount: 1,
+    duration: 1,
+    stack: false,
+    priority: 1,
+  })
+  field.name = 'Three beacons'
+  for (const [name, color, cells, points] of [
+    ['West', '#7664b2', [47], 1],
+    ['East', '#7664b2', [51], 1],
+    ['Relay', '#b98840', [82, 81, 83], 2],
+  ] as const) {
+    field.zones.push({
+      ...zone(name, color, [...cells]),
+      objective: { points, mode: points === 1 ? 'exclusive' : 'majority' },
+    })
+    for (const n of cells)
+      d.board.terrain[(n % d.board.cols) + ',' + Math.floor(n / d.board.cols)] = {
+        height: 0,
+        color,
+      }
   }
   return d
 }

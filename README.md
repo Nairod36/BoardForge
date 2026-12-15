@@ -151,7 +151,7 @@ Le micro fonctionne en HTTPS ou sur localhost. Le vocal reste désactivé à l�
 
 ## Créer une escarmouche ou un wargame avec Astra
 
-Dans **Créer un jeu**, ouvrez **Astra · Escarmouche** ou **Astra · Wargame**. Les deux cartes sont jouables immédiatement avec **Tester**. Dans un salon, recherchez **Mist crossing** ou **Twin banners** à la table. Le [guide Astra](docs/astra.md) explique les trois livres, les formations, la visibilité et les jets.
+Dans **Créer un jeu**, ouvrez **Astra · Escarmouche** ou **Astra · Wargame**. Les deux cartes sont jouables immédiatement avec **Tester**. Dans un salon, recherchez **Mist crossing**, **Twin banners** ou **Beacon run** à la table. Ce dernier scénario propose trois balises à contrôler et une capacité collective. Le [guide Astra](docs/astra.md) explique les trois livres, les formations, la visibilité et les jets.
 
 ## Créer et lancer un dé
 

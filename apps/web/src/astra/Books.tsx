@@ -228,12 +228,19 @@ export function Rules({ a, update }: Props) {
         </div>
         <small>{l('Coûts en PA · 0 désactive l’action', 'AP cost · 0 disables the action')}</small>
         <div className="as-grid">
-          {(['move', 'attack', 'open'] as const).map((k, j) => (
+          {(['move', 'attack', 'open', 'ability'] as const).map((k, j) => (
             <Num
               key={k}
-              name={[l('Avancer', 'Move'), l('Attaquer', 'Attack'), l('Ouvrir', 'Open')][j]}
+              name={
+                [
+                  l('Avancer', 'Move'),
+                  l('Attaquer', 'Attack'),
+                  l('Ouvrir', 'Open'),
+                  l('Capacité', 'Ability'),
+                ][j]
+              }
               max={12}
-              value={ph[k]}
+              value={ph[k] ?? 1}
               on={(v) => patch({ [k]: v })}
             />
           ))}
@@ -290,6 +297,19 @@ export function Rules({ a, update }: Props) {
           items={['cells', 'cm']}
           on={(distance) => change({ distance })}
         />
+        <Flag
+          name={l('Mesurer la portée entre les socles', 'Measure range between bases')}
+          value={r.fromBases ?? false}
+          on={(fromBases) => change({ fromBases })}
+        />
+        <small>
+          {r.fromBases
+            ? l(
+                'Cases occupées les plus proches, ou bords des socles en cm.',
+                'Nearest occupied tiles, or base edges in cm.',
+              )
+            : l('Distance de centre à centre.', 'Centre-to-centre distance.')}
+        </small>
         <Select
           name={l('Spectateurs', 'Observers')}
           value={r.spectators}
@@ -319,9 +339,39 @@ export function Rules({ a, update }: Props) {
             max={100}
             on={(rounds) => change({ rounds })}
           />
+          <Num
+            name={l('Points par élimination', 'Points per elimination')}
+            value={r.eliminationPoints ?? 1}
+            max={12}
+            on={(eliminationPoints) => change({ eliminationPoints })}
+          />
           <Num name="Points" value={r.goal} max={100} on={(goal) => change({ goal })} />
         </div>
       </details>
+      <button
+        disabled={r.rules.length >= 60}
+        onClick={() =>
+          change({
+            rules: [
+              ...r.rules,
+              {
+                name: l('Second souffle', 'Second wind'),
+                when: 'ability',
+                where: '',
+                who: '',
+                selector: 'tag',
+                effect: 'heal',
+                priority: 5,
+                amount: 2,
+                duration: 0,
+                stack: false,
+              },
+            ],
+          })
+        }
+      >
+        + {l('Créer une capacité', 'Create ability')}
+      </button>
       <h4>{l('Effets par priorité', 'Effects in priority order')}</h4>
       <small>
         {l(
@@ -337,6 +387,7 @@ export function Rules({ a, update }: Props) {
           const conflict = r.rules.some(
             (o) =>
               o !== v &&
+              v.when !== 'ability' &&
               o.when === v.when &&
               (!o.where || !v.where || o.where === v.where) &&
               (!o.who || !v.who || o.selector !== v.selector || o.who === v.who),
@@ -348,7 +399,7 @@ export function Rules({ a, update }: Props) {
                 ? a.army.profiles.map((p) => p.id)
                 : a.keywords
           return (
-            <details key={j} open={r.rules.length === 1}>
+            <details key={j} open={r.rules.length === 1 || v.when === 'ability'}>
               <summary>
                 {v.priority} · {v.name} {conflict ? '⚠' : ''}
               </summary>
@@ -375,6 +426,14 @@ export function Rules({ a, update }: Props) {
                   on={(where) => put({ where })}
                 />
               </div>
+              {v.when === 'ability' && (
+                <small>
+                  {l(
+                    'Les figurines éligibles activent cet effet sur elles-mêmes une fois par tour. Réglez son coût dans Phases et actions.',
+                    'Eligible miniatures can use this effect on themselves once per turn. Set its cost in Phases and actions.',
+                  )}
+                </small>
+              )}
               <div className="as-grid">
                 <Select
                   name={l('Si', 'If')}
@@ -524,6 +583,60 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
           />
         </div>
       </details>
+      {a.mode === 'wargame' && (
+        <details>
+          <summary>
+            {l('Formations enregistrées', 'Saved formations')} · {army.formations?.length ?? 0}
+          </summary>
+          <p>
+            {l(
+              'Sur la carte, enregistrez une unité depuis une de ses figurines. Redéployez-la avec Formations.',
+              'Save a unit from a miniature on the map. Use Formations to deploy it again.',
+            )}
+          </p>
+          {army.formations?.map((v, i) => (
+            <section key={i}>
+              <Text
+                name={l('Nom de la formation', 'Formation name')}
+                max={32}
+                value={v.name}
+                on={(name) =>
+                  update((x) => {
+                    x.army.formations![i].name = name
+                  })
+                }
+              />
+              <Tags
+                name={l('Mots-clés de la formation', 'Formation tags')}
+                items={a.keywords}
+                value={v.tags}
+                on={(tags) =>
+                  update((x) => {
+                    x.army.formations![i].tags = tags
+                  })
+                }
+              />
+              {v.members.map((m, j) => (
+                <Select
+                  key={j}
+                  name={l('Membre', 'Member') + ' ' + (j + 1)}
+                  items={army.profiles.filter((p) => p.role === 'figure').map((p) => p.id)}
+                  names={army.profiles.filter((p) => p.role === 'figure').map((p) => p.name)}
+                  value={m.profile}
+                  on={(profile) =>
+                    update((x) => {
+                      x.army.formations![i].members[j].profile = profile
+                    })
+                  }
+                />
+              ))}
+              <button onClick={() => update((x) => x.army.formations!.splice(i, 1))}>
+                {l('Retirer le modèle', 'Remove template')}
+              </button>
+            </section>
+          ))}
+        </details>
+      )}
       <div className="as-grid">
         <Select
           name={l('Collection', 'Collection')}
@@ -820,6 +933,45 @@ export function Field({
             </button>
           </div>
           <Text name={l('Nom', 'Name')} value={z.name} on={(name) => change({ name })} />
+          <Flag
+            name={l('Objectif de contrôle', 'Control objective')}
+            value={!!z.objective}
+            on={(yes) => change({ objective: yes ? { points: 1, mode: 'exclusive' } : undefined })}
+          />
+          {z.objective && (
+            <section className="as-objective">
+              <div className="as-grid">
+                <Num
+                  name={l('Points par manche', 'Points per round')}
+                  min={1}
+                  max={24}
+                  value={z.objective.points}
+                  on={(points) => change({ objective: { ...z.objective!, points } })}
+                />
+                <Select
+                  name={l('Contrôle', 'Control')}
+                  items={['exclusive', 'majority']}
+                  names={[
+                    l('Seul sur zone', 'Uncontested'),
+                    l('Supériorité numérique', 'Most miniatures'),
+                  ]}
+                  value={z.objective.mode}
+                  on={(mode) => change({ objective: { ...z.objective!, mode } })}
+                />
+              </div>
+              <small>
+                {l(
+                  'Décompte en fin de manche. Les alliés comptent ensemble. Une égalité ou une figurine masquée ne rapporte rien.',
+                  'Scored at round end. Allies count together. Ties and concealed pieces do not score.',
+                )}
+              </small>
+              {!z.cells.length && (
+                <p className="as-error">
+                  {l('Peignez au moins une case.', 'Paint at least one tile.')}
+                </p>
+              )}
+            </section>
+          )}
           <Tags
             name={l('Terrain · mots-clés', 'Terrain tags')}
             items={a.keywords}

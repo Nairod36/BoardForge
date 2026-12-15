@@ -55,12 +55,14 @@ export function resolve(
   trace: string[],
   tags: string[] = [],
   source = '',
+  only?: AstraRule,
 ) {
   const { books: a, stats } = s.astra!,
     p = profile(a, e),
     v = stats[e.id]
   if (!v || !e.components.Unit) return
   for (const r of ordered(a)) {
+    if (only && r !== only) continue
     if (r.when !== when || (r.where && !tags.includes(r.where)) || !matches(r, p, e)) continue
     trace.push(when + ' · ' + r.name + ' → ' + r.effect)
     const unit = e.components.Unit

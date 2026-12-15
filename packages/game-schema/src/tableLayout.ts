@@ -10,6 +10,7 @@ export type ProjectSurface = {
   revision: number
   facing: number[]
   duel?: boolean
+  objectives?: { point: Vec; color: string; points: number }[]
   event?: Pick<GameEvent, 'revision' | 'pulse' | 'dieId' | 'routes'>
 }
 export type TableFit = { width: number; depth: number; scale: number; top: number }

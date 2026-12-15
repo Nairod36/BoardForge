@@ -21,6 +21,12 @@ export const at = (b: Board, p: Vec) => {
   return q.i + q.j * b.cols
 }
 const reasons: Record<string, string> = {
+  ability: 'Capacité',
+  'Grid mismatch': 'Grille incompatible',
+  Profile: 'Profil incompatible',
+  'Already used': 'Déjà utilisée ce tour',
+  'Outside zone': 'Hors de la zone requise',
+  'Full health': 'PV au maximum',
   'Board edge': 'Bord du plateau',
   'Individual limit': 'Quota individuel atteint',
   'Unit limit': 'Quota de l’unité atteint',
@@ -194,6 +200,7 @@ export function useAstraPlay(
     : []
   const k = over === undefined ? undefined : dest(over),
     path = k === undefined ? undefined : plan?.map.get(k)
+  const straight = e && over !== undefined ? A.count(b, A.piece(e).at, over) : 0
   const reason =
     plan?.reason ||
     (k !== undefined && e && k !== A.node(b, e)
@@ -250,7 +257,17 @@ export function useAstraPlay(
     hover(n)
     if (plan?.map.has(dest(n)) && !plan.errors.has(dest(n))) action('move', { dest: dest(n) })
   }
+  const objectives = a.field.zones
+    .filter((z) => z.objective && z.cells.length)
+    .map((z) => ({ z, control: A.control(s, z) }))
+  const sideName = (i: number) => s.players[i].team || s.players[i].name
   const tactical: SceneProps['tactical'] = {
+    objectives: objectives.map(({ z, control }) => ({
+      point: A.center(b, z.cells[0]),
+      color: control.state === 'held' ? s.players[control.seat].color : '#ffce72',
+      name: z.name,
+      points: z.objective!.points,
+    })),
     select: pick,
     hover: (p) => hover(at(b, p)),
     paths: path ? Object.values(path.positions) : [],
@@ -279,6 +296,29 @@ export function useAstraPlay(
           {s.phases[s.phase]} · {l('Tour', 'Turn')} {s.turn}
         </span>
       </div>
+      {!preview && objectives.length > 0 && (
+        <section className="as-objective">
+          <strong>{l('Contrôle en fin de manche', 'Control at round end')}</strong>
+          {objectives.map(({ z, control }, i) => (
+            <div key={i} className="as-row">
+              <span>
+                ⚑ {z.name} · +{z.objective!.points}
+              </span>
+              <b
+                style={{
+                  color: control.state === 'held' ? s.players[control.seat].color : undefined,
+                }}
+              >
+                {control.state === 'held'
+                  ? sideName(control.seat)
+                  : control.state === 'contested'
+                    ? l('Disputé', 'Contested')
+                    : l('Libre', 'Vacant')}
+              </b>
+            </div>
+          ))}
+        </section>
+      )}
       {!preview && (
         <details>
           <summary>
@@ -288,14 +328,15 @@ export function useAstraPlay(
           </summary>
           <p>
             {l(
-              'Éliminez les camps adverses. Une élimination rapporte un point.',
-              'Eliminate the opposing sides. Each elimination scores one point.',
-            )}
+              'Éliminez les camps adverses. Points par élimination',
+              'Eliminate the opposing sides. Points per elimination',
+            )}{' '}
+            · {a.rules.eliminationPoints ?? 1}
             {a.rules.goal ? ' · ' + a.rules.goal + ' pts' : ''}
           </p>
-          {s.players.map((p, i) => (
-            <small key={i} style={{ color: p.color }}>
-              {p.name} · {p.points} pts
+          {A.scoreSides(s).map(({ seat: i, points }) => (
+            <small key={i} style={{ color: s.players[i].color }}>
+              {sideName(i)} · {points} pts
             </small>
           ))}
         </details>
@@ -320,7 +361,9 @@ export function useAstraPlay(
       {!active && (
         <p>
           {s.winner !== null
-            ? l('Partie terminée', 'Game over')
+            ? s.winner < 0
+              ? l('Égalité', 'Draw')
+              : l('Victoire de ', 'Winner · ') + sideName(s.winner)
             : enabled
               ? l('Sélectionnez une figurine.', 'Select a miniature.')
               : l('En attente du joueur actif', 'Waiting for the active player')}
@@ -362,8 +405,9 @@ export function useAstraPlay(
           <output aria-live="polite">
             {over !== undefined && plan ? (
               <>
-                {A.count(b, A.piece(e).at, over)} {label('cells')} · {path?.steps ?? 0}{' '}
-                {l('pas', 'steps')} · {path?.cost ?? 0}/{plan.budget} · {l('reste', 'left')}{' '}
+                {straight} {straight === 1 ? l('case', 'cell') : l('cases', 'cells')} ·{' '}
+                {path?.steps ?? 0} {l('pas', path?.steps === 1 ? 'step' : 'steps')} ·{' '}
+                {path?.cost ?? 0}/{plan.budget} · {l('reste', 'left')}{' '}
                 {plan.budget - (path?.cost ?? 0)}{' '}
                 {path?.extra.some(Boolean) && ' (+' + path.extra.reduce((n, v) => n + v, 0) + ')'}
               </>
@@ -372,6 +416,48 @@ export function useAstraPlay(
             )}
             {reason && <strong className="as-error">{label(reason)}</strong>}
           </output>
+          {path && path.extra.some(Boolean) && (
+            <div className="as-costs">
+              {path.extra.map(
+                (extra, i) =>
+                  extra > 0 && (
+                    <small key={i}>
+                      {l('Pas', 'Step')} {i + 1} · {l('case', 'tile')}{' '}
+                      {A.loc(b, path.nodes[i + 1]) + 1} · +{extra} {l('PM', 'MP')}
+                    </small>
+                  ),
+              )}
+            </div>
+          )}
+          {!preview &&
+            a.rules.rules.map((rule, i) => {
+              if (rule.when !== 'ability') return null
+              const options = A.abilityPlan(b, s, e, g, i)
+              if (!options.length || options.every((x) => x.reason === 'Profile')) return null
+              const ready = options.filter((x) => !x.reason)
+              return (
+                <section key={i} className="as-power">
+                  <div className="as-row">
+                    <strong>{rule.name}</strong>
+                    <small>
+                      {label(rule.effect)} ×{rule.amount}
+                      {rule.duration ? ' · ' + rule.duration + l(' tour(s)', ' turn(s)') : ''}
+                    </small>
+                  </div>
+                  {options.map((x) => (
+                    <small key={x.e.id}>
+                      {x.e.name} · {x.reason ? label(x.reason) : '✓'}
+                    </small>
+                  ))}
+                  <button
+                    disabled={!ready.length}
+                    onClick={() => action('ability', { ability: i })}
+                  >
+                    {l('Activer', 'Activate')} · {price('ability')!.price} {l('PA', 'AP')}
+                  </button>
+                </section>
+              )
+            })}
           {!preview && (
             <details open={!!opponent}>
               <summary>{l('Cibles et portes', 'Targets and gates')}</summary>
@@ -486,7 +572,10 @@ export function useAstraPlay(
           )}
           <div className="as-row">
             {s.phase + 1 < s.phases.length && (
-              <button disabled={!enabled} onClick={() => send({ type: 'phase' })}>
+              <button
+                disabled={!enabled || s.winner !== null}
+                onClick={() => send({ type: 'phase' })}
+              >
                 {l('Phase suivante', 'Next phase')}
               </button>
             )}
@@ -495,6 +584,7 @@ export function useAstraPlay(
             </button>
           </div>
           {event && <p>{event.message}</p>}
+          {event?.type === 'end' && event.trace.map((line, i) => <small key={i}>{line}</small>)}
           <details>
             <summary>
               {l('Journal', 'History')} · {s.events.length}

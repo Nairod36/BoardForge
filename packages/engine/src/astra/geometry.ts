@@ -77,6 +77,9 @@ export function footprint(b: Board, n: number, r: number) {
       }
   return points
 }
+export function tagged(p: AstraProfile, e: Entity, tag: string) {
+  return p.tags.includes(tag) || !!piece(e).formationTags?.includes(tag)
+}
 export function matches(r: AstraRule, p: AstraProfile, e: Entity) {
   return (
     !r.who ||
@@ -84,7 +87,7 @@ export function matches(r: AstraRule, p: AstraProfile, e: Entity) {
       ? p.id === r.who
       : r.selector === 'object'
         ? r.who === e.id
-        : p.tags.includes(r.who))
+        : tagged(p, e, r.who))
   )
 }
 export function contains(b: Grid, z: AstraZone, n: number) {
@@ -94,7 +97,7 @@ export function applies(z: AstraZone, p: AstraProfile, e: Entity, phase: number)
   return (
     (z.seat < 0 || z.seat === e.components.Ownership) &&
     (z.phase < 0 || z.phase === phase) &&
-    (!z.keyword || p.tags.includes(z.keyword)) &&
+    (!z.keyword || tagged(p, e, z.keyword)) &&
     (!z.profile || z.profile === p.id)
   )
 }
@@ -129,13 +132,13 @@ export function actionCost(
   s: GameState,
   e: Entity,
   g: Formation,
-  kind: 'attack' | 'move' | 'open',
+  kind: 'attack' | 'move' | 'open' | 'ability',
 ) {
   const { books: a, stats } = s.astra!,
     ph = a.rules.phases[s.phase],
     v = stats[e.id]
-  const price = ph[kind],
-    left = ph.individual - v.individual
+  const price = ph[kind] ?? 1,
+    left = Math.max(0, ph.individual - v.individual)
   let reason = ''
   if (!price) reason = 'Unavailable this phase'
   else if (!live(e) || v.status.some((x) => x.kind === 'stun')) reason = 'Inactive'
@@ -159,8 +162,8 @@ export function actionCost(
     reason,
     price,
     left,
-    unit: ph.unit - v.unit,
-    squad: ph.squad - v.squad,
+    unit: Math.max(0, ph.unit - v.unit),
+    squad: Math.max(0, ph.squad - v.squad),
   }
 }
 export function geometry(b: Board, a: Astra, entities: Entity[]) {
