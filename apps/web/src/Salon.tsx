@@ -306,7 +306,7 @@ export function Salon({ view }: { view: RoomView }) {
               <BookOpen />
             </Icon>
           )}
-          {!play && salon.personal && salon.canDecorate && (
+          {!play && !playerOnly && salon.personal && salon.canDecorate && (
             <Icon title={t('Mon atelier')} onClick={() => visit('studio')}>
               <Hammer />
             </Icon>
@@ -516,7 +516,7 @@ export function Salon({ view }: { view: RoomView }) {
       )}
       {!play &&
         salon.personal &&
-        (place === 'library' || (place === 'studio' && salon.canDecorate)) && (
+        (place === 'library' || (place === 'studio' && !playerOnly && salon.canDecorate)) && (
           <RoomLibrary id={code} workshop={place === 'studio'} close={() => visit(undefined)} />
         )}
       {!play && selected !== undefined && view.tables && (
