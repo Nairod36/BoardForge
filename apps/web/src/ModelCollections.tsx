@@ -14,12 +14,11 @@ import {
 } from '@tableverse/game-schema'
 import { Button, Modal } from './controls'
 import { ActivateBooks } from './WorkshopNav'
-import { locale, templateLabel, sideLabel } from './i18n'
+import { localized as l, templateLabel, sideLabel } from './i18n'
 import { label } from './astra/Play'
 import './modelCollections.css'
 
 type Item = { id: string; name: string; role: AstraProfile['role'] }
-const l = (fr: string, en: string) => (locale === 'fr' ? fr : en)
 export function useCollections(onPlace?: () => void) {
   const profiles = useEditor((state) => state.doc.settings.astra?.army.profiles)
   const counts = useMemo(() => {

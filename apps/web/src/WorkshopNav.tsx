@@ -24,11 +24,10 @@ import {
   type BookMode,
 } from '@tableverse/editor'
 import { LanguagePicker } from './LanguagePicker'
-import { locale, translate, templateLabel, sideLabel } from './i18n'
+import { localized as l, translate, templateLabel, sideLabel } from './i18n'
 import { Modal, Button } from './controls'
 import './workshopNav.css'
 
-const l = (fr: string, en: string) => (locale === 'fr' ? fr : en)
 function sections() {
   return [
     [

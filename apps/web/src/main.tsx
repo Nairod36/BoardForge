@@ -29,7 +29,7 @@ import { emotes, ReactionFeed } from './Emotes'
 import { useVoice } from './voice'
 import { Ruler, Table2 } from 'lucide-react'
 import type { Measure } from '@tableverse/shared'
-import { gameText, translate, locale, changeLanguage, useLocale, templateLabel } from './i18n'
+import { gameText, translate, localized, useLocale, templateLabel } from './i18n'
 import { project, options } from '@tableverse/engine'
 import { Start, demos } from './Start'
 import { Gamepad2, WandSparkles, Settings2, Sparkles } from 'lucide-react'
@@ -41,7 +41,8 @@ import { Compass, Route } from 'lucide-react'
 import { Projects } from './Projects'
 import { Rules } from './Rules'
 import { Commands } from './Commands'
-import { Workflow, Braces, Globe } from 'lucide-react'
+import { LanguagePicker } from './LanguagePicker'
+import { Workflow, Braces } from 'lucide-react'
 import { useEffect, useRef, useState, useMemo, lazy, Suspense, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -422,13 +423,7 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
           const members = doc.entities.filter((q) => selected.includes(q.id))
           if (e.shiftKey || !members.some((q) => q.locked || q.hidden))
             edit(
-              e.shiftKey
-                ? locale === 'fr'
-                  ? 'Dégrouper'
-                  : 'Ungroup'
-                : locale === 'fr'
-                  ? 'Grouper'
-                  : 'Group',
+              e.shiftKey ? localized('Dégrouper', 'Ungroup') : localized('Grouper', 'Group'),
               (d) => objects.groupSelection(d, selected, !e.shiftKey),
             )
           return
@@ -643,15 +638,7 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
                     <Braces />
                     {translate('Commandes du projet')}
                   </Button>
-                  <Button
-                    onClick={() => {
-                      close()
-                      changeLanguage()
-                    }}
-                  >
-                    <Globe />
-                    {locale === 'fr' ? 'English' : 'Français'}
-                  </Button>
+                  <LanguagePicker />
                   <details className="examples">
                     <summary>{translate('Jeux de démonstration')}</summary>
                     {demos.map((d, i) => (
@@ -1034,7 +1021,7 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
             <Icon
               active={multiple}
               aria-pressed={multiple}
-              title={locale === 'fr' ? 'Sélection multiple' : 'Multi-select'}
+              title={localized('Sélection multiple', 'Multi-select')}
               onClick={() => {
                 actTool('select')
                 setMultiple(!multiple)
@@ -1124,7 +1111,7 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
         <div className="camera-bar">
           {!game && !surfaceTool && selected.length > 0 && (
             <Icon
-              title={locale === 'fr' ? 'Cadrer la sélection · F' : 'Frame selection · F'}
+              title={localized('Cadrer la sélection · F', 'Frame selection · F')}
               onClick={() => commandView('focus')}
             >
               <Focus />
@@ -1167,16 +1154,16 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
           {!game &&
             !surfaceTool &&
             (multiple
-              ? locale === 'fr'
-                ? 'Cliquez pour ajouter ou retirer une pièce · Échap pour terminer'
-                : 'Click to add or remove a piece · Esc to finish'
+              ? localized(
+                  'Cliquez pour ajouter ou retirer une pièce · Échap pour terminer',
+                  'Click to add or remove a piece · Esc to finish',
+                )
               : selected.length
-                ? locale === 'fr'
-                  ? 'F · Cadrer la sélection   /   0 · Vue d’ensemble'
-                  : 'F · Frame selection   /   0 · Full board'
-                : locale === 'fr'
-                  ? 'Maj + clic · Sélection multiple'
-                  : 'Shift + click · Multi-select')}
+                ? localized(
+                    'F · Cadrer la sélection   /   0 · Vue d’ensemble',
+                    'F · Frame selection   /   0 · Full board',
+                  )
+                : localized('Maj + clic · Sélection multiple', 'Shift + click · Multi-select'))}
           {!game && !surfaceTool && <i />} {translate('Clic droit · Orbite')} <i />{' '}
           {translate('Molette · Zoom')} <i />
           {translate('Clic milieu · Panoramique')}
@@ -1406,9 +1393,9 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
             'Parcours|P',
             'Mesurer le terrain|M',
             'Centrer la sélection|F',
-            (locale === 'fr' ? 'Vue d’ensemble' : 'Full board') + '|0',
-            (locale === 'fr' ? 'Grouper' : 'Group') + '|Ctrl / ⌘ + G',
-            (locale === 'fr' ? 'Dégrouper' : 'Ungroup') + '|Ctrl / ⌘ + Shift + G',
+            localized('Vue d’ensemble', 'Full board') + '|0',
+            localized('Grouper', 'Group') + '|Ctrl / ⌘ + G',
+            localized('Dégrouper', 'Ungroup') + '|Ctrl / ⌘ + Shift + G',
             'Ajouter à la sélection|Maj + clic',
             'Annuler / rétablir|Ctrl + Z / Maj + Z',
             'Copier / coller / dupliquer|Ctrl + C / V / D',

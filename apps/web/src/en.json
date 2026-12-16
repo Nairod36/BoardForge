@@ -3065,5 +3065,11 @@
   "Récit": "Story",
   "manches": "rounds",
   "Outil actif": "Active tool",
-  "Sélectionnez une case": "Choose a space"
+  "Sélectionnez une case": "Choose a space",
+  "Déplacer l’écran": "Move screen",
+  "Redimensionner l’écran": "Resize screen",
+  "Réinitialiser l’écran": "Reset screen",
+  "Réduire le lecteur": "Minimize player",
+  "Volume": "Volume",
+  "Social": "Social"
 }

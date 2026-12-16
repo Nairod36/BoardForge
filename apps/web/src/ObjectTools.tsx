@@ -4,12 +4,11 @@ import { objectTools as tools, useEditor } from '@tableverse/editor'
 import type { Entity, GameDefinition } from '@tableverse/game-schema'
 import type { SceneProps } from '@tableverse/renderer'
 import { NumberBox } from './controls'
-import { locale, templateLabel, translate } from './i18n'
+import { localized as l, templateLabel, translate } from './i18n'
 import './objectTools.css'
 
 type Mode = 'repeat' | 'stretch' | 'stack' | 'generate'
 type Preview = { doc: GameDefinition; entities: Entity[]; missing?: number; added?: number }
-const l = (fr: string, en: string) => (locale === 'fr' ? fr : en)
 const rule = (id: string): tools.ScatterRule => ({
   id,
   count: 4,

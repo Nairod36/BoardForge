@@ -1,4 +1,4 @@
-import { locale } from './i18n'
+import { locale, translate } from './i18n'
 
 // KayKit's filenames use the same vocabulary across collections. Keep variant codes
 // so that two assets in a family remain distinguishable in search and in the scene.
@@ -284,6 +284,10 @@ export function kitLabel(key: string) {
     .replace(/_blue$/, '')
     .replace(/^food_ingredient_/, '')
     .split('_')
+  if (locale === 'ja')
+    return tokens
+      .map((token) => (Object.hasOwn(words, token) ? translate('kit:' + token) : token))
+      .join(' ')
   const name = tokens.map((token) => (locale === 'fr' ? (words[token] ?? token) : token)).join(' ')
   if (locale === 'fr' && key === 'car_taxi') return 'Taxi'
   if (locale === 'fr' && key === 'car_police') return 'Police'

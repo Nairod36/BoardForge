@@ -557,7 +557,10 @@ function ReportsTab({ flash }: { flash: (t: string) => void }) {
           </article>
         ))}
       </div>
-      <h2>Social ({data?.social.length ?? '…'})</h2>
+      <h2>
+        {translate('Social (')}
+        {data?.social.length ?? '…'})
+      </h2>
       <div className="admin-list">
         {data?.social.length === 0 && <p>{translate('Aucun signalement.')}</p>}
         {data?.social.map((r) => {

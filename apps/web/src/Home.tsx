@@ -318,7 +318,7 @@ export function Home({ games }: { games: boolean }) {
               <>
                 <Link to="/social" aria-current={social ? 'page' : undefined}>
                   <MessagesSquare />
-                  Social
+                  {t('Social')}
                 </Link>
                 {(showShop || shopPage) && (
                   <Link to="/shop" aria-current={shopPage ? 'page' : undefined}>

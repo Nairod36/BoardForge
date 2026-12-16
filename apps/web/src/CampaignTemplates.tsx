@@ -1,4 +1,4 @@
-import { locale, translate } from './i18n'
+import { localized, translate } from './i18n'
 import { useState } from 'react'
 import {
   isCommunityEdition,
@@ -87,7 +87,7 @@ export function AstraTemplates({ close }: { close: () => void }) {
             close()
           }}
         >
-          <b>{i ? translate('Jeu de guerre') : locale === 'fr' ? 'Escarmouche' : 'Skirmish'}</b>
+          <b>{i ? translate('Jeu de guerre') : localized('Escarmouche', 'Skirmish')}</b>
           <small>{translate(i ? 'Twin banners' : 'Mist crossing')}</small>
         </button>
       ))}
@@ -99,7 +99,7 @@ export function AstraTemplates({ close }: { close: () => void }) {
       >
         <b>{translate('Beacon run')}</b>
         <small>
-          {locale === 'fr' ? 'Scénario de contrôle · 3 balises' : 'Control scenario · 3 beacons'}
+          {localized('Scénario de contrôle · 3 balises', 'Control scenario · 3 beacons')}
         </small>
       </button>
       <button
@@ -110,7 +110,7 @@ export function AstraTemplates({ close }: { close: () => void }) {
       >
         <b>{translate('First light')}</b>
         <small>
-          {locale === 'fr' ? 'Mots-clés · éclaireurs et couvert' : 'Keywords · scouts and cover'}
+          {localized('Mots-clés · éclaireurs et couvert', 'Keywords · scouts and cover')}
         </small>
       </button>
     </div>
