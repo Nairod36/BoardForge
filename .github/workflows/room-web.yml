@@ -50,4 +50,9 @@ jobs:
       - run: pnpm test
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm --filter @tableverse/web build
+      - name: Generate a video with a tone for the two-viewer playback test
+        run: |
+          sudo apt-get install -y ffmpeg
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=128x72:rate=10 -f lavfi -i sine=frequency=440 -t 30 -c:v libvpx -c:a libopus "$RUNNER_TEMP/club.webm"
+          echo "CLUB_TEST_VIDEO=$RUNNER_TEMP/club.webm" >> "$GITHUB_ENV"
       - run: pnpm exec playwright test tests/language.spec.ts tests/club.spec.ts --reporter=line

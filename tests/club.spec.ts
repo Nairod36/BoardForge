@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect as check } from '@playwright/test'
 
 // Both 3D clients use software rendering on CI. Keep CSS viewport sizes unchanged.
@@ -55,37 +56,9 @@ test('two visitors share the screen and watch a live game from another table', a
     await expect(b.locator('.salon-queue button')).toHaveCount(0)
     await a.getByLabel('Retirer Clip invité de la file').click()
     await expect(b.locator('.salon-queue li')).toHaveCount(0)
-    // Include a real soundtrack so a silent video cannot pass the playback check.
-    const clip = await a.evaluate(async () => {
-      const canvas = document.createElement('canvas')
-      canvas.width = 128
-      canvas.height = 72
-      const stream = canvas.captureStream(10)
-      const context = new AudioContext()
-      const tone = context.createOscillator()
-      const gain = context.createGain()
-      gain.gain.value = 0.04
-      const sound = context.createMediaStreamDestination()
-      tone.connect(gain).connect(sound)
-      stream.addTrack(sound.stream.getAudioTracks()[0])
-      await context.resume()
-      tone.start()
-      const r = new MediaRecorder(stream, { mimeType: 'video/webm' })
-      const blob = new Promise<Blob>((resolve) => (r.ondataavailable = (e) => resolve(e.data)))
-      const ctx = canvas.getContext('2d')!
-      r.start()
-      for (const color of ['red', 'blue', 'green', 'yellow']) {
-        ctx.fillStyle = color
-        ctx.fillRect(0, 0, 128, 72)
-        await new Promise((resolve) => setTimeout(resolve, 160))
-      }
-      r.stop()
-      const data = await blob
-      tone.stop()
-      stream.getTracks().forEach((t) => t.stop())
-      await context.close()
-      return Array.from(new Uint8Array(await data.arrayBuffer()))
-    })
+    const clip = process.env.CLUB_TEST_VIDEO
+      ? readFileSync(process.env.CLUB_TEST_VIDEO)
+      : await recordClip(a)
     await a
       .locator('.upload-media input')
       .setInputFiles({ name: 'test.webm', mimeType: 'video/webm', buffer: Buffer.from(clip) })
@@ -111,12 +84,21 @@ test('two visitors share the screen and watch a live game from another table', a
     await expect(guestTV).toHaveAttribute('data-picture', 'true')
     await expect(hostTV).toHaveJSProperty('muted', true)
     await expect(guestTV).toHaveJSProperty('muted', false)
+    // Chromium exposes a cumulative count of the audio bytes actually decoded.
+    const decoded = () =>
+      guestTV.evaluate(
+        (el) =>
+          (el as HTMLVideoElement & { webkitAudioDecodedByteCount: number })
+            .webkitAudioDecodedByteCount,
+      )
     const guestVideo = await guestTV.elementHandle()
     await b.getByRole('button', { name: 'Masquer l’image' }).click()
     await expect(guestTV).toHaveAttribute('data-picture', 'false')
     await expect(guestTV).toHaveJSProperty('paused', false)
     await expect(guestTV).toHaveJSProperty('muted', false)
     await expect(hostTV).toHaveAttribute('data-picture', 'true')
+    const whileHidden = await decoded()
+    await expect.poll(decoded).toBeGreaterThan(whileHidden)
     await b.getByRole('button', { name: 'Afficher l’image' }).click()
     expect(await guestVideo!.evaluate((el) => el.isConnected)).toBe(true)
     await b.getByLabel('Musique et vidéo').click()
@@ -133,13 +115,6 @@ test('two visitors share the screen and watch a live game from another table', a
     await b.getByText('Activer le son', { exact: true }).click()
     await b.getByRole('dialog').getByLabel('Fermer').click()
     const before = await hostTV.elementHandle()
-    // Chromium exposes a cumulative count of the audio bytes actually decoded.
-    const decoded = () =>
-      guestTV.evaluate(
-        (el) =>
-          (el as HTMLVideoElement & { webkitAudioDecodedByteCount: number })
-            .webkitAudioDecodedByteCount,
-      )
     await expect.poll(decoded).toBeGreaterThan(0)
     await a.locator('.desk-marker').first().click()
     await a.locator('.table-list article').first().getByText('Rejoindre').click()
@@ -220,3 +195,39 @@ test('the lounge player moves and resizes locally without reloading the embed', 
   await expect(page.locator('.cinema-youtube')).toHaveAttribute('data-floating', 'false')
   expect(await original!.evaluate((el) => el.isConnected)).toBe(true)
 })
+
+// Local runs can create a WebM without an external encoder. In CI, use a known
+// two-track clip so recording does not compete with two software 3D renderers.
+async function recordClip(a: import('@playwright/test').Page) {
+  // Include a real soundtrack so a silent video cannot pass the playback check.
+  return a.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 128
+    canvas.height = 72
+    const stream = canvas.captureStream(10)
+    const context = new AudioContext()
+    const tone = context.createOscillator()
+    const gain = context.createGain()
+    gain.gain.value = 0.04
+    const sound = context.createMediaStreamDestination()
+    tone.connect(gain).connect(sound)
+    stream.addTrack(sound.stream.getAudioTracks()[0])
+    await context.resume()
+    tone.start()
+    const r = new MediaRecorder(stream, { mimeType: 'video/webm' })
+    const blob = new Promise<Blob>((resolve) => (r.ondataavailable = (e) => resolve(e.data)))
+    const ctx = canvas.getContext('2d')!
+    r.start()
+    for (const color of ['red', 'blue', 'green', 'yellow']) {
+      ctx.fillStyle = color
+      ctx.fillRect(0, 0, 128, 72)
+      await new Promise((resolve) => setTimeout(resolve, 160))
+    }
+    r.stop()
+    const data = await blob
+    tone.stop()
+    stream.getTracks().forEach((t) => t.stop())
+    await context.close()
+    return Array.from(new Uint8Array(await data.arrayBuffer()))
+  })
+}
