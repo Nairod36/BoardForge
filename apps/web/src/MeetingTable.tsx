@@ -1,4 +1,5 @@
 import { DoorOpen, BookOpen, Hammer } from 'lucide-react'
+import { playerOnly } from './platform'
 import faces from './faces.webp'
 import covers from './tables.webp'
 import {
@@ -331,7 +332,7 @@ export const MeetingTable = memo(function MeetingTable({
                   ? { icon: <BookOpen />, label: t('Bibliothèque'), open: () => onPlace('library') }
                   : undefined,
                 studio:
-                  view.salon?.personal && view.salon.canDecorate
+                  !playerOnly && view.salon?.personal && view.salon.canDecorate
                     ? { icon: <Hammer />, label: t('Mon atelier'), open: () => onPlace('studio') }
                     : undefined,
               }

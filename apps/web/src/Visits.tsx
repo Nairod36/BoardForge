@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { DoorOpen, Star, UsersRound, RefreshCw } from 'lucide-react'
 import type { Contacts, SocialAction } from '@tableverse/game-schema'
 import type { RoomListing } from '@tableverse/networking'
+import { playerOnly } from './platform'
 import { request } from './Projects'
 import { changeRoom, directory, useRoom } from './Rooms'
 import { useIdentity } from './identity'
@@ -256,7 +257,13 @@ export function Door({
                   </article>
                 ))
             ) : (
-              <p>{t('Ajoutez des amis depuis l’onglet Social.')}</p>
+              <p>
+                {t(
+                  playerOnly
+                    ? 'Ajoutez vos amis sur le site BoardForge.'
+                    : 'Ajoutez des amis depuis l’onglet Social.',
+                )}
+              </p>
             )}
           </div>
         </Modal>

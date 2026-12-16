@@ -53,13 +53,14 @@ function RuleText({ book: b }: { book: RuleBook }) {
 }
 export function RoomLibrary({
   id,
-  workshop,
+  workshop: requestedWorkshop,
   close,
 }: {
   id: string
   workshop: boolean
   close: () => void
 }) {
+  const workshop = !playerOnly && requestedWorkshop
   const [shelf, set] = useState<Shelf>(),
     [local, items] = useState<RuleBook[]>([]),
     [busy, wait] = useState(false),
