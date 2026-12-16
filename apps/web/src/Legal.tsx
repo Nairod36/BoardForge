@@ -38,7 +38,7 @@ export function LegalMenu() {
                     try {
                       await showDocument(page)
                     } catch {
-                      setFailed('https://boardforge.duckdns.org/' + page + '.html')
+                      setFailed('https://boardforge.fr/' + page + '.html')
                     }
                   }}
                 >

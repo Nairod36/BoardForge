@@ -16,7 +16,7 @@ final class App: UIResponder, UIApplicationDelegate {
 }
 
 final class GameController: UIViewController, WKNavigationDelegate, WKUIDelegate {
-    private let entry = URL(string: "https://boardforge.duckdns.org/mobile.html")!
+    private let entry = URL(string: "https://boardforge.fr/mobile.html")!
     private var game: WKWebView!
     private let retry = UIButton(type: .system)
     private let spinner = UIActivityIndicatorView(style: .large)
@@ -142,7 +142,7 @@ final class GameController: UIViewController, WKNavigationDelegate, WKUIDelegate
         guard
               url.scheme == "boardforge-action", url.host == "share",
               url.path.range(of: "^/[a-zA-Z0-9_-]{4,64}$", options: .regularExpression) != nil,
-              let link = URL(string: "https://boardforge.duckdns.org/?room=" + url.lastPathComponent),
+              let link = URL(string: "https://boardforge.fr/?room=" + url.lastPathComponent),
               presentedViewController == nil else { return }
         let sheet = UIActivityViewController(activityItems: ["BoardForge", link], applicationActivities: nil)
         sheet.popoverPresentationController?.sourceView = view

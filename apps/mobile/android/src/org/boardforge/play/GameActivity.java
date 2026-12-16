@@ -15,7 +15,7 @@ import java.io.IOException;
 import java.util.Arrays;
 
 public final class GameActivity extends Activity {
-    private static final String ORIGIN = "https://boardforge.duckdns.org";
+    private static final String ORIGIN = "https://boardforge.fr";
     private static final String PAGE = ORIGIN + "/mobile.html";
     private WebView game;
     private PermissionRequest microphone;

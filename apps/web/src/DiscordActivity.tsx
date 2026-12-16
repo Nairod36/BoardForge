@@ -20,20 +20,20 @@ export async function inviteToActivity() {
 export async function showDocument(page: 'conditions' | 'confidentialite') {
   if (!activity) throw Error('Activity unavailable')
   return activity.commands.openExternalLink({
-    url: 'https://boardforge.duckdns.org/' + page + '.html',
+    url: 'https://boardforge.fr/' + page + '.html',
   })
 }
 export async function openProfile() {
   if (!activity) throw Error('Activity unavailable')
   const result = await activity.commands.openExternalLink({
-    url: 'https://boardforge.duckdns.org/#/discord-profile',
+    url: 'https://boardforge.fr/#/discord-profile',
   })
   if (!result.opened) throw Error('Ouverture refusée')
 }
 export async function openCompanion(key: string) {
   if (!activity || !/^[a-f0-9]{48}$/.test(key)) throw Error('Lien indisponible')
   const result = await activity.commands.openExternalLink({
-    url: 'https://boardforge.duckdns.org/#/companion/' + key,
+    url: 'https://boardforge.fr/#/companion/' + key,
   })
   if (!result.opened) throw Error('Ouverture refusée')
 }

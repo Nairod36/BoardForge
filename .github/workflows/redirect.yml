@@ -1,0 +1,18 @@
+name: BoardForge redirect
+on:
+  pull_request:
+    paths:
+      - 'deploy/**'
+      - '.github/workflows/redirect.yml'
+permissions:
+  contents: read
+jobs:
+  redirect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: bash deploy/test-update.sh
+      - run: bash deploy/test-redirect.sh

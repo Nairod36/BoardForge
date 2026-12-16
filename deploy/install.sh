@@ -313,7 +313,16 @@ main() {
     mode=auto
     [[ -n $previous && -s "$root/public-ipv4" && -s "$root/production.env" ]] || fail 'Activer le suivi de main au préalable.'
     resolve_main
-    if [[ $previous == "$root/releases/$revision" ]]; then return 0; fi
+    if [[ $previous == "$root/releases/$revision" ]]; then
+      # The previous installer deploys this revision. Bootstrap the alias on
+      # the first idle poll, outside the release switch and its rollback path.
+      if [[ ! -e "$root/duckdns-renew-queued" ]] && grep -Fxq 'DOMAIN=boardforge.fr' "$root/production.env"; then
+        # renew.sh takes the same flock after this process exits.
+        systemctl start --no-block boardforge-renew.service
+        touch "$root/duckdns-renew-queued"
+      fi
+      return 0
+    fi
     if [[ -f "$root/failed" && $(<"$root/failed") == "$revision" ]] &&
       (( $(date +%s) - $(stat -c %Y "$root/failed") < 1800 )); then return 0; fi
     domain=$(sed -n 's/^DOMAIN=//p' "$root/production.env")
