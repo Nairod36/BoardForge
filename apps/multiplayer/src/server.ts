@@ -39,9 +39,11 @@ import {
 } from '@tableverse/networking'
 import {
   Decor,
+  diceTrays,
   teamWin,
   type Team,
   chair,
+  insideDesk,
   gameChair,
   seatAngles,
   fitTable,
@@ -53,7 +55,8 @@ import {
 } from '@tableverse/game-schema'
 import { act, astra, project, visible, master, onBoard } from '@tableverse/engine'
 import { Vault, lookup, digest, type Checkpoint } from './vault'
-import { accounts, claimAccount, recordPlay } from './accounts'
+import { TurnMemory } from './turn'
+import { accounts, claimAccount, recordPlay, PresenceLease } from './accounts'
 import {
   botBudget,
   botKey,
@@ -133,6 +136,7 @@ class TableRoom extends Room {
       throw new ServerError(403, 'Instance différente')
     await this.root.onJoin(c, opts)
     await claimAccount(c.sessionId, opts.account)
+    this.root.registerPresence(c)
   }
   onLeave(c: Client) {
     this.root?.onLeave(c)
@@ -189,6 +193,25 @@ class Session {
       type === 'media' || (type === 'companion' && body === 'tv') ? this : this.current(c)
     active.handlers.get(type)?.(c, body)
   }
+  private leases = new Map<string, PresenceLease>()
+  registerPresence(c: Client) {
+    const id = accounts.get(c.sessionId)
+    if (!this.seats.has(c.sessionId) || this.disposed) {
+      accounts.delete(c.sessionId)
+      return
+    }
+    if (!id || !this.data.salon || this.owner.roomName === 'activity') return
+    this.leases.set(c.sessionId, new PresenceLease(c.sessionId, id))
+    this.refreshPresence()
+  }
+  private refreshPresence() {
+    const { salon, open } = this.data
+    if (!salon) return
+    for (const [id, lease] of this.leases) {
+      const host = salon.personal ? this.homeowner === id : this.host === this.seats.get(id)
+      lease.update(this.roomId, salon.name, open && salon.waiting, host && salon.waiting)
+    }
+  }
   private playback?: Playback
   private frame = 0
   tick() {
@@ -200,6 +223,7 @@ class Session {
     this.botStep()
     if (++this.frame % 10 === 0) this.playback?.tick()
     if (this.frame % 100 === 0 && this.playback?.current?.playing) this.refreshMedia(false)
+    if (this.frame % 200 === 0) this.refreshPresence()
     if (this.frame % 20 === 0) {
       this.releaseExpired()
       for (const table of this.children.values()) table.releaseExpired()
@@ -248,11 +272,18 @@ class Session {
     return angles
   }
   // Cache only an observer projection for the current revision, never a player's view.
+  private observation?: { game: GameState; state: GameState; trays: ReturnType<typeof diceTrays> }
+  private observe() {
+    const { game } = this.data
+    if (this.observation?.game === game) return this.observation
+    const state = project(game, -1)
+    return (this.observation = { game, state, trays: diceTrays(state) })
+  }
   private publicBoard?: ProjectSurface
   private displayBoard(): ProjectSurface {
     const { game, definition } = this.data
     if (this.publicBoard?.revision === game.revision) return this.publicBoard
-    const state = project(game, -1)
+    const { state } = this.observe()
     const event = state.events[0]
     return (this.publicBoard = {
       board: definition.board,
@@ -329,15 +360,16 @@ class Session {
             : {}),
         }
       const playing = game.online.map(global).filter((n): n is number => n !== undefined)
-      const state = game.data.game
-      const event = state.events[0]
+      const { state, trays } = game.observe()
+      const event = game.data.game.events[0]
       const actor = event && !event.audience ? global(event.player) : undefined
       return {
         players: playing,
+        trays,
         ...(state.match
           ? {
               surface: {
-                match: project(state, -1).match!,
+                match: state.match,
                 revision: state.revision,
                 active: state.active,
                 colors: state.players.map((p) => p.color),
@@ -657,7 +689,10 @@ class Session {
     const result = Decor.safeParse(raw)
     if (!result.success) return
     const decor = result.data
-    const resize = decor.layout !== this.walking.tables.length
+    const previous = this.data.salon.decor
+    const newLayout = decor.layout !== this.walking.tables.length
+    const resize =
+      newLayout || JSON.stringify(previous?.positions) !== JSON.stringify(decor.positions)
     if (resize && (this.children.size || this.loading.size))
       return c.send('rejected', 'Terminez les parties avant de déplacer les tables.')
     const personal = this.data.salon.personal
@@ -685,12 +720,24 @@ class Session {
     this.data = next
     if (!decor.screen) this.playback?.hideScreen()
     if (resize) {
-      this.station.clear()
-      this.prior.clear()
-      this.walking = new Walking(decor.layout)
+      const previousWalk = this.walking
+      if (newLayout) {
+        this.station.clear()
+        this.prior.clear()
+      }
+      this.walking = new Walking(decor.layout, decor.positions)
       for (const s of this.seats.values()) {
-        this.walking.enter(s)
-        delete this.profiles[s].vote
+        const station = this.station.get(s)
+        const spot = previousWalk.positions[s]
+        if (station !== undefined && s >= 0)
+          this.walking.positions[s] = chair(
+            this.walking.tables[station],
+            this.group(station).indexOf(s),
+          )
+        else if (spot && !this.walking.tables.some((d) => insideDesk(spot, d)))
+          this.walking.positions[s] = { x: spot.x, z: spot.z }
+        else this.walking.enter(s)
+        if (newLayout) delete this.profiles[s].vote
       }
     }
     this.sync(true)
@@ -789,7 +836,7 @@ class Session {
     this.owner.maxClients =
       (this.data.salon ? tableLimit : this.data.game.players.length) + spectatorLimit
     if (this.owner.roomName !== 'activity') await this.owner.setPrivate(true) // only the curated directory below is public
-    this.walking = new Walking(this.data.salon?.decor?.layout)
+    this.walking = new Walking(this.data.salon?.decor?.layout, this.data.salon?.decor?.positions)
     for (const [i, state] of Object.entries(this.data.tables ?? {})) this.child(Number(i), state)
     this.install()
     // A resumed table gets its computer players back.
@@ -1086,6 +1133,36 @@ class Session {
         }
       }
     })
+    this.onMessage('undoTurn', (client, raw) => {
+      const seat = this.seats.get(client.sessionId)
+      const input = raw as { revision?: number; all?: boolean }
+      const { game } = this.data
+      if (
+        seat === undefined ||
+        seat < 0 ||
+        !this.rate(client) ||
+        !this.full ||
+        this.data.salon?.waiting ||
+        input?.revision !== game.revision ||
+        typeof input.all !== 'boolean' ||
+        this.services.gate.state?.stage === 'switching'
+      )
+        return
+      try {
+        const ok = this.memory.restore(game, seat, input.all, (restored) => {
+          const next = { ...this.data, game: restored }
+          this.save(next)
+          this.data = next
+        })
+        if (!ok) return
+      } catch {
+        return client.send('rejected', 'Sauvegarde impossible')
+      }
+      this.locks.clear()
+      this.publicBoard = undefined
+      this.sync(true)
+      this.sendLocks()
+    })
     this.onMessage('intent', (client, raw) => {
       const seat = this.seats.get(client.sessionId)
       if (seat === undefined || !this.rate(client)) return
@@ -1190,6 +1267,7 @@ class Session {
       })
   }
   // Applies one action for a seat. People and computer players share this exact path.
+  private memory = new TurnMemory()
   private perform(seat: number, action: GameAction, client?: Client) {
     if (
       this.services.gate.state &&
@@ -1232,6 +1310,8 @@ class Session {
       client?.send('rejected', 'Sauvegarde impossible, action annulée')
       return
     }
+    if (client) this.memory.record(this.data.game, game, seat, action)
+    else this.memory.clear()
     this.data = next
     if (action.type === 'end' || game.winner !== null) this.locks.clear()
     else this.free(seat)
@@ -1455,7 +1535,7 @@ class Session {
       }
       this.host = players.indexOf(this.host)
       this.profiles = profiles
-      this.walking = new Walking(salon.decor?.layout)
+      this.walking = new Walking(salon.decor?.layout, salon.decor?.positions)
       if (waiting) for (const seat of this.seats.values()) this.walking.enter(seat)
       this.locks.clear()
       this.sync(true)
@@ -1541,6 +1621,8 @@ class Session {
     }
   }
   onLeave(client: Client) {
+    void this.leases.get(client.sessionId)?.close()
+    this.leases.delete(client.sessionId)
     const game = this.current(client)
     if (game !== this) {
       game.drop(client)
@@ -1571,6 +1653,8 @@ class Session {
   }
   onDispose() {
     this.disposed = true
+    for (const lease of this.leases.values()) void lease.close()
+    this.leases.clear()
     this.services?.gate.floors.delete(this.floor)
     this.playback?.clear()
     if (!this.data) return
@@ -1611,6 +1695,7 @@ class Session {
       capacity = game.players.length
     const salon = this.data.salon
     if (salon && (this.host === null || !online.includes(this.host))) this.host = online[0] ?? null
+    if (this.leases.size) this.refreshPresence()
     if (!this.parent && open && connected)
       this.services.rooms.set(this.roomId, {
         id: this.roomId,
@@ -1636,11 +1721,13 @@ class Session {
       if (seat === undefined) continue
       // The game engine uses a single public audience (-1) for all observers.
       const filtered = project(game, Math.max(-1, seat))
+      const undoCount = this.memory.count(game, seat)
       const previous = this.views.get(id)
       if (!full && previous && this.patches.has(id)) {
-        client.send('patch', difference(previous, filtered))
+        client.send('patch', { ...difference(previous, filtered), undoCount })
       } else {
         const view: RoomView = {
+          undoCount,
           ...(game.winner !== null
             ? {
                 result: {

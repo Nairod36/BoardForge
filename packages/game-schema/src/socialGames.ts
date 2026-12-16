@@ -35,9 +35,9 @@ export const socialGames: Record<(typeof socialIds)[number], Edition> = {
     summary:
       'Mémorisez quatre cartes, puis faites croire à un rival que vous possédez la valeur retournée.',
     rules: [
-      'Retenez les quatre positions de votre main. La pyramide se révèle de bas en haut. À tour de rôle, passez ou défiez un joueur en prétendant avoir une carte du même rang.',
-      'Si la cible accepte, gagnez la valeur de la rangée. Si elle conteste, désignez de mémoire une carte cachée. Le vainqueur du duel gagne le double. Mémorisez la carte de remplacement.',
-      'Chaque rangée vaut un point de plus que la précédente. Le perdant peut relever un défi proposé par la table. Le meilleur score au sommet gagne.',
+      'Marquez le plus de points. Chaque rangée vaut son numéro, de 1 à la base jusqu’au sommet.',
+      'Mémorisez vos 4 cartes. À chaque révélation, passez ou défiez un joueur en prétendant avoir la même valeur. Bluff autorisé.',
+      'S’il accepte, vous marquez les points. S’il conteste, retournez une de vos cartes. Bonne valeur ? Vous marquez le double. Sinon, il marque le double. Mémorisez la nouvelle carte.',
       partyRules,
     ],
   },
@@ -49,9 +49,9 @@ export const socialGames: Record<(typeof socialIds)[number], Edition> = {
     accent: '#4ae2bf',
     summary: 'Tirez une carte, découvrez un défi et gardez le palmier en équilibre sur le goulot.',
     rules: [
-      'Prenez une carte du cercle. Son rang propose un défi à partager. Jouez-le ou passez sans perdre de points.',
-      'Posez la carte vers une des quatre flèches. Une pose courte vaut 1 point, une pose longue 3 points. Compensez le décalage du sommet. Si le centre de gravité dépasse un appui, la pile tombe et la pose vaut zéro.',
-      'Après une chute, la prochaine carte repart du centre. Le meilleur score après quatre tours de table gagne.',
+      'Marquez le plus de points en 4 tours de table en empilant des cartes sur le goulot.',
+      'Tirez une carte du cercle. Relevez le défi ou passez sans pénalité. Choisissez ensuite une flèche pour poser la carte.',
+      'Une pose courte vaut 1 point et une longue 3. Si la pile penche à gauche, compensez vers la droite. Une chute vaut 0 et la prochaine carte repart du centre.',
       partyRules,
     ],
   },
@@ -63,9 +63,9 @@ export const socialGames: Record<(typeof socialIds)[number], Edition> = {
     accent: '#b895ff',
     summary: 'Visez treize au bon moment. Dépassez et votre voisin empoche la prime.',
     rules: [
-      'Jouez une carte pour faire monter le compteur. As 1, valet 11, dame 12, roi 13. À 13 exactement, marquez 4 points et repartez à zéro.',
-      'Au-delà de 13, le joueur précédent gagne 2 points. Seul le dépassement reste au compteur. Même famille que la carte précédente ? La prime est doublée, même en cas de dépassement.',
-      'Cinq cartes par personne et trois manches. La première main tourne à chaque donne. Le meilleur total gagne.',
+      'Marquez le plus de points en 3 manches de 5 cartes. Atteindre exactement 13 rapporte 4 points et remet le compteur à zéro.',
+      'Jouez une carte pour ajouter sa valeur au compteur. L’as vaut 1, le valet 11, la dame 12 et le roi 13.',
+      'Au-dessus de 13, le joueur précédent gagne 2 points. À 15, par exemple, le compteur repart à 2. La prime double si les deux dernières cartes portent le même symbole (♣, ♦, ♥ ou ♠).',
     ],
   },
   atolls: {
@@ -77,9 +77,9 @@ export const socialGames: Record<(typeof socialIds)[number], Edition> = {
     summary:
       'Reliez vos îlots, bloquez les détroits et disputez-vous les perles sur un nouvel archipel à chaque partie.',
     rules: [
-      'Choisissez une case libre. Un îlot rapporte 1 point, plus 2 par côté en contact avec votre couleur. Les perles dorées valent 3 points de plus.',
-      'Relier plusieurs groupes distincts de votre couleur rapporte 4 points par jonction supplémentaire. Les diagonales ne comptent pas.',
-      'Quand le plateau est plein, chaque joueur gagne 2 points par îlot de son plus grand groupe. Le meilleur total gagne.',
+      'Marquez le plus de points en reliant vos îlots. À la fin, chaque îlot de votre plus grand groupe rapporte 2 points de plus.',
+      'Placez un îlot sur une case libre. Il vaut 1 point, plus 2 par côté qui touche votre couleur et 3 de plus sur une perle.',
+      'Relier deux groupes distincts rapporte 4 points de plus, trois groupes 8. Les diagonales ne comptent pas. La partie finit quand la grille est pleine.',
     ],
   },
 }

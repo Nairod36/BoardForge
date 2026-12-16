@@ -82,7 +82,8 @@ export function UnitMark({
   target: boolean
   height: number
 }) {
-  const n = Math.min(10, unit.health)
+  const n = Math.max(unit.health, unit.maxHealth ?? 0)
+  const step = Math.min(0.128, 1.48 / Math.max(1, n))
   return (
     <>
       <mesh position={[0, 0.058, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -91,13 +92,16 @@ export function UnitMark({
       </mesh>
       <Billboard position={[0, height + 0.185, 0]}>
         <mesh>
-          <planeGeometry args={[n * 0.128 + 0.07, 0.162]} />
+          <planeGeometry args={[n * step + 0.07, 0.162]} />
           <meshBasicMaterial color="#161624" />
         </mesh>
         {Array.from({ length: n }, (_, i) => (
-          <mesh key={i} position={[(i - (n - 1) / 2) * 0.128, 0, 0.01]}>
-            <planeGeometry args={[0.1, 0.09]} />
-            <meshBasicMaterial color={target ? '#ff667e' : color} />
+          <mesh key={i} position={[(i - (n - 1) / 2) * step, 0, 0.01]}>
+            <planeGeometry args={[step * 0.81, 0.09]} />
+            <meshBasicMaterial
+              color={i >= unit.health ? '#767584' : target ? '#ff667e' : color}
+              toneMapped={false}
+            />
           </mesh>
         ))}
       </Billboard>

@@ -344,7 +344,7 @@ function Dossier({ m }: { m: Match }) {
         </p>
       )}
       {collection[b.mode].rules.map((line) => (
-        <p key={line}>{line}</p>
+        <p key={line}>{translate(line)}</p>
       ))}
     </div>
   )

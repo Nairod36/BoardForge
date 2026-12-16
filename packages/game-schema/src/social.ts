@@ -4,7 +4,14 @@ import type { Title } from './collection'
 export type Person = Profile & { id: string }
 export type Contacts = {
   me: Person
-  friends: (Person & { unread: number })[]
+  privateRoom?: boolean
+  friends: (Person & {
+    unread: number
+    close?: boolean
+    online?: boolean
+    asks?: boolean
+    room?: { name: string; canJoin: boolean; pending: boolean }
+  })[]
   incoming: Person[]
   outgoing: Person[]
   blocked: Person[]
@@ -47,6 +54,12 @@ export type Page<T> = { items: T[]; next?: string }
 const id = z.string().uuid()
 const text = (max: number) => z.string().trim().min(1).max(max)
 export const SocialAction = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('privacy'), privateRoom: z.boolean() }),
+  z.strictObject({
+    kind: z.literal('visit'),
+    target: id,
+    action: z.enum(['close', 'regular', 'ask', 'accept', 'deny', 'enter']),
+  }),
   z.strictObject({
     kind: z.literal('contact'),
     target: id,

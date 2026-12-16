@@ -1,3 +1,6 @@
+import { Door } from './Visits'
+import { RoomLibrary } from './RoomLibrary'
+import { DoorOpen, BookOpen, Hammer } from 'lucide-react'
 import { playerOnly } from './platform'
 import { useTableInsets } from './TablePeople'
 import { ProjectTools, useProjectControls } from './ProjectTools'
@@ -8,7 +11,7 @@ import { Settings, TableMap, DeskButton } from './Club'
 import { MediaCenter, MediaButton } from './MediaCenter'
 import { inDiscord } from './DiscordActivity'
 import './club.css'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { TablePicker } from './TablePicker'
 import { isCommunityEdition, type Decor, type Team } from '@tableverse/game-schema'
 import { useEditor } from '@tableverse/editor'
@@ -118,6 +121,7 @@ export function Salon({ view }: { view: RoomView }) {
   )
   const play = camera && { ...camera, padding }
   const immersive = inDiscord || !!play
+  const [place, visit] = useState<'library' | 'door' | 'studio'>()
   const [clean, hide] = useState(false)
   const [draft, preview] = useState<Decor>()
   const [follow, focus] = useState(() => matchMedia('(max-aspect-ratio: 1/1)').matches)
@@ -137,6 +141,7 @@ export function Salon({ view }: { view: RoomView }) {
   const hostName =
     leader !== null ? view.presence[leader]?.name || view.game.players[leader].name : ''
   const code = room!.roomId
+  useEffect(() => visit(undefined), [code])
   const mine = view.presence[view.seat]?.vote
   const ready = group.filter((i) => view.presence[i]?.vote?.ready).length
   const count = (id: string) => group.filter((i) => view.presence[i]?.vote?.choice === id).length
@@ -291,6 +296,21 @@ export function Salon({ view }: { view: RoomView }) {
               )}
             </>
           )}
+          {!play && (
+            <Icon title={t('Changer de salon')} onClick={() => visit('door')}>
+              <DoorOpen />
+            </Icon>
+          )}
+          {!play && salon.personal && (
+            <Icon title={t('Bibliothèque du salon')} onClick={() => visit('library')}>
+              <BookOpen />
+            </Icon>
+          )}
+          {!play && salon.personal && salon.canDecorate && (
+            <Icon title={t('Mon atelier')} onClick={() => visit('studio')}>
+              <Hammer />
+            </Icon>
+          )}
           {view.tables && <DeskButton open={() => inspect(-1)} />}
           {!play && (salon.personal ? salon.canDecorate : owner) && (
             <Settings view={view} preview={preview} />
@@ -321,6 +341,7 @@ export function Salon({ view }: { view: RoomView }) {
         <div className="table-view">
           <div className="hall-stage" ref={stage}>
             <MeetingTable
+              onPlace={visit}
               panel={panel}
               onScreen={play ? undefined : () => toggle(true)}
               play={play}
@@ -485,6 +506,19 @@ export function Salon({ view }: { view: RoomView }) {
           <Chat pinned key={view.seat} view={view} />
         </div>
       )}
+      {!play && (
+        <Door
+          key={code}
+          open={place === 'door'}
+          show={() => visit('door')}
+          close={() => visit(undefined)}
+        />
+      )}
+      {!play &&
+        salon.personal &&
+        (place === 'library' || (place === 'studio' && salon.canDecorate)) && (
+          <RoomLibrary id={code} workshop={place === 'studio'} close={() => visit(undefined)} />
+        )}
       {!play && selected !== undefined && view.tables && (
         <TableMap view={view} index={selected} close={() => inspect(undefined)} />
       )}

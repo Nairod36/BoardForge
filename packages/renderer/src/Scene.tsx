@@ -74,6 +74,7 @@ export type SceneProps = {
   command: { name: string }
   playing: boolean
   grips?: Record<number, { id: string; position: Vec }>
+  trays?: import('@tableverse/game-schema').PlayerTray[]
   seats?: Seat[]
   spectators?: Spectator[]
   onHold?: (id: string, release: boolean, position?: Vec) => void
@@ -1040,6 +1041,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         <Lounge
           board={props.board}
           seats={props.seats}
+          trays={props.trays}
           spectators={props.spectators}
           locks={props.locks}
           event={props.event}

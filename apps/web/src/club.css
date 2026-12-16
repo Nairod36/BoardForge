@@ -837,7 +837,7 @@
   cursor: pointer;
 }
 .finishes .paint-row {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
 }
 .finishes .paint-row label {

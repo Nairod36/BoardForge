@@ -112,6 +112,7 @@ export type HallView = {
   tables: TableStatus[]
 }
 export type TableStatus = {
+  trays?: import('@tableverse/game-schema').PlayerTray[]
   project?: import('@tableverse/game-schema').ProjectSurface
   surface?: import('@tableverse/game-schema').TableSurface
   slots?: Record<number, number>
@@ -227,6 +228,7 @@ export type RoomListing = {
 }
 export type Line = { seat: number; text: string; name?: string; serial: number }
 export type RoomView = {
+  undoCount?: number
   facing?: number[]
   result?: Series & { ready: number[]; players: Record<number, Profile> }
   hall?: HallView
@@ -257,6 +259,7 @@ export type RoomView = {
   versionId?: string
 }
 export type Patch = {
+  undoCount?: number
   base: number
   revision: number
   deployment?: NonNullable<GameState['astra']>['deployment'] | null

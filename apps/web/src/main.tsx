@@ -1,8 +1,11 @@
+import { diceTrays } from '@tableverse/game-schema'
+import { useHeartbeat } from './Visits'
 import { objectTools as objects } from '@tableverse/editor'
 import { useObjectTools } from './ObjectTools'
 import { useRelief } from './Relief'
 import { WorkshopNav } from './WorkshopNav'
 import { label as armyLabel } from './astra/Play'
+import { TurnControls } from './TurnControls'
 import { AstraStudio, type ArmyTools } from './astra/Studio'
 import { Mechanics } from './Mechanics'
 import { VariantWorkshop } from './VariantWorkshop'
@@ -186,6 +189,7 @@ function PublicGame({ duel }: { duel: boolean }) {
   )
 }
 function App() {
+  useHeartbeat()
   useLocale()
   const path = useLocation().pathname
   const remote = useRoom((s) => s.view)
@@ -787,6 +791,7 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
             )}
             {(remote || game?.duel) && (
               <>
+                {remote && <TurnControls view={remote} />}
                 {remote && <Social key={room?.roomId} />}
                 <Icon
                   title={translate('Panneau de partie')}
@@ -845,6 +850,7 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
           animate={!!game && motion}
           event={display?.events[0]}
           grips={grips}
+          trays={wide && remote ? diceTrays(remote.game) : undefined}
           seats={
             wide && remote ? remote.game.players.map((_, i) => participant(remote, i)) : undefined
           }

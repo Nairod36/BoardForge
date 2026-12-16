@@ -328,9 +328,18 @@ export function playEdition(prev: GameState, actor: number, index: number) {
   if (!option) throw Error('Choix impossible')
   if (option.cell !== undefined) s.match!.lastCell = option.cell
   const message = option.apply() + applyExtras(prev, s, option)
+  const dice = s.match?.mission?.dice
+  if (s.match?.mission) delete s.match.mission.dice
   s.turn++
   s.events = [
-    { player: actor, revision: ++s.revision, type: 'choose' as const, message, trace: [] },
+    {
+      player: actor,
+      revision: ++s.revision,
+      type: 'choose' as const,
+      message,
+      trace: [],
+      ...(dice ? { dice } : {}),
+    },
     ...s.events.slice(0, 39),
   ]
   return s

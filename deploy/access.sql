@@ -21,6 +21,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON "User", "Session", "Account", "Verificat
   "Project", "Release", "Report", "Review", "Gem", "SavedModel" TO boardforge;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO boardforge;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "PersonalSalon" TO boardforge;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "RoomPresence", "RoomRequest" TO boardforge;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "RoomPresence" TO room_reader;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "Friendship", "SocialBlock", "DirectMessage",
   "SocialPost", "SocialLike", "SocialReport" TO boardforge;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "Grade", "PointsEntry", "LockedCosmetic",

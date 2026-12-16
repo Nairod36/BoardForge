@@ -110,3 +110,34 @@ export function gameChair(desk: Desk, seat: number, facing: number[], fit: Table
     z: desk.z + (a === 180 ? -far : far),
   }
 }
+
+export type PublicRoll = { seat: number; sides: number; values: number[] }
+export type PlayerTray = {
+  color: string
+  revision: number
+  dice: { sides: number; value: number }[]
+}
+// Always pass a projected state. A roll tied to a hidden figure or private event never reaches a bystander.
+export function diceTrays(game: import('./index').GameState): PlayerTray[] | undefined {
+  if (
+    !game.astra &&
+    !game.match?.mission &&
+    !game.entities.some((e) => e.components.Dice || e.components.Unit)
+  )
+    return
+  return game.players.map((p, seat) => {
+    for (const event of game.events) {
+      const groups = event.dice?.filter((r) => r.seat === seat) ?? []
+      for (const roll of event.rolls ?? [])
+        if ((roll.seat ?? event.player) === seat)
+          groups.push({ seat, sides: roll.sides, values: roll.values })
+      if (groups.length)
+        return {
+          color: p.color,
+          revision: event.revision,
+          dice: groups.flatMap((r) => r.values.map((value) => ({ sides: r.sides, value }))),
+        }
+    }
+    return { color: p.color, revision: 0, dice: [] }
+  })
+}

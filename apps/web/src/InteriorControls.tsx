@@ -31,6 +31,7 @@ const swatches = {
   wood: 'Boiseries',
   trim: 'Finitions',
   cloth: 'Feutre',
+  sofa: 'Canapé',
   rug: 'Tapis',
 }
 const textures = {

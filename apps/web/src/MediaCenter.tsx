@@ -101,8 +101,9 @@ export function MediaCenter({
 }) {
   const state = useRoom((s) => s.media)
   const seat = useRoom((s) => s.view?.hall?.slots[s.view.seat] ?? s.view?.seat ?? -1)
-  const seated = useRoom((s) => !atTable && onSofa(s.positions?.[seat]))
-  const gain = useRoom((s) => televisionGain(s.positions?.[seat]))
+  const offset = useRoom((s) => (s.view?.hall?.decor ?? s.view?.salon?.decor)?.display?.x ?? 0)
+  const seated = useRoom((s) => !atTable && onSofa(s.positions?.[seat], offset))
+  const gain = useRoom((s) => televisionGain(s.positions?.[seat], offset))
   const [url, typeUrl] = useState('')
   const [title, setTitle] = useState('')
   const queue = useRoom((s) => s.mediaQueue) ?? []
@@ -251,7 +252,7 @@ export function MediaCenter({
   }, [volume, factor, direct, state?.id])
   const sit = () => {
     const { room, positions } = useRoom.getState()
-    room?.send('walk', sofaPlace(positions ?? {}, seat))
+    room?.send('walk', sofaPlace(positions ?? {}, seat, offset))
     toggle(false)
   }
   const external = link && inDiscord

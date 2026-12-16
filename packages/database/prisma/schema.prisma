@@ -8,6 +8,9 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 model User {
+  privateRoom Boolean @default(false)
+  lastSeen DateTime?
+  rooms RoomPresence[]
   id String @id
   name String
   email String @unique
@@ -162,6 +165,7 @@ model SavedModel {
 }
 
 model PersonalSalon {
+  shelf Json?
   id String @id
   ownerId String @unique
   owner User @relation(fields:[ownerId],references:[id],onDelete:Cascade)
@@ -172,6 +176,9 @@ model PersonalSalon {
 
 // One row per unordered pair. Only the recipient can accept a request.
 model Friendship {
+  senderClose Boolean @default(false)
+  recipientClose Boolean @default(false)
+  requests RoomRequest[]
   pair String @id
   senderId String
   recipientId String
@@ -350,4 +357,29 @@ model PlayTicket {
   user User @relation(fields:[userId],references:[id],onDelete:Cascade)
   expires DateTime
   @@index([expires])
+}
+
+model RoomPresence {
+  socket String @id
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  roomId String
+  name String
+  listed Boolean
+  host Boolean
+  expires DateTime
+  requests RoomRequest[]
+  @@index([userId,expires])
+  @@index([expires])
+}
+
+model RoomRequest {
+  pair String
+  link Friendship @relation(fields:[pair],references:[pair],onDelete:Cascade)
+  guest String
+  socket String
+  current RoomPresence @relation(fields:[socket],references:[socket],onDelete:Cascade)
+  accepted Boolean @default(false)
+  expires DateTime
+  @@id([pair,guest])
 }

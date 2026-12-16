@@ -237,6 +237,7 @@ export type FigureState = {
   squad: number
 }
 export type AstraRoll = {
+  seat?: number
   name: string
   item: string
   sides: number

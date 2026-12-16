@@ -1,7 +1,10 @@
+import { TurnControls } from './TurnControls'
 import { useAstraPlay, l, label as armyLabel } from './astra/Play'
 import { TablePeople } from './TablePeople'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { LogOut, PanelRight, Ruler, UsersRound, X } from 'lucide-react'
+import { RuleDialog } from './GameRules'
+import { type ProjectGame } from './projectRules'
+import { BookOpen, LogOut, PanelRight, Ruler, UsersRound, X } from 'lucide-react'
 import { useEditor } from '@tableverse/editor'
 import { options } from '@tableverse/engine'
 import type { RoomView } from '@tableverse/networking'
@@ -85,6 +88,17 @@ export function useProjectControls(view: RoomView, play?: Play): Controls | unde
     onDestination: (position) => move(selection[0], position),
   }
 }
+// The four workshop scenarios have different objectives even when they share a rules engine.
+function projectGuide({ game, metadata }: RoomView): ProjectGame | undefined {
+  if (game.series) return game.series
+  if (game.duel) return 'duel'
+  if (!game.astra) return
+  const { goal, rounds } = game.astra.books.rules
+  if (metadata.name === 'Mist crossing' && !goal && rounds === 8) return 'astraMist'
+  if (metadata.name === 'Twin banners' && goal === 6 && rounds === 6) return 'astraBanners'
+  if (metadata.name === 'Beacon run' && goal === 7 && rounds === 6) return 'astraBeacon'
+  if (metadata.name === 'First light' && goal === 4 && rounds === 5) return 'astraLight'
+}
 export function ProjectTools({
   view,
   play,
@@ -99,6 +113,8 @@ export function ProjectTools({
   controls: Controls
 }) {
   const { game, seat } = view
+  const guide = projectGuide(view)
+  const [reading, read] = useState(false)
   const [open, show] = useState(() => matchMedia('(min-width: 1040px)').matches)
   useEffect(() => {
     const wide = matchMedia('(min-width: 1040px)')
@@ -158,6 +174,7 @@ export function ProjectTools({
             {game.astra?.deployment ? t('Déploiement') : t('Tour') + ' ' + game.turn}
           </small>
         </div>
+        <TurnControls view={view} />
         <Social inline />
         {media}
         <Icon title={t('Participants')} onClick={members}>
@@ -166,6 +183,11 @@ export function ProjectTools({
         <Icon title={t('Mesurer · M')} active={!!c.measure} onClick={toggle}>
           <Ruler />
         </Icon>
+        {guide && (
+          <Icon title={t('Règles')} onClick={() => read(true)}>
+            <BookOpen />
+          </Icon>
+        )}
         <Icon title={t('Actions de jeu')} active={open} onClick={() => show(!open)}>
           <PanelRight />
         </Icon>
@@ -173,6 +195,14 @@ export function ProjectTools({
           <LogOut />
         </Icon>
       </div>
+      {reading && guide && (
+        <RuleDialog
+          id={guide}
+          name={t(view.metadata.name)}
+          duel={game.duelVariant}
+          close={() => read(false)}
+        />
+      )}
       <CameraMenu play={play} />
       {open && (
         <aside className="right project-panel">

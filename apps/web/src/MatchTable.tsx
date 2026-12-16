@@ -1,3 +1,4 @@
+import { TurnControls } from './TurnControls'
 import { BotLauncher } from './Bots'
 import { gameText, translate } from './i18n'
 import { MechanicMenu } from './MechanicActions'
@@ -35,7 +36,8 @@ import { useRoom, leave, copyInvite } from './Rooms'
 import { inDiscord } from './DiscordActivity'
 import { Social } from './Social'
 import { ReturnToSalon } from './Salon'
-import { CoverArt } from './CoverArt'
+import { GameRules } from './GameRules'
+import { isCommunityEdition } from '@tableverse/game-schema'
 function prompt(m: Match) {
   if (m.id === 'atolls') return translate('Posez un îlot. Les nombres indiquent le gain immédiat.')
   if (m.id === 'thirteen') return translate('Visez 13. Un dépassement récompense votre voisin.')
@@ -70,12 +72,22 @@ function prompt(m: Match) {
       ? translate('Choisissez à qui demander une carte.')
       : translate('Touchez une carte de votre main pour demander sa valeur.')
   if (m.id === 'boxes') return translate('Tracez un côté. Fermez un carré pour rejouer.')
-  if (m.id === 'mills')
-    return m.classic?.pending
-      ? translate('Moulin formé. Prenez un pion adverse.')
-      : m.tokens.some(Boolean)
-        ? translate('Posez un pion sur un point libre.')
-        : translate('Sélectionnez un pion puis sa destination.')
+  if (m.id === 'mills') {
+    if (m.classic?.pending)
+      return translate('Moulin ! Retirez un pion adverse parmi les pions éclairés.')
+    if (m.tokens.some(Boolean))
+      return translate(
+        'Posez un pion. Alignez-en 3 sur un même trait pour en prendre un à l’adversaire.',
+      )
+    const side = m.choices.find((o) => o.from !== undefined)?.from
+    if (
+      side !== undefined &&
+      value(m, 'fly', 1) &&
+      m.tiles.filter((v) => v === m.tiles[side]).length === 3
+    )
+      return translate('Il vous reste 3 pions. Sélectionnez-en un puis sautez sur un point libre.')
+    return translate('Sélectionnez un pion puis sa destination.')
+  }
   if (m.id === 'kalah') return translate('Touchez un creux éclairé pour semer ses graines.')
   if (m.stakes?.phase === 'wager')
     return translate('Misez avant la donne. Jetons fictifs, sans valeur réelle.')
@@ -602,6 +614,10 @@ export function TableTools({
           : play.can
             ? translate('À vous de jouer')
             : name(game.active) + ' ' + translate('joue')
+  const title =
+    (m.variant || m.mission) && view.metadata.name !== detail.name
+      ? view.metadata.name
+      : translate(detail.name)
   const overview = play.camera === 'room'
   const event = game.events[0]
   return (
@@ -609,18 +625,14 @@ export function TableTools({
       <div className="felt-bar">
         <ReturnToSalon view={view} />
         <div className="felt-title">
-          <b>
-            {(m.variant && view.metadata.name !== detail.name) ||
-            (m.mission && view.metadata.name !== detail.name)
-              ? view.metadata.name
-              : translate(detail.name)}
-          </b>
+          <b>{title}</b>
           <small>
             Table {play.index + 1} {translate('· Manche')} {m.round}
             {m.limit ? ' / ' + m.limit : ''}
           </small>
         </div>
         <MechanicMenu game={game} seat={seat} board={view.board} disabled={retrying || waiting} />
+        <TurnControls view={view} />
         <Social inline />
         {media}
         <Icon title="Participants" onClick={members}>
@@ -804,12 +816,28 @@ export function TableTools({
               </>
             ) : panel === 'Règles' ? (
               <>
-                <CoverArt id={m.id} />
-                <h3>
-                  {m.variant || (m.mission && view.metadata.name !== detail.name)
-                    ? view.metadata.name
-                    : translate(detail.name)}
-                </h3>
+                {m.variant &&
+                  (!m.stakes ||
+                    m.variant.guide ||
+                    m.variant.ranking ||
+                    m.variant.combos ||
+                    m.variant.rules.length ||
+                    Object.keys(m.variant.values).length > 1) && (
+                    <div className="game-variant">
+                      <h3>{translate('Règles de cette variante')}</h3>
+                      <VariantSummary settings={m.variant} id={m.id} />
+                      <p>
+                        {translate(
+                          'Les réglages de cette partie passent avant les règles de base.',
+                        )}
+                      </p>
+                    </div>
+                  )}
+                {isCommunityEdition(m.id) ? (
+                  <h3>{title}</h3>
+                ) : (
+                  <GameRules id={m.id} name={title} match={m} />
+                )}
                 {m.teams && (
                   <div className="team-rules">
                     <strong>{translate('Jeu en équipe')}</strong>
@@ -838,7 +866,7 @@ export function TableTools({
                   </div>
                 )}
                 {m.mission && <p>{translate(m.mission.book.intro)}</p>}
-                {!m.classic && !m.social && m.id !== 'atolls' && (
+                {isCommunityEdition(m.id) && (
                   <p>
                     {m.width
                       ? translate(
@@ -849,35 +877,13 @@ export function TableTools({
                         )}
                   </p>
                 )}
-                {m.stakes && (
-                  <p>
-                    {translate(
-                      'Les jetons sont propres à cette partie, sans valeur réelle et sans achat. Le solde ne se transfère pas.',
-                    )}
-                  </p>
-                )}
-                {m.variant &&
-                  (!m.stakes ||
-                    m.variant.guide ||
-                    m.variant.ranking ||
-                    m.variant.combos ||
-                    Object.keys(m.variant.values).length > 1) && (
-                    <>
-                      <h3>{translate('Règles de cette variante')}</h3>
-                      <VariantSummary settings={m.variant} id={m.id} />
-                      <p>
-                        {translate(
-                          'Les réglages de la variante priment sur les règles du modèle ci-dessous.',
-                        )}
-                      </p>
-                    </>
-                  )}
-                {detail.rules.map((r, i) => (
-                  <p key={r}>
-                    <b>{i + 1}</b>
-                    {translate(r)}
-                  </p>
-                ))}
+                {isCommunityEdition(m.id) &&
+                  detail.rules.map((r, i) => (
+                    <p key={r}>
+                      <b>{i + 1}</b>
+                      {translate(r)}
+                    </p>
+                  ))}
               </>
             ) : (
               <>
