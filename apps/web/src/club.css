@@ -945,6 +945,16 @@
 .cinema-youtube:has(.screen-tools) .projection-image {
   border-radius: 9px;
 }
+/* The wall can leave the viewport when a phone follows an avatar. Keep the
+   whole player and its controls within the usable part of the lounge. */
+.cinema-mounted[data-floating='false']:has(.screen-tools) {
+  --wall-width: clamp(180px, var(--tv-width, 0px), 100cqw - 12px);
+  --wall-height: clamp(68px, var(--tv-height, 0px), 100cqh - 54px);
+  width: var(--wall-width);
+  height: var(--wall-height);
+  left: clamp(6px, var(--tv-left, 0px), 100cqw - var(--wall-width) - 6px);
+  top: clamp(6px, var(--tv-top, 0px), 100cqh - var(--wall-height) - 48px);
+}
 .cinema-mounted[data-floating='false']:has(.screen-tools) .wall-screen {
   cursor: pointer;
 }
