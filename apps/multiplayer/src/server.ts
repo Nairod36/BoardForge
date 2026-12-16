@@ -78,6 +78,7 @@ function seriesWin(game: GameState, index: number) {
   )
 }
 type Options = {
+  inviteTable?: number
   personal?: string
   pass?: string
   salon?: string
@@ -221,6 +222,7 @@ class Session {
       for (const c of this.owner.clients) c.send('positions', this.walking.positions)
     }
     this.botStep()
+    for (const table of this.children.values()) table.botStep()
     if (++this.frame % 10 === 0) this.playback?.tick()
     if (this.frame % 100 === 0 && this.playback?.current?.playing) this.refreshMedia(false)
     if (this.frame % 200 === 0) this.refreshPresence()
@@ -336,7 +338,7 @@ class Session {
       const game = this.children.get(index)
       const global = (slot: number) => {
         if (!game) return undefined
-        for (const [id, local] of game.seats) if (local === slot) return this.seats.get(id)
+        for (const [id, local] of game.seats) if (local === slot) return game.hallSeat(id, local)
       }
       const players = this.group(index)
       const watchers = Array.from(this.station)
@@ -388,10 +390,17 @@ class Session {
       }
     })
   }
+  // Computer seats are visible to the hall, but never consume a member slot
+  // or receive a human's seat token. Different tables may have the same local seat.
+  private hallSeat(id: string, seat: number) {
+    return this.desk !== undefined && this.isBot(seat)
+      ? tableLimit * (1 + this.desk) + seat
+      : this.parent?.seats.get(id)
+  }
   private slots() {
     const slots: Record<number, number> = {}
     for (const [id, seat] of this.seats) {
-      const global = this.parent?.seats.get(id)
+      const global = this.hallSeat(id, seat)
       if (global !== undefined) slots[seat] = global
     }
     return slots
@@ -486,6 +495,7 @@ class Session {
     const table = new Session(this.owner, this.services, this, i)
     table.data = saved
     table.install()
+    table.restoreBots()
     this.children.set(i, table)
     return table
   }
@@ -585,8 +595,15 @@ class Session {
     }
     this.data = data
     this.prior.set(index, { definition: t.data.definition, versionId: t.data.versionId })
+    t.disposed = true
     for (const [id, slot] of t.seats) {
-      const seat = this.seats.get(id)!
+      const seat = t.hallSeat(id, slot)
+      if (seat === undefined) continue
+      if (t.isBot(slot)) {
+        delete this.profiles[seat]
+        this.walking.leave(seat)
+        continue
+      }
       this.profiles[seat].voice = 'off'
       if (slot < 0) this.station.delete(seat)
     }
@@ -604,7 +621,12 @@ class Session {
     )
       throw Error('Les joueurs ont changé. Reformez les équipes.')
     const teams = req.kind === 'again' ? previous : formation?.teams
-    if (teams && teams.length !== players.length)
+    // Only current humans have a peer id. Open seats are assigned their team
+    // before the deal, so a new participant never changes existing alliances.
+    if (
+      teams &&
+      (teams.length < players.length || (req.kind === 'again' && teams.length !== players.length))
+    )
       throw Error('Reformez les équipes pour ce nombre de joueurs.')
     return teams
   }
@@ -626,7 +648,11 @@ class Session {
       ? await this.services.loadVersion?.(
           versionId,
           this.data.open,
-          Math.max(2, this.group(index).length),
+          Math.max(
+            2,
+            this.group(index).length,
+            req.kind === 'release' ? (req.seats ?? 0) : (last?.definition.players.length ?? 0),
+          ),
         )
       : req.kind === 'project'
         ? req.definition
@@ -764,6 +790,9 @@ class Session {
       .filter((i) => i >= 0)
       .sort((a, b) => a - b)
   }
+  private get humans() {
+    return this.online.filter((i) => !this.isBot(i))
+  }
   private get full() {
     return this.online.length === this.data.game.players.length
   }
@@ -839,7 +868,9 @@ class Session {
     this.walking = new Walking(this.data.salon?.decor?.layout, this.data.salon?.decor?.positions)
     for (const [i, state] of Object.entries(this.data.tables ?? {})) this.child(Number(i), state)
     this.install()
-    // A resumed table gets its computer players back.
+    this.restoreBots()
+  }
+  private restoreBots() {
     if (!this.data.salon?.waiting)
       this.data.keys.forEach((key, seat) => {
         const level = botLevelOf(key)
@@ -894,7 +925,7 @@ class Session {
         if (
           this.host === this.seats.get(c.sessionId) &&
           typeof i === 'number' &&
-          this.children.get(i)?.online.length === 0 &&
+          this.children.get(i)?.humans.length === 0 &&
           this.rate(c)
         )
           this.finish(i, c)
@@ -1153,6 +1184,7 @@ class Session {
           const next = { ...this.data, game: restored }
           this.save(next)
           this.data = next
+          this.freePlayResponses = []
         })
         if (!ok) return
       } catch {
@@ -1190,6 +1222,11 @@ class Session {
   private disposed = false
   private thinking = false
   private stuck = -1
+  private freePlayResponses: number[] = []
+  private get freePlay() {
+    const { game, definition } = this.data
+    return !definition.settings.turns && !game.match && !game.duel && !game.astra && !game.series
+  }
   private botTurn = { key: '', count: 0 }
   private isBot(seat: number) {
     return !!botLevelOf(this.data.keys[seat])
@@ -1197,13 +1234,24 @@ class Session {
   private seatBot(seat: number, level: BotLevel) {
     this.seats.set(botSession(seat), seat)
     this.profiles[seat] = { ...botProfile(level, seat), voice: 'off' }
+    if (this.parent && this.desk !== undefined) {
+      const slot = this.hallSeat(botSession(seat), seat)!
+      this.parent.profiles[slot] = this.profiles[seat]
+      const { game, definition } = this.data
+      this.parent.walking.positions[slot] = gameChair(
+        this.parent.walking.tables[this.desk],
+        seat,
+        this.facing,
+        fitTable(game.match, game.match ? undefined : definition.board),
+      )
+    }
   }
-  // A seated player fills every empty seat with computer players of one level.
+  // Never take a disconnected player's seat. Older clients fill every open seat.
   private addBots(client: Client, body: unknown) {
     const seat = this.seats.get(client.sessionId)
     const level = (body as { level?: unknown } | null)?.level
     if (seat === undefined || seat < 0 || !this.rate(client)) return
-    if (this.parent || this.data.salon?.waiting || this.full || this.data.game.winner !== null)
+    if (this.data.salon?.waiting || this.full || this.data.game.winner !== null)
       return client.send('rejected', 'Les robots ne peuvent pas rejoindre cette table.')
     if (!(botLevels as readonly unknown[]).includes(level))
       return client.send('rejected', 'Niveau de robot inconnu.')
@@ -1212,6 +1260,12 @@ class Session {
     const keys = [...this.data.keys]
     const free = this.data.game.players.map((_, i) => i).filter((i) => !online.has(i) && !keys[i])
     if (!free.length) return client.send('rejected', 'Aucune place libre pour un robot.')
+    const count = (body as { count?: unknown }).count
+    if (count !== undefined) {
+      if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > free.length)
+        return client.send('rejected', 'Nombre de robots indisponible.')
+      free.length = count
+    }
     for (const i of free) keys[i] = botKey(level as BotLevel)
     for (let i = 0; i < keys.length; i++) keys[i] ??= ''
     const next = { ...this.data, keys }
@@ -1223,14 +1277,18 @@ class Session {
     this.data = next
     for (const i of free) this.seatBot(i, level as BotLevel)
     this.sync(true)
+    this.parent?.sync(true)
   }
   // Called on every tick: lets the computer player whose turn it is think, then play.
   private botStep() {
-    if (this.thinking || this.parent || this.data?.salon?.waiting || this.disposed) return
+    if (this.thinking || this.data?.salon?.waiting || this.disposed) return
     const { game, definition } = this.data
-    const seat = game.active
+    if (game.winner !== null || this.stuck === game.revision) return
+    const freePlay = this.freePlay
+    const seat = game.runtime?.pending?.seat ?? (freePlay ? this.freePlayResponses[0] : game.active)
+    if (seat === undefined) return
     const level = botLevelOf(this.data.keys[seat])
-    if (!level || game.winner !== null || !this.full || game.revision === this.stuck) return
+    if (!level || !this.full) return
     if (this.services.gate.state?.stage === 'switching') return
     const turn = game.turn + ':' + seat
     if (this.botTurn.key !== turn) this.botTurn = { key: turn, count: 0 }
@@ -1248,8 +1306,10 @@ class Session {
       .then(async (action) => {
         const pause = botPause[level] - (Date.now() - started)
         if (pause > 0) await new Promise((r) => setTimeout(r, pause))
-        if (this.disposed || this.data.game.revision !== revision) return
+        if (this.disposed || this.data.game !== game || !this.full) return
+        if (freePlay && !game.runtime?.pending) this.freePlayResponses.shift()
         if (!action) {
+          if (freePlay && this.freePlayResponses.length) return
           this.stuck = revision
           return
         }
@@ -1310,8 +1370,12 @@ class Session {
       client?.send('rejected', 'Sauvegarde impossible, action annulée')
       return
     }
-    if (client) this.memory.record(this.data.game, game, seat, action)
-    else this.memory.clear()
+    if (client) {
+      this.memory.record(this.data.game, game, seat, action)
+      // No turn clock on a free board. Give each bot one response per human move
+      // without letting bots trigger an endless chain of moves among themselves.
+      if (this.freePlay) this.freePlayResponses = this.online.filter((i) => this.isBot(i))
+    } else this.memory.clear()
     this.data = next
     if (action.type === 'end' || game.winner !== null) this.locks.clear()
     else this.free(seat)
@@ -1396,6 +1460,8 @@ class Session {
       return c.send('rejected', 'Impossible de relancer la partie.')
     }
     this.ready.clear()
+    this.freePlayResponses = []
+    this.botTurn = { key: '', count: 0 }
     this.finalists = {}
     this.locks.clear()
     this.sync(true)
@@ -1486,7 +1552,13 @@ class Session {
         ? await this.services.loadVersion?.(
             versionId,
             this.data.open,
-            Math.max(2, this.online.length),
+            Math.max(
+              2,
+              this.online.length,
+              req.kind === 'release'
+                ? (req.seats ?? 0)
+                : (this.last?.definition.players.length ?? 0),
+            ),
           )
         : req.kind === 'project'
           ? req.definition
@@ -1500,7 +1572,7 @@ class Session {
       )
         return reject('La table a changé.')
       if (!waiting && this.services.gate.state) return reject(updating)
-      const players = this.online
+      const players = this.humans
       const setup = prepareTable(
         raw,
         waiting,
@@ -1519,6 +1591,10 @@ class Session {
         keys: players.map((i) => this.data.keys[i]),
       }
       this.save(next)
+      for (const seat of this.online) if (this.isBot(seat)) this.seats.delete(botSession(seat))
+      this.freePlayResponses = []
+      this.botTurn = { key: '', count: 0 }
+      this.memory.clear()
       this.teamChats.clear()
       this.last = waiting
         ? { definition: this.data.definition, versionId: this.data.versionId }
@@ -1615,10 +1691,14 @@ class Session {
       for (const [index, table] of this.children) {
         if (table.data.keys.includes(this.data.keys[seat])) {
           this.visit(client, { table: index })
-          break
+          return
         }
       }
     }
+    // A table link is just a shortcut to the same validated visit as walking up.
+    // Rejoining a reserved seat above always takes priority.
+    if (opts.inviteTable !== undefined)
+      this.visit(client, { table: opts.inviteTable, watch: seat < 0 })
   }
   onLeave(client: Client) {
     void this.leases.get(client.sessionId)?.close()
@@ -1653,6 +1733,7 @@ class Session {
   }
   onDispose() {
     this.disposed = true
+    for (const child of this.children.values()) child.disposed = true
     for (const lease of this.leases.values()) void lease.close()
     this.leases.clear()
     this.services?.gate.floors.delete(this.floor)
@@ -1694,7 +1775,8 @@ class Session {
       connected = online.length,
       capacity = game.players.length
     const salon = this.data.salon
-    if (salon && (this.host === null || !online.includes(this.host))) this.host = online[0] ?? null
+    if (salon && (this.host === null || !online.includes(this.host)))
+      this.host = this.humans[0] ?? null
     if (this.leases.size) this.refreshPresence()
     if (!this.parent && open && connected)
       this.services.rooms.set(this.roomId, {
@@ -1770,6 +1852,7 @@ class Session {
           metadata,
           turns: settings.turns,
           connected,
+          ...(!salon?.waiting ? { vacancies: capacity - keys.length } : {}),
           online,
           presence: this.profiles,
           open,

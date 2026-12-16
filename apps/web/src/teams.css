@@ -7,6 +7,20 @@
 [data-team='Or'] {
   --team-ink: #ffdc77;
 }
+.team-capacity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.team-capacity small {
+  color: #cec7e7;
+  font-weight: 400;
+}
+.team-capacity select {
+  min-width: 64px;
+}
 .team-hint,
 .team-switch,
 .team-switch strong,

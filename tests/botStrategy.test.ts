@@ -27,6 +27,15 @@ function pick(
 }
 
 describe('chess tactics', () => {
+  it('still prevents mate in one when the search starts with no time left', () => {
+    const danger = play('e2e4 e7e5 f1c4 b8c6 d1h5')
+    for (const level of ['medium', 'hard'] as const) {
+      const defended = act(chess, danger, pick(chess, danger, level, 0))
+      expect(legalMoves(chess, defended, 0).some((m) => m.next.match!.victors.length === 1)).toBe(
+        false,
+      )
+    }
+  })
   for (const level of ['medium', 'hard'] as const) {
     it(level + ' delivers mate and defends against the four-move mate', () => {
       const attack = play('f2f3 e7e5 g2g4')

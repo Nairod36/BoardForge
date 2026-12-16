@@ -35,7 +35,7 @@ function captureOffsets(piece: ChessPiece) {
         ? diagonal
         : offsets(piece.pattern)
 }
-function attacked(t: number[], i: number, side: number, custom?: ChessPiece) {
+export function attacked(t: number[], i: number, side: number, custom?: ChessPiece) {
   if (custom)
     for (const [x, y] of captureOffsets(custom))
       if (t[offset(i, -x * side, -y * side)] === -7 * side) return true

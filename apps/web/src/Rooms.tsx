@@ -1,7 +1,8 @@
-import { BotLauncher } from './Bots'
+import { BotLauncher, InviteButton } from './Bots'
+import { incomingInvite, readInvite } from './invites'
 import { onReward, playTicket } from './progressStore'
 import type { PlayReward } from '@tableverse/game-schema'
-import { playerOnly, nativeInvite } from './platform'
+import { playerOnly } from './platform'
 import type { Decor } from '@tableverse/game-schema'
 import { request } from './Projects'
 import { readIdentity, useIdentity } from './identity'
@@ -37,7 +38,7 @@ import {
   type Line,
 } from '@tableverse/networking'
 import { Button, Modal, Toggle } from './controls'
-import { Users, Copy, Eye, RefreshCw, Link2 } from 'lucide-react'
+import { Users, Copy, Eye, RefreshCw } from 'lucide-react'
 type Online = {
   confirmMoves?: boolean
   pendingMove?: { revision: number; action: import('@tableverse/game-schema').GameAction }
@@ -171,6 +172,7 @@ export function leave() {
   if (room?.connection.isOpen) void room.leave()
 }
 export type Join = {
+  inviteTable?: number
   useProjectTeams?: boolean
   personal?: boolean
   decor?: Decor
@@ -224,6 +226,7 @@ export async function connect(params: Join, attempt = ++generation) {
     profile,
     token: tokenForSeat,
     spectate: params.spectate,
+    inviteTable: params.inviteTable,
   }
   let room: Room
   if (home) {
@@ -610,7 +613,7 @@ export function RoomDialog({
   const [dueling, setDueling] = useState(presetDuel)
   const sides = useEditor((s) => s.doc.settings.teams)
   const [useSides, setUseSides] = useState(false)
-  const [code, set] = useState(new URLSearchParams(location.search).get('room') ?? ''),
+  const [code, set] = useState(incomingInvite),
     [busy, setBusy] = useState(false),
     [error, fail] = useState('')
   const hasSides = !!sides && !dueling && !versionId && !code
@@ -644,9 +647,10 @@ export function RoomDialog({
       setBusy(false)
     }
   }
-  function enter(id: string, spectate = false) {
+  function enter(text: string, spectate = false) {
+    const { id, inviteTable } = readInvite(text)
     const token = spectate ? undefined : seats.find((s) => s.id === id)?.token
-    void join({ id, token, spectate })
+    void join({ id, inviteTable, token, spectate })
   }
   return (
     <Modal
@@ -802,10 +806,6 @@ export async function copy(value: string) {
     useEditor.getState().notify(value)
   }
 }
-export function copyInvite(id: string) {
-  if (nativeInvite(id)) return
-  return copy(location.origin + (playerOnly ? '/' : location.pathname) + '?room=' + id)
-}
 export function Invitation() {
   const { room, view, retrying } = useRoom()
   if (!room || !view) return null
@@ -824,13 +824,7 @@ export function Invitation() {
           <code>{room.roomId}</code>
           <Copy />
         </Button>
-        <Button
-          size="icon"
-          title={translate('Copier le lien')}
-          onClick={() => copyInvite(room.roomId)}
-        >
-          <Link2 />
-        </Button>
+        <InviteButton />
       </div>
       {retrying ? (
         <strong>{translate('Reconnexion…')}</strong>
@@ -838,7 +832,7 @@ export function Invitation() {
         view.connected < view.game.players.length && (
           <>
             <p>{translate('En attente des autres joueurs')}</p>
-            {!view.game.duel && <BotLauncher />}
+            <BotLauncher />
           </>
         )
       )}

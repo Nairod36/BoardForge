@@ -9,6 +9,7 @@ import { usePlay, TableTools } from './MatchTable'
 import { LegalMenu } from './Legal'
 import { Settings, TableMap, DeskButton } from './Club'
 import { MediaCenter, MediaButton } from './MediaCenter'
+import { InviteButton, TableWaiting } from './Bots'
 import { inDiscord } from './DiscordActivity'
 import './club.css'
 import { useState, useEffect } from 'react'
@@ -29,13 +30,12 @@ import {
   ZoomOut,
   Gamepad2,
   Globe2,
-  Link2,
   Lock,
   LogOut,
   UsersRound,
 } from 'lucide-react'
 import { translate as t } from './i18n'
-import { useRoom, leave, copy, copyInvite, sendTable } from './Rooms'
+import { useRoom, leave, copy, sendTable } from './Rooms'
 import { Chat, PlayerList, Social } from './Social'
 import {
   games as catalog,
@@ -158,7 +158,12 @@ export function Salon({ view }: { view: RoomView }) {
     room?.send('vote', { revision: view.game.revision, choice, ready })
     choose(false)
   }
-  function launch(choice: Choice, teams?: Team[], byPlayers?: boolean) {
+  function launch(
+    choice: Choice,
+    teams?: Team[],
+    byPlayers?: boolean,
+    seats = Math.max(2, group.length),
+  ) {
     if (paused) return
     if (!host) return propose(choice.id, true)
     if (canChoosePlacement(choice)) {
@@ -172,12 +177,18 @@ export function Salon({ view }: { view: RoomView }) {
     if (
       sendTable(
         choice.versionId
-          ? { kind: 'release', revision, versionId: choice.versionId, formation }
+          ? {
+              kind: 'release',
+              revision,
+              versionId: choice.versionId,
+              formation,
+              ...(seats <= 6 ? { seats } : {}),
+            }
           : {
               kind: 'project',
               formation,
               revision,
-              definition: definitionFor(choice, Math.max(2, group.length)),
+              definition: definitionFor(choice, seats),
             },
       )
     )
@@ -207,6 +218,7 @@ export function Salon({ view }: { view: RoomView }) {
       data-theme={view.hall?.decor?.theme ?? salon.decor?.theme ?? 'twilight'}
       data-multi={!!view.tables}
     >
+      {play && <TableWaiting view={view} />}
       {play ? (
         project ? (
           <ProjectTools
@@ -271,10 +283,7 @@ export function Salon({ view }: { view: RoomView }) {
                 <code>{code}</code>
                 <Copy />
               </Button>
-              <Button variant="outline" onClick={() => copyInvite(code)}>
-                <Link2 />
-                {t('Inviter')}
-              </Button>
+              <InviteButton />
               {!playerOnly && (
                 <Button
                   variant="outline"
@@ -325,6 +334,7 @@ export function Salon({ view }: { view: RoomView }) {
           {!play && mediaButton}
           {inDiscord && (
             <>
+              <InviteButton />
               <RoomAccount compact />
               <LegalMenu />
               <Icon title={t('Masquer les commandes')} onClick={() => hide(true)}>
@@ -490,6 +500,7 @@ export function Salon({ view }: { view: RoomView }) {
               title={t('Participants') + ' · ' + (view.connected + view.spectators)}
               close={() => show(false)}
             >
+              <InviteButton />
               <PlayerList />
             </Modal>
           )}
@@ -554,7 +565,7 @@ export function Salon({ view }: { view: RoomView }) {
               <TablePicker
                 key={group.map((i) => view.presence[i]?.peer ?? i).join('-')}
                 players={group.map((i) => view.presence[i]?.name || view.game.players[i].name)}
-                launch={launch}
+                launch={(choice, teams, seats) => launch(choice, teams, undefined, seats)}
               >
                 {replay}
               </TablePicker>

@@ -244,7 +244,7 @@ export function TableMap({
                     {t('Observer')}
                   </Button>
                 )}
-                {v.game && !v.players.length && view.seat === view.salon?.host && (
+                {v.game && v.host === null && view.seat === view.salon?.host && (
                   <Button
                     variant="danger"
                     onClick={() => {

@@ -1,6 +1,6 @@
 import type { Match } from '@tableverse/game-schema'
 import type { BotLevel } from './bots'
-import { advanceChess, continuation, moves, promotions, type Step } from './chess'
+import { advanceChess, attacked, continuation, moves, promotions, type Step } from './chess'
 
 const mate = 100000
 const piece = [0, 100, 320, 335, 500, 920, 0, 325]
@@ -189,6 +189,25 @@ export function chessDecision(
     extend = true
     roots.sort((a, b) => b.score - a.score)
     if (top > mate - 100) break
+  }
+  if (!extend) {
+    // When the worker was preempted before the first full search, never fall
+    // back to a positional move that allows mate in one if there is a defense.
+    // The opponent's legal steps were already generated for each root.
+    const side = seat ? -1 : 1
+    for (const { choice, pos } of roots) {
+      if (pos.result) return choice.index
+      const king = pos.m.tiles.indexOf(6 * side)
+      const allowsMate = choices(pos.m, pos.steps).some((reply) => {
+        if (
+          reply.promotion === undefined &&
+          !attacked(reply.step!.next, king, side, m.variant?.piece)
+        )
+          return false
+        return child(pos.m, pos.seat, reply).result === 'mate'
+      })
+      if (!allowsMate) return choice.index
+    }
   }
   return roots[0].choice.index
 }
