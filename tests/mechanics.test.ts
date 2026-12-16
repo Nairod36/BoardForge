@@ -3,6 +3,7 @@ import { edition, blank, entity } from '../packages/asset-library/src'
 import { cell } from '../packages/shared/src'
 import {
   act,
+  decide,
   start,
   project,
   options,
@@ -335,6 +336,8 @@ it('accepts a single optional off-turn riposte and does not enable it for concea
   const move = { type: 'pulse' as const, id: d.entities[0].id, target: d.entities[1].id }
   const hit = act(d, start(d), move)
   expect(hit.runtime?.pending?.kind).toBe('riposte')
+  expect(decide({ definition: d, state: hit, seat: 0, level: 'medium' })).toBeUndefined()
+  expect(decide({ definition: d, state: hit, seat: 1, level: 'medium' })).toEqual(craft('reply'))
   expect(() => act(d, hit, craft('reply'), 0)).toThrow()
   const next = act(d, hit, craft('reply'), 1)
   expect(next.entities[0].components.Unit!.health).toBe(6)

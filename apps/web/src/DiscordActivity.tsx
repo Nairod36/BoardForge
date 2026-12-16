@@ -13,6 +13,10 @@ export const inDiscord =
   location.hostname === application + '.discordsez.com'
 let connection: Promise<string> | undefined
 let activity: DiscordSDK | undefined
+export async function inviteToActivity() {
+  if (!activity) throw Error('Activity unavailable')
+  await activity.commands.openInviteDialog()
+}
 export async function showDocument(page: 'conditions' | 'confidentialite') {
   if (!activity) throw Error('Activity unavailable')
   return activity.commands.openExternalLink({

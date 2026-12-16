@@ -60,3 +60,56 @@
   font-weight: 650;
   vertical-align: middle;
 }
+.table-link {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+.bot-launcher label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.salon-page.at-table .felt-status.table-waiting {
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  max-width: min(400px, calc(100% - 78px));
+  min-width: 0;
+  pointer-events: auto;
+}
+.table-join-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.table-waiting .table-join-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.table-join-actions svg {
+  width: 16px;
+  height: 16px;
+}
+.table-waiting .table-join-actions small {
+  display: block;
+  white-space: normal;
+}
+@media (max-width: 680px), (max-height: 590px) {
+  .salon-page.at-table .felt-status.table-waiting {
+    padding: 6px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .table-waiting .table-join-actions .btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}

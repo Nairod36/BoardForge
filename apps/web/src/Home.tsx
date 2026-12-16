@@ -1,3 +1,4 @@
+import { incomingInvite, readInvite } from './invites'
 import { playerOnly } from './platform'
 import { LegalLinks } from './LegalLinks'
 import { AppVersion } from './Version'
@@ -54,13 +55,6 @@ import {
 } from './GameShelf'
 
 const visitor: Profile = { name: '', animal: 'fox' }
-function roomCode(text: string) {
-  try {
-    return new URL(text).searchParams.get('room')?.trim() ?? ''
-  } catch {
-    return text.trim()
-  }
-}
 
 function Directory({
   enter,
@@ -224,7 +218,7 @@ export function Home({ games }: { games: boolean }) {
   const shop = useShop((s) => s.state)
   const showShop = !!shop && (shop.enabled || shop.preview)
   const notice = useEditor((e) => e.notice)
-  const [code, setCode] = useState(() => new URLSearchParams(location.search).get('room') ?? '')
+  const [code, setCode] = useState(incomingInvite)
   const [dialog, show] = useState<Dialog>(
     code
       ? 'join'
@@ -282,9 +276,11 @@ export function Home({ games }: { games: boolean }) {
       start(false)
     }
   }
-  function enter(id: string, spectate = false) {
+  function enter(text: string, spectate = false) {
+    const { id, inviteTable } = readInvite(text)
     void join({
       id,
+      inviteTable,
       token: spectate ? undefined : saved().find((s) => s.id === id)?.token,
       spectate,
     })
@@ -293,7 +289,7 @@ export function Home({ games }: { games: boolean }) {
     if (!authenticated) show('account')
     else void join({ personal: true })
   }
-  const id = roomCode(code)
+  const { id, inviteTable } = readInvite(code)
   return (
     <div className="community">
       <header className="community-bar">
@@ -585,11 +581,12 @@ export function Home({ games }: { games: boolean }) {
             className="member-form"
             onSubmit={(e) => {
               e.preventDefault()
-              if (id) enter(id)
+              if (id) enter(code)
             }}
           >
             <label>
               {t('Code ou lien d’invitation')}
+              {inviteTable !== undefined && ' · ' + t('Table') + ' ' + (inviteTable + 1)}
               <input
                 autoFocus
                 aria-label={t('Code de salle')}
@@ -607,7 +604,7 @@ export function Home({ games }: { games: boolean }) {
               type="button"
               variant="outline"
               disabled={busy || !id}
-              onClick={() => enter(id, true)}
+              onClick={() => enter(code, true)}
             >
               <Eye />
               {t('Observer')}

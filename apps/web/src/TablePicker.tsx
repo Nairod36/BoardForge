@@ -6,15 +6,20 @@ import { GameShelf, type Choice } from './GameShelf'
 import './teams.css'
 
 export function TablePicker({
-  players,
+  players: seated,
   launch,
   children,
 }: {
   players: string[]
-  launch: (game: Choice, teams?: Team[]) => void
+  launch: (game: Choice, teams: Team[] | undefined, seats: number) => void
   children: ReactNode
 }) {
-  const n = players.length
+  const min = Math.max(2, seated.length)
+  const [n, setSeats] = useState(min)
+  const players = Array.from(
+    { length: n },
+    (_, i) => seated[i] ?? translate('Place libre') + ' ' + (i + 1),
+  )
   const [count, setCount] = useState(0)
   const [teams, assign] = useState<Team[]>([])
   const ready = !count || (new Set(teams).size === count && balancedTeams(teams, n))
@@ -34,6 +39,27 @@ export function TablePicker({
   }
   return (
     <>
+      {min < 6 && (
+        <label className="team-capacity">
+          {translate('Places à table')}
+          <select
+            value={n}
+            onChange={(e) => {
+              setSeats(Number(e.target.value))
+              form(0)
+            }}
+          >
+            {Array.from({ length: 7 - min }, (_, i) => (
+              <option key={i} value={min + i}>
+                {min + i}
+              </option>
+            ))}
+          </select>
+          <small>
+            {translate('Complétez la table avec des amis ou des robots après le lancement.')}
+          </small>
+        </label>
+      )}
       {n === 4 || n === 6 ? (
         <section className="team-picker" aria-label={translate('Mode de jeu')}>
           <div className="team-switch">
@@ -64,7 +90,7 @@ export function TablePicker({
                   <label key={i} data-team={teams[i]}>
                     <span title={name}>{name}</span>
                     <select
-                      aria-label={'Équipe de ' + name}
+                      aria-label={translate('Équipe de') + ' ' + name}
                       value={teams[i]}
                       onChange={(e) => {
                         const next = teams.slice()
@@ -73,7 +99,9 @@ export function TablePicker({
                       }}
                     >
                       {teamNames.slice(0, count).map((team) => (
-                        <option key={team}>{team}</option>
+                        <option key={team} value={team}>
+                          {translate(team)}
+                        </option>
                       ))}
                     </select>
                   </label>
@@ -84,7 +112,7 @@ export function TablePicker({
                   ? translate(
                       'Victoire commune, mains partagées et discussion privée entre équipiers. Choisissez un jeu compatible.',
                     )
-                  : 'Placez ' + n / count + ' joueurs dans chaque équipe pour lancer la partie.'}
+                  : translate('Joueurs requis par équipe') + ' · ' + n / count}
               </p>
             </>
           )}
@@ -100,7 +128,7 @@ export function TablePicker({
         count={n}
         teams={!!count}
         locked={!ready}
-        onPick={(game) => launch(game, count ? teams : undefined)}
+        onPick={(game) => launch(game, count ? teams : undefined, n)}
       />
     </>
   )

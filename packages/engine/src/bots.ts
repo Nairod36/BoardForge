@@ -1,3 +1,4 @@
+import { skillChoices } from './mechanics'
 import { traditionalBot } from './traditional'
 import { isTraditional } from '@tableverse/game-schema'
 import { astraDecision } from './astra/bot'
@@ -38,8 +39,41 @@ function candidates(
   rng: () => number,
 ): GameAction[] {
   if (s.winner !== null) return []
+  // Reactions interrupt the normal turn, including on an adapted catalogue game.
+  if (s.runtime?.pending) {
+    const hit = s.runtime.pending
+    if (seat !== hit.seat) return []
+    const answers =
+      hit.kind === 'riposte'
+        ? [0]
+        : s.players[seat].hand.flatMap((card, index) =>
+            card.ability &&
+            ['counter', 'shield', 'retaliate'].includes(card.ability.kind) &&
+            card.cost <= s.players[seat].gold
+              ? [index]
+              : [],
+          )
+    return [...answers, -1].map((index) => ({ type: 'craft', kind: 'reply', index }))
+  }
   if (s.series) return s.active === seat ? seriesMoves(d.board, s) : []
   const list: GameAction[] = []
+  const menu = s.runtime?.menu
+  if (s.runtime && menu && s.active === seat) {
+    const journey = s.runtime.journeys[seat]
+    if (!journey.role)
+      menu.roles.forEach((_, index) => list.push({ type: 'craft', kind: 'role', index }))
+    menu.allowed.forEach((index) => list.push({ type: 'craft', kind: 'dialogue', index }))
+    menu.skills.forEach((skill, index) => {
+      if (!journey.learned.includes(skill.id)) {
+        if (journey.xp >= skill.xp) list.push({ type: 'craft', kind: 'learn', index })
+      } else if (skill.effect === 'restore' || skill.effect === 'blast') {
+        // Bound search on large boards and only consider targets visible at this seat.
+        const seen = project(s, seat)
+        for (const { source, target } of skillChoices(seen, d.board, seat, skill).slice(0, 8))
+          list.push({ type: 'craft', kind: 'skill', index, source, target })
+      } else list.push({ type: 'craft', kind: 'skill', index })
+    })
+  }
   if (s.match) {
     if (s.match.id === 'gale')
       list.push({ type: 'gale', choice: 'counter' }, { type: 'gale', choice: 'recover' })
@@ -236,6 +270,10 @@ export function decide(
   if (state.winner !== null || !state.players[seat]) return
   const budget = Math.max(0, budgetMs ?? (level === 'hard' ? 900 : 250))
   const deadline = performance.now() + budget
+  if (state.runtime?.pending) {
+    const answers = candidates(d, state, seat, rng)
+    return level === 'easy' && answers.length ? pick(answers, rng) : answers[0]
+  }
   if (state.series)
     return state.active === seat ? seriesDecision(d, project(state, seat), level, rng) : undefined
   if (state.astra) {
@@ -307,7 +345,7 @@ export function decide(
   const sample = determinize(state, seat, rng)
   let moves = legalMoves(d, sample, seat, rng)
   if (!moves.length) return
-  if (state.active !== seat && level === 'easy' && rng() < 0.5) return
+  if (m?.id === 'gale' && state.active !== seat && level === 'easy' && rng() < 0.5) return
   const end = moves.find((m) => m.action.type === 'end')
   const others = moves.filter((m) => m.action.type !== 'end')
   if (end && (!others.length || turnActions >= { easy: 2, medium: 4, hard: 5 }[level]))

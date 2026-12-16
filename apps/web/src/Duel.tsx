@@ -1,14 +1,14 @@
-import { BotLauncher } from './Bots'
+import { InviteButton } from './Bots'
 import { VariantSummary } from './VariantRules'
 import { projectRules } from './projectRules'
-import { Heart, Shield, Swords, Trophy, Users, Play, Link2 } from 'lucide-react'
+import { Heart, Shield, Swords, Trophy, Users, Play } from 'lucide-react'
 import type { GameState } from '@tableverse/game-schema'
 import { duel } from '@tableverse/asset-library'
 import { useEditor } from '@tableverse/editor'
 import { canRecharge, duelCard } from '@tableverse/engine'
 import { gameText, translate as t } from './i18n'
 import { Button } from './controls'
-import { Invitation, useRoom, copyInvite } from './Rooms'
+import { Invitation, useRoom } from './Rooms'
 import { PlayerList } from './Social'
 
 export function DuelDemo({ online, close }: { online?: () => void; close: () => void }) {
@@ -85,13 +85,7 @@ export function DuelControls({ game: s }: { game: GameState }) {
         )}
       </strong>
       {waiting && room && me >= 0 ? (
-        <>
-          <Button variant="default" onClick={() => copyInvite(room.roomId)}>
-            <Link2 />
-            {t('Copier le lien d’invitation')}
-          </Button>
-          <BotLauncher />
-        </>
+        <InviteButton long />
       ) : s.winner !== null ? null : (
         me >= 0 && (
           <div className="row">

@@ -72,7 +72,7 @@ const Formation = z.strictObject({
   teams: TableTeams,
   members: z
     .array(z.string().regex(/^[a-f0-9]{16}$/))
-    .min(4)
+    .min(1)
     .max(6),
 })
 export const TableRequest = z.discriminatedUnion('kind', [
@@ -86,6 +86,7 @@ export const TableRequest = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('release'),
+    seats: z.int().min(2).max(6).optional(),
     formation: Formation.optional(),
     revision: z.int().nonnegative(),
     versionId: z.string().uuid(),
@@ -242,6 +243,8 @@ export type RoomView = {
   }
   seat: number
   connected: number
+  /** Open seats, excluding disconnected players with a rejoin token. */
+  vacancies?: number
   online: number[]
   presence: Record<number, Presence>
   spectators: number

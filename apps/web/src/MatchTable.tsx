@@ -1,5 +1,5 @@
+import { waitingForPlayers } from './Bots'
 import { TurnControls } from './TurnControls'
-import { BotLauncher } from './Bots'
 import { gameText, translate } from './i18n'
 import { MechanicMenu } from './MechanicActions'
 import { VariantSummary } from './VariantRules'
@@ -9,7 +9,7 @@ import { goScore, matched, pokerHand, twentyOne } from '@tableverse/engine'
 import { TablePeople } from './TablePeople'
 import { MissionActions, objective, instruction } from './CampaignPanel'
 import { useState, useRef, useEffect } from 'react'
-import { BookOpen, History, LogOut, Link2, UsersRound } from 'lucide-react'
+import { BookOpen, History, LogOut, UsersRound } from 'lucide-react'
 import { type Play, preset } from '@tableverse/renderer'
 import { CameraMenu } from './CameraMenu'
 import {
@@ -32,8 +32,7 @@ import {
 } from '@tableverse/game-schema'
 import type { RoomView } from '@tableverse/networking'
 import { Button, Icon, Modal } from './controls'
-import { useRoom, leave, copyInvite } from './Rooms'
-import { inDiscord } from './DiscordActivity'
+import { useRoom, leave } from './Rooms'
 import { Social } from './Social'
 import { ReturnToSalon } from './Salon'
 import { GameRules } from './GameRules'
@@ -588,7 +587,6 @@ export function TableTools({
     m = game.match!,
     detail = collection[m.id]
   const [panel, set] = useState<'Règles' | 'Journal' | 'Jetons fictifs'>()
-  const room = useRoom((s) => s.room)
   const retrying = useRoom((s) => s.retrying)
   const name = (i: number) => view.presence[i]?.name || game.players[i]?.name || translate('Invité')
   const won = game.winner !== null
@@ -677,93 +675,88 @@ export function TableTools({
           )}
         />
       )}
-      <div
-        data-turn={
-          overview || waiting || retrying ? 'idle' : won ? 'end' : play.can ? 'mine' : 'other'
-        }
-        className={'felt-status' + (m.mission ? ' mission-status' : '')}
-      >
-        {m.id === 'gale' && !won && !waiting && !retrying && <GaleSignal view={view} play={play} />}
-        {overview ? (
-          <>
-            {event?.type === 'gale' && (
-              <small className="gale-report" role="status">
-                {name(event.player)} · {gameText(event.message)}
-              </small>
-            )}
-            <Button
-              variant="default"
-              onClick={() => play.steer((l) => ({ ...l, overview: false }))}
-            >
-              {translate('Revenir à la table')}
-            </Button>
-          </>
-        ) : (
-          <>
-            <div className="turn-heading" role="status">
-              <b key={lead}>{lead}</b>
-              {!won && !waiting && <span>{info(m, seat)}</span>}
-            </div>
-            {m.stakes && (
-              <button
-                type="button"
-                className="chip-wallet"
-                onClick={() => set('Jetons fictifs')}
-                aria-haspopup="dialog"
+      {!waitingForPlayers(view) && (
+        <div
+          data-turn={
+            overview || waiting || retrying ? 'idle' : won ? 'end' : play.can ? 'mine' : 'other'
+          }
+          className={'felt-status' + (m.mission ? ' mission-status' : '')}
+        >
+          {m.id === 'gale' && !won && !waiting && !retrying && (
+            <GaleSignal view={view} play={play} />
+          )}
+          {overview ? (
+            <>
+              {event?.type === 'gale' && (
+                <small className="gale-report" role="status">
+                  {name(event.player)} · {gameText(event.message)}
+                </small>
+              )}
+              <Button
+                variant="default"
+                onClick={() => play.steer((l) => ({ ...l, overview: false }))}
               >
-                {translate('Jetons fictifs')}
-                {seat >= 0 && (
-                  <>
-                    {' '}
-                    · {game.players[seat].points} ◉ · {translate('Mise')} {m.stakes.paid[seat]}{' '}
-                    {m.stakes.net &&
-                      ' · Δ ' + (m.stakes.net[seat] > 0 ? '+' : '') + m.stakes.net[seat]}
-                  </>
-                )}{' '}
-                ›
-              </button>
-            )}
-            {play.can && (!m.mission || m.mission.phase !== 'draft') && (
-              <SelectionHint m={m} play={play} fallback={prompt(m)} />
-            )}
-            {waiting && !won && !inDiscord && room && seat >= 0 && (
-              <>
-                <Button onClick={() => copyInvite(room.roomId)}>
-                  <Link2 />
-                  {translate('Inviter')}
-                </Button>
-                <BotLauncher />
-              </>
-            )}
-            {m.mission && (
-              <MissionActions
-                key={m.mission.phase + play.can + game.active}
-                m={m}
-                can={play.can}
-                choose={play.choose}
-              />
-            )}
-            {event && (
-              <small
-                key={event.revision}
-                className={event.type === 'gale' ? 'gale-report' : 'last-action'}
-                role={event.type === 'gale' ? 'status' : undefined}
-              >
-                {name(event.player)} · {gameText(event.message)}
-              </small>
-            )}
-            {!won && !m.mission && !waiting && !retrying && (
-              <FeltActions
-                name={name}
-                key={play.index + '-' + m.id + '-' + seat}
-                m={m}
-                play={play}
-                revision={game.revision}
-              />
-            )}
-          </>
-        )}
-      </div>
+                {translate('Revenir à la table')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <div className="turn-heading" role="status">
+                <b key={lead}>{lead}</b>
+                {!won && !waiting && <span>{info(m, seat)}</span>}
+              </div>
+              {m.stakes && (
+                <button
+                  type="button"
+                  className="chip-wallet"
+                  onClick={() => set('Jetons fictifs')}
+                  aria-haspopup="dialog"
+                >
+                  {translate('Jetons fictifs')}
+                  {seat >= 0 && (
+                    <>
+                      {' '}
+                      · {game.players[seat].points} ◉ · {translate('Mise')} {m.stakes.paid[seat]}{' '}
+                      {m.stakes.net &&
+                        ' · Δ ' + (m.stakes.net[seat] > 0 ? '+' : '') + m.stakes.net[seat]}
+                    </>
+                  )}{' '}
+                  ›
+                </button>
+              )}
+              {play.can && (!m.mission || m.mission.phase !== 'draft') && (
+                <SelectionHint m={m} play={play} fallback={prompt(m)} />
+              )}
+              {m.mission && (
+                <MissionActions
+                  key={m.mission.phase + play.can + game.active}
+                  m={m}
+                  can={play.can}
+                  choose={play.choose}
+                />
+              )}
+              {event && (
+                <small
+                  key={event.revision}
+                  className={event.type === 'gale' ? 'gale-report' : 'last-action'}
+                  role={event.type === 'gale' ? 'status' : undefined}
+                >
+                  {name(event.player)} · {gameText(event.message)}
+                </small>
+              )}
+              {!won && !m.mission && !waiting && !retrying && (
+                <FeltActions
+                  name={name}
+                  key={play.index + '-' + m.id + '-' + seat}
+                  m={m}
+                  play={play}
+                  revision={game.revision}
+                />
+              )}
+            </>
+          )}
+        </div>
+      )}
       {panel && (
         <Modal title={translate(panel)} close={() => set(undefined)}>
           <div className="ed-rules">

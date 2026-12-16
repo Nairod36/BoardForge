@@ -1,3 +1,4 @@
+import { waitingForPlayers } from './Bots'
 import { TurnControls } from './TurnControls'
 import { useAstraPlay, l, label as armyLabel } from './astra/Play'
 import { TablePeople } from './TablePeople'
@@ -228,7 +229,7 @@ export function ProjectTools({
                   : undefined
             }
           />
-          {c.measure ? (
+          {waitingForPlayers(view) ? null : c.measure ? (
             <MeasurePanel
               board={view.board}
               entities={game.entities}
