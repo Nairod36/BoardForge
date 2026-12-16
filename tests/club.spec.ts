@@ -104,6 +104,14 @@ test('two visitors share the screen and watch a live game from another table', a
     await expect(guestTV).toHaveAttribute('data-picture', 'true')
     await expect(hostTV).toHaveJSProperty('muted', true)
     await expect(guestTV).toHaveJSProperty('muted', false)
+    const guestVideo = await guestTV.elementHandle()
+    await b.getByRole('button', { name: 'Masquer l’image' }).click()
+    await expect(guestTV).toHaveAttribute('data-picture', 'false')
+    await expect(guestTV).toHaveJSProperty('paused', false)
+    await expect(guestTV).toHaveJSProperty('muted', false)
+    await expect(hostTV).toHaveAttribute('data-picture', 'true')
+    await b.getByRole('button', { name: 'Afficher l’image' }).click()
+    expect(await guestVideo!.evaluate((el) => el.isConnected)).toBe(true)
     await b.getByLabel('Musique et vidéo').click()
     await b.getByText('Masquer l’image').click()
     await expect(guestTV).toHaveAttribute('data-picture', 'false')
@@ -164,4 +172,44 @@ test('two visitors share the screen and watch a live game from another table', a
   } finally {
     await b.close()
   }
+})
+
+test('the lounge player moves and resizes locally without reloading the embed', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  await page.route('**/cinema.html*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<body>Video</body>' }),
+  )
+  await page.goto('/')
+  await page.getByText('Créer un salon').click()
+  await page.getByLabel('Nom du salon').fill('Cinéma')
+  await page.getByText('Ouvrir le salon').click()
+  await expect(page.locator('.salon-tools code')).toBeVisible({ timeout: 45000 })
+  await page.getByLabel('Musique et vidéo').click()
+  await page.getByLabel('Lien vidéo').fill('https://youtu.be/M7lc1UVf-VE')
+  await page.getByRole('button', { name: 'Projeter', exact: true }).click()
+  await page.getByText('Afficher sur la télé').click()
+  const frame = page.locator('iframe.projection-image')
+  await expect(frame).toBeVisible()
+  const original = await frame.elementHandle()
+  const start = (await frame.boundingBox())!
+  const move = page.getByRole('button', { name: 'Déplacer l’écran' })
+  const handle = (await move.boundingBox())!
+  await page.mouse.move(handle.x + 12, handle.y + 12)
+  await page.mouse.down()
+  await page.mouse.move(handle.x + 92, handle.y + 90, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => (await frame.boundingBox())!.x).toBeGreaterThan(start.x + 50)
+  await page.getByRole('button', { name: 'Redimensionner l’écran' }).press('ArrowRight')
+  await expect.poll(async () => (await frame.boundingBox())!.width).toBeGreaterThan(start.width)
+  await page.getByRole('button', { name: 'Réduire le lecteur' }).click()
+  await expect(frame).toHaveCSS('width', '240px')
+  await expect(frame).toHaveCSS('height', '200px')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await move.press('ArrowLeft')
+  await expect(frame).toBeInViewport({ ratio: 1 })
+  await page.getByRole('button', { name: 'Réinitialiser l’écran' }).click()
+  await expect(page.locator('.cinema-youtube')).toHaveAttribute('data-floating', 'false')
+  expect(await original!.evaluate((el) => el.isConnected)).toBe(true)
 })

@@ -3,10 +3,9 @@ import type { Board, Card, GameState } from '@tableverse/game-schema'
 import { series, controller } from '@tableverse/engine'
 import { Dices, Flag, Shield, Zap, Gem, Crown, Castle, Check, Sparkles } from 'lucide-react'
 import { Button } from './controls'
-import { locale, translate as t, gameText, sideLabel } from './i18n'
+import { localized as l, translate as t, gameText, sideLabel } from './i18n'
 import './series.css'
 
-const l = (fr: string, en: string) => (locale === 'fr' ? fr : en)
 export function spellText(c: Card) {
   switch (c.family) {
     case 'mark':

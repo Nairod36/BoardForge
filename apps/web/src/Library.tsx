@@ -5,7 +5,7 @@ import { kinds, type Kind } from '@tableverse/game-schema'
 import { thumbnail } from '@tableverse/renderer'
 import { assets } from '@tableverse/asset-library'
 import { modelRole, useEditor } from '@tableverse/editor'
-import { locale, translate as t } from './i18n'
+import { locale, localized, translate as t } from './i18n'
 import { Icon, Button } from './controls'
 
 const order: Kind[] = [
@@ -36,7 +36,7 @@ const normalized = (s: string) =>
     .toLowerCase()
 
 export function assetTitle(kind: Kind) {
-  return kind === 'rook' && locale === 'en' ? 'Rook' : t(assets[kind][0])
+  return kind === 'rook' && locale !== 'fr' ? localized('Tour', 'Rook') : t(assets[kind][0])
 }
 export function Tile({
   kind,

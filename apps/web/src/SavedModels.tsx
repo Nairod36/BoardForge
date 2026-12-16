@@ -13,9 +13,8 @@ import { Button, Modal } from './controls'
 import { useModelGroups } from './collectionStore'
 import { ModelPicture } from './ModelPicture'
 import { ActivateBooks } from './WorkshopNav'
-import { locale, sideLabel, templateLabel } from './i18n'
+import { localized as l, sideLabel, templateLabel } from './i18n'
 
-const l = (fr: string, en: string) => (locale === 'fr' ? fr : en)
 const saveLabel = () => l('Enregistrer dans une collection', 'Save to collection')
 export const storageError = () =>
   l(

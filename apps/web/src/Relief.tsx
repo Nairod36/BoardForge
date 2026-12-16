@@ -4,9 +4,8 @@ import type { Vec } from '@tableverse/game-schema'
 import { cell, nearest } from '@tableverse/shared'
 import { builder, useEditor } from '@tableverse/editor'
 import { Num } from './astra/Fields'
-import { locale } from './i18n'
+import { locale, localized as l } from './i18n'
 
-const l = (fr: string, en: string) => (locale === 'fr' ? fr : en)
 export function useRelief(active: boolean) {
   const { doc, edit } = useEditor()
   const b = doc.board

@@ -6,7 +6,7 @@ import { ModelPicture } from './ModelLibraries'
 import { ArrowRight, Sparkles, RotateCcw, Trophy, Heart } from 'lucide-react'
 import { translate as t } from './i18n'
 import { RelayStrip } from './SeriesPlay'
-import { locale } from './i18n'
+import { localized } from './i18n'
 import { Button } from './controls'
 
 export function Squad({
@@ -70,9 +70,10 @@ export function Squad({
         <>
           <RelayStrip s={s} board={board} />
           <p>
-            {locale === 'fr'
-              ? '7 points ou élimination. Après chaque manche, un relais rapporte 1 point, celui en surbrillance 2. Il faut être seul à une case ou moins. Le bonus se déplace. Limite de 8 manches.'
-              : '7 points or elimination. Each round a relay scores 1 point, the highlighted one 2. Be the only side within one tile. The bonus rotates. Limit of 8 rounds.'}
+            {localized(
+              '7 points ou élimination. Après chaque manche, un relais rapporte 1 point, celui en surbrillance 2. Il faut être seul à une case ou moins. Le bonus se déplace. Limite de 8 manches.',
+              '7 points or elimination. Each round a relay scores 1 point, the highlighted one 2. Be the only side within one tile. The bonus rotates. Limit of 8 rounds.',
+            )}
           </p>
         </>
       ) : (
@@ -151,7 +152,7 @@ export function Squad({
             !s.used.includes('claim') &&
             unit.health < Number(piece.components.CustomProperties?.maxHp) && (
               <Button variant="outline" onClick={() => send({ type: 'claim', id: piece.id })}>
-                {locale === 'fr' ? 'Soin +1 PV · 1 action' : 'Heal +1 HP · 1 action'}
+                {localized('Soin +1 PV · 1 action', 'Heal +1 HP · 1 action')}
               </Button>
             )}
           <Button

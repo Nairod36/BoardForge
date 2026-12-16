@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { onSofa, sofaPlace, televisionGain } from '@tableverse/game-schema'
 import { inDiscord } from './DiscordActivity'
+import { ScreenTools, type ScreenBox } from './ScreenTools'
 import { Projection } from './Projection'
 import { parseScreenLink, queueLimit, type NowPlaying } from '@tableverse/networking'
 import { Button, Modal } from './controls'
@@ -117,6 +118,7 @@ export function MediaCenter({
   const link = state?.kind === 'link' || state?.kind === 'youtube'
   const isVideo = state?.kind === 'video'
   const showing = screen && (isVideo || link)
+  const [box, changeBox] = useState<ScreenBox>()
   const [picture, display] = useState(true)
   const [nearby, attenuate] = useState(false)
   const [consent, accept] = useState<string>()
@@ -268,17 +270,25 @@ export function MediaCenter({
     if (!seated) return sit()
     if (link && !allowed) return toggle(true)
     toggle(false)
+    display(true)
     focus(true)
   }
   const big = watch && seated && showing && (isVideo || allowed)
-  const label = seated ? 'Agrandir la vidéo' : 'Aller au canapé'
+  const label = seated ? t('Agrandir la vidéo') : t('Aller au canapé')
+  const adjustable = !atTable && !big && showing && (youtube || (native && picture))
+  const floating = adjustable && box
   const expand = () => {
     const v = video.current
     if (v?.requestFullscreen) void v.requestFullscreen().catch(() => toggle(true))
   }
   return (
     <>
-      {showing && seated && !controls && !big && (
+      {!atTable && showing && native && !picture && !controls && !big && (
+        <button className="cinema-join" onClick={() => display(true)}>
+          <TvMinimal /> {t('Afficher l’image')}
+        </button>
+      )}
+      {showing && seated && !controls && !big && (!native || picture) && (
         <button className="cinema-join" onClick={open}>
           <Maximize2 />
           {link && !allowed ? t('Options de la télé') : label}
@@ -295,6 +305,16 @@ export function MediaCenter({
       {state && (native || youtube || state.kind === 'audio') && (
         <div
           ref={native ? setPanel : undefined}
+          data-floating={!!floating}
+          style={
+            floating
+              ? ({
+                  '--screen-x': floating.left + 'px',
+                  '--screen-y': floating.top + 'px',
+                  '--screen-size': floating.width + 'px',
+                } as React.CSSProperties)
+              : undefined
+          }
           className={
             big
               ? 'cinema-enlarged'
@@ -334,6 +354,9 @@ export function MediaCenter({
               onError={() => fail(t('Lecture impossible dans ce navigateur.'))}
               onLoadedMetadata={() => fail('')}
             />
+          )}
+          {adjustable && (
+            <ScreenTools change={changeBox} hide={native ? () => display(false) : undefined} />
           )}
         </div>
       )}
@@ -403,7 +426,7 @@ export function MediaCenter({
                         </Button>
                       </div>
                       <label className="tv-level">
-                        Volume
+                        {t('Volume')}
                         <input
                           type="range"
                           aria-label={t('Volume personnel')}

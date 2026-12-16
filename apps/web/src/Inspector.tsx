@@ -4,7 +4,7 @@ import { DieFields } from './DieFields'
 import { CardFields, DeckFields } from './Cards'
 import { assetTitle } from './Library'
 import { ExportMiniature, Quick, TacticalFields } from './Quick'
-import { sideLabel, templateLabel, translate, locale } from './i18n'
+import { sideLabel, templateLabel, translate, localized } from './i18n'
 import { Body } from './Lab'
 import { configureCourse } from './course'
 import { useState, useRef } from 'react'
@@ -218,7 +218,7 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
                         e={e}
                         axis={j}
                         linked={linked}
-                        label={(locale === 'fr' ? 'Ajuster la taille ' : 'Adjust size ') + 'XYZ'[j]}
+                        label={localized('Ajuster la taille ', 'Adjust size ') + 'XYZ'[j]}
                       />
                     ))}
                   </div>
@@ -405,9 +405,9 @@ function ObjectFields({ e, change }: { e: Entity; change: Change }) {
                 </select>
               </label>
               <label>
-                {locale === 'fr' ? 'Dossier de scène' : 'Scene folder'}
+                {localized('Dossier de scène', 'Scene folder')}
                 <Name
-                  label={locale === 'fr' ? 'Dossier de scène' : 'Scene folder'}
+                  label={localized('Dossier de scène', 'Scene folder')}
                   value={e.group}
                   save={(v) => change((x) => (x.group = v))}
                 />
@@ -489,11 +489,11 @@ export function Inspector({
           />
         )}
         {doc.settings.astra && e && selected.length === 1 && !brush && !e.components.Dice && (
-          <Section name={locale === 'fr' ? 'Rôle sur le plateau' : 'Role on the board'}>
+          <Section name={localized('Rôle sur le plateau', 'Role on the board')}>
             <label>
-              {locale === 'fr' ? 'Camp' : 'Side'}
+              {localized('Camp', 'Side')}
               <select
-                aria-label={locale === 'fr' ? 'Camp' : 'Side'}
+                aria-label={localized('Camp', 'Side')}
                 disabled={e.locked}
                 value={e.components.Ownership ?? ''}
                 onChange={(ev) =>
@@ -506,7 +506,7 @@ export function Inspector({
                   )
                 }
               >
-                <option value="">{locale === 'fr' ? 'Décor' : 'Scenery'}</option>
+                <option value="">{localized('Décor', 'Scenery')}</option>
                 {doc.players.map((p, i) => (
                   <option key={i} value={i}>
                     {sideLabel(p.name)}
@@ -515,11 +515,11 @@ export function Inspector({
               </select>
             </label>
             <Button variant="outline" onClick={() => useEditor.getState().goTo('army')}>
-              {locale === 'fr' ? 'Modifier le profil' : 'Edit profile'}
+              {localized('Modifier le profil', 'Edit profile')}
             </Button>
             {e.components.Ownership !== undefined && (
               <Button variant="outline" onClick={() => useEditor.getState().goTo('armies')}>
-                {locale === 'fr' ? 'Armées et zones de départ' : 'Armies and starting areas'}
+                {localized('Armées et zones de départ', 'Armies and starting areas')}
               </Button>
             )}
           </Section>
@@ -601,17 +601,19 @@ export function Inspector({
           <Section name={selected.length + ' ' + translate('objets sélectionnés')}>
             <p>
               {locked
-                ? locale === 'fr'
-                  ? 'Déverrouillez et affichez les pièces avant de les déplacer.'
-                  : 'Unlock and show the pieces before moving them.'
-                : locale === 'fr'
-                  ? 'Faites glisser une pièce pour déplacer l’ensemble.'
-                  : 'Drag any selected piece to move them together.'}
+                ? localized(
+                    'Déverrouillez et affichez les pièces avant de les déplacer.',
+                    'Unlock and show the pieces before moving them.',
+                  )
+                : localized(
+                    'Faites glisser une pièce pour déplacer l’ensemble.',
+                    'Drag any selected piece to move them together.',
+                  )}
             </p>
             {miniatures && (
               <>
                 <label>
-                  {locale === 'fr' ? 'Camp' : 'Side'}
+                  {localized('Camp', 'Side')}
                   <select
                     disabled={locked}
                     value={sameSide ? members[0].components.Ownership : ''}
@@ -622,7 +624,7 @@ export function Inspector({
                     }
                   >
                     <option value="" disabled>
-                      {locale === 'fr' ? 'Plusieurs camps' : 'Multiple sides'}
+                      {localized('Plusieurs camps', 'Multiple sides')}
                     </option>
                     {doc.players.map((p, i) => (
                       <option key={i} value={i}>
@@ -652,22 +654,23 @@ export function Inspector({
                             .notify(
                               name +
                                 ' · ' +
-                                (locale === 'fr' ? 'Armées → Formations' : 'Armies → Formations'),
+                                localized('Armées → Formations', 'Armies → Formations'),
                             )
                       }}
                     >
-                      {locale === 'fr' ? 'Enregistrer la formation' : 'Save formation'}
+                      {localized('Enregistrer la formation', 'Save formation')}
                     </Button>
                     {!sameSide && (
                       <p>
-                        {locale === 'fr'
-                          ? 'Choisis le même camp pour ces figurines.'
-                          : 'Choose the same side for these miniatures.'}
+                        {localized(
+                          'Choisis le même camp pour ces figurines.',
+                          'Choose the same side for these miniatures.',
+                        )}
                       </p>
                     )}
                     {members.length > army.maxMembers && (
                       <p>
-                        {locale === 'fr' ? 'Taille maximale' : 'Maximum size'} · {army.maxMembers}
+                        {localized('Taille maximale', 'Maximum size')} · {army.maxMembers}
                       </p>
                     )}
                   </>
@@ -676,13 +679,13 @@ export function Inspector({
             )}
             {center && !locked && (
               <div className="vector">
-                <div>{locale === 'fr' ? 'Position du centre' : 'Center position'}</div>
+                <div>{localized('Position du centre', 'Center position')}</div>
                 <div className="triple">
                   {center.map((v, i) => (
                     <label key={i}>
                       <b>{'XYZ'[i]}</b>
                       <NumberBox
-                        label={(locale === 'fr' ? 'Centre ' : 'Center ') + 'XYZ'[i]}
+                        label={localized('Centre ', 'Center ') + 'XYZ'[i]}
                         value={v}
                         step={0.1}
                         onChange={(n) =>
@@ -708,24 +711,24 @@ export function Inspector({
                 variant="outline"
                 disabled={locked}
                 onClick={() =>
-                  edit(locale === 'fr' ? 'Grouper' : 'Group', (d) =>
+                  edit(localized('Grouper', 'Group'), (d) =>
                     objects.groupSelection(d, selected, true),
                   )
                 }
               >
-                <Link2 /> {locale === 'fr' ? 'Grouper' : 'Group'}
+                <Link2 /> {localized('Grouper', 'Group')}
               </Button>
             )}
             {grouped && (
               <Button
                 variant="outline"
                 onClick={() =>
-                  edit(locale === 'fr' ? 'Dégrouper' : 'Ungroup', (d) =>
+                  edit(localized('Dégrouper', 'Ungroup'), (d) =>
                     objects.groupSelection(d, selected, false),
                   )
                 }
               >
-                <Unlink /> {locale === 'fr' ? 'Dégrouper' : 'Ungroup'}
+                <Unlink /> {localized('Dégrouper', 'Ungroup')}
               </Button>
             )}
             <Button variant="outline" onClick={() => paste(true)}>
@@ -745,11 +748,12 @@ export function Inspector({
         ) : (
           <>
             {doc.settings.scenery && (
-              <Section name={locale === 'fr' ? 'Décors à chaque partie' : 'Scenery each game'}>
+              <Section name={localized('Décors à chaque partie', 'Scenery each game')}>
                 <p>
-                  {locale === 'fr'
-                    ? 'Sélectionne un original puis ouvre Générer pour modifier les règles.'
-                    : 'Select an original and open Generate to edit the rules.'}
+                  {localized(
+                    'Sélectionne un original puis ouvre Générer pour modifier les règles.',
+                    'Select an original and open Generate to edit the rules.',
+                  )}
                 </p>
                 {doc.settings.scenery.rules.map((r) => (
                   <Button
@@ -763,12 +767,12 @@ export function Inspector({
                 ))}
                 <Button
                   onClick={() =>
-                    edit(locale === 'fr' ? 'Figer le décor' : 'Freeze scenery', (d) => {
+                    edit(localized('Figer le décor', 'Freeze scenery'), (d) => {
                       delete d.settings.scenery
                     })
                   }
                 >
-                  {locale === 'fr' ? 'Figer ces copies' : 'Freeze these copies'}
+                  {localized('Figer ces copies', 'Freeze these copies')}
                 </Button>
               </Section>
             )}
@@ -813,10 +817,10 @@ export function Inspector({
             {doc.settings.astra ? (
               <Section name={translate('Partie')}>
                 <Button variant="outline" onClick={() => useEditor.getState().goTo('armies')}>
-                  {locale === 'fr' ? 'Armées et zones de départ' : 'Armies and starting areas'}
+                  {localized('Armées et zones de départ', 'Armies and starting areas')}
                 </Button>
                 <Button variant="outline" onClick={() => useEditor.getState().goTo('rules')}>
-                  {locale === 'fr' ? 'Phases et victoire' : 'Phases and victory'}
+                  {localized('Phases et victoire', 'Phases and victory')}
                 </Button>
               </Section>
             ) : (

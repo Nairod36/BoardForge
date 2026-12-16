@@ -932,3 +932,85 @@
 .name-tag:has(.avatar-emote) .speech {
   bottom: calc(100% + 55px);
 }
+
+/* Keep controls outside the player, including the embedded YouTube controls. */
+.table-view :is(.cinema-youtube, .cinema-mounted):has(.screen-tools) {
+  overflow: visible;
+  cursor: auto;
+}
+.cinema-youtube:not([data-floating='true']):has(.screen-tools) {
+  height: 200px;
+  top: clamp(6px, calc(50% - min(24.6cqw, 38cqh) - 100px), 100cqh - 248px);
+}
+.cinema-youtube:has(.screen-tools) .projection-image {
+  border-radius: 9px;
+}
+.cinema-mounted[data-floating='false']:has(.screen-tools) .wall-screen {
+  cursor: pointer;
+}
+.table-view [data-floating='true'] {
+  --min-h: 0px;
+  --w: clamp(180px, var(--screen-size), min(100cqw - 12px, (100cqh - 54px) * 16 / 9));
+  --h: max(var(--min-h), var(--w) * 9 / 16);
+  width: var(--w);
+  height: var(--h);
+  translate: none;
+  left: clamp(6px, var(--screen-x), 100cqw - var(--w) - 6px);
+  top: clamp(6px, var(--screen-y), 100cqh - var(--h) - 48px);
+  z-index: 5;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 3px #8867bd,
+    0 8px 24px #0d081c99;
+}
+.table-view .cinema-youtube[data-floating='true'] {
+  --min-h: 200px;
+  --w: clamp(200px, var(--screen-size), min(100cqw - 12px, (100cqh - 54px) * 16 / 9));
+}
+.table-view [data-floating='true'] :is(.projection-image, .wall-screen) {
+  height: 100%;
+  transform: none;
+  border-radius: 9px;
+}
+.screen-tools {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  width: clamp(160px, 100%, 216px);
+  height: 38px;
+  padding: 2px;
+  background: #211832f5;
+  border: 1px solid #8867bd;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px #120d2466;
+}
+.screen-tools button {
+  display: grid;
+  place-items: center;
+  color: #f5efff;
+  flex: 1;
+  height: 100%;
+  border-radius: 10px;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}
+.screen-tools button:first-child {
+  cursor: grab;
+}
+.screen-tools button:first-child:active {
+  cursor: grabbing;
+}
+.screen-tools button:last-child {
+  cursor: nwse-resize;
+}
+.screen-tools button:is(:hover, :focus-visible, :active) {
+  background: #654499;
+}
+.screen-tools svg.lucide {
+  width: 17px;
+  height: 17px;
+}

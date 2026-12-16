@@ -865,7 +865,7 @@ function Main({ data }: { data: Contacts }) {
   return (
     <Hub.Provider value={{ data, send, busy, talk, go }}>
       <div className="hub-heading">
-        <h1>Social</h1>
+        <h1>{translate('Social')}</h1>
         <nav aria-label={translate('Espace social')}>
           {(Object.keys(labels) as Section[]).map((k) => {
             const Symbol = labels[k]
@@ -1017,7 +1017,7 @@ export function SocialHub({ logged, login }: { logged: boolean; login: () => voi
       ) : (
         <section className="hub-gate hub-card">
           <MessagesSquare />
-          <h1>Social</h1>
+          <h1>{translate('Social')}</h1>
           <p>
             {translate(
               'Retrouvez vos amis, échangez des messages et partagez vos jeux avec la communauté.',

@@ -20,7 +20,7 @@ import {
 import { kits, type Kit } from '@tableverse/game-schema'
 import { thumbnail, useModel } from '@tableverse/renderer'
 import { modelRole, useEditor } from '@tableverse/editor'
-import { locale, translate as t } from './i18n'
+import { localized, translate as t } from './i18n'
 import { Button, Modal } from './controls'
 import { kitLabel } from './kitLabels'
 import { githubModel } from './modelSource'
@@ -433,16 +433,16 @@ export function ModelLibraries({ close, file }: { close: () => void; file: () =>
             <div className="kit-search">
               {library.control}
               <select
-                aria-label={locale === 'fr' ? 'Type de modèle' : 'Model type'}
+                aria-label={localized('Type de modèle', 'Model type')}
                 value={type}
                 onChange={(e) => setType(e.target.value)}
               >
-                <option value="">{locale === 'fr' ? 'Tous les types' : 'All types'}</option>
+                <option value="">{localized('Tous les types', 'All types')}</option>
                 {types
                   .filter(([id]) => catalog.some((c) => c.type === id))
                   .map(([id, fr, en]) => (
                     <option value={id} key={id}>
-                      {locale === 'fr' ? fr : en}
+                      {localized(fr, en)}
                     </option>
                   ))}
               </select>

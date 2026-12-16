@@ -6,6 +6,13 @@ import { expect, it } from 'vitest'
 import english from '../apps/web/src/en.json'
 import french from '../apps/web/src/fr.json'
 
+import japanese from '../apps/web/src/ja.json'
+
+it('covers both source catalogs in Japanese', () => {
+  const labels: Record<string, string> = japanese
+  expect(Object.keys({ ...english, ...french }).filter((key) => !labels[key]?.trim())).toEqual([])
+})
+
 // A source label can be in either language. Check literal calls to the actual
 // i18n import, including aliases, without treating unrelated t() calls as UI.
 it('provides a translation for literal UI labels in the web and player clients', () => {

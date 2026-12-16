@@ -12,11 +12,11 @@ import type {
 } from '@tableverse/game-schema'
 import { astra as A } from '@tableverse/engine'
 import { nearest } from '@tableverse/shared'
-import { locale, translate, sideLabel, templateLabel } from '../i18n'
+import { locale, localized as l, translate, sideLabel, templateLabel } from '../i18n'
 import { w, describeWords } from './wordLabels'
 import './astra.css'
 
-export const l = (fr: string, en: string) => (locale === 'fr' ? fr : en)
+export { l }
 export const at = (b: Board, p: Vec) => {
   const q = nearest(b, p[0], p[2])
   return q.i + q.j * b.cols
@@ -102,12 +102,20 @@ export const label = (word: string) =>
     .split(' · ')
     .map((v) =>
       describeWords(
-        l(Object.hasOwn(reasons, v) ? reasons[v] : templateLabel(v), translate(sideLabel(v))),
+        locale === 'ja' && !Object.hasOwn(reasons, v)
+          ? templateLabel(v)
+          : l(Object.hasOwn(reasons, v) ? reasons[v] : templateLabel(v), translate(sideLabel(v))),
       ),
     )
     .join(' · ')
 function journal(message: string) {
   const text = label(message)
+  if (locale === 'ja')
+    return text
+      .replace(/(\d+) steps? · (\d+(?:\.\d+)?) MP$/, '$1歩 · 移動力$2')
+      .split(' → ')
+      .map(templateLabel)
+      .join(' → ')
   if (locale !== 'fr') return text
   return text
     .replace(/(\d+) steps? · (\d+(?:\.\d+)?) MP$/, '$1 pas · $2 PM')
