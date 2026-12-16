@@ -2,18 +2,24 @@ import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { RoundedBox, Html } from '@react-three/drei'
 import { Vector3 } from 'three'
-import { sofaZ, type Decor } from '@tableverse/game-schema'
+import { finishes, sofaZ, type Decor, type ScreenPosition } from '@tableverse/game-schema'
 
 // Let the browser composite live video even while the 3D scene is idle.
 // This also works for cross-origin clips which cannot be sampled by WebGL.
 // Project the actual screen corners onto the same viewport for the HTML player.
-function WallPlayer({ panel }: { panel: HTMLElement }) {
+function WallPlayer({
+  panel,
+  display: { x, y, scale },
+}: {
+  panel: HTMLElement
+  display: ScreenPosition
+}) {
   const point = useMemo(() => new Vector3(), [])
   useFrame(({ camera, size }) => {
-    point.set(-3.415, 4.785, -13.29).project(camera)
+    point.set(x - 3.415 * scale, y + 1.785 * scale, -13.29).project(camera)
     const left = ((1 + point.x) * size.width) / 2
     const top = ((1 - point.y) * size.height) / 2
-    point.set(3.415, 1.215, -13.29).project(camera)
+    point.set(x + 3.415 * scale, y - 1.785 * scale, -13.29).project(camera)
     const width = ((1 + point.x) * size.width) / 2 - left
     const height = ((1 - point.y) * size.height) / 2 - top
     panel.style.setProperty('--tv-left', left + 'px')
@@ -23,7 +29,7 @@ function WallPlayer({ panel }: { panel: HTMLElement }) {
   })
   return null
 }
-const fabric = { twilight: '#ab4863', garden: '#25766c', neon: '#7950ba' }
+
 function Pillow({
   at,
   dim,
@@ -43,6 +49,9 @@ function Pillow({
 }
 export function Cinema({
   theme,
+  fabric,
+  labels,
+  display,
   live,
   panel,
   onScreen,
@@ -50,62 +59,67 @@ export function Cinema({
   seated,
 }: {
   theme: Decor['theme']
+  labels?: { stand: string; sit: string; sofa: string; leave: string }
+  fabric?: string
+  display: ScreenPosition
   live: boolean
   panel?: HTMLElement | null
   onScreen?: () => void
   onSit?: () => void
   seated: boolean
 }) {
-  const cloth = fabric[theme]
+  const cloth = fabric ?? finishes[theme].sofa
   return (
     <>
-      {live && (
-        <mesh position={[0, 3, -13.31]}>
-          <planeGeometry args={[6.86, 3.6]} />
-          <meshBasicMaterial color="#14142d" />
-        </mesh>
-      )}
-      {live && panel && <WallPlayer panel={panel} />}
-      {onScreen && (
-        <mesh
-          position={[0, 3, -13.24]}
-          onPointerDown={(e) => {
-            if (e.button === 0) {
-              e.stopPropagation()
-              onScreen()
-            }
-          }}
-        >
-          <planeGeometry args={[6.86, 3.6]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
-      )}
-      {live && (
-        <group position={[0, 3, -13.28]}>
-          <mesh>
-            <circleGeometry args={[1.12, 48]} />
-            <meshBasicMaterial color={cloth} toneMapped={false} />
+      <group position={[display.x, display.y, 0]} scale={[display.scale, display.scale, 1]}>
+        {live && (
+          <mesh position={[0, 0, -13.31]}>
+            <planeGeometry args={[6.86, 3.6]} />
+            <meshBasicMaterial color="#14142d" />
           </mesh>
-          <mesh position-z={0.008}>
-            <ringGeometry args={[1.07, 1.12, 48]} />
-            <meshBasicMaterial color="#ffd497" toneMapped={false} />
+        )}
+        {live && panel && <WallPlayer panel={panel} display={display} />}
+        {onScreen && (
+          <mesh
+            position={[0, 0, -13.24]}
+            onPointerDown={(e) => {
+              if (e.button === 0) {
+                e.stopPropagation()
+                onScreen()
+              }
+            }}
+          >
+            <planeGeometry args={[6.86, 3.6]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          <mesh position-z={0.015}>
-            <circleGeometry args={[0.71, 3]} />
-            <meshBasicMaterial color="#fff5d9" toneMapped={false} />
-          </mesh>
-          {[-1, 1].flatMap((side) =>
-            [0.42, 1.03, 1.62, 0.81, 1.11, 0.47].map((h, i) => (
-              <mesh key={side * (1 + i)} position-x={side * (1.52 + i * 0.29)}>
-                <planeGeometry args={[0.13, h]} />
-                <meshBasicMaterial color={i % 2 ? '#bc9bf6' : '#f495a2'} toneMapped={false} />
-              </mesh>
-            )),
-          )}
-        </group>
-      )}
+        )}
+        {live && (
+          <group position={[0, 0, -13.28]}>
+            <mesh>
+              <circleGeometry args={[1.12, 48]} />
+              <meshBasicMaterial color={cloth} toneMapped={false} />
+            </mesh>
+            <mesh position-z={0.008}>
+              <ringGeometry args={[1.07, 1.12, 48]} />
+              <meshBasicMaterial color="#ffd497" toneMapped={false} />
+            </mesh>
+            <mesh position-z={0.015}>
+              <circleGeometry args={[0.71, 3]} />
+              <meshBasicMaterial color="#fff5d9" toneMapped={false} />
+            </mesh>
+            {[-1, 1].flatMap((side) =>
+              [0.42, 1.03, 1.62, 0.81, 1.11, 0.47].map((h, i) => (
+                <mesh key={side * (1 + i)} position-x={side * (1.52 + i * 0.29)}>
+                  <planeGeometry args={[0.13, h]} />
+                  <meshBasicMaterial color={i % 2 ? '#bc9bf6' : '#f495a2'} toneMapped={false} />
+                </mesh>
+              )),
+            )}
+          </group>
+        )}
+      </group>
       <group
-        position={[0, 0, sofaZ]}
+        position={[display.x, 0, sofaZ]}
         onPointerDown={(e) => {
           if (onSit && e.button === 0) {
             e.stopPropagation()
@@ -161,9 +175,13 @@ export function Cinema({
             <button
               className="cinema-spot"
               onClick={onSit}
-              aria-label={seated ? 'Quitter le canapé' : 'Rejoindre le canapé'}
+              aria-label={
+                seated
+                  ? (labels?.leave ?? 'Quitter le canapé')
+                  : (labels?.sit ?? 'Rejoindre le canapé')
+              }
             >
-              {seated ? 'Se lever' : 'Canapé'}
+              {seated ? (labels?.stand ?? 'Se lever') : (labels?.sofa ?? 'Canapé')}
             </button>
           </Html>
         )}

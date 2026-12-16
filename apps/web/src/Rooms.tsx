@@ -39,6 +39,9 @@ import {
 import { Button, Modal, Toggle } from './controls'
 import { Users, Copy, Eye, RefreshCw, Link2 } from 'lucide-react'
 type Online = {
+  confirmMoves?: boolean
+  pendingMove?: { revision: number; action: import('@tableverse/game-schema').GameAction }
+
   previews?: Record<number, import('@tableverse/game-schema').MotionOnTable>
 
   maintenance?: import('@tableverse/networking').UpdateNotice
@@ -152,6 +155,7 @@ export function leave() {
   voice?.close()
   useRoom.setState({
     room: undefined,
+    pendingMove: undefined,
     maintenance: null,
     positions: undefined,
     media: undefined,
@@ -180,6 +184,23 @@ export type Join = {
   open?: boolean
   versionId?: string
   seats?: number
+}
+// Keep the previous connection alive until the destination actually accepts us.
+let crossing = false
+export async function changeRoom(id: string) {
+  const previous = useRoom.getState()
+  if (crossing || previous.room?.roomId === id) return
+  if (!previous.room) return connect({ id })
+  crossing = true
+  try {
+    await connect({ id }, generation)
+    if (useRoom.getState().room !== previous.room) {
+      previous.voice?.close()
+      if (previous.room.connection.isOpen) void previous.room.leave()
+    }
+  } finally {
+    crossing = false
+  }
 }
 export async function connect(params: Join, attempt = ++generation) {
   if (playerOnly && !params.salon && !params.id && !params.personal) throw Error('Room required')
@@ -256,6 +277,18 @@ export async function connect(params: Join, attempt = ++generation) {
     return
   }
   if (home) useIdentity.setState({ personalId: home.id })
+  if (useRoom.getState().room && useRoom.getState().room !== room) {
+    useRoom.setState({
+      view: undefined,
+      positions: undefined,
+      bubbles: undefined,
+      grips: undefined,
+      previews: undefined,
+      pendingMove: undefined,
+      voice: undefined,
+    })
+    useEditor.setState({ game: undefined, selected: [] })
+  }
   useRoom.setState({
     room,
     maintenance: null,
@@ -271,12 +304,31 @@ export async function connect(params: Join, attempt = ++generation) {
   const active = () => useRoom.getState().room === room && generation === attempt
   function display(view: RoomView) {
     if (!active()) return
-    useRoom.setState({ view, retrying: false })
+    const previous = useRoom.getState()
+    const keep =
+      previous.view?.playingAt === view.playingAt &&
+      previous.pendingMove?.revision === view.game.revision
+    useRoom.setState({
+      view,
+      retrying: false,
+      pendingMove: keep ? previous.pendingMove : undefined,
+    })
     useEditor.setState({
       game: view.game,
       send: (action) => {
-        if (view.seat >= 0 && active() && room.connection.isOpen)
-          room.send('intent', { revision: view.game.revision, action })
+        if (view.seat < 0 || !active() || !room.connection.isOpen) return
+        const intent = { revision: view.game.revision, action }
+        const state = useRoom.getState()
+        if (
+          state.confirmMoves &&
+          action.type !== 'gale' &&
+          action.type !== 'end' &&
+          view.game.winner === null
+        ) {
+          useRoom.setState({ pendingMove: intent })
+          return
+        }
+        room.send('intent', intent)
       },
     })
   }
@@ -335,7 +387,7 @@ export async function connect(params: Join, attempt = ++generation) {
     const v = useRoom.getState().view
     if (!active() || !v) return
     const game = applyPatch(v.game, patch)
-    if (game) display({ ...v, game })
+    if (game) display({ ...v, game, undoCount: patch.undoCount })
     else room.send('resync')
   })
   const timers = new Map<number, number>()

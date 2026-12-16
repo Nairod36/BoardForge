@@ -36,10 +36,11 @@ export const campaigns: Record<CampaignId, Edition> = {
     summary:
       'Composez votre légion et prenez les bastions. La couronne change de fort à chaque manche.',
     rules: [
-      'Choisissez trois unités dans votre budget. Activez-en une à la fois en alternant avec vos adversaires. Chaque figurine peut se déplacer une fois puis agir, ou agir sur place.',
-      'Les ruines bloquent le passage et la vue. Les bois coûtent deux pas et protègent. Chaque succès au dé inflige une blessure sauf si la sauvegarde adverse réussit. En dessous de la moitié des PV, une unité lance un dé de moins.',
-      'À la fin d’une manche, additionnez le contrôle des unités sur chaque bastion et ses quatre cases voisines. Une majorité stricte sur chaque rival vaut 2 points, plus 1 sur le bastion couronné. Une mise hors jeu vaut 1 point.',
-      'La garde renforce sauvegarde et contrôle. Le commandement permet un élan ou un ralliement. Les unités vaincues reviennent à la manche suivante. Atteignez le seuil de victoire ou dominez au décompte final.',
+      'Contrôlez les bastions. Le meilleur score en fin de manche gagne dès que l’objectif est atteint ou que la dernière manche s’achève.',
+      'Recrutez 3 unités selon votre budget. À chaque tour, activez-en une encore disponible. Déplacez-la puis agissez, ou agissez sur place.',
+      'Additionnez le contrôle de vos unités sur le bastion et ses 4 cases voisines. Le meilleur total en fin de manche vaut 2 points, 3 avec la couronne. Égalité, aucun point.',
+      'La garde renforce la défense et le contrôle. Les bois protègent mais coûtent 2 pas. Les ruines bloquent le passage et la vue.',
+      'Chaque réussite non bloquée retire 1 point de vie. Sous la moitié de sa vie, une unité lance un dé de moins. Éliminer une unité rapporte 1 point. Elle revient à la manche suivante.',
     ],
   },
   rift: {
@@ -51,10 +52,11 @@ export const campaigns: Record<CampaignId, Edition> = {
     summary:
       'Traversez les failles, interceptez les noyaux et ramenez-les à votre porte avant la prochaine tempête.',
     rules: [
-      'Choisissez trois machines dans votre budget. Chaque activation permet un déplacement et une action. Les escadrons alternent jusqu’à ce que toutes les unités aient joué.',
-      'Les cristaux sont ramassés en terminant un déplacement dessus. Un porteur perd un pas. Rejoignez votre porte ou une case adjacente pour marquer 4 points. Un allié proche peut prendre le relais.',
-      'Les deux vortex violets sont reliés. À chaque manche la tempête change de ligne et blesse les unités exposées. Les bois protègent. Les ruines coupent la vue.',
-      'Un tir réussi fait lâcher le noyau. Chaque réussite non sauvegardée retire un PV. Les unités reviennent à leur porte à la prochaine manche. Chaque élimination vaut 1 point. Le score départage les flottes à la limite de manches.',
+      'Livrez des noyaux pour marquer 4 points chacun. Le meilleur score gagne en fin de manche dès qu’un camp atteint l’objectif ou à la dernière manche.',
+      'Recrutez 3 machines. Jouez-en une à tour de rôle. Déplacez-la puis agissez. Arrêtez-vous sur un noyau pour le charger.',
+      'Livrez sur votre porte ou à une case de celle-ci. Le porteur perd un pas. Passez le noyau à un allié proche avant qu’une blessure ne le fasse tomber.',
+      'Les vortex violets sont reliés. La tempête change de ligne à chaque manche. Mettez-vous en garde ou à couvert dans les bois pour éviter la blessure.',
+      'Chaque élimination rapporte 1 point. Les machines détruites reviennent à leur porte à la manche suivante.',
     ],
   },
   briar: {
@@ -66,10 +68,11 @@ export const campaigns: Record<CampaignId, Edition> = {
     summary:
       'Sauvez une forêt endormie. Négociez avec ses esprits, brisez les sceaux et affrontez la Racine noire.',
     rules: [
-      'Victoire collective. Chacun choisit une classe, puis le groupe agit dans l’ordre d’initiative. Les actions se renouvellent à chaque tour. Explorez, assistez un allié, lancez un sort ou reposez-vous.',
-      'Approchez des trois sceaux dorés pour choisir une voie. Lancez un d20 et ajoutez le talent indiqué. Un avantage conserve le meilleur des deux dés. Un échec augmente la menace et facilite la prochaine tentative.',
-      'Les gardiens agissent après les héros. Soignez les alliés à terre ou aidez-les à se relever. Les rencontres donnent du butin et de l’expérience. Équipez vos trouvailles et développez vos talents.',
-      'Le dernier sceau réveille le gardien. Battez-le avant que la menace ou la limite de manches soit atteinte. Si tous les héros tombent, la forêt est perdue.',
+      'Ensemble, brisez les 3 sceaux dorés puis battez la Racine noire avant la fin du temps imparti.',
+      'Choisissez votre héros. À votre tour, approchez un sceau et choisissez une épreuve. Vous pouvez aussi combattre, aider un allié ou vous reposer.',
+      'Pour réussir une épreuve, le résultat du dé à 20 faces augmenté de votre talent doit atteindre le seuil indiqué. Un échec augmente la menace mais facilite la prochaine tentative.',
+      'Avec un avantage, lancez deux dés et gardez le meilleur. Équipez le butin trouvé pour renforcer votre héros.',
+      'Les gardiens jouent après les héros. Relevez vos alliés à terre. Si tous les héros tombent ou si la menace atteint sa limite, tout le groupe perd.',
     ],
   },
   masque: {
@@ -81,10 +84,11 @@ export const campaigns: Record<CampaignId, Edition> = {
     summary:
       'Une disparition à l’opéra. Recoupez les témoignages, déjouez les fantômes et démasquez le coupable avant minuit.',
     rules: [
-      'Enquête coopérative. Choisissez vos rôles. Approchez un témoin doré puis choisissez comment l’interroger. Le d20 et votre talent doivent atteindre le seuil.',
-      'Le coupable varie à chaque partie. Un témoignage révèle un détail de sa tenue. Comparez les indices avec les suspects du dossier. Un même détail peut correspondre à plusieurs personnes.',
-      'Évitez les spectres. Leur contact augmente le soupçon. Vous pouvez les apaiser ou dépenser votre énergie pour détourner l’attention. Les échecs rendent les témoins plus accessibles mais font monter le soupçon.',
-      'Après deux témoignages, rejoignez la scène au centre pour accuser. Vous pouvez chercher le dernier indice pour plus de certitude. Une erreur, une équipe à terre ou un soupçon maximal fait perdre tout le groupe.',
+      'Identifiez ensemble le coupable avant la fin de l’enquête. Une seule accusation est permise.',
+      'Choisissez votre rôle. Approchez un témoin doré puis interrogez-le. Le résultat du dé à 20 faces ajouté à votre talent doit atteindre le seuil indiqué.',
+      'Comparez les détails de tenue aux portraits du dossier. Après 2 témoignages, rejoignez la scène centrale pour accuser ou cherchez le troisième indice pour départager les suspects.',
+      'Un échec facilite la prochaine tentative mais augmente le soupçon. Évitez les spectres ou apaisez-les. Dépensez de l’énergie pour réduire le soupçon.',
+      'Une fausse accusation, un soupçon maximal ou la chute de toute l’équipe met fin à l’enquête et vous fait perdre.',
     ],
   },
 }
@@ -279,6 +283,7 @@ export type Mission = {
   paths: number[]
   outcome?: 'lost' | 'won'
   reason?: string
+  dice?: import('./tableLayout').PublicRoll[]
   rolled: string
   log: string[]
 }

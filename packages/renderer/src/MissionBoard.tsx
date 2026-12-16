@@ -23,17 +23,22 @@ const decor: Kind[] = ['rune', 'ruin', 'clubPines', 'campfire', 'well', 'gate']
 const ink = ['', '#ac9ea6', '#56b36c', '#ff7049', '#55ddf2', '#b282ff']
 const size = boardSize / 9
 const gold = '#ffd677'
-function Health({ hp, max, color }: { hp: number; max: number; color: string }) {
+export function Health({ hp, max, color }: { hp: number; max: number; color: string }) {
   return (
     <Billboard position={[0, 0.36, 0]}>
       <mesh>
         <planeGeometry args={[0.26, 0.038]} />
         <meshBasicMaterial color="#21142a" toneMapped={false} />
       </mesh>
-      <mesh position={[-0.12 * (1 - hp / max), 0, 0.002]}>
-        <planeGeometry args={[(0.24 * hp) / max, 0.021]} />
-        <meshBasicMaterial color={hp * 3 <= max ? '#ff6656' : color} toneMapped={false} />
-      </mesh>
+      {Array.from({ length: max }, (_, i) => (
+        <mesh key={i} position={[((i - (max - 1) / 2) * 0.245) / max, 0, 0.002]}>
+          <planeGeometry args={[0.21 / max, 0.024]} />
+          <meshBasicMaterial
+            color={i >= hp ? '#817e8e' : hp * 3 <= max ? '#ff6656' : color}
+            toneMapped={false}
+          />
+        </mesh>
+      ))}
     </Billboard>
   )
 }

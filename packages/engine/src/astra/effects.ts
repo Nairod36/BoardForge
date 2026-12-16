@@ -217,6 +217,7 @@ export function setup(s: GameState, d: GameDefinition) {
       if (top) c.Transform.position = top.point
       c.Unit = {
         health: p.health,
+        maxHealth: p.health,
         power: 1,
         range: 1,
         steps: Math.min(8, p.speed),

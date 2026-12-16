@@ -4,7 +4,7 @@ import { Html } from '@react-three/drei'
 import { feltBasis, unproject, type Lens, type Steer, type Shot } from './tableCamera'
 import { TraditionalBoard, kalahAt } from './TraditionalBoard'
 import { useTableBeat, Transfer, Arrival, type Beat } from './TableMotion'
-import { MissionBoard } from './MissionBoard'
+import { MissionBoard, Health } from './MissionBoard'
 import { sheet } from '@tableverse/game-schema'
 import { Mini, Rest, Disc, Print, Card, Contact } from './FeltObjects'
 import { ClassicBoard, boardSize, cellOf, center, cellLabel } from './ClassicBoard'
@@ -32,6 +32,7 @@ import {
 } from '@tableverse/game-schema'
 
 export type LiveTable = {
+  trays?: import('@tableverse/game-schema').PlayerTray[]
   watchers?: number[]
   action?: { seat: number; revision: number }
   players: number[]
@@ -752,6 +753,7 @@ function Board({
                 height={size * 0.52}
                 yaw={(seatAngles(colors.length, m)[f.owner] * Math.PI) / 180}
               />
+              {m.id !== 'courier' && f.hp < f.max && <Health hp={f.hp} max={f.max} color={color} />}
               {!detail && m.id !== 'courier' && (
                 <Print
                   w={size * 0.56}
@@ -759,7 +761,7 @@ function Board({
                   y={0.022}
                   z={size * 0.375}
                   color={f.spent && f.owner === active ? '#c3bfd1' : '#fff2db'}
-                  label={f.hp + '♥'}
+                  label={f.hp + '/' + f.max + '♥'}
                 />
               )}
               {f.cargo >= 0 && (

@@ -143,6 +143,10 @@ export function start(
       d.settings.variant,
     )
   if (d.settings.duel) dealDuel(state, d.settings.variant)
+  for (const {
+    components: { Unit },
+  } of state.entities)
+    if (Unit) Unit.maxHealth = Unit.health
   if (d.settings.astra) {
     setup(state, d)
     if (!draft) {
@@ -470,6 +474,7 @@ function base(d: GameDefinition, prev: GameState, a: GameAction, actor: number):
   s.events = [
     {
       ...(a.type === 'roll' ? { dieId: a.id } : {}),
+      ...(die ? { dice: [{ seat: actor, sides: c?.Dice?.sides ?? 6, values: [die] }] } : {}),
       ...(e ? { pieceId: e.id } : {}),
       ...(viewers ? { audience: viewers } : {}),
       ...(pulse ? { pulse } : {}),

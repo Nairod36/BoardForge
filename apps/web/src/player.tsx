@@ -1,3 +1,4 @@
+import { useHeartbeat } from './Visits'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router'
@@ -15,6 +16,7 @@ import './immersive.css'
 import './player.css'
 
 function Player() {
+  useHeartbeat()
   useLocale()
   const view = useRoom((s) => s.view)
   const [offline, setOffline] = useState(!navigator.onLine)

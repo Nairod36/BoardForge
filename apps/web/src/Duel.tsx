@@ -1,5 +1,6 @@
 import { BotLauncher } from './Bots'
 import { VariantSummary } from './VariantRules'
+import { projectRules } from './projectRules'
 import { Heart, Shield, Swords, Trophy, Users, Play, Link2 } from 'lucide-react'
 import type { GameState } from '@tableverse/game-schema'
 import { duel } from '@tableverse/asset-library'
@@ -166,30 +167,9 @@ export function DuelPanel({ game: s }: { game: GameState }) {
         <div className="duel-rules">
           <h3>{t('Comment jouer')}</h3>
           {s.duelVariant && <VariantSummary id="duel" settings={s.duelVariant} />}
-          <p>
-            {t(
-              'Attaquez le bouclier horizontal. Même si le coup le brise, la vie reste intacte. À zéro PV, la partie est perdue.',
-            )}
-          </p>
-          <p>
-            {s.duelVariant?.values.recharges !== undefined
-              ? t(
-                  'Vous pouvez remplacer votre bouclier par une carte plus forte s’il vous reste une recharge.',
-                )
-              : t(
-                  'Deux fois par manche, vous pouvez remplacer votre bouclier par votre carte d’attaque si elle est plus forte.',
-                )}
-          </p>
-          <p>
-            {s.duelVariant
-              ? 'Après chaque action, piochez puis passez la main. Figures · ' +
-                (s.duelVariant.values.face ?? 10) +
-                ' · As · ' +
-                (s.duelVariant.values.ace ?? 11)
-              : t(
-                  'Chaque action donne une nouvelle carte et passe la main. Les figures valent 10, les as 11.',
-                )}
-          </p>
+          {projectRules.duel.slice(0, s.duelVariant ? 3 : 4).map((rule) => (
+            <p key={rule}>{t(rule)}</p>
+          ))}
           {!!s.events.length && <h3>{t('Derniers coups')}</h3>}
           {s.events.slice(0, 6).map((e) => (
             <p key={e.revision}>

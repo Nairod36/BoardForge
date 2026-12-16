@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { database as db } from '@tableverse/database'
 import {
   GameDefinition,
+  Astra,
   Profile,
   defaultLook,
   titles,
@@ -121,6 +122,40 @@ export function community(
           select: { id: true },
         })
         return { id: room.id, pass }
+      })
+      // Only public manuals and rule books explicitly placed on the shelf. No game definitions,
+      // private projects, workshop identifiers or ownership credentials in the response.
+      const shelf = z.array(Astra.shape.rules).max(12)
+      api.get<ById>('/shelf/:id', async (req, rep) => {
+        if (!/^[a-f0-9]{18}$/.test(req.params.id)) return rep.code(404).send()
+        const room = await db.personalSalon.findUnique({
+          where: { id: req.params.id },
+          select: { ownerId: true, shelf: true },
+        })
+        if (!room) return rep.code(404).send()
+        const manuals = await db.release.findMany({
+          where: {
+            ownerId: room.ownerId,
+            visibility: 'public',
+            hidden: false,
+            manual: { not: '' },
+          },
+          select: { name: true, manual: true },
+          take: 48,
+          orderBy: { createdAt: 'desc' },
+        })
+        return { books: shelf.safeParse(room.shelf).data ?? [], manuals }
+      })
+      api.post<ById>('/shelf/:id', { bodyLimit: 196608 }, async (req, rep) => {
+        const id = await owner(req)
+        if (!id) return rep.code(401).send()
+        const input = shelf.safeParse(req.body)
+        if (!input.success) return rep.code(400).send()
+        const updated = await db.personalSalon.updateMany({
+          where: { id: req.params.id, ownerId: id },
+          data: { shelf: input.data },
+        })
+        return updated.count ? { ok: true } : rep.code(403).send()
       })
       api.post('/avatar', { bodyLimit: 2048 }, async (req, rep) => {
         const id = await owner(req)

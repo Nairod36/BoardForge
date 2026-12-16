@@ -550,7 +550,7 @@ function Recipe({
   )
 }
 
-function summary(r: KeywordRule) {
+export function summary(r: KeywordRule) {
   const group = (v: Clause[][]) =>
     v
       .map((g) =>

@@ -1,7 +1,9 @@
+import { DoorOpen, BookOpen, Hammer } from 'lucide-react'
 import faces from './faces.webp'
 import covers from './tables.webp'
 import {
   gameChair,
+  diceTrays,
   fitTable,
   seatAngles,
   desks,
@@ -151,6 +153,7 @@ export const MeetingTable = memo(function MeetingTable({
   view,
   panel,
   onScreen,
+  onPlace,
   focus,
   decorPreview,
   play,
@@ -159,6 +162,7 @@ export const MeetingTable = memo(function MeetingTable({
 }: {
   panel?: HTMLElement | null
   onScreen?: () => void
+  onPlace?: (spot: 'library' | 'studio' | 'door') => void
   decorPreview?: Decor
   focus?: boolean
   play?: Play
@@ -224,7 +228,7 @@ export const MeetingTable = memo(function MeetingTable({
   if (view) {
     const { hall, game } = view
     const decor = decorPreview ?? hall?.decor ?? view.salon?.decor
-    const plan = desks(decor?.layout)
+    const plan = desks(decor?.layout, decor?.positions)
     const all = hall?.presence ?? view.presence
     const coords: Positions = { ...positions }
     const global = (local: number) => hall?.slots[local] ?? local
@@ -242,6 +246,7 @@ export const MeetingTable = memo(function MeetingTable({
       const event = game.events[0]
       tables[play.index] = {
         ...current,
+        trays: diceTrays(game),
         label: view.metadata.name,
         detail: '',
         game: view.metadata.name,
@@ -307,7 +312,34 @@ export const MeetingTable = memo(function MeetingTable({
     return (
       <Hall
         art={art}
+        personal={!!view.salon?.personal}
+        sitLabels={{
+          sit: t('Rejoindre le canapé'),
+          leave: t('Quitter le canapé'),
+          stand: t('Se lever'),
+          sofa: t('Canapé'),
+        }}
+        spots={
+          onPlace && !play && !decorPreview
+            ? {
+                door: {
+                  icon: <DoorOpen />,
+                  label: t('Changer de salon'),
+                  open: () => onPlace('door'),
+                },
+                library: view.salon?.personal
+                  ? { icon: <BookOpen />, label: t('Bibliothèque'), open: () => onPlace('library') }
+                  : undefined,
+                studio:
+                  view.salon?.personal && view.salon.canDecorate
+                    ? { icon: <Hammer />, label: t('Mon atelier'), open: () => onPlace('studio') }
+                    : undefined,
+              }
+            : undefined
+        }
         interior={decor?.interior}
+        display={decor?.display}
+        places={decor?.positions}
         screen={decor?.screen !== false}
         panel={panel}
         onScreen={onScreen}

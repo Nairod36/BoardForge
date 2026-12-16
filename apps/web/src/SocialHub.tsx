@@ -33,6 +33,7 @@ import {
   ChevronLeft,
   ShieldCheck,
 } from 'lucide-react'
+import { Visit } from './Visits'
 import { GradeBadge } from './Shop'
 import { LevelBadge } from './Progress'
 import { gameDisplayName } from '@tableverse/game-schema'
@@ -222,6 +223,7 @@ function Contact({ p, short = false }: { p: Person; short?: boolean }) {
   return (
     <div className="hub-contact">
       <Face p={p} />
+      {friend && <Visit friend={friend} me={data.me.id} send={send} manage />}
       {blocked ? (
         <Button disabled={busy} onClick={() => act('unblock')}>
           {translate('Débloquer')}
@@ -257,7 +259,7 @@ function Contact({ p, short = false }: { p: Person; short?: boolean }) {
   )
 }
 function People() {
-  const { data } = useHub()
+  const { data, send, busy } = useHub()
   const [raw, change] = useState('')
   const [q, search] = useState('')
   useEffect(() => {
@@ -302,6 +304,20 @@ function People() {
         )
       ) : (
         <>
+          <label className="visit-privacy">
+            <input
+              type="checkbox"
+              checked={!!data.privateRoom}
+              disabled={busy}
+              onChange={(e) => void send({ kind: 'privacy', privateRoom: e.target.checked })}
+            />
+            {translate('Profil privé · masquer ma présence et mon salon')}
+          </label>
+          <p>
+            {translate(
+              'Vos proches peuvent rejoindre les salons que vous accueillez sans demander. En privé, seul un lien partagé permet de vous retrouver.',
+            )}
+          </p>
           {!!data.incoming.length && (
             <>
               <h3>
@@ -810,7 +826,12 @@ function Main({ data }: { data: Contacts }) {
     notify('')
     try {
       await request('social', { viewer: data.me.id, action })
-      if (action.kind === 'contact' || action.kind === 'message')
+      if (
+        action.kind === 'contact' ||
+        action.kind === 'message' ||
+        action.kind === 'visit' ||
+        action.kind === 'privacy'
+      )
         await cache.invalidateQueries({ queryKey: ['contacts'] })
       if (action.kind === 'contact') cache.removeQueries({ type: 'inactive' })
       if (action.kind === 'report') notify(translate('Signalement transmis.'))
@@ -952,7 +973,7 @@ function Connected() {
   const contacts = useQuery({
     queryKey: ['contacts'],
     queryFn: () => request<Contacts>('social'),
-    refetchInterval: 20000,
+    refetchInterval: 10000,
   })
   if (contacts.isPending) return <p>{translate('Ouverture de l’espace social…')}</p>
   if (contacts.isError)

@@ -1,3 +1,5 @@
+import { DiceTray } from './DiceRails'
+import type { PlayerTray } from '@tableverse/game-schema'
 import { ReactionIcon } from './ReactionIcon'
 import { isHuman, humanColors, defaultLook, type Look, type Profile } from '@tableverse/game-schema'
 import { Ball, Face, Clothes, Legs, Tail } from './Costume'
@@ -517,6 +519,7 @@ function Observer({
 export function Lounge({
   board,
   seats,
+  trays,
   spectators,
   locks,
   event,
@@ -525,6 +528,7 @@ export function Lounge({
 }: {
   board: Board
   seats: Seat[]
+  trays?: PlayerTray[]
   spectators?: Spectator[]
   locks?: Record<string, number>
   event?: GameEvent
@@ -555,6 +559,11 @@ export function Lounge({
               rotation-y={place.angle}
               scale={place.scale}
             >
+              {trays?.[i] && (
+                <group position={[0, 0.05, 1.31]}>
+                  <DiceTray tray={trays[i]} animate={animate} />
+                </group>
+              )}
               <RoundedBox
                 args={[1.97, 2.49, 0.39]}
                 position={[0, -0.02, -0.64]}

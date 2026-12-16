@@ -27,6 +27,8 @@ import { Gem } from 'lucide-react'
 import { thumbnail } from '@tableverse/renderer'
 import { demos } from './Start'
 import { Button } from './controls'
+import { RuleDialog, RulesButton } from './GameRules'
+import { isProjectGame, type ProjectGame } from './projectRules'
 import { translate as t } from './i18n'
 import { request } from './Projects'
 
@@ -179,6 +181,7 @@ export function GameShelf({
   locked?: boolean
 }) {
   const authenticated = useIdentity((s) => s.authenticated)
+  const [guide, preview] = useState<{ id: Title | ProjectGame; name: string }>()
   const [login, signIn] = useState(false)
   const [sort, sortBy] = useState('popular')
   const [tick, reload] = useState(0)
@@ -343,6 +346,7 @@ export function GameShelf({
         </nav>
       )}
       {tab === 1 && error && <p role="alert">{error}</p>}
+      {guide && <RuleDialog {...guide} close={() => preview(undefined)} />}
       {login && <MemberDialog close={finishLogin} dress={finishLogin} />}
       {!compact && tab === 0 && (
         <nav className="ed-filters" aria-label={t('Types de jeux')}>
@@ -401,7 +405,16 @@ export function GameShelf({
                 </span>
               </button>
             )
-            if (!release) return tile
+            if (!release) {
+              const id = g.edition ?? (isProjectGame(g.id) ? g.id : undefined)
+              if (!id || compact) return tile
+              return (
+                <div key={g.id} className="game-with-rules">
+                  {tile}
+                  <RulesButton name={name} show={() => preview({ id, name })} />
+                </div>
+              )
+            }
             const gemTitle = t(
               release.mine
                 ? 'Votre création'

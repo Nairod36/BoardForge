@@ -1,3 +1,4 @@
+import { RoomPlan } from './RoomPlan'
 import { InteriorControls } from './InteriorControls'
 import { useState, useEffect } from 'react'
 import {
@@ -53,7 +54,13 @@ export function Customize({
             disabled={locked && n !== value.layout}
             type="button"
             aria-pressed={value.layout === n}
-            onClick={() => set({ ...value, layout: n })}
+            onClick={() =>
+              set({
+                ...value,
+                layout: n,
+                positions: n === value.layout ? value.positions : undefined,
+              })
+            }
           >
             <span className={'mini-plan plan-' + n}>
               {Array.from({ length: n }, (_, i) => (
@@ -94,6 +101,7 @@ export function Customize({
         />
         {t('Afficher l’écran mural')}
       </label>
+      <RoomPlan value={value} set={set} locked={locked} />
       <InteriorControls value={value} set={set} />
     </div>
   )
@@ -136,6 +144,7 @@ export function Settings({ view, preview }: { view: RoomView; preview: (decor?: 
             className="member-form room-design"
             onSubmit={(e) => {
               e.preventDefault()
+              if (!Decor.safeParse(value).success) return
               useRoom.getState().room?.send('decorate', value)
               show(false)
             }}

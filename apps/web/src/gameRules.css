@@ -1,0 +1,154 @@
+.game-with-rules {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  min-width: 0;
+}
+.game-with-rules .game-tile {
+  width: 100%;
+  flex: 1;
+}
+.game-with-rules .guide-open {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 9px;
+  min-width: 36px;
+  min-height: 34px;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #f5efff;
+  background: #171322eb;
+  border: 1px solid #ffffff47;
+  box-shadow: 0 2px 6px #0f0b201f;
+}
+.guide-open svg {
+  width: 16px;
+  height: 16px;
+}
+.game-with-rules .guide-open:is(:hover, :focus-visible) {
+  color: white;
+  background: #5836a1;
+  border-color: #cab6ff;
+}
+.dialog:has(.game-guide) {
+  width: min(520px, 94vw);
+  gap: 8px;
+  overscroll-behavior: contain;
+  color: #edebf6;
+}
+.dialog:has(.game-guide) > h2 {
+  position: sticky;
+  top: -20px;
+  z-index: 1;
+  background: var(--panel);
+  padding-block: 4px;
+  margin-bottom: 0;
+}
+.rule-reader:focus {
+  outline: none;
+}
+.game-guide {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.dialog .game-guide h3 {
+  color: #fff;
+  font-size: 21px;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.game-guide h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #cdb9ff;
+  font-size: 14px;
+  line-height: 1.35;
+  margin: 0 0 3px;
+  font-weight: 650;
+}
+.game-guide h4 svg {
+  width: 16px;
+  height: 16px;
+}
+.dialog .game-guide p,
+.dialog .game-variant > p {
+  margin: 0;
+  display: block;
+  line-height: 1.48;
+  font-size: 14px;
+  color: #e3e1ee;
+}
+.game-guide .mill-definition {
+  display: grid;
+  grid-template-columns: min(27%, 109px) minmax(0, 1fr);
+  align-items: center;
+  gap: 13px;
+  background: #153136;
+  border: 1px solid #34706e;
+  padding: 12px;
+  border-radius: 12px;
+}
+.mill-example {
+  width: 100%;
+}
+.mill-definition h4 {
+  color: #ffda92;
+}
+.game-guide small {
+  display: block;
+  color: #c6c2d5;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.game-guide details {
+  border-top: 1px solid #ffffff20;
+}
+.dialog .game-guide summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #cdb9ff;
+  padding: 12px 0 6px;
+  line-height: 1.4;
+}
+.game-guide summary:is(:hover, :focus-visible) {
+  color: white;
+}
+.game-guide details p + p {
+  margin-top: 10px;
+}
+@media (max-width: 500px) {
+  .dialog:has(.game-guide) {
+    padding: 15px;
+  }
+  .dialog:has(.game-guide) > h2 {
+    top: -15px;
+  }
+  .game-guide {
+    gap: 12px;
+  }
+  .game-guide .mill-definition {
+    padding: 10px;
+    gap: 9px;
+  }
+}
+@container (max-width: 228px) {
+  .guide-open span {
+    display: none;
+  }
+  .game-with-rules .guide-open {
+    padding-inline: 5px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+}

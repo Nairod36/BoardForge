@@ -165,6 +165,7 @@ function race(
     const die = s.entities.find((e) => e.id === a.id)!.components.Dice!
     const face = (die.value = 1 + Math.floor(random(s) * 6))
     event.dieId = a.id
+    event.dice = [{ seat: i, sides: die.sides, values: [face] }]
     if (!v.rolls) v.origin = p.progress
     else bust = face <= 2
     p.progress = bust ? v.origin : Math.min(path.length - 1, p.progress + face)

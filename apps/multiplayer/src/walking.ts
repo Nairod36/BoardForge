@@ -109,8 +109,8 @@ export class Walking {
       this.dirty = true
     }
   }
-  constructor(size: LayoutSize = 1) {
-    this.tables = desks(size)
+  constructor(size: LayoutSize = 1, points?: Point[]) {
+    this.tables = desks(size, points)
   }
   enter(seat: number) {
     const n = seat < 0 ? 16 - seat - 1 : seat,
@@ -122,6 +122,9 @@ export class Walking {
     } else {
       const row = this.tables.length === 3 ? [6.65, 9.6, 12.55, 15.5] : [1.65, 5.4, 9.15, 12.9]
       this.positions[seat] = { x: side * row[pair], z: n < 8 ? 8.6 : n < 16 ? -9 : 10.85 }
+    }
+    if (this.tables.some((d) => insideDesk(this.positions[seat], d))) {
+      this.positions[seat] = { x: side * (1 + pair * 4), z: n < 8 ? 11.8 : -11.8 }
     }
   }
   leave(seat: number) {

@@ -232,6 +232,9 @@ function strike(s: GameState, m: Match, i: number, j: number) {
   const accuracy = a.ability === 'focus' && !c.moved ? 3 : 4
   const rolls = range(count).map(() => die(s, 6))
   const saves = rolls.filter((r) => r >= accuracy).map(() => die(s, 6))
+  const hand = (c.dice ??= [])
+  hand.push({ seat: f.owner, sides: 6, values: rolls })
+  if (saves.length) hand.push({ seat: target.owner, sides: 6, values: saves })
   const threshold = Math.max(2, d.armor - cover - shield)
   const hits = saves.filter((v) => v < threshold).length
   const wounds = hits + (rolls.filter((r) => r === 6).length >= 2 ? 1 : 0)
@@ -318,9 +321,11 @@ function begin(s: GameState, m: Match) {
   c.selected = -1
   c.moved = false
   c.contracts.fill(-1)
-  c.initiative = s.players.map(
-    (_, i) => die(s, 20) + (adventure ? sheet(b, m.figures[i]).speed : 0),
-  )
+  c.initiative = s.players.map((_, i) => {
+    const value = die(s, 20)
+    ;(c.dice ??= []).push({ seat: i, sides: 20, values: [value] })
+    return value + (adventure ? sheet(b, m.figures[i]).speed : 0)
+  })
   c.order = range(s.players.length).sort((a, b) => c.initiative[b] - c.initiative[a] || a - b)
   if (b.mode === 'citadels') c.weather = (m.wind + m.round - 1) % 3
   if (b.mode === 'rift') c.weather = (m.wind + 2 * m.round) % 9
@@ -518,6 +523,7 @@ function encounter(s: GameState, m: Match, i: number, k: number): Option[] {
         const rolls = [die(s, 20)]
         const edge = Number(t.boost || safe) - Number(t.slow)
         if (edge !== 0) rolls.push(die(s, 20))
+        ;(c.dice ??= []).push({ seat: s.active, sides: 20, values: rolls })
         const best = edge > 0 ? Math.max(...rolls) : Math.min(...rolls)
         t.boost = false
         c.rolled = 'd20 [' + rolls.join(' / ') + '] + ' + bonus + ' contre ' + dc

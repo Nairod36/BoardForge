@@ -3,6 +3,7 @@ import { database as db, type Prisma } from '@tableverse/database'
 import { Profile } from '@tableverse/game-schema'
 import { SocialAction } from '@tableverse/game-schema'
 import { z } from 'zod'
+import { access, visit, visitFields } from './visits'
 import { gradeBadge } from './shop'
 import { levelOf } from '@tableverse/game-schema'
 
@@ -81,6 +82,16 @@ export function social(
         const id = await owner(req)
         return id ? db.user.findUnique({ where: { id }, select: projection }) : null
       }
+      api.post('/presence', { bodyLimit: 80 }, async (req, rep) => {
+        const id = await owner(req)
+        if (!id) return rep.code(401).send()
+        await db.user.update({
+          where: { id },
+          data: { lastSeen: new Date() },
+          select: { id: true },
+        })
+        return { ok: true }
+      })
       api.get('/social', async (req, rep) => {
         const user = await current(req)
         if (!user) return rep.code(401).send()
@@ -93,11 +104,17 @@ export function social(
           ? { cursor: { id: before }, skip: 1 }
           : {}
         if (page === 'contacts') {
-          const [edges, blocked, unread] = await Promise.all([
+          const now = new Date()
+          const fields = { ...projection, ...visitFields(now) }
+          const [edges, blocked, unread, privacy] = await Promise.all([
             db.friendship.findMany({
               where: { OR: [{ senderId: me }, { recipientId: me }] },
               orderBy: { updatedAt: 'desc' },
-              include: { sender: { select: projection }, recipient: { select: projection } },
+              include: {
+                sender: { select: fields },
+                recipient: { select: fields },
+                requests: true,
+              },
             }),
             db.socialBlock.findMany({
               where: { blockerId: me },
@@ -108,18 +125,21 @@ export function social(
               where: { recipientId: me, readAt: null },
               _count: { _all: true },
             }),
+            db.user.findUnique({ where: { socialId: me }, select: { privateRoom: true } }),
           ])
           const counts = new Map(unread.map((x) => [x.senderId, x._count._all]))
           const list = edges.map((e) => ({
+            visit: access(e, me, now),
             accepted: e.accepted,
             sent: e.senderId === me,
             user: person(e.senderId === me ? e.recipient : e.sender),
           }))
           return {
+            privateRoom: privacy?.privateRoom,
             me: person(user),
             friends: list
               .filter((e) => e.accepted)
-              .map((e) => ({ ...e.user, unread: counts.get(e.user.id) ?? 0 }))
+              .map((e) => ({ ...e.user, ...e.visit, unread: counts.get(e.user.id) ?? 0 }))
               .sort((a, b) => b.unread - a.unread),
             incoming: list.filter((e) => !e.accepted && !e.sent).map((e) => e.user),
             outgoing: list.filter((e) => !e.accepted && e.sent).map((e) => e.user),
@@ -270,6 +290,19 @@ export function social(
           const run = () =>
             db.$transaction(
               async (tx) => {
+                if (a.kind === 'visit') return visit(tx, me, a)
+                if (a.kind === 'privacy') {
+                  await tx.user.update({
+                    where: { socialId: me },
+                    data: { privateRoom: a.privateRoom },
+                    select: { socialId: true },
+                  })
+                  if (a.privateRoom)
+                    await tx.roomRequest.deleteMany({
+                      where: { current: { user: { socialId: me } } },
+                    })
+                  return true
+                }
                 if (a.kind === 'contact') {
                   const other = a.target,
                     key = pair(me, other)

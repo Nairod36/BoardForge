@@ -152,6 +152,7 @@ function roll(
   const prev = rolls.at(-1)
   if (
     prev &&
+    prev.seat === e.components.Ownership &&
     prev.name === e.name &&
     prev.item === id &&
     prev.threshold === threshold &&
@@ -159,7 +160,18 @@ function roll(
   ) {
     prev.values.push(...values)
     prev.hits += hits
-  } else rolls.push({ name: e.name, item: id, sides: 6, color, values, hits, threshold, bonus })
+  } else
+    rolls.push({
+      seat: e.components.Ownership,
+      name: e.name,
+      item: id,
+      sides: 6,
+      color,
+      values,
+      hits,
+      threshold,
+      bonus,
+    })
   if (sixes && (id === 'JET01' || id === 'JET02')) ev.trace.push('JET04 · ' + id + ' ×' + sixes)
   return { hits, sixes }
 }

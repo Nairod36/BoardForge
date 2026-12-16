@@ -7,6 +7,7 @@ import {
   type Interior,
 } from '@tableverse/game-schema'
 import { DisplayGame, GalleryArt, Pool } from './SalonArt'
+import { DiceRails } from './DiceRails'
 import { Cinema } from './Cinema'
 import { Tabletop, type LiveTable, type Play } from './Tabletop'
 import { playerFrame, frameSize, radians, shortAngle } from './tableCamera'
@@ -21,6 +22,8 @@ import {
   onSofa,
   sofaPlace,
   tvWall,
+  screenDefault,
+  type ScreenPosition,
   sofaZ,
   desks,
   insideDesk,
@@ -45,8 +48,98 @@ function Block({ at, size, color }: { at: Vec; size: Vec; color: string }) {
   )
 }
 
+type Destination = { icon: React.ReactNode; label: string; open: () => void }
+type Places = { door: Destination; library?: Destination; studio?: Destination }
+function Landmark({ place, at }: { place?: Destination; at: Vec }) {
+  return place ? (
+    <Html center position={at} zIndexRange={[3, 2]}>
+      <button
+        className="hall-place"
+        title={place.label}
+        aria-label={place.label}
+        onClick={() => place.open()}
+      >
+        {place.icon}
+        <span>{place.label}</span>
+      </button>
+    </Html>
+  ) : null
+}
+function BackWall({
+  places,
+  personal,
+  wood,
+  trim,
+}: {
+  personal?: boolean
+  places?: Places
+  wood: string
+  trim: string
+}) {
+  const click = (spot?: Destination) => (e: { button: number; stopPropagation: () => void }) => {
+    if (spot && e.button === 0) {
+      e.stopPropagation()
+      spot.open()
+    }
+  }
+  return (
+    <>
+      <group position={[-11.8, 0, -8.99]} onPointerDown={click(places?.door)}>
+        <Block at={[0, 1.51, 0]} size={[2.06, 3.04, 0.34]} color={trim} />
+        <Block at={[0, 1.45, 0.14]} size={[1.8, 2.9, 0.26]} color="#241b34" />
+        <group rotation-y={-0.12}>
+          <Block at={[0, 1.42, 0.3]} size={[1.58, 2.8, 0.14]} color={wood} />
+          <Block at={[0, 1.91, 0.39]} size={[1.25, 1.27, 0.05]} color="#7a64bd" />
+          <Block at={[0, 1.91, 0.44]} size={[0.048, 1.3, 0.05]} color={trim} />
+          <Block at={[0, 1.91, 0.44]} size={[1.26, 0.045, 0.05]} color={trim} />
+          <Block at={[0, 0.58, 0.39]} size={[1.25, 0.78, 0.045]} color="#402d3f" />
+          <mesh position={[0.62, 1.19, 0.47]}>
+            <sphereGeometry args={[0.092, 12, 8]} />
+            <meshStandardMaterial color="#ffd582" metalness={0.5} />
+          </mesh>
+        </group>
+        <Block at={[0, 0.04, 0.96]} size={[2.26, 0.07, 1.2]} color="#974e75" />
+        <Landmark place={places?.door} at={[0, 3.72, 0.51]} />
+      </group>
+      {personal && (
+        <group position={[11.67, 0, -8.3]} onPointerDown={click(places?.studio)}>
+          <Block at={[0, 1.07, 0]} size={[2.28, 0.22, 1.47]} color={wood} />
+          {[-1, 1].map((side) => (
+            <Block key={side} at={[side * 0.82, 0.51, 0]} size={[0.36, 1.02, 1.12]} color={wood} />
+          ))}
+          <Block at={[-0.16, 1.2, 0.27]} size={[1.3, 0.035, 0.68]} color="#f0d7ab" />
+          <group rotation-x={-0.2}>
+            <Block at={[-0.03, 1.87, -0.25]} size={[1.59, 1.06, 0.12]} color={trim} />
+            <Block at={[-0.03, 1.87, -0.17]} size={[1.48, 0.93, 0.05]} color="#25253e" />
+            <mesh position={[0, 1.87, -0.055]} rotation={[0.4, 0.7, 0]}>
+              <boxGeometry args={[0.46, 0.46, 0.46]} />
+              <meshStandardMaterial color="#a679ff" />
+            </mesh>
+          </group>
+          <mesh position={[0.86, 1.33, 0.33]}>
+            <cylinderGeometry args={[0.153, 0.13, 0.32, 10]} />
+            <meshStandardMaterial color={trim} />
+          </mesh>
+          <Landmark place={places?.studio} at={[0, 3.44, 0]} />
+        </group>
+      )}
+    </>
+  )
+}
 type Theme = Decor['theme']
-const Room = memo(function Room({ theme, interior }: { theme: Theme; interior?: Interior }) {
+const Room = memo(function Room({
+  theme,
+  interior,
+  display,
+  spots,
+  personal,
+}: {
+  theme: Theme
+  interior?: Interior
+  display?: ScreenPosition
+  personal?: boolean
+  spots?: Places
+}) {
   const base = finishes[theme]
   const { wood, trim: gold, wall } = { ...base, ...interior }
   const light = interior?.lights === 'moon' ? '#9fbdff' : theme === 'neon' ? '#fa88f7' : '#ffb264'
@@ -63,6 +156,7 @@ const Room = memo(function Room({ theme, interior }: { theme: Theme; interior?: 
         intensity={bright ? 2.6 : 1.91}
       />
       <directionalLight position={[5, 4, -8]} color="#bbdeff" intensity={1.28} />
+      <BackWall personal={personal} places={spots} wood={wood} trim={gold} />
       <GalleryArt interior={interior} wood={wood} trim={gold} />
       <RoundedBox args={[26.92, 0.46, 19.45]} radius={0.21} position-y={-0.71}>
         <meshStandardMaterial color={gold} metalness={0.27} />
@@ -105,7 +199,16 @@ const Room = memo(function Room({ theme, interior }: { theme: Theme; interior?: 
         <group key={s}>
           <Block at={[13.15 * s, 0.4, 0]} size={[0.39, 1.2, 19]} color={wood} />
           <Block at={[13.15 * s, 1.02, 0]} size={[0.42, 0.1, 19]} color={gold} />
-          <group position={[7.6 * s, 0, -9.08]}>
+          <group
+            position={[7.6 * s, 0, -9.08]}
+            onPointerDown={(e) => {
+              if (e.button === 0 && spots?.library) {
+                e.stopPropagation()
+                spots.library.open()
+              }
+            }}
+          >
+            {s === -1 && <Landmark place={spots?.library} at={[0, 3.82, 0.47]} />}
             <Block at={[0, 1.87, 0]} size={[5.8, 2.8, 0.62]} color="#372535" />
             {[0, 1].map((row) => (
               <group key={row} position-y={0.6 + row * 1.28}>
@@ -121,32 +224,41 @@ const Room = memo(function Room({ theme, interior }: { theme: Theme; interior?: 
               </group>
             ))}
           </group>
-          {[-3.6, -11.9].map((x) => (
-            <group key={x} position={[s * x, 2.14, -8.93]}>
-              <Block at={[0, 0, 0]} size={[0.84, 1.77, 0.45]} color={wood} />
-              <mesh position-z={0.22}>
-                <octahedronGeometry args={[0.63]} />
-                <meshBasicMaterial color={theme === 'neon' ? '#ffbbfb' : '#ffeab3'} />
-              </mesh>
-              <mesh position-z={0.68} rotation-x={-0.64}>
-                <planeGeometry args={[3.7, 3.7]} />
-                <Inlay theme={theme} art="lamp" />
-              </mesh>
-              <pointLight position={[0, 0, 1]} color={light} intensity={8} distance={5} />
-            </group>
-          ))}
+          {(display && (Math.abs(display.x) > 0.3 || display.scale > 1.16) ? [] : [-3.6]).map(
+            (x) => (
+              <group key={x} position={[s * x, 2.14, -8.93]}>
+                <Block at={[0, 0, 0]} size={[0.84, 1.77, 0.45]} color={wood} />
+                <mesh position-z={0.22}>
+                  <octahedronGeometry args={[0.63]} />
+                  <meshBasicMaterial color={theme === 'neon' ? '#ffbbfb' : '#ffeab3'} />
+                </mesh>
+                <mesh position-z={0.68} rotation-x={-0.64}>
+                  <planeGeometry args={[3.7, 3.7]} />
+                  <Inlay theme={theme} art="lamp" />
+                </mesh>
+                <pointLight position={[0, 0, 1]} color={light} intensity={8} distance={5} />
+              </group>
+            ),
+          )}
         </group>
       ))}
-      <Block at={[0, 2, -9.18]} size={[4.85, 2.65, 0.28]} color={gold} />
-      <Block at={[0, 2, -9]} size={[4.56, 2.41, 0.17]} color="#59479e" />
-      <mesh position={[0, 2, -8.9]}>
-        <planeGeometry args={[4.58, 2.4]} />
-        <Inlay theme={theme} interior={interior} art="sky" />
-      </mesh>
+      {display && (
+        <group
+          position={[display.x / 1.5, display.y / 1.5, 0]}
+          scale={[display.scale, display.scale, 1]}
+        >
+          <Block at={[0, 0, -9.18]} size={[4.85, 2.65, 0.28]} color={gold} />
+          <Block at={[0, 0, -9]} size={[4.56, 2.41, 0.17]} color="#59479e" />
+          <mesh position={[0, 0, -8.9]}>
+            <planeGeometry args={[4.58, 2.4]} />
+            <Inlay theme={theme} interior={interior} art="sky" />
+          </mesh>
+        </group>
+      )}
       {theme === 'garden' &&
         interior?.plants !== false &&
         [-1, 1].map((s) => (
-          <group key={s} position={[s * 11.75, 0, -8.7]}>
+          <group key={s} position={[s * 12.62, 0, -6.99]}>
             {Array.from({ length: 13 }, (_, i) => (
               <Ball
                 key={i}
@@ -427,6 +539,11 @@ export function Hall({
   play,
   controls,
   screen = true,
+  display = screenDefault,
+  personal,
+  sitLabels,
+  places,
+  spots,
   live = false,
   panel,
   onScreen,
@@ -446,6 +563,11 @@ export function Hall({
   play?: Play
   controls?: ProjectControls
   screen?: boolean
+  sitLabels?: React.ComponentProps<typeof Cinema>['labels']
+  display?: ScreenPosition
+  places?: Point[]
+  personal?: boolean
+  spots?: Places
   live?: boolean
   panel?: HTMLElement | null
   onScreen?: () => void
@@ -462,9 +584,10 @@ export function Hall({
   onWalk: (p: Point) => void
   animate: boolean
 }) {
-  const plan = useMemo(() => desks(layout), [layout])
-  const seated = onSofa(positions[me])
-  const sit = () => onWalk(seated ? { x: 0, z: sofaZ + 2 } : sofaPlace(positions, me))
+  const plan = useMemo(() => desks(layout, places), [layout, places])
+  const seated = onSofa(positions[me], display.x)
+  const sit = () =>
+    onWalk(seated ? { x: display.x, z: sofaZ + 2 } : sofaPlace(positions, me, display.x))
   const active = play ? tables?.[play.index] : undefined
   const match = active?.surface?.match
   const fit = fitTable(match, active?.project?.board)
@@ -504,10 +627,19 @@ export function Hall({
         animate={animate}
       />
       <group scale={[1.5, 1.5, 1.5]}>
-        <Room theme={theme} interior={interior} />
+        <Room
+          personal={personal}
+          spots={spots}
+          display={screen ? display : undefined}
+          theme={theme}
+          interior={interior}
+        />
       </group>
       {screen && (
         <Cinema
+          labels={sitLabels}
+          fabric={interior?.sofa}
+          display={display}
           theme={theme}
           live={live}
           panel={panel}
@@ -534,6 +666,16 @@ export function Hall({
             <group scale={[size.width / 7.73, 1, size.depth / 4.15]}>
               <Furniture theme={theme} interior={interior} playing={!!t?.game} />
             </group>
+            {t?.trays && (
+              <DiceRails
+                trays={t.trays}
+                fit={size}
+                animate={animate}
+                facing={
+                  t.facing ?? t.project?.facing ?? seatAngles(t.trays.length, t.surface?.match)
+                }
+              />
+            )}
             {t?.project && (
               <ProjectTable
                 grips={t.grips}
@@ -609,10 +751,10 @@ export function Hall({
                   ? plan[play.index]
                   : undefined
               }
-              sofa={screen && onSofa(positions[+id])}
+              sofa={screen && onSofa(positions[+id], display.x)}
               facing={
-                screen && onSofa(positions[+id])
-                  ? tvWall
+                screen && onSofa(positions[+id], display.x)
+                  ? { ...tvWall, x: display.x }
                   : plan[
                       tables?.findIndex(
                         (t) => t.players.includes(+id) || t.watchers?.includes(+id),

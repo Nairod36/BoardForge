@@ -204,6 +204,7 @@ export const Entity = z
         Unit: z
           .object({
             health: z.int().min(0).max(30),
+            maxHealth: z.int().min(0).max(30).optional(),
             pattern: patternsSchema.optional(),
             steps: z.int().min(1).max(8),
             range: z.int().min(1).max(8),
@@ -646,6 +647,7 @@ export const GameAction = z.discriminatedUnion('type', [
 export type GameAction = z.infer<typeof GameAction>
 export type GameEvent = AstraEvent & {
   audience?: number[]
+  dice?: import('./tableLayout').PublicRoll[]
   dieId?: string
   pieceId?: string
   pulse?: { from: Vec; to: Vec; damage: number; target: string }
