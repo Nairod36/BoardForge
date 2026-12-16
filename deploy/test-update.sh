@@ -201,3 +201,14 @@ reject "$updater" --auto
 active "$more"
 cmp "$site/production.env" "$box/original"
 echo 'PASS main indisponible, site inchangé'
+
+# The previous installer activates the new release. The next idle poll must
+# enqueue certificate setup just once, without restarting the application.
+git -C "$remote" branch -m offline main
+if grep -q 'start --no-block boardforge-renew.service' "$box/systemctl"; then exit 1; fi
+sed -i 's/^DOMAIN=atelier.example.org$/DOMAIN=boardforge.fr/' "$site/production.env"
+run "$updater" --auto
+run "$updater" --auto
+[[ $(grep -cx 'start --no-block boardforge-renew.service' "$box/systemctl") == 1 ]]
+[[ ! -s "$box/docker" ]]
+echo 'PASS amorçage DuckDNS unique après activation de la révision'

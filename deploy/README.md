@@ -99,6 +99,19 @@ En cas d’échec avant la première activation, se placer dans `/opt/boardforge
 
 Les volumes `boardforge_data`, `boardforge_rooms` et `boardforge_certs` contiennent les données durables. Ne pas utiliser `docker compose down -v`. Pour une copie cohérente, interrompre les écritures des services API et multijoueur pendant une maintenance, exporter PostgreSQL avec `pg_dump -U postgres -d boardforge -Fc` depuis le conteneur db et copier le répertoire des salles. Chiffrer les sauvegardes et tester leur restauration sur un environnement isolé. Un retour à une révision antérieure impose de vérifier sa compatibilité avec les migrations appliquées. Aucune restauration automatique destructive.
 
+### Ancienne adresse DuckDNS
+
+Pour `DOMAIN=boardforge.fr`, conserver `boardforge.duckdns.org` sur la même IPv4 et le port 80 ouvert pour ACME. Nginx redirige les requêtes vers `https://boardforge.fr` avec un code 308 et conserve le chemin et les paramètres. Le navigateur conserve le fragment. Les autres installations n’activent pas cet alias.
+
+Le premier contrôle automatique sans nouvelle révision déclenche le service de renouvellement une fois. Il émet le certificat distinct `boardforge-duckdns` avec le compte Certbot existant. Le minuteur vérifie ensuite les deux certificats deux fois par jour. Un échec DuckDNS est signalé dans le journal et ne déclenche pas de retour arrière du site principal. En mode épinglé ou pour réessayer après une correction DNS, lancer `systemctl start boardforge-renew.service`.
+
+```bash
+journalctl -u boardforge-renew.service -n 30 --no-pager
+curl -sSI 'https://boardforge.duckdns.org/?room=TEST&table=2'
+```
+
+Configurer la cible Discord de la racine `/` sur `boardforge.fr/activity` et distribuer les nouvelles versions mobiles. Les clients qui limitent leur origine ou ouvrent un WebSocket doivent utiliser directement le nouveau domaine.
+
 ## Choix techniques
 
 - Nginx sert les fichiers Vite avec empreinte et précompression gzip. Le HTML est revalidé et les réponses de l’API et des salles ne sont pas stockées. Les requêtes WebSocket transitent sous `/rooms/`. Nginx masque les paramètres des liens dans son journal d’accès.

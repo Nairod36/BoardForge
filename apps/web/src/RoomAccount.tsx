@@ -115,7 +115,7 @@ function ActivityAccount({ close, dress }: { close: () => void; dress: () => voi
             onClick={() =>
               void openProfile().catch(() =>
                 fail(
-                  'Ouvrez https://boardforge.duckdns.org/#/discord-profile dans votre navigateur.',
+                  'Ouvrez https://boardforge.fr/#/discord-profile dans votre navigateur.',
                 ),
               )
             }

@@ -1,6 +1,6 @@
 # Publier BoardForge 1.0.0
 
-L’application regroupe les salons publics, la création et l’invitation, le salon privé du compte et les tables de jeu. Elle se connecte à [BoardForge](https://boardforge.duckdns.org/) et nécessite Internet. Son identifiant proposé sur les deux boutiques est `org.boardforge.play`. Le nom interne peut être `BoardForge` et le SKU Apple `BOARDFORGE-PLAY-001`. Confirmer leur disponibilité avant l’inscription. Tout changement d’identifiant impose de synchroniser les sources natives et les profils de signature puis de recompiler.
+L’application regroupe les salons publics, la création et l’invitation, le salon privé du compte et les tables de jeu. Elle se connecte à [BoardForge](https://boardforge.fr/) et nécessite Internet. Son identifiant proposé sur les deux boutiques est `org.boardforge.play`. Le nom interne peut être `BoardForge` et le SKU Apple `BOARDFORGE-PLAY-001`. Confirmer leur disponibilité avant l’inscription. Tout changement d’identifiant impose de synchroniser les sources natives et les profils de signature puis de recompiler.
 
 ## Contenu du dossier de livraison
 
@@ -14,12 +14,12 @@ L’application regroupe les salons publics, la création et l’invitation, le 
 
 | Champ | URL |
 | --- | --- |
-| Site | https://boardforge.duckdns.org/ |
-| Assistance et signalement | https://boardforge.duckdns.org/conditions.html#signalement |
-| Confidentialité | https://boardforge.duckdns.org/confidentialite.html |
-| Conditions | https://boardforge.duckdns.org/conditions.html |
-| Demande de suppression | https://boardforge.duckdns.org/confidentialite.html#mobile |
-| Accès au compte | https://boardforge.duckdns.org/?account=1 |
+| Site | https://boardforge.fr/ |
+| Assistance et signalement | https://boardforge.fr/conditions.html#signalement |
+| Confidentialité | https://boardforge.fr/confidentialite.html |
+| Conditions | https://boardforge.fr/conditions.html |
+| Demande de suppression | https://boardforge.fr/confidentialite.html#mobile |
+| Accès au compte | https://boardforge.fr/?account=1 |
 
 Le titulaire peut se connecter, rouvrir **Mon compte**, sélectionner **Supprimer mon compte** et confirmer son mot de passe. La suppression concerne également ses créations web. Vérifier l’adresse d’assistance publique indiquée sur la page de signalement avant de la communiquer aux boutiques.
 

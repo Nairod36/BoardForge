@@ -32,7 +32,7 @@ export function InviteButton({ long = false }: { long?: boolean }) {
   const desk =
     view.playingAt ?? view.tables?.findIndex((table) => table.players.includes(view.seat))
   const index = desk !== undefined && desk >= 0 ? desk : undefined
-  const url = inviteLink(playerOnly ? 'https://boardforge.duckdns.org' : location.origin, id, index)
+  const url = inviteLink(playerOnly ? 'https://boardforge.fr' : location.origin, id, index)
   async function invite() {
     try {
       if (inDiscord) return await inviteToActivity()
