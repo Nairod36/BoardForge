@@ -1,4 +1,8 @@
-import { test, expect } from '@playwright/test'
+import { test, expect as check } from '@playwright/test'
+
+// Both 3D clients use software rendering on CI. Keep CSS viewport sizes unchanged.
+const expect = check.configure({ timeout: 25000 })
+test.use({ deviceScaleFactor: 0.75 })
 
 test('two visitors share the screen and watch a live game from another table', async ({
   page: a,
@@ -8,6 +12,7 @@ test('two visitors share the screen and watch a live game from another table', a
   const b = await browser.newPage({
     viewport: { width: 390, height: 844 },
     reducedMotion: 'reduce',
+    deviceScaleFactor: 0.75,
   })
   const errors: string[] = []
   for (const p of [a, b]) p.on('pageerror', (e) => errors.push(e.message))
@@ -25,7 +30,9 @@ test('two visitors share the screen and watch a live game from another table', a
     await expect(b.locator('.salon-name')).toContainText('Le ciné-club', { timeout: 45000 })
     await a.getByLabel('Modifier le salon').click()
     await a.getByRole('button', { name: 'Néon' }).click()
+    await expect(a.getByRole('button', { name: 'Néon' })).toHaveAttribute('aria-pressed', 'true')
     await a.getByText('Appliquer', { exact: true }).click()
+    await expect(a.locator('.salon-page')).toHaveAttribute('data-theme', 'neon')
     await expect(b.locator('.salon-page')).toHaveAttribute('data-theme', 'neon')
     await a.getByLabel('Musique et vidéo').click()
     await a.getByText('Café velours').click()
