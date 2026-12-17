@@ -1,0 +1,100 @@
+import type { Board, TerrainTrack, Vec } from '@tableverse/game-schema'
+
+const radians = Math.PI / 180
+export function footprint(b: Board): Vec[] {
+  const r = b.cellSize / 2
+  if (b.grid !== 'hex')
+    return [
+      [-r, 0, -r],
+      [r, 0, -r],
+      [r, 0, r],
+      [-r, 0, r],
+    ]
+  return Array.from({ length: 6 }, (_, i) => {
+    const a = (i * Math.PI) / 3,
+      radius = b.cellSize / Math.sqrt(3)
+    return [Math.sin(a) * radius, 0, Math.cos(a) * radius] as Vec
+  })
+}
+
+// The direction points downhill. Constrain the plane to the tile's solid base,
+// including after changing cell size or switching between square and hex grids.
+export function gradient(b: Board, i: number, j: number) {
+  const tile = b.terrain[i + ',' + j]
+  if (!tile?.slope) return { x: 0, z: 0 }
+  const a = tile.slope.direction * radians,
+    x = -Math.cos(a),
+    z = -Math.sin(a)
+  const extent = Math.max(...footprint(b).map(([u, , v]) => x * u + z * v))
+  const scale = Math.min(Math.tan(tile.slope.angle * radians), tile.height / extent)
+  return { x: x * scale, z: z * scale }
+}
+
+// A single indexed solid for Three and Rapier. Four vertices per section:
+// top left/right and underside left/right. Keep the loop's lateral axis
+// continuous through the vertical tangents, where a world-up frame flips.
+export function trackMesh(t: TerrainTrack) {
+  const vertices: number[] = [],
+    indices: number[] = []
+  const yaw = t.direction * radians,
+    c = Math.cos(yaw),
+    s = Math.sin(yaw)
+  const r = t.radius,
+    width = t.width
+  function point(x: number, y: number, z: number) {
+    vertices.push(t.x + c * x - s * z, t.base + y, t.z + s * x + c * z)
+  }
+  function quad(a: number, b: number, c: number, d: number) {
+    indices.push(a, b, c, a, c, d)
+  }
+  const steps = 128
+  for (let n = 0; n <= steps; n++) {
+    const u = n / steps,
+      a = 2 * Math.PI * u
+    let x: number,
+      y: number,
+      z: number,
+      nx = 0,
+      ny = 1,
+      wx = 0,
+      wz = 1
+    if (t.kind === 'loop') {
+      // Offset entry and exit sideways so the two lanes never coincide.
+      const theta = Math.max(0, Math.min(1, (u - 0.125) / 0.75)) * 2 * Math.PI
+      x = r * (Math.sin(theta) + (u < 0.125 ? (u - 0.125) * 8 : u > 0.875 ? (u - 0.875) * 8 : 0))
+      y = r * (1 - Math.cos(theta))
+      z = -0.65 * width * Math.cos(theta / 2)
+      nx = -Math.sin(theta)
+      ny = Math.cos(theta)
+    } else if (t.kind === 'eight') {
+      x = 1.6 * r * Math.sin(a)
+      z = r * Math.sin(2 * a)
+      y = 0.5 * r * (1 + Math.cos(a))
+      const dx = 1.6 * Math.cos(a),
+        dz = 2 * Math.cos(2 * a),
+        len = Math.hypot(dx, dz)
+      wx = -dz / len
+      wz = dx / len
+    } else {
+      x = (u - 0.5) * 4 * r
+      z = 0
+      y = r * (1 - Math.cos(a)) * 0.5
+    }
+    for (const depth of [0, 0.08])
+      for (const side of [-width / 2, width / 2])
+        point(x + side * wx - depth * nx, y - depth * ny, z + side * wz)
+    const k = n * 4
+    if (n) {
+      quad(k - 4, k - 3, k + 1, k)
+      quad(k - 2, k + 2, k + 3, k - 1)
+      quad(k - 4, k, k + 2, k - 2)
+      quad(k - 3, k - 1, k + 3, k + 1)
+    }
+  }
+  if (t.kind !== 'eight') {
+    quad(0, 2, 3, 1)
+    const k = steps * 4
+    quad(k, k + 1, k + 3, k + 2)
+  }
+  return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) }
+}

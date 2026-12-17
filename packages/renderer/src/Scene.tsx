@@ -15,7 +15,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Board, Entity, Kind, Vec } from '@tableverse/game-schema'
-import { cell, dimensions, place, round } from '@tableverse/shared'
+import { cell, dimensions, place, round, gradient, trackMesh } from '@tableverse/shared'
 import { DieRoll } from './DieRoll'
 import { meshFromTriangles, mappedUV, pixelTexture } from './imports'
 import { model } from './models'
@@ -43,6 +43,7 @@ export type SceneProps = {
     paths?: Vec[][]
     objectives?: { point: Vec; color: string; name: string; points: number }[]
     badges?: Record<string, Badge>
+    marble?: { point: Vec; radius: number }
     cells?: Vec[]
     cellColors?: string[]
     volume?: { point: Vec; size: Vec; yaw: number; round: boolean }
@@ -105,16 +106,24 @@ function terrain(b: Board, grid: boolean) {
     for (let j = 0; j < b.rows; j++) {
       const [x, h, z] = cell(b, i, j),
         c = b.terrain[i + ',' + j]?.color ?? b.color
-      const layer = (y: number, height: number, scale: number, color: string) => {
+      const slope = gradient(b, i, j)
+      const layer = (y: number, height: number, scale: number, color: string, solid = false) => {
         const size = r * s * scale,
           rad = size / Math.sqrt(3)
-        add(
-          hex ? new T.CylinderGeometry(rad, rad, height, 6) : new T.BoxGeometry(size, height, size),
-          color,
-          [x, y - height / 2, z],
-        )
+        const g = hex
+          ? new T.CylinderGeometry(rad, rad, height, 6)
+          : new T.BoxGeometry(size, height, size)
+        if (slope.x || slope.z) {
+          const a = g.attributes.position
+          for (let n = 0; n < a.count; n++) {
+            if (solid && a.getY(n) < 0) continue
+            a.setY(n, a.getY(n) + a.getX(n) * slope.x + a.getZ(n) * slope.z)
+          }
+          g.computeVertexNormals()
+        }
+        add(g, color, [x, y - height / 2, z])
       }
-      layer(h - 0.065, b.thickness + h - 0.065, 1, '#775442')
+      layer(h - 0.065, b.thickness + h - 0.065, 1, '#775442', true)
       layer(h - 0.038, 0.084, 1, new T.Color(c).multiplyScalar(0.6).getStyle())
       layer(h, 0.044, grid ? 0.994 : 1, c)
       if (decorated && b.grid === 'hex') {
@@ -122,12 +131,30 @@ function terrain(b: Board, grid: boolean) {
         for (let n = 0; n < 3; n++) {
           const a = 7 * i + j * 4 + n * 2.1
           const pos: Vec = [x + Math.sin(a) * 0.31 * r, h + 0.005, z + Math.cos(a) * 0.31 * r]
+          pos[1] += slope.x * (pos[0] - x) + slope.z * (pos[2] - z)
           if (water) add(new T.BoxGeometry(0.093 * r, 0.011, 0.022 * r), '#96dddf', pos)
           else if (h > 0.12)
             add(new T.ConeGeometry(0.031 * r, 0.083 * r, 4), n === 2 ? '#d1db78' : '#669554', pos)
         }
       }
     }
+  for (const track of b.tracks ?? []) {
+    const { vertices, indices } = trackMesh(track)
+    const ribbon = new T.BufferGeometry()
+    ribbon.setAttribute('position', new T.BufferAttribute(vertices, 3))
+    ribbon.setIndex(new T.BufferAttribute(indices, 1))
+    const strip = ribbon.toNonIndexed()
+    ribbon.dispose()
+    strip.computeVertexNormals()
+    add(strip, '#395572', [0, 0, 0])
+    const colors = strip.attributes.color
+    const lane = new T.Color('#46b4bd'),
+      stripe = new T.Color('#ffcc70')
+    for (let section = 0; section < 128; section++) {
+      const color = section % 8 === 0 ? stripe : lane
+      for (let k = 0; k < 6; k++) colors.setXYZ(section * 24 + k, color.r, color.g, color.b)
+    }
+  }
   const g = mergeGeometries(tiles)
   tiles.forEach((t) => t.dispose())
   return g
@@ -1220,6 +1247,12 @@ export function BoardLayer({
             />
           ),
       )}
+      {props.tactical?.marble && (
+        <mesh position={props.tactical.marble.point} castShadow>
+          <sphereGeometry args={[props.tactical.marble.radius, 24, 16]} />
+          <meshStandardMaterial color="#ffa523" metalness={0.3} roughness={0.22} />
+        </mesh>
+      )}
       {props.tactical?.cells?.map(([x, y, z], i) => (
         <mesh key={i} position={[x, y + 0.047, z]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry
@@ -1233,9 +1266,7 @@ export function BoardLayer({
           />
         </mesh>
       ))}
-      {props.handles?.map((v, i) => (
-        <SegmentHandle key={'object-' + i} {...v} />
-      ))}
+      {props.handles?.map((v, i) => <SegmentHandle key={'object-' + i} {...v} />)}
       {props.tactical?.handles?.map((v, i) => (
         <SegmentHandle key={i} {...v} cancel={props.tactical?.cancel} />
       ))}

@@ -1,5 +1,5 @@
 import type { Board, Entity, Vec } from '@tableverse/game-schema'
-import { cell, dimensions, round } from '@tableverse/shared'
+import { cell, dimensions, round, footprint, gradient, trackMesh } from '@tableverse/shared'
 
 async function load() {
   const R = await import('@dimforge/rapier3d-compat')
@@ -55,10 +55,28 @@ export async function sandbox(board: Board, entities: Entity[]) {
       box((w / 2 + 0.1) * sign, 7, 0, 0.1, 10, d / 2)
       box(0, 7, (d / 2 + 0.1) * sign, w / 2, 10, 0.1)
     }
+    for (const track of board.tracks ?? []) {
+      const { vertices, indices } = trackMesh(track)
+      world.createCollider(
+        R.ColliderDesc.trimesh(vertices, indices)
+          .setFriction(0.08)
+          .setFrictionCombineRule(R.CoefficientCombineRule.Min),
+        floor,
+      )
+    }
+    const corners = footprint(board)
     for (let i = 0; i < board.cols; i++)
       for (let j = 0; j < board.rows; j++) {
         const [x, h, z] = cell(board, i, j)
-        if (h > 0) box(x, h / 2, z, board.cellSize / 2, h / 2, board.cellSize / 2)
+        if (h <= 0) continue
+        const tile = board.terrain[i + ',' + j]
+        const g = gradient(board, i, j)
+        const vertices = corners.flatMap(([u, , v]) => [u, -0.05, v, u, h + g.x * u + g.z * v, v])
+        const hull = R.ColliderDesc.convexHull(new Float32Array(vertices))
+        if (!hull) continue
+        if (tile.slope)
+          hull.setFriction(1 - tile.slope.slip).setFrictionCombineRule(R.CoefficientCombineRule.Min)
+        world.createCollider(hull.setTranslation(x, 0, z), floor)
       }
     const pieces = list.map((e) => {
       const { Transform: t, PhysicsBody: info, Mesh } = e.components

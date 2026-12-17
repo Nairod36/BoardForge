@@ -270,8 +270,35 @@ export const ModelGroups = z.array(
   }),
 )
 export type ModelGroup = z.infer<typeof ModelGroups>[number]
-const Cell = z.object({ color, height: z.number().min(0).max(3) }).strict()
+const bearing = z.number().min(0).max(360)
+const Cell = z
+  .object({
+    color,
+    height: z.number().min(0).max(3),
+    slope: z
+      .object({
+        angle: z.number().min(0).max(60),
+        direction: bearing,
+        slip: z.number().min(0).max(1),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+const Track = z
+  .object({
+    kind: z.enum(['loop', 'eight', 'wave']),
+    x: z.number().min(-40).max(40),
+    z: z.number().min(-40).max(40),
+    base: z.number().min(0).max(6),
+    direction: bearing,
+    radius: z.number().min(0.5).max(8),
+    width: z.number().min(0.25).max(3),
+  })
+  .strict()
+export type TerrainTrack = z.infer<typeof Track>
 export const Board = z.object({
+  tracks: z.array(Track).max(12).optional(),
   cols: z.int().min(2).max(24),
   rows: z.int().min(2).max(24),
   grid: z.enum(['square', 'hex', 'none']),
@@ -403,7 +430,8 @@ function duelLayout(entities: Entity[]) {
   return (
     new Set(pack.map((c) => c.name)).size === 52 &&
     pack.every(
-      (c) => /^(?:[2-9]|10|[JQKA])[♠♥♦♣]$/u.test(c.name) && c.name === String(c.rank) + c.family,
+      (c) =>
+        /^(?:[2-9]|10|[JQKA])[♠♥♦♣]$/u.test(c.name) && c.name === String(c.rank) + c.family,
     )
   )
 }

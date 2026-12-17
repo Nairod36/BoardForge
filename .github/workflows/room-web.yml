@@ -1,7 +1,13 @@
-name: Web languages and room screen
+name: Web editor, languages and room screen
 on:
   pull_request:
     paths:
+      - 'apps/web/src/Relief.tsx'
+      - 'packages/shared/src/surfaces.ts'
+      - 'packages/renderer/src/Scene.tsx'
+      - 'packages/physics/src/index.ts'
+      - 'tests/terrain3d.test.ts'
+      - 'tests/construction.spec.ts'
       - 'apps/web/src/*json'
       - 'apps/web/src/i18n.ts'
       - 'apps/web/src/LanguagePicker.tsx'
@@ -55,4 +61,5 @@ jobs:
           sudo apt-get install -y ffmpeg
           ffmpeg -loglevel error -f lavfi -i testsrc2=size=128x72:rate=10 -f lavfi -i sine=frequency=440 -t 30 -c:v libvpx -c:a libopus "$RUNNER_TEMP/club.webm"
           echo "CLUB_TEST_VIDEO=$RUNNER_TEMP/club.webm" >> "$GITHUB_ENV"
+      - run: pnpm exec playwright test tests/construction.spec.ts -g "shape a blank grid" --reporter=line
       - run: pnpm exec playwright test tests/language.spec.ts tests/club.spec.ts --reporter=line
