@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SceneProps } from '@tableverse/renderer'
-import type { Vec } from '@tableverse/game-schema'
-import { cell, nearest } from '@tableverse/shared'
+import { entity } from '@tableverse/asset-library'
+import { sandbox } from '@tableverse/physics'
+import type { TerrainTrack, Vec } from '@tableverse/game-schema'
+import { cell, nearest, dimensions, trackMesh } from '@tableverse/shared'
 import { builder, useEditor } from '@tableverse/editor'
 import { Num } from './astra/Fields'
 import { locale, localized as l } from './i18n'
 
+const tr = (fr: string, en: string, ja: string) => (locale === 'ja' ? ja : l(fr, en))
 export function useRelief(active: boolean) {
   const { doc, edit } = useEditor()
   const b = doc.board
@@ -19,12 +22,88 @@ export function useRelief(active: boolean) {
     mark([])
     stroke.current = undefined
   }, [active, b.cols, b.rows, b.grid])
+  const [angle, tilt] = useState(15),
+    [direction, orient] = useState(0),
+    [slip, setSlip] = useState(90)
+  const [yaw, rotate] = useState(0)
+  const [kind, setKind] = useState<TerrainTrack['kind']>('loop')
+  const [size, setSize] = useState(1.5),
+    [width, setWidth] = useState(0.9),
+    [base, lift] = useState(0.15)
+  const [marble, show] = useState<{ point: Vec; radius: number }>()
+  const [failed, fail] = useState(false)
+  const run = useRef(0)
+  useEffect(() => {
+    show(undefined)
+    fail(false)
+    return () => {
+      run.current++
+    }
+  }, [active, b, cells])
   if (!active) return
+  const valid = cells.filter((n) => n >= 0 && n < b.cols * b.rows)
+  const plan = valid.length ? builder.slopePlan(b, valid, angle, direction) : undefined
+  const centers = valid.map((n) => cell(b, n % b.cols, Math.floor(n / b.cols)))
+  const middle = (axis: number) =>
+    centers.length ? centers.reduce((sum, p) => sum + p[axis], 0) / centers.length : 0
+  const track: TerrainTrack = {
+    kind,
+    x: middle(0),
+    z: middle(2),
+    base: base + Math.max(0, ...centers.map((p) => p[1])),
+    direction: yaw,
+    radius: size,
+    width,
+  }
+  const [w, d] = dimensions(b)
+  const fits =
+    width <= size &&
+    track.base <= 6 &&
+    trackMesh(track).vertices.every(
+      (v, i) => i % 3 === 1 || Math.abs(v) <= (i % 3 === 0 ? w : d) / 2,
+    )
+  const types = {
+    loop: tr('Looping', 'Loop', 'ループ'),
+    eight: tr('Grand huit', 'Figure eight', '立体交差の8の字'),
+    wave: tr('Bosse', 'Hump', '起伏'),
+  }
+  async function roll() {
+    const token = ++run.current
+    const start = centers.reduce((a, c) => (a[1] > c[1] ? a : c))
+    const radius = b.cellSize * 0.14
+    const ball = entity('sphere', [start[0], start[1] + radius + 0.03, start[2]])
+    const scale = radius / 0.429
+    ball.components.Transform.scale = [scale, scale, scale]
+    ball.components.PhysicsBody = {
+      shape: 'ball',
+      fixed: false,
+      vx: 0,
+      vz: 0,
+      bounce: 0,
+      friction: 1,
+    }
+    fail(false)
+    try {
+      const frames = await sandbox(b, [ball])
+      const begin = performance.now()
+      function tick(now: number) {
+        if (token !== run.current) return
+        const n = Math.min(frames.length - 1, Math.max(0, Math.floor((now - begin) * 0.06)))
+        const p = frames[n].get(ball.id)!
+        show({ point: [p[0], p[1] + radius, p[2]], radius })
+        if (n + 1 < frames.length) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    } catch {
+      if (token === run.current) fail(true)
+    }
+  }
   function at(v: Vec) {
     const q = nearest(b, v[0], v[2])
     return q.j * b.cols + q.i
   }
   const tactical: SceneProps['tactical'] = {
+    marble,
     hover() {},
     select() {},
     cells: cells.map((n) => cell(b, n % b.cols, Math.floor(n / b.cols))),
@@ -125,6 +204,71 @@ export function useRelief(active: boolean) {
             ))}
           </div>
           <section>
+            <h4>{tr('Inclinaison et glisse', 'Slope and sliding', '傾斜と滑り')}</h4>
+            <div className="as-grid">
+              <Num
+                name={tr('Inclinaison (°)', 'Slope (°)', '傾斜（°）')}
+                min={1}
+                max={60}
+                value={angle}
+                on={tilt}
+              />
+              <Num
+                name={tr('Direction (°)', 'Direction (°)', '方向（°）')}
+                max={360}
+                value={direction}
+                on={orient}
+              />
+            </div>
+            <p>
+              {tr(
+                'Descente vers +X à 0°, +Z à 90°.',
+                'Downhill toward +X at 0°, +Z at 90°.',
+                '下り方向は0°で＋X、90°で＋Zです。',
+              )}
+            </p>
+            <label>
+              {tr('Glisse', 'Slipperiness', '滑りやすさ')} · {slip} %
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={slip}
+                onChange={(e) => setSlip(+e.target.value)}
+              />
+            </label>
+            <button
+              className="as-go"
+              disabled={!plan}
+              onClick={() =>
+                edit(tr('Incliner', 'Tilt', '傾斜'), (doc) =>
+                  builder.terrain(doc, valid, 'slope', 0, 0, {
+                    angle,
+                    direction,
+                    slip: slip / 100,
+                  }),
+                )
+              }
+            >
+              {tr('Incliner', 'Tilt', '傾斜を適用')} {plan && plan.angle.toFixed(1) + '°'}
+            </button>
+            <p>
+              {tr(
+                'Angle limité par la hauteur du plateau. Aplanir retire la pente. La glisse agit sur les corps physiques.',
+                'Angle limited by board height. Flatten removes slopes. Sliding affects physics bodies.',
+                '盤面の高さに合わせて角度を制限します。平らにすると傾斜が消えます。滑りは物理オブジェクトに適用されます。',
+              )}
+            </p>
+            <button disabled={!valid.length} onClick={roll}>
+              {tr('Tester avec une bille', 'Drop test marble', 'ビー玉で試す')}
+            </button>
+            {failed && (
+              <p role="alert">
+                {tr('Simulation impossible', 'Simulation failed', 'シミュレーション失敗')}
+              </p>
+            )}
+          </section>
+          <section>
             <h4>{l('Colline automatique', 'Automatic hill')}</h4>
             <p>
               {l(
@@ -165,6 +309,111 @@ export function useRelief(active: boolean) {
           </section>
         </>
       )}
+      <section>
+        <h4>{tr('Pistes en volume', '3D tracks', '立体コース')}</h4>
+        <p>
+          {tr(
+            'Centre sur la sélection ou au milieu du plateau. Dimensions en unités du plateau.',
+            'Centered on the selection or board. Dimensions in board units.',
+            '選択範囲または盤面の中央に配置します。寸法は盤面の単位です。',
+          )}
+        </p>
+        <div className="as-row">
+          {(['loop', 'eight', 'wave'] as const).map((k) => (
+            <button key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>
+              {types[k]}
+            </button>
+          ))}
+        </div>
+        <div className="as-grid">
+          <Num
+            name={tr('Rayon de piste', 'Track radius', 'コース半径')}
+            min={0.5}
+            max={8}
+            step={0.1}
+            value={size}
+            on={setSize}
+          />
+          <Num
+            name={tr('Largeur', 'Width', '幅')}
+            min={0.25}
+            max={3}
+            step={0.05}
+            value={width}
+            on={setWidth}
+          />
+          <Num
+            name={tr('Élévation', 'Elevation', '高さ')}
+            min={0.1}
+            max={3}
+            step={0.05}
+            value={base}
+            on={lift}
+          />
+          <Num
+            name={tr('Rotation (°)', 'Rotation (°)', '回転（°）')}
+            max={360}
+            value={yaw}
+            on={rotate}
+          />
+        </div>
+        {!fits && (
+          <p role="status">
+            {tr(
+              'Réduis la largeur ou le rayon, ou recentre la piste. Largeur ≤ rayon.',
+              'Reduce width or radius, or move the center. Width must not exceed radius.',
+              '幅や半径を小さくするか、中心を移動してください。幅は半径以下です。',
+            )}
+          </p>
+        )}
+        <button
+          className="as-go"
+          disabled={!fits || (b.tracks?.length ?? 0) >= 12}
+          onClick={() =>
+            edit(types[kind], (doc) => {
+              ;(doc.board.tracks ??= []).push(track)
+            })
+          }
+        >
+          {tr('Ajouter la piste', 'Add track', 'コースを追加')} · {b.tracks?.length ?? 0}/12
+        </button>
+        {b.tracks?.map((item, i) => (
+          <div key={i} className="as-row">
+            <button
+              onClick={() => {
+                setKind(item.kind)
+                setSize(item.radius)
+                setWidth(item.width)
+                rotate(item.direction)
+                lift(
+                  Math.max(0.1, Math.min(3, item.base - Math.max(0, ...centers.map((p) => p[1])))),
+                )
+              }}
+            >
+              {i + 1} · {types[item.kind]}
+            </button>
+            <button
+              disabled={!fits}
+              onClick={() =>
+                edit(types[kind], (doc) => {
+                  doc.board.tracks![i] = track
+                })
+              }
+            >
+              {tr('Remplacer', 'Replace', '置換')}
+            </button>
+            <button
+              onClick={() =>
+                edit(types[item.kind], (doc) => {
+                  doc.board.tracks!.splice(i, 1)
+                })
+              }
+            >
+              {tr('Retirer', 'Remove', '削除')}
+            </button>
+          </div>
+        ))}
+      </section>
     </div>
   )
   return { tactical, panel }

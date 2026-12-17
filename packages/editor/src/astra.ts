@@ -14,7 +14,7 @@ import {
 } from '@tableverse/game-schema'
 import { astra as A, start, scenery } from '@tableverse/engine'
 import { fit, placeAstra, refit } from '@tableverse/asset-library'
-import { nearest, round } from '@tableverse/shared'
+import { cell, footprint, gradient, nearest, round } from '@tableverse/shared'
 
 export type Book = 'rules' | 'army' | 'field'
 export function extract(d: GameDefinition, kind: Book) {
@@ -107,38 +107,69 @@ export function cells(b: Board, from: number, to: number) {
     for (let i = Math.min(a.i, c.i); i <= Math.max(a.i, c.i); i++) result.push(j * b.cols + i)
   return result
 }
+// Fit one continuous plane across the selection, even across staggered hex rows.
+export function slopePlan(b: Board, selection: number[], angle: number, direction: number) {
+  const a = (direction * Math.PI) / 180,
+    x = -Math.cos(a),
+    z = -Math.sin(a)
+  const extent = Math.max(...footprint(b).map(([u, , v]) => u * x + v * z))
+  const points = selection.map((n) => {
+    const [u, h, v] = cell(b, n % b.cols, Math.floor(n / b.cols))
+    return { n, h, projection: u * x + v * z }
+  })
+  const low = Math.min(...points.map((p) => p.projection))
+  const span = Math.max(...points.map((p) => p.projection)) - low
+  const grade = Math.min(Math.tan((angle * Math.PI) / 180), 3 / (span + extent))
+  const base = Math.max(extent * grade, Math.min(3 - span * grade, ...points.map((p) => p.h)))
+  const heights = new Map(
+    points.map((p) => [p.n, Math.min(3, base + (p.projection - low) * grade)]),
+  )
+  return { heights, angle: (Math.atan(grade) * 180) / Math.PI }
+}
 export function terrain(
   d: GameDefinition,
   selection: number[],
   action: string,
   height: number,
   radius: number,
+  incline?: { angle: number; direction: number; slip: number },
 ) {
   const b = d.board
   if (!selection.length || b.grid === 'none') return
-  const offsets = new Map<string, number>()
+  const plan = incline ? slopePlan(b, selection, incline.angle, incline.direction) : undefined
+  const offsets = new Map<string, { h: number; x: number; z: number }>()
   for (let n = 0; n < b.rows * b.cols; n++) {
     const dist = Math.min(...selection.map((k) => A.count(b, n, k)))
     if (dist && (action !== 'hill' || dist > radius)) continue
     const key = (n % b.cols) + ',' + Math.floor(n / b.cols),
       t = (b.terrain[key] ??= { height: 0, color: b.color })
-    const old = t.height
-    t.height = round(
-      Math.min(
-        3,
-        Math.max(
-          0,
-          action === 'raise'
-            ? t.height + height
-            : action === 'lower'
-              ? t.height - height
-              : action === 'hill' && dist
-                ? height * (1 - dist / radius)
-                : height,
+    const i = n % b.cols,
+      j = Math.floor(n / b.cols)
+    const old = t.height,
+      before = gradient(b, i, j)
+    if (plan && incline) {
+      t.height = plan.heights.get(n)!
+      t.slope = { ...incline, angle: Math.min(60, plan.angle) }
+    } else {
+      if (action === 'hill' || action === 'flat') delete t.slope
+      t.height = round(
+        Math.min(
+          3,
+          Math.max(
+            0,
+            action === 'raise'
+              ? t.height + height
+              : action === 'lower'
+                ? t.height - height
+                : action === 'hill' && dist
+                  ? height * (1 - dist / radius)
+                  : height,
+          ),
         ),
-      ),
-    )
-    offsets.set(key, t.height - old)
+      )
+    }
+    const after = gradient(b, i, j)
+    offsets.set(key, { h: t.height - old, x: after.x - before.x, z: after.z - before.z })
   }
   if (d.settings.astra) refit(d)
   else {
@@ -149,7 +180,10 @@ export function terrain(
     ]) {
       const { i, j } = nearest(b, point[0], point[2])
       const delta = offsets.get(i + ',' + j)
-      if (delta) point[1] = round(point[1] + delta)
+      if (delta) {
+        const [x, , z] = cell(b, i, j)
+        point[1] = round(point[1] + delta.h + delta.x * (point[0] - x) + delta.z * (point[2] - z))
+      }
     }
   }
 }
@@ -159,7 +193,7 @@ export function recolor(d: GameDefinition, old: number[] = []) {
   for (const z of d.settings.astra!.field.zones) for (const n of z.cells) colors.set(n, z.color)
   for (const [n, color] of colors) {
     const k = (n % b.cols) + ',' + Math.floor(n / b.cols)
-    b.terrain[k] = { height: b.terrain[k]?.height ?? 0, color }
+    b.terrain[k] = { ...b.terrain[k], height: b.terrain[k]?.height ?? 0, color }
   }
 }
 export function anchors(b: Board, e: Entity, p: AstraProfile) {

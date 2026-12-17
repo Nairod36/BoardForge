@@ -1,3 +1,4 @@
+import { gradient } from './surfaces'
 import { dimensions, type Board, type Vec } from '@tableverse/game-schema'
 export const uid = () =>
   crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
@@ -31,8 +32,12 @@ export function place(b: Board, x: number, z: number, snap: boolean): Vec {
   const [w, d] = dimensions(b),
     clamp = (x: number, size: number) =>
       round(Math.min(size / 2 - 0.15, Math.max(0.15 - size / 2, x)))
-  const p = nearest(b, x, z).p
-  return snap && b.grid !== 'none' ? p : [clamp(x, w), p[1], clamp(z, d)]
+  const { p, i, j } = nearest(b, x, z)
+  if (snap && b.grid !== 'none') return p
+  const u = clamp(x, w),
+    v = clamp(z, d),
+    g = gradient(b, i, j)
+  return [u, Math.max(0, round(p[1] + (u - p[0]) * g.x + (v - p[2]) * g.z)), v]
 }
 
 type Coord = { i: number; j: number }
@@ -103,3 +108,5 @@ export function obstructed(board: Board, a: Vec, b: Vec, obstacles: Vec[]) {
     return true
   })
 }
+
+export * from './surfaces'
