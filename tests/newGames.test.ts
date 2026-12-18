@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { edition } from '@tableverse/asset-library'
-import { start, act, project, decide } from '@tableverse/engine'
-import { parlorIds, collection } from '@tableverse/game-schema'
+import { edition } from '../packages/asset-library/src'
+import { start, act, project, decide } from '../packages/engine/src'
+import { parlorIds, collection } from '../packages/game-schema/src'
 import { captures, playable } from '../packages/engine/src/parlorCards'
 describe('Jeux de salon', () => {
   for (const id of parlorIds)

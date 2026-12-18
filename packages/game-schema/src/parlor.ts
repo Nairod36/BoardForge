@@ -39,7 +39,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
     ],
   },
   battlecards: {
-    name: 'Battle Card Game · Forges rivales',
+    name: 'Battle Card Game',
     category: 'Cartes',
     max: 2,
     minutes: '5–10',
@@ -52,7 +52,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
     ],
   },
   quays: {
-    name: 'Les Quais d’ambre',
+    name: 'Monopole',
     category: 'Plateau',
     max: 4,
     minutes: '10–15',
@@ -65,7 +65,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
     ],
   },
   lexicon: {
-    name: 'Mots en cascade',
+    name: 'Scrab’Mots',
     category: 'Plateau',
     max: 4,
     minutes: '5–10',
@@ -78,7 +78,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
     ],
   },
   visions: {
-    name: 'Songes croisés',
+    name: 'Dix Rêves',
     category: 'Cartes',
     max: 6,
     minutes: '5–15',
@@ -91,7 +91,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
     ],
   },
   alibis: {
-    name: 'Minuit aux archives',
+    name: 'Cluéo',
     category: 'Plateau',
     max: 6,
     minutes: '5–15',
