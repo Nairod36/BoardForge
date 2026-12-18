@@ -596,7 +596,11 @@ export function Hall({
         active?.project?.facing ??
         seatAngles(active?.players.length ?? 0, match))[play.seat] ?? 0)
     : 0
-  const closeWidth = match?.mission ? 4.24 : fit.width + 0.24
+  const closeWidth = active?.trays?.length
+    ? fit.width + 2
+    : match?.mission
+      ? 4.24
+      : fit.width + 0.24
   return (
     <Canvas
       orthographic
@@ -620,7 +624,7 @@ export function Hall({
         play={play}
         grid={match?.width ?? 0}
         closeWidth={closeWidth}
-        fit={fit}
+        fit={active?.trays?.length ? { ...fit, depth: fit.depth + 1.65 } : fit}
         facing={facing}
         point={positions[me]}
         focus={!play && focus}

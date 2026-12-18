@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { useThree } from '@react-three/fiber'
 import {
-  dossier,
+  suspects,
+  rooms,
+  items,
   portPrice,
   portRent,
   glyph,
@@ -16,7 +18,8 @@ import {
   type Move,
 } from '@tableverse/game-schema'
 import type { Play, Touch as TableTouch, Target } from './Tabletop'
-import { Tile, Cloth, Arrive, Boat, portPoint } from './ParlorPieces'
+import { CityBoard, portAt, roomAt } from './CityBoards'
+import { Tile, Cloth, Arrive } from './ParlorPieces'
 type Props = {
   surface: TableSurface
   play?: Play
@@ -330,167 +333,170 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
       })
     }
   }
-  if (id === 'quays') {
-    ports.forEach((name, i) => {
-      const pt = portPoint(i),
-        x = pt.x,
-        z = pt.z
-      const enabled = choices.some((o) => o.port === i)
-      tile(
-        'island' + i,
-        x,
-        z,
-        1.04,
-        0.65,
-        name,
-        enabled ? () => set([i]) : undefined,
-        !portPrice[i]
-          ? ['+20', '−100', '?', 'Fort'][i / 3]
-          : m.owners[i] < 0
-            ? String(portPrice[i])
-            : 'J' + (m.owners[i] + 1) + ' · ' + portRent(m.owners, m.tiles, i),
-        undefined,
-        enabled && selected === i,
-      )
-      if (i === 0 || m.tiles[i])
-        objects.push(
-          <group key={'house' + i} position={[x, 0.095, z - 0.25]}>
-            {Array.from({ length: m.tiles[i] || 1 }, (_, j) => (
-              <group key={j} position-x={center(j, m.tiles[i] || 1, 0.21)}>
-                <Arrive animate={animate} mode="rise">
-                  <mesh position-y={i ? 0.11 : 0.22}>
-                    <cylinderGeometry
-                      args={[0.094, 0.122, i ? 0.21 : 0.44, i ? 4 : 12]}
-                      rotation-y={Math.PI / 4}
-                    />
-                    <meshStandardMaterial color={i ? colors[m.owners[i]] : '#fff3cd'} />
-                  </mesh>
-                  <mesh position-y={i ? 0.27 : 0.52}>
-                    <coneGeometry args={[0.155, 0.155, i ? 4 : 12]} rotation-y={Math.PI / 4} />
-                    <meshStandardMaterial color={i ? '#673223' : '#dc5130'} />
-                  </mesh>
-                </Arrive>
-              </group>
-            ))}
-          </group>,
-        )
-    })
-    m.tokens.forEach((n, i) =>
-      objects.push(<Boat key={'ship' + i} seat={i} port={n} animate={animate} color={colors[i]} />),
+  if (id === 'quays' || id === 'alibis') {
+    const panel = 2.63
+    const harbor = id === 'quays'
+    const location = m.tokens[active]
+    const focus = selected ?? choices[0]?.port ?? location
+    const spots = choices.flatMap((o) =>
+      harbor ? (o.port === undefined ? [] : [o.port]) : o.slot === undefined ? [] : [o.slot],
     )
-    const dock = selected ?? choices[0]?.port
-    const actions = choices.filter((o) => o.port === dock)
-    if (!actions.length)
-      tile(
-        'compass',
-        0,
-        0,
-        2.94,
-        0.68,
-        'MONOPOLE',
-        undefined,
-        m.market.join(' + ') || 'Tour ' + m.round,
-      )
-    actions.forEach((o, i) =>
-      tile('dock' + i, 0, center(i, actions.length, 0.56), 2.68, 0.49, o.label, () => send(o)),
+    objects.push(
+      <CityBoard
+        key="city"
+        m={m}
+        colors={colors}
+        available={spots}
+        selected={harbor ? focus : undefined}
+        animate={animate}
+      />,
     )
-  }
-  if (id === 'alibis') {
-    const valid = choices.flatMap((o) => (o.caseId === undefined ? [] : [o.caseId]))
-    const clues = Array.from({ length: 3 }, (_, i) =>
-      Array.from({ length: 4 }, (_, v) => dossier(v * 4 ** (2 - i))[i]),
-    )
-    const partial = clues.map((col, i) => col[selection[i]])
-    clues.forEach((column, i) => {
-      const x = (i - 1) * 1.67 - 1.03
-      tile('head' + i, x, -1.56, 1.52, 0.41, ['SUSPECT', 'LIEU', 'OBJET'][i])
-      column.forEach((s, j) => {
-        const permitted =
-          can &&
-          valid.some(
-            (k) =>
-              dossier(k)[i] === s && partial.every((v, l) => !v || l === i || dossier(k)[l] === v),
-          )
-        tile(
-          'clue' + s,
-          x,
-          -0.91 + j * 0.645,
-          1.5,
-          0.56,
-          s,
-          permitted
-            ? () => {
-                const a = selection.slice()
-                a[i] = a[i] === j ? -1 : j
-                set(a)
-              }
-            : undefined,
-          undefined,
-          undefined,
-          selection[i] === j,
-          i * 4 + j,
-        )
+    if (harbor) {
+      ports.forEach((name, i) => {
+        const pt = portAt(i)
+        if (view) target(pt.x - 1.15, pt.z, 0.632, 0.462, name, () => set([i]))
       })
-    })
-    const pins = selection.flatMap((v, i) =>
-      v < 0 ? [] : [{ x: (i - 1) * 1.67 - 1.03, z: -1.13 + v * 0.645 }],
-    )
-    pins.forEach(({ x, z }, i) => {
-      const prev = pins[i - 1]
-      if (prev)
-        objects.push(
-          <mesh
-            key={'thread' + i}
-            position={[(x + prev.x) / 2, 0.16, (z + prev.z) / 2]}
-            rotation-y={-Math.atan2(z - prev.z, x - prev.x)}
-          >
-            <boxGeometry args={[Math.hypot(x - prev.x, z - prev.z), 0.014, 0.023]} />
-            <meshStandardMaterial color="#c52c22" />
-          </mesh>,
+      const owner = m.owners[focus],
+        rent = portRent(m.owners, m.tiles, focus, p.mortgage)
+      tile(
+        'port',
+        panel,
+        -1.57,
+        2.09,
+        0.61,
+        ports[focus],
+        undefined,
+        portPrice[focus]
+          ? owner < 0
+            ? 'Prix · ' + portPrice[focus]
+            : 'J' +
+              (owner + 1) +
+              ' · ' +
+              (p.mortgage?.includes(focus) ? 'Hypothèque' : 'Loyer ' + rent)
+          : 'Case ' + (focus + 1),
+        '#214c58',
+      )
+      tile(
+        'money',
+        panel,
+        -0.99,
+        2.09,
+        0.34,
+        m.market.length
+          ? m.market.join(' + ') + '  =  ' + (m.market[0] + m.market[1])
+          : 'Tour ' + m.round,
+      )
+      const actions = choices.filter((o) => o.port === focus)
+      actions.forEach((o, i) =>
+        tile('action' + i, panel, -0.46 + i * 0.53, 2.09, 0.46, o.label, () => send(o)),
+      )
+      if (focus !== choices[0]?.port && choices.length)
+        tile('back', panel, 1.61, 2.09, 0.44, 'Retour au tour', () => set([]))
+      else if (!actions.length)
+        tile(
+          'info',
+          panel,
+          0.1,
+          2.09,
+          0.58,
+          portPrice[focus] ? 'Maison · ' + portPrice[focus] / 2 : p.phase,
         )
-      objects.push(
-        <group key={'pin' + i} position={[x, 0.19, z]}>
-          <Arrive animate={animate} mode="stamp">
-            <mesh>
-              <sphereGeometry args={[0.075, 12, 8]} />
-              <meshStandardMaterial color="#b01e17" roughness={0.25} />
-            </mesh>
-          </Arrive>
-        </group>,
-      )
-    })
-    const answer = choices.find(
-      (o) => o.caseId !== undefined && dossier(o.caseId).every((s, i) => s === partial[i]),
-    )
-    if (valid.length) {
-      tile(
-        'submit',
-        -1.03,
-        1.59,
-        3.39,
-        0.51,
-        p.phase === 'Interroger' ? 'Interroger' : 'Accusation finale',
-        answer ? () => send(answer) : undefined,
-      )
-      tile('reset', 1.03, 1.59, 0.58, 0.5, '×', can ? () => set([]) : undefined)
+    } else {
+      const ask = p.phase === 'Interroger',
+        accuse = selected === 99
+      const notes = p.notes?.[seat] ?? []
+      const menu = choices.filter((o) => o.slot === undefined && o.caseId === undefined)
+      for (const o of choices)
+        if (o.slot !== undefined) {
+          const j = o.slot,
+            pt = roomAt(j)
+          target(pt.x - 1.15, pt.z, j < 8 ? 1.27 : 0.29, j < 8 ? 0.755 : 0.29, o.label, () =>
+            send(o),
+          )
+        }
+      if ((ask || accuse) && can) {
+        const pick = selection.slice(1)
+        if (ask) pick[1] = location
+        const col = pick[0] === undefined ? 0 : pick[1] === undefined ? 1 : 2
+        const names = [suspects, rooms, items][col]
+        tile('step', panel, -1.68, 2.05, 0.38, ['Suspect', 'Lieu', 'Objet'][col])
+        names.forEach((name, i) => {
+          const known = notes.includes([0, 6, 14][col] + i)
+          tile(
+            'pick' + i,
+            panel + ((i % 2) - 0.5) * 1.045,
+            -1.19 + Math.floor(i / 2) * 0.45,
+            0.99,
+            0.4,
+            (known ? '× ' : '') + name,
+            () => {
+              const next = pick.slice()
+              next[col] = i
+              set([accuse ? 99 : 98, ...next])
+            },
+            undefined,
+            known ? '#644f52' : undefined,
+            pick[col] === i,
+          )
+        })
+        const answer = choices.find((o) => o.caseId === pick[0] * 48 + pick[1] * 6 + pick[2])
+        tile(
+          'summary',
+          panel,
+          0.69,
+          2.07,
+          0.45,
+          [suspects[pick[0]], rooms[pick[1]], items[pick[2]]].filter(Boolean).join(' · ') ||
+            'Choisissez',
+          undefined,
+          undefined,
+          '#263a50',
+        )
+        tile(
+          'submit',
+          panel,
+          1.19,
+          2.07,
+          0.42,
+          accuse ? 'Confirmer l’accusation' : 'Interroger',
+          answer ? () => send(answer) : undefined,
+          undefined,
+          answer && accuse ? '#953634' : undefined,
+        )
+        tile('reset', panel, 1.68, 2.07, 0.36, ask ? 'Recommencer' : 'Annuler', () => set([]))
+      } else {
+        tile('title', panel, -1.63, 2.09, 0.54, 'CLUÉO', undefined, p.phase, '#532c40')
+        if (p.steps) tile('steps', panel, -1, 2, 0.4, p.steps + ' pas · cases vertes')
+        menu.forEach((o, i) =>
+          tile('option' + i, panel, -0.99 + i * 0.46, 2.05, 0.4, o.label, () => send(o)),
+        )
+        if (choices.some((o) => o.caseId !== undefined))
+          tile(
+            'accuse',
+            panel,
+            0.24,
+            2.05,
+            0.42,
+            'Accusation finale',
+            () => set([99]),
+            undefined,
+            '#883d42',
+          )
+        m.tokens.forEach((loc, i) =>
+          tile(
+            'who' + i,
+            panel + ((i % 2) - 0.5) * 1.04,
+            0.79 + Math.floor(i / 2) * 0.415,
+            0.99,
+            0.37,
+            suspects[i],
+            undefined,
+            p.eliminated?.includes(i) ? 'Éliminé' : (rooms[loc] ?? 'Couloir'),
+            colors[i],
+          ),
+        )
+      }
     }
-    tile('journal', 2.58, -1.55, 1.91, 0.42, p.asker === undefined ? 'LIEUX' : 'RÉFUTATION')
-    choices
-      .filter((o) => o.caseId === undefined)
-      .forEach((o, i) =>
-        tile('room' + i, 2.56, -0.91 + i * 0.645, 1.95, 0.56, o.label, () => send(o)),
-      )
-    const known = p.notes?.[seat] ?? []
-    known.forEach((v, i) =>
-      tile(
-        'known' + v,
-        2.08 + (i % 3) * 0.54,
-        1.32 + Math.floor(i / 3) * 0.29,
-        0.51,
-        0.26,
-        clues[Math.floor(v / 4)][v % 4],
-      ),
-    )
   }
   if (id === 'lexicon') {
     const start = selection[0],

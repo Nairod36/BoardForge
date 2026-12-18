@@ -247,7 +247,7 @@ function Studio() {
   if (!remote && astra)
     return (
       <AstraStudio
-        key={authoring ?? "game"}
+        key={authoring ?? 'game'}
         download={exportJSON}
         layout={(armies) => <BaseStudio linked armies={armies} />}
       />
@@ -842,7 +842,7 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
           animate={!!game && motion}
           event={display?.events[0]}
           grips={grips}
-          trays={wide && remote ? diceTrays(remote.game) : undefined}
+          trays={display ? diceTrays(display) : undefined}
           seats={
             wide && remote ? remote.game.players.map((_, i) => participant(remote, i)) : undefined
           }

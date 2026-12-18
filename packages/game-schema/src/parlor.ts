@@ -59,9 +59,9 @@ export const parlorGames: Record<ParlorId, Edition> = {
     accent: '#5bd6bc',
     summary: 'Lancez deux dés et développez vos ports pour rester le dernier armateur solvable.',
     rules: [
-      'Départ à 450 ◉. Le phare rapporte 20 par passage. Un double permet de rejouer. Trois doubles ou la douane envoient au fort. Payez 40 ou tentez un double, paiement imposé après trois échecs. Accoster normalement au fort coûte 100. Le courrier réserve des surprises.',
-      'Achetez un port libre ou ouvrez les enchères par pas de 10. Les deux ports entre deux escales spéciales forment une paire. Réunissez-la pour doubler le loyer et bâtir uniformément jusqu’au niveau 4. Touchez le port pour construire. En faillite, vos titres vont au créancier.',
-      'Touchez votre position pour retrouver les commandes de fin de tour après une construction. Une dette supérieure à votre trésorerie provoque la faillite.',
+      'Départ à 1 000 ◉. Lancez deux dés et suivez les 28 cases. Passer le départ rapporte 65. Un double donne un nouveau lancer, trois doubles ou la douane envoient au fort. Sortez contre 40 ou par un double, paiement obligatoire après trois échecs.',
+      'Achetez le terrain ou déclenchez une vente aux enchères. Réunissez les deux terrains de même couleur pour doubler le loyer et construire uniformément quatre maisons puis un hôtel. La taxe coûte 150. Courrier et marée déclenchent un événement.',
+      'Touchez un titre pour le gérer. En cas de dette, revendez des bâtiments puis hypothéquez les terrains sans construction dans leur quartier. Un terrain hypothéqué ne rapporte rien. Le dernier joueur solvable gagne.',
     ],
   },
   lexicon: {
@@ -98,9 +98,9 @@ export const parlorGames: Record<ParlorId, Edition> = {
     accent: '#8abefe',
     summary: 'Résolvez le dossier secret grâce aux cartes que les autres vous montrent.',
     rules: [
-      'Un suspect, un lieu et un objet sont mis sous pli. Les autres cartes sont distribuées. Choisissez un lieu, puis interrogez sur un suspect et un objet. Le premier adversaire capable de réfuter montre une seule carte en privé. Votre carnet mémorise les cartes vues.',
-      'Au lieu de visiter un lieu, accusez en sélectionnant trois éléments. Une erreur vous élimine des tours, mais vous continuez à réfuter. La bonne accusation ou le dernier enquêteur encore en lice gagne.',
-      'Pour réfuter, choisissez à droite la carte à montrer. Les autres joueurs apprennent uniquement qui a répondu.',
+      'Un suspect, une pièce et un objet sont cachés. Les autres cartes sont distribuées. Lancez deux dés puis choisissez une destination en vert. Les pions bloquent les couloirs. Un passage secret relie les pièces des coins opposés sans lancer.',
+      'Entrez dans une pièce et désignez un suspect et un objet. Le premier adversaire qui peut réfuter montre une carte en privé. Le carnet conserve les cartes connues.',
+      'Avant le lancer, vous pouvez porter une accusation finale. Une erreur vous élimine des tours, mais vous continuez à réfuter. Trouvez la solution ou restez seul en lice pour gagner.',
     ],
   },
 }
@@ -130,28 +130,104 @@ export type ParlorState = {
   stake?: number[]
   duel?: boolean
   last?: string
+  cast?: number[]
+  steps?: number
+  mortgage?: number[]
+  debt?: { sum: number; owner: number }
+  journey?: { seat: number; path: number[]; roll: boolean; turn: number }
+  shown?: number[]
 }
 export const ports = [
-  'Phare',
+  'Départ',
   'Brume',
   'Corail',
-  'Fort',
-  'Sable',
-  'Azur',
   'Courrier',
+  'Écume',
+  'Sable',
+  'Taxe',
+  'Fort',
+  'Azur',
+  'Nacre',
+  'Marée',
   'Algues',
   'Sel',
-  'Douane',
+  'Courrier',
+  'Repos',
+  'Iris',
   'Opale',
+  'Taxe',
   'Dunes',
+  'Récif',
+  'Marée',
+  'Douane',
+  'Ambre',
+  'Jade',
+  'Courrier',
+  'Perle',
+  'Lagon',
+  'Marée',
 ]
-export const portPrice = [0, 60, 60, 0, 100, 100, 0, 140, 140, 0, 180, 180]
-export function portRent(owners: number[], levels: number[], i: number) {
-  const pair = i % 3 === 1 ? i + 1 : i - 1
-  return (
-    (portPrice[i] / 10) *
-    (levels[i] ? [1, 5, 12, 25, 40][levels[i]] : owners[pair] === owners[i] ? 2 : 1)
+export const portPrice = [
+  0, 60, 80, 0, 100, 100, 0, 0, 120, 140, 0, 150, 160, 0, 0, 180, 200, 0, 210, 220, 0, 0, 240, 260,
+  0, 280, 300, 0,
+]
+export const districts = [
+  [1, 2],
+  [4, 5],
+  [8, 9],
+  [11, 12],
+  [15, 16],
+  [18, 19],
+  [22, 23],
+  [25, 26],
+]
+export const district = (i: number) => districts.findIndex((pair) => pair.includes(i))
+export function portRent(owners: number[], levels: number[], i: number, mortgage: number[] = []) {
+  if (!portPrice[i] || owners[i] < 0 || mortgage.includes(i)) return 0
+  const complete = districts[district(i)].every(
+    (j) => owners[j] === owners[i] && !mortgage.includes(j),
   )
+  return Math.round(
+    (portPrice[i] / 10) * (levels[i] ? [1, 5, 11, 19, 29, 40][levels[i]] : complete ? 2 : 1),
+  )
+}
+export const suspects = ['Iris', 'Sacha', 'Nora', 'Milo', 'Rose', 'Eli']
+export const rooms = [
+  'Serre',
+  'Galerie',
+  'Studio',
+  'Salon',
+  'Atelier',
+  'Archives',
+  'Cuisine',
+  'Bibliothèque',
+]
+export const items = ['Corde', 'Marteau', 'Dague', 'Poison', 'Canne', 'Fiole']
+export const evidenceNames = [...suspects, ...rooms, ...items]
+export const facts = (k: number) => [Math.floor(k / 48), 6 + (Math.floor(k / 6) % 8), 14 + (k % 6)]
+// A ring of sixteen hallway squares, eight doors and four spokes into the atrium.
+export function hallLinks(i: number) {
+  if (i < 8) return [8 + 2 * i]
+  if (i < 24) {
+    const j = i - 8
+    return [
+      8 + ((j + 15) % 16),
+      8 + ((j + 1) % 16),
+      ...(j % 2 === 0 ? [j / 2] : []),
+      ...(j % 4 === 2 ? [24 + Math.floor(j / 4)] : []),
+    ]
+  }
+  return i === 28 ? [24, 25, 26, 27] : [10 + 4 * (i - 24), 28]
+}
+export function hallPaths(start: number, steps: number, occupied: number[]) {
+  const paths = new Map<number, number[]>([[start, [start]]])
+  for (const [i, path] of paths) {
+    if (path.length > steps || (i < 8 && i !== start)) continue
+    for (const k of hallLinks(i))
+      if (!paths.has(k) && (k < 8 || !occupied.includes(k))) paths.set(k, [...path, k])
+  }
+  paths.delete(start)
+  return paths
 }
 export const dreamClues = [
   'Le dernier refuge',
@@ -190,11 +266,7 @@ export const scene = (i: number) =>
     'Orage',
     'Désert',
   ][Math.floor(i / 10)]
-export const dossier = (i: number) => [
-  ['Iris', 'Sacha', 'Nora', 'Milo'][Math.floor(i / 16)],
-  ['Serre', 'Quai', 'Atelier', 'Tour'][Math.floor(i / 4) % 4],
-  ['Corde', 'Marteau', 'Dague', 'Poison'][i % 4],
-]
+export const dossier = (i: number) => facts(i).map((k) => evidenceNames[k])
 export function parlorFace(id: string, c: number) {
   if (id === 'visions') return scene(c)
   if (id === 'battlecards')

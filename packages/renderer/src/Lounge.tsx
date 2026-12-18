@@ -560,7 +560,7 @@ export function Lounge({
               scale={place.scale}
             >
               {trays?.[i] && (
-                <group position={[0, 0.05, 1.31]}>
+                <group position={[0.64, 0.05, 1.4]}>
                   <DiceTray tray={trays[i]} animate={animate} />
                 </group>
               )}

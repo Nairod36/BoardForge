@@ -173,6 +173,7 @@ export function pageTime(page: ReturnType<typeof actionPages>[number]) {
   return page.dice.length || page.rolls?.length ? 3400 : 2100
 }
 export type PlayerTray = {
+  neutral?: boolean
   color: string
   revision: number
   dice: { sides: number; value: number; result?: DieResult }[]
@@ -181,11 +182,17 @@ export type PlayerTray = {
 export function diceTrays(game: import('./index').GameState): PlayerTray[] | undefined {
   if (
     !game.astra &&
+    !['alibis', 'quays'].includes(game.match?.id ?? '') &&
+    !game.events.some((e) => e.dice?.length || e.rolls?.length) &&
     !game.match?.mission &&
     !game.entities.some((e) => e.components.Dice || e.components.Unit)
   )
     return
-  return game.players.map((p, seat) => {
+  const all = game.players.map((p, i) => ({ color: p.color, seat: i }))
+  if (game.events.some((e) => e.dice?.some((d) => d.seat < 0)))
+    all.push({ color: '#be564c', seat: -1 })
+  return all.map(({ color, seat }) => {
+    const p = { color, ...(seat < 0 ? { neutral: true } : {}) }
     for (const event of game.events) {
       const groups: (PublicRoll | import('./astra').AstraRoll)[] =
         event.dice?.filter((r) => r.seat === seat) ?? []
@@ -193,7 +200,7 @@ export function diceTrays(game: import('./index').GameState): PlayerTray[] | und
         if ((roll.seat ?? event.player) === seat) groups.push(roll)
       if (groups.length)
         return {
-          color: p.color,
+          ...p,
           revision: event.revision,
           dice: groups.flatMap((r) =>
             r.values.map((value, i) => ({

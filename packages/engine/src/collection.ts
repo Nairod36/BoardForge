@@ -340,7 +340,9 @@ export function playEdition(prev: GameState, actor: number, index: number, input
   if (!option) throw Error('Choix impossible')
   if (option.cell !== undefined) s.match!.lastCell = option.cell
   const message = option.apply() + applyExtras(prev, s, option)
-  const dice = s.match?.mission?.dice
+  const cast = s.match?.parlor?.cast
+  const dice = cast ? [{ seat: actor, sides: 6, values: cast }] : s.match?.mission?.dice
+  if (s.match?.parlor) delete s.match.parlor.cast
   const enemies = s.match?.mission?.enemies
   if (s.match?.mission) {
     delete s.match.mission.dice
@@ -371,6 +373,7 @@ export function filterEdition(result: GameState, viewer: number) {
     delete m.parlor.secret
     delete m.parlor.votes
     delete m.parlor.extra
+    if (m.parlor.shown) m.parlor.shown = m.parlor.shown.map((v, i) => (i === viewer ? v : -1))
     if (m.parlor.notes) m.parlor.notes = m.parlor.notes.map((row, i) => (i === viewer ? row : []))
     if (m.id === 'battlecards') m.table = []
     if (m.id === 'tarot') m.sets = m.sets.map(() => [])

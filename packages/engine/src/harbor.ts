@@ -1,12 +1,22 @@
-import { ports, portPrice, portRent, type Match, type GameState } from '@tableverse/game-schema'
+import {
+  ports,
+  portPrice,
+  portRent,
+  districts,
+  district,
+  type Match,
+  type GameState,
+} from '@tableverse/game-schema'
 import { finish, range, shuffle, type Option } from './editionHelpers'
 export function openHarbor(s: GameState, m: Match) {
   m.owners = ports.map(() => -1)
   m.tiles = ports.map(() => 0)
-  s.players.forEach((x) => (x.points = 450))
+  s.players.forEach((x) => (x.points = 1000))
   m.parlor!.phase = 'Lancer les dés'
   m.parlor!.detained = m.hands.map(() => 0)
   m.parlor!.insolvent = []
+  m.parlor!.mortgage = []
+  m.deck = shuffle(s, range(10))
 }
 export function harbor(s: GameState, m: Match): Option[] {
   const a = s.active,
@@ -17,6 +27,7 @@ export function harbor(s: GameState, m: Match): Option[] {
     jail = p.detained!
   const pos = m.tokens[a],
     money = player.points
+  const pledged = p.mortgage!
   const alive = range(n).filter((x) => !out.includes(x))
   const nextSeat = (i: number) => {
     do {
@@ -43,15 +54,24 @@ export function harbor(s: GameState, m: Match): Option[] {
     player.points -= net
     if (owner >= 0) s.players[owner].points += net
     if (net < cost) {
-      out.push(a)
-      m.owners.forEach((x, i) => {
-        if (x === a) {
-          m.owners[i] = owner
-          m.tiles[i] = 0
-        }
-      })
-      p.note += ' · Faillite'
+      p.debt = { sum: cost - net, owner }
+      p.phase = 'Régler la dette'
+      p.note += ' · Reste ' + p.debt.sum
     }
+  }
+  function surrender() {
+    const owner = p.debt!.owner
+    out.push(a)
+    delete p.debt
+    m.owners.forEach((x, i) => {
+      if (x === a) {
+        m.owners[i] = owner
+        m.tiles[i] = 0
+        if (owner < 0) p.mortgage = p.mortgage!.filter((j) => j !== i)
+      }
+    })
+    end()
+    return (p.note = 'J' + (a + 1) + ' · Faillite')
   }
   function purchase(i: number, buyer: number, cost: number) {
     m.owners[i] = buyer
@@ -122,38 +142,86 @@ export function harbor(s: GameState, m: Match): Option[] {
       })
     return opts
   }
-  if (p.phase === 'Gestion') {
-    const opts: Option[] = [
-      {
-        label: p.doubles ? 'Rejouer' : 'Terminer',
-        port: pos,
-        apply() {
-          end()
-          return 'Fin du déplacement'
-        },
-      },
-    ]
+  if (p.phase === 'Gestion' || p.debt) {
+    const opts: Option[] = p.debt
+      ? []
+      : [
+          {
+            label: p.doubles && !jail[a] ? 'Rejouer' : 'Terminer',
+            port: pos,
+            apply() {
+              end()
+              return 'Fin du déplacement'
+            },
+          },
+        ]
+    function liquidate(gain: number, label: string) {
+      player.points += gain
+      p.note = label + ' +' + gain
+      if (p.debt) {
+        const { sum, owner } = p.debt
+        delete p.debt
+        p.phase = 'Gestion'
+        pay(sum, owner)
+      }
+      return p.note
+    }
     m.owners.forEach((x, i) => {
-      const other = i % 3 === 1 ? i + 1 : i - 1
-      const cost = portPrice[i] / 2
+      if (x !== a) return
+      const group = districts[district(i)],
+        price = portPrice[i],
+        cost = Math.ceil(price / 2)
+      const complete = group.every((k) => m.owners[k] === a && !pledged.includes(k))
       if (
-        x === a &&
-        m.owners[other] === a &&
-        m.tiles[i] <= m.tiles[other] &&
-        m.tiles[i] < 4 &&
+        !p.debt &&
+        complete &&
+        group.every((k) => m.tiles[k] >= m.tiles[i]) &&
+        m.tiles[i] < 5 &&
         money >= cost
       )
         opts.push({
-          label: 'Bâtir ' + ports[i] + ' · ' + cost,
+          label: (m.tiles[i] === 4 ? 'Hôtel ' : 'Maison ') + cost,
           port: i,
-          amount: money > cost + 40 ? 4 : -1,
+          amount: money > cost + 60 ? 4 : -1,
           apply() {
             player.points -= cost
             m.tiles[i]++
             return (p.note = 'Construction · ' + ports[i])
           },
         })
+      if (m.tiles[i] && group.every((k) => m.tiles[k] <= m.tiles[i]))
+        opts.push({
+          label: 'Revendre +' + Math.floor(cost / 2),
+          port: i,
+          amount: -2,
+          apply() {
+            m.tiles[i]--
+            return liquidate(Math.floor(cost / 2), 'Vente · ' + ports[i])
+          },
+        })
+      if (!pledged.includes(i) && group.every((k) => !m.tiles[k]))
+        opts.push({
+          label: 'Hypothéquer +' + cost,
+          port: i,
+          amount: -3,
+          apply() {
+            pledged.push(i)
+            return liquidate(cost, 'Hypothèque · ' + ports[i])
+          },
+        })
+      if (!p.debt && pledged.includes(i) && money >= Math.ceil(cost * 1.1))
+        opts.push({
+          label: 'Racheter ' + Math.ceil(cost * 1.1),
+          port: i,
+          amount: money > price + 150 ? 3 : -1,
+          apply() {
+            player.points -= Math.ceil(cost * 1.1)
+            pledged.splice(pledged.indexOf(i), 1)
+            return (p.note = 'Rachat · ' + ports[i])
+          },
+        })
     })
+    if (!opts.length) opts.push({ label: 'Faillite', port: pos, apply: surrender })
     return opts
   }
   const moves: Option[] = [
@@ -166,6 +234,7 @@ export function harbor(s: GameState, m: Match): Option[] {
           y = die(),
           pair = x === y
         m.market = [x, y]
+        p.cast = [x, y]
         p.note = x + ' + ' + y
         if (jail[a]) {
           if (!pair && ++jail[a] <= 3) {
@@ -175,35 +244,57 @@ export function harbor(s: GameState, m: Match): Option[] {
           }
           if (!pair) pay(40)
           jail[a] = 0
-          if (out.includes(a)) {
-            end()
+          if (p.debt) {
             return p.note
           }
         } else p.doubles = pair ? (p.doubles ?? 0) + 1 : 0
         if (p.doubles === 3) {
           jail[a] = 1
-          m.tokens[a] = 3
+          m.tokens[a] = 7
           p.note += ' · Au fort'
           end()
           return p.note
         }
         const i = (pos + x + y) % ports.length
         m.tokens[a] = i
+        p.journey = {
+          seat: a,
+          path: range(x + y + 1).map((k) => (pos + k) % ports.length),
+          roll: true,
+          turn: s.turn,
+        }
         p.note += ' · ' + ports[i]
         if (pos + x + y >= ports.length) {
-          player.points += 20
-          p.note += ' +20'
+          player.points += 65
+          p.note += ' +65'
         }
         p.phase = 'Gestion'
-        if (i === 9) {
+        if (i === 21) {
           jail[a] = 1
-          m.tokens[a] = 3
+          m.tokens[a] = 7
           p.note += ' · Au fort'
-        } else if (i === 3) {
-          p.note += ' · Droits de quai 100'
-          pay(100)
-        } else if (i === 6) {
-          const value = [-90, -60, 20, 50, 80, -120][die() - 1]
+          p.journey.path.push(7)
+        } else if (ports[i] === 'Taxe') {
+          p.note += ' · Droits de quai 150'
+          pay(150)
+        } else if (ports[i] === 'Courrier' || ports[i] === 'Marée') {
+          if (!m.deck.length) m.deck = shuffle(s, range(10))
+          const card = m.deck.pop()!
+          const value = [-120, -60, 50, 100, 80, -150, -90, -80, 30, -100][card]
+          p.note +=
+            ' · ' +
+            [
+              'Tempête',
+              'Réparation',
+              'Prime',
+              'Héritage',
+              'Régate',
+              'Naufrage',
+              'Amende',
+              'Entretien',
+              'Dividende',
+              'Sauvetage',
+            ][card]
           p.note += ' · ' + (value > 0 ? '+' : '') + value
           if (value < 0) pay(-value)
           else player.points += value
@@ -211,7 +302,7 @@ export function harbor(s: GameState, m: Match): Option[] {
           const owner = m.owners[i]
           if (owner < 0) p.phase = 'Acheter ou vendre aux enchères'
           else if (owner !== a) {
-            const rent = portRent(m.owners, m.tiles, i)
+            const rent = portRent(m.owners, m.tiles, i, pledged)
             p.note += ' · Loyer ' + rent
             pay(rent, owner)
           }
