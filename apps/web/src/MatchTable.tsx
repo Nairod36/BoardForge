@@ -1,4 +1,4 @@
-import { Parlor } from './Parlor'
+import { Parlor, Bank } from './Parlor'
 import { waitingForPlayers } from './Bots'
 import { TurnControls } from './TurnControls'
 import { gameText, translate } from './i18n'
@@ -207,9 +207,18 @@ function prompt(m: Match) {
 function subScore(m: Match, i: number) {
   if (m.parlor) {
     if (m.id === 'tarot') return m.tricks[i] + ' ' + translate('plis')
-    if (m.id === 'scopa') return m.sets[i].length + ' ' + translate('cartes')
+    if (m.id === 'scopa')
+      return (
+        m.sets[i].length + ' ' + translate('cartes') + ' · Scopa ×' + (m.parlor.sweeps?.[i] ?? 0)
+      )
     if (m.id === 'battlecards') return ''
-    if (m.id === 'visions' && m.lead === i) return translate('Rêveur')
+    if (m.id === 'visions')
+      return [
+        m.lead === i ? translate('Rêveur') : '',
+        m.parlor.roundScores ? '+' + m.parlor.roundScores[i] + ' pts' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
     return ''
   }
   if (m.social) return translate('J') + (i + 1)
@@ -659,6 +668,9 @@ export function TableTools({
         </Icon>
       </div>
       <CameraMenu play={play} />
+      {m.id === 'quays' && !overview && (
+        <Bank active={game.active} m={m} seat={seat} players={game.players} name={name} />
+      )}
       {!overview && (
         <TablePeople
           view={view}
@@ -902,7 +914,9 @@ export function TableTools({
               </>
             ) : (
               <>
-                {m.mission?.log.map((line, i) => <p key={'m' + i}>{line}</p>)}
+                {m.mission?.log.map((line, i) => (
+                  <p key={'m' + i}>{line}</p>
+                ))}
                 {!event && <p>{translate('La partie vient de commencer.')}</p>}
                 {game.events.map((e) => (
                   <p key={e.revision}>

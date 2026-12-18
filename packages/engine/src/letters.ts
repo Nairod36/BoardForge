@@ -9,7 +9,7 @@ export function openLetters(s: GameState, m: Match) {
   m.tiles = range(121).map(() => -1)
   m.deck = shuffle(
     s,
-    [9, 2, 2, 3, 15, 2, 2, 2, 8, 1, 1, 5, 3, 6, 6, 2, 1, 6, 6, 6, 6, 2, 1, 1, 1, 1].flatMap(
+    [9, 2, 2, 3, 15, 2, 2, 2, 8, 1, 1, 5, 3, 6, 6, 2, 1, 6, 6, 6, 6, 2, 1, 1, 1, 1, 2].flatMap(
       (v, i) => Array(v).fill(i),
     ),
   )
@@ -38,8 +38,8 @@ export function letters(s: GameState, m: Match, input?: string): Option[] {
     const move = placement(m.tiles, h, start, step, word)
     if (!move) return
     return {
-      word,
-      label: word + ' +' + move.score,
+      word: word.toUpperCase(),
+      label: word.toUpperCase() + ' +' + move.score,
       amount: move.score,
       slot: start,
       from: step,
@@ -47,12 +47,35 @@ export function letters(s: GameState, m: Match, input?: string): Option[] {
         m.tiles = move.tiles
         m.hands[a] = [...move.hand, ...m.deck.splice(0, 7 - move.hand.length)]
         s.players[a].points += move.score
-        p.note = [word, ...move.cross].join(' · ') + ' +' + move.score
+        p.note = [word.toUpperCase(), ...move.cross].join(' · ') + ' +' + move.score
         return next(false)
       },
     }
   }
+  function exchange(indices: number[]): Option {
+    if (
+      m.deck.length < 7 ||
+      !indices.length ||
+      indices.some((i) => !Number.isInteger(i) || i < 0 || i >= h.length) ||
+      new Set(indices).size !== indices.length
+    )
+      throw Error('Échange impossible')
+    return {
+      label: 'Échanger',
+      amount: 1,
+      apply() {
+        const returned = indices.map((i) => h[i])
+        const drawn = m.deck.splice(0, indices.length)
+        indices.forEach((i, j) => (h[i] = drawn[j]))
+        m.deck = shuffle(s, [...m.deck, ...returned])
+        p.note = 'Lettres échangées · ' + indices.length
+        return next(true)
+      },
+    }
+  }
   if (input !== undefined) {
+    if (/^swap:[0-6]{1,7}$/.test(input)) return [exchange([...input.slice(5)].map(Number))]
+    if (!/^\d{1,3}:(1|11):[A-Za-z]{2,11}$/.test(input)) throw Error('Placement impossible')
     const [i, d, w] = input.split(':')
     const action = w && put(Number(i), Number(d), w)
     if (!action) throw Error('Placement impossible')
@@ -67,24 +90,14 @@ export function letters(s: GameState, m: Match, input?: string): Option[] {
       },
     },
   ]
-  if (m.deck.length >= 7)
-    opts.push({
-      label: 'Échanger',
-      amount: 1,
-      apply() {
-        m.hands[a] = m.deck.splice(0, 7)
-        m.deck = shuffle(s, [...m.deck, ...h])
-        p.note = 'Chevalet échangé'
-        return next(true)
-      },
-    })
+  if (m.deck.length >= 7) opts.push(exchange(range(h.length)))
   // Short suggestions for automated players. Humans compose freely.
   const occupied = m.tiles.some((x) => x >= 0)
   const anchors = occupied ? range(121).filter((i) => m.tiles[i] >= 0) : [60]
   for (const w of words) {
     for (let k = 0; k < w.length; k++) {
       for (const i of anchors) {
-        if (occupied && m.tiles[i] !== w.charCodeAt(k) - 65) continue
+        if (occupied && m.tiles[i] % 26 !== w.charCodeAt(k) - 65) continue
         for (const d of [1, 11]) {
           const option = put(i - d * k, d, w)
           if (option) {

@@ -31,6 +31,7 @@ export function mystery(s: GameState, m: Match): Option[] {
     out = p.eliminated!,
     start = m.tokens[a]
   function next(from: number) {
+    p.summoned = p.summoned?.filter((i) => i !== from)
     delete p.asker
     delete p.steps
     p.phase = 'Explorer ou accuser'
@@ -70,7 +71,15 @@ export function mystery(s: GameState, m: Match): Option[] {
         apply() {
           m.history.push(caseId)
           const suspect = caseEvidence(caseId)[0]
-          if (suspect < n && suspect !== a && !out.includes(suspect)) m.tokens[suspect] = start
+          if (
+            suspect < n &&
+            suspect !== a &&
+            !out.includes(suspect) &&
+            m.tokens[suspect] !== start
+          ) {
+            m.tokens[suspect] = start
+            p.summoned = [...new Set([...(p.summoned ?? []), suspect])]
+          }
           for (let j = 1; j < n; j++) {
             const seat = (a + j) % n
             if (m.hands[seat].some((c) => caseEvidence(caseId).includes(c))) {
@@ -139,6 +148,14 @@ export function mystery(s: GameState, m: Match): Option[] {
       },
     },
   ]
+  if (start < 8 && p.summoned?.includes(a))
+    moves.push({
+      label: 'Interroger sur place',
+      apply() {
+        p.phase = 'Interroger'
+        return (p.note = 'Interroger sur place · ' + rooms[start])
+      },
+    })
   if (start < 8 && start % 2 === 0) {
     const to = (start + 4) % 8
     moves.push({

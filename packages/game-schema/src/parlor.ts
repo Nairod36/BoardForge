@@ -60,7 +60,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
     summary: 'Lancez deux dés et développez vos ports pour rester le dernier armateur solvable.',
     rules: [
       'Départ à 1 000 ◉. Lancez deux dés et suivez les 28 cases. Passer le départ rapporte 65. Un double donne un nouveau lancer, trois doubles ou la douane envoient au fort. Sortez contre 40 ou par un double, paiement obligatoire après trois échecs.',
-      'Achetez le terrain ou déclenchez une vente aux enchères. Réunissez les deux terrains de même couleur pour doubler le loyer et construire uniformément quatre maisons puis un hôtel. La taxe coûte 150. Courrier et marée déclenchent un événement.',
+      'Sur un terrain libre, achetez ou passez. Si vous passez, la banque ouvre les enchères à tous, vous compris. Sans offre, le terrain reste libre. Ouvrez Banque pour voir vos billets et les opérations. Deux titres de même couleur doublent le loyer. Construisez uniformément quatre maisons puis un hôtel. Taxe de 150, événements sur Courrier et Marée.',
       'Touchez un titre pour le gérer. En cas de dette, revendez des bâtiments puis hypothéquez les terrains sans construction dans leur quartier. Un terrain hypothéqué ne rapporte rien. Le dernier joueur solvable gagne.',
     ],
   },
@@ -72,9 +72,9 @@ export const parlorGames: Record<ParlorId, Edition> = {
     accent: '#9ecf65',
     summary: 'Croisez librement vos mots sur une grille de 11 × 11 cases.',
     rules: [
-      'Sélectionnez la première case et le sens. Composez le mot entier, lettres déjà posées comprises. Touchez le mot pour effacer. Le premier mot passe par l’étoile, les suivants rejoignent le réseau. Les joueurs vérifient le vocabulaire entre eux.',
+      'Choisissez une case et le sens, puis posez uniquement les nouvelles lettres. Les lettres du plateau sont reprises automatiquement. Le premier mot passe par l’étoile, les suivants rejoignent le réseau. Les joueurs vérifient le vocabulaire entre eux.',
       'L2 et L3 multiplient la lettre, M2 et M3 le mot, à la première pose seulement. Les mots croisés comptent aussi. Les sept lettres rapportent 50 de plus. Échange possible avec au moins sept lettres en réserve. Fin après deux tours de table sans pose ou un chevalet vide après pioche. Déduisez les lettres restantes.',
-      'Sélectionnez une touche du chevalet à gauche pour une nouvelle lettre. Les lettres déjà présentes sont aussi proposées à droite. La prévisualisation indique les points avant de confirmer.',
+      'Touchez le joker pour choisir sa lettre. Il vaut toujours zéro. Vérifiez le score avant de poser ou retirez la dernière lettre. Pour échanger, sélectionnez les tuiles à remplacer puis confirmez.',
     ],
   },
   visions: {
@@ -104,7 +104,20 @@ export const parlorGames: Record<ParlorId, Edition> = {
     ],
   },
 }
+// Seat -1 is the bank. Values are integer units of the game currency.
+export type Payment = { from: number; to: number; value: number; reason: string }
+export function banknotes(amount: number) {
+  return [500, 100, 50, 20, 10, 5, 1].flatMap((value) => {
+    const count = Math.floor(amount / value)
+    amount %= value
+    return count ? [{ value, count }] : []
+  })
+}
 export type ParlorState = {
+  payments?: Payment[]
+  summoned?: number[]
+  roundScores?: number[]
+  sweeps?: number[]
   phase: string
   note: string
   secret?: number[]

@@ -12,6 +12,7 @@ export function dealCards(s: GameState, m: Match) {
       m.market = m.deck.splice(0, 4)
     } while (m.market.filter((c) => rank(c) === 10).length >= 3)
     for (const h of m.hands) h.push(...m.deck.splice(0, 3))
+    m.parlor!.sweeps = [0, 0]
     m.parlor!.phase = 'Jouer une carte'
   } else {
     do {
@@ -61,6 +62,7 @@ export function scopa(s: GameState, m: Match): Option[] {
         amount: cards.length + (cards.includes(36) ? 5 : 0),
         apply() {
           m.hands[a].splice(i, 1)
+          p.note = ''
           let report = label
           if (cards.length) {
             m.market = m.market.filter((x) => !cards.includes(x))
@@ -68,6 +70,8 @@ export function scopa(s: GameState, m: Match): Option[] {
             p.lastCapture = a
             if (!m.market.length && (m.deck.length || m.hands.some((h) => h.length))) {
               s.players[a].points++
+              p.sweeps ??= [0, 0]
+              p.sweeps[a]++
               report += ' · Scopa !'
             }
           } else m.market.push(c)
@@ -81,13 +85,16 @@ export function scopa(s: GameState, m: Match): Option[] {
                 Number(h.includes(36)),
                 primiera(h),
               ])
-              p.note = ['Cartes', 'Deniers', '7♦', 'Primiera']
-                .map((name, i) => {
-                  const diff = metrics[0][i] - metrics[1][i]
-                  if (diff) s.players[diff > 0 ? 0 : 1].points++
-                  return name + ' ' + metrics[0][i] + ' / ' + metrics[1][i]
-                })
-                .join(' · ')
+              p.note =
+                ['Cartes', 'Deniers', '7♦', 'Primiera']
+                  .map((name, i) => {
+                    const diff = metrics[0][i] - metrics[1][i]
+                    if (diff) s.players[diff > 0 ? 0 : 1].points++
+                    return name + ' ' + metrics[0][i] + ' / ' + metrics[1][i]
+                  })
+                  .join(' · ') +
+                ' · Scopas ' +
+                (p.sweeps ?? [0, 0]).join(' / ')
               if (
                 Math.max(...s.players.map((x) => x.points)) >= 11 &&
                 s.players[0].points !== s.players[1].points
@@ -172,10 +179,12 @@ export function tarot(s: GameState, m: Match): Option[] {
                   p.contract = i
                 }
                 s.active = (a + 1) % n
-                if (!s.active || i === 4) {
+                if (s.active === m.lead || i === 4) {
                   if (p.taker === undefined || !p.contract) {
                     m.hands.forEach((h) => (h.length = 0))
                     m.bids.fill(-1)
+                    m.lead = s.active = (m.lead + 1) % n
+                    m.round++
                     dealCards(s, m)
                     p.note = 'Tous passent · Nouvelle donne'
                     return p.note
@@ -190,7 +199,7 @@ export function tarot(s: GameState, m: Match): Option[] {
                   } else {
                     p.phase = 'Jouer le pli'
                     m.sets[p.contract === 3 ? p.taker : (p.taker + 1) % n].push(...m.deck.splice(0))
-                    s.active = 0
+                    s.active = m.lead
                   }
                 }
                 return label
@@ -210,7 +219,7 @@ export function tarot(s: GameState, m: Match): Option[] {
         if (m.sets[a].length === 6) {
           m.market = []
           p.phase = 'Jouer le pli'
-          s.active = 0
+          s.active = m.lead
         }
         return 'Écart · ' + m.sets[a].length + ' / 6'
       },

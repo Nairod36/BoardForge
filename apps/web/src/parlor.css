@@ -33,3 +33,108 @@
 .dream-input button:disabled {
   opacity: 0.6;
 }
+.port-bank {
+  position: absolute;
+  z-index: 6;
+  right: 12px;
+  top: 68px;
+  color: #fff5da;
+  pointer-events: auto;
+  font: 500 14px/1.35 system-ui;
+}
+.port-bank button,
+.port-bank section {
+  background: #142a30;
+  border: 1px solid #ba9c63;
+  border-radius: 12px;
+  box-shadow: 0 6px 22px #0005;
+}
+.port-bank button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  color: inherit;
+  margin-left: auto;
+  padding: 8px 13px;
+  font: inherit;
+}
+.port-bank strong {
+  font-size: 18px;
+  color: #a5edc5;
+  font-variant-numeric: tabular-nums;
+}
+.port-bank section {
+  position: absolute;
+  right: 0;
+  margin-top: 6px;
+  width: min(310px, 90vw);
+  padding: 0 14px 12px;
+  max-height: 60dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.port-bank h3 {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: #f9ce84;
+  margin: 15px 0 6px;
+}
+.port-account,
+.port-cash {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #ffffff24;
+}
+.port-account small {
+  display: block;
+  color: #bad5d1;
+}
+.port-account span {
+  overflow-wrap: anywhere;
+}
+.port-account b {
+  white-space: nowrap;
+}
+.port-cash {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.port-cash b {
+  display: inline-block;
+  min-width: 52px;
+  text-align: center;
+  padding: 5px 3px;
+  color: #192633;
+  font: bold 16px Georgia;
+  background: #d6e6b3;
+  border: 3px double #203126;
+  border-radius: 4px;
+  box-shadow: 1px 2px #c1dba3;
+}
+.port-cash [data-note='500'],
+.port-cash [data-note='5'] {
+  background: #e9bbd7;
+}
+.port-cash [data-note='100'],
+.port-cash [data-note='10'] {
+  background: #fed695;
+}
+.port-cash [data-note='50'] {
+  background: #92d7fa;
+}
+@media (max-width: 640px) {
+  .port-bank {
+    top: 112px;
+    right: 6px;
+  }
+  .port-bank button {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+  .port-bank strong {
+    font-size: 15px;
+  }
+}

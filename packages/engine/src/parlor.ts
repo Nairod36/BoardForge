@@ -42,15 +42,16 @@ function battle(s: GameState, m: Match): Option[] {
       apply() {
         const [left, right] = m.hands
         const award = (i: number) => {
+          const pot = m.table.length
           m.hands[i].push(...shuffle(s, m.table.splice(0)))
           s.players.forEach((x, j) => (x.points = m.hands[j].length))
           p.duel = false
           p.phase = 'Retourner les cartes'
-          p.note = 'J' + (i + 1) + ' ramasse le pli'
+          p.note = 'J' + (i + 1) + ' ramasse ' + pot + ' cartes'
           if (!m.hands[1 - i].length) finish(s, [i])
         }
-        if (p.duel && Math.min(left.length, right.length) > 1)
-          m.table.push(left.shift()!, right.shift()!)
+        if (p.duel)
+          for (const pile of [left, right]) if (pile.length > 1) m.table.push(pile.shift()!)
         const x = left.shift()!,
           y = right.shift()!
         m.market = [x, y]
@@ -126,6 +127,7 @@ function dreams(s: GameState, m: Match, input?: string): Option[] {
         s.active = (a + 1) % n
         if (s.active !== m.lead) return 'Vote enregistré'
         const hits = p.votes!.filter((c) => c === answer).length
+        const before = s.players.map((x) => x.points)
         const mixed = hits > 0 && hits < n - 1
         s.players.forEach((player, i) => {
           if (n === 2) {
@@ -142,6 +144,7 @@ function dreams(s: GameState, m: Match, input?: string): Option[] {
             p.votes!.filter((c) => c >= 0 && (m.sealed[i] === c || p.extra?.[i] === c)).length,
           )
         })
+        p.roundScores = s.players.map((x, i) => x.points - before[i])
         p.answer = answer
         p.note = p.clue + ' · ' + scene(answer) + ' · ' + hits + '/' + (n - 1)
         m.market = []
