@@ -4,6 +4,7 @@ import {
   figureWords,
   groundWords,
   gearWords,
+  wordRange,
   type KeywordMemory,
 } from './keywordRules'
 import { z } from 'zod'
@@ -68,10 +69,40 @@ const rule = z.strictObject({
 })
 export const unitStats = ['STA01', 'STA02', 'STA03', 'STA04', 'STA05', 'STA06'] as const
 export const equipmentStats = ['STA07', 'STA08', 'STA09', 'STA10', 'STA11', 'STA12'] as const
+const statId = z.enum([...unitStats, ...equipmentStats])
+export type StatId = z.infer<typeof statId>
+// Limits match the profile and equipment fields. Trait bounds come from the keyword engine.
+export function statRange(id: StatId): [number, number, number] {
+  const direct: Partial<Record<StatId, [number, number, number]>> = {
+    STA01: [1, 24, 6],
+    STA04: [1, 30, 5],
+    STA07: [1, 12, 2],
+    STA08: [1, 1000, 5],
+    STA09: [1, 100, 4],
+    STA12: [1, 12, 1],
+  }
+  return direct[id] ?? (id === 'STA11' ? [0, 12, 0] : wordRange[id]!)
+}
+const statDefinition = z
+  .strictObject({
+    id: statId,
+    label: tag.optional(),
+    short: z.string().trim().min(1).max(8).optional(),
+    initial: z.int().optional(),
+  })
+  .refine(({ id, initial }) => {
+    const [min, max] = statRange(id)
+    return initial === undefined || (initial >= min && initial <= max)
+  }, 'Invalid initial statistic')
+export type StatDefinition = z.infer<typeof statDefinition>
 const rules = z.strictObject({
-  statNotes: z
-    .partialRecord(z.enum([...unitStats, ...equipmentStats]), z.string().trim().max(400))
+  // Absent in older books, which displayed the entire reference.
+  statistics: z
+    .array(statDefinition)
+    .max(12)
+    .refine((list) => new Set(list.map((s) => s.id)).size === list.length, 'Duplicate statistic')
     .optional(),
+  statNotes: z.partialRecord(statId, z.string().trim().max(400)).optional(),
   language: keywordBook.optional(),
   name: title,
   phases: z.array(phase).min(1).max(12),
@@ -216,6 +247,28 @@ export const Astra = z.strictObject({
 })
 export type Astra = z.infer<typeof Astra>
 export type AstraProfile = z.infer<typeof profile>
+export function bookStatistics(book: Astra['rules']): StatDefinition[] {
+  return book.statistics ?? [...unitStats, ...equipmentStats].map((id) => ({ id }))
+}
+export function applyStatDefaults(book: Astra['rules'], p: AstraProfile) {
+  if (p.role !== 'figure') return p
+  for (const { id, initial } of book.statistics ?? []) {
+    if (initial === undefined) continue
+    if (id === 'STA01') p.speed = initial
+    else if (id === 'STA04') p.health = initial
+    else if (id === 'STA02' || id === 'STA03' || id === 'STA05' || id === 'STA06')
+      (p.traits ??= {})[id] = initial
+    else
+      for (const g of p.gear) {
+        if (id === 'STA07') g.dice = initial
+        if (id === 'STA08') g.range = initial
+        if (id === 'STA09') g.threshold = initial
+        if (id === 'STA12') g.damage = initial
+        if (id === 'STA10' || id === 'STA11') (g.traits ??= {})[id] = initial
+      }
+  }
+  return p
+}
 export type AstraZone = z.infer<typeof zone>
 export type AstraRule = z.infer<typeof rule>
 export type AstraGear = z.infer<typeof AstraEquipment>

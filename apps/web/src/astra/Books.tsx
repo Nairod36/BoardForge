@@ -1,3 +1,5 @@
+import { w } from './wordLabels'
+import { Registry } from './Registry'
 import { ArmyContents, Arsenal, UnitStats, Wargear, StatGuide, GearRules } from './UnitSheet'
 import { ModelPicture } from '../ModelPicture'
 import { EquipmentFields, useEquipment } from './Equipment'
@@ -7,6 +9,7 @@ import { kitLabel } from '../kitLabels'
 import { useRef, useState } from 'react'
 import {
   Astra,
+  applyStatDefaults,
   impacts,
   triggersAstra,
   roles,
@@ -165,59 +168,6 @@ export function Files({ a, update }: { a: Astra; update: Update }) {
     </>
   )
 }
-export function Registry({ a, update }: Props) {
-  const { items } = useEquipment()
-  const available = [
-    ...new Set(
-      items.map((v) => v.keyword).filter((v): v is string => !!v && !a.keywords.includes(v)),
-    ),
-  ]
-  const [name, set] = useState('')
-  return (
-    <details>
-      <summary>
-        {l('Registre des mots-clés', 'Keyword registry')} · {a.keywords.length}
-      </summary>
-      <div className="as-row">
-        {a.keywords.map((t) => (
-          <button
-            key={t}
-            onClick={() => update((x) => (x.keywords = x.keywords.filter((k) => k !== t)))}
-          >
-            {templateLabel(t)} ×
-          </button>
-        ))}
-      </div>
-      {available.length > 0 && (
-        <div className="as-row">
-          <small>{l('Équipement', 'Equipment')}</small>
-          {available.map((tag) => (
-            <button key={tag} onClick={() => update((x) => x.keywords.push(tag))}>
-              + {tag}
-            </button>
-          ))}
-        </div>
-      )}
-      <form
-        className="as-row"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (name.trim() && !a.keywords.includes(name.trim()))
-            update((x) => x.keywords.push(name.trim()))
-          set('')
-        }}
-      >
-        <input
-          aria-label={l('Mot-clé', 'Keyword')}
-          maxLength={32}
-          value={name}
-          onChange={(e) => set(e.target.value)}
-        />
-        <button>+</button>
-      </form>
-    </details>
-  )
-}
 export function Rules({ a, update }: Props) {
   const r = a.rules,
     { doc } = useEditor(),
@@ -229,8 +179,8 @@ export function Rules({ a, update }: Props) {
   return (
     <>
       <h3>{templateLabel(r.name)}</h3>
-      <StatGuide a={a} update={update} />
       <Registry {...{ a, update }} />
+      <StatGuide a={a} update={update} />
       <details open>
         <summary>{l('Phases et actions', 'Phases and actions')}</summary>
         <div className="as-row">
@@ -495,7 +445,7 @@ export function Rules({ a, update }: Props) {
                         ? doc.entities.find((o) => o.id === id)!.name + ' · ' + id.slice(0, 10)
                         : v.selector === 'profile'
                           ? a.army.profiles.find((p) => p.id === id)!.name
-                          : id,
+                          : w(id),
                     ),
                   ]}
                   on={(who) => put({ who })}
@@ -593,7 +543,8 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
         (!m.includes(':') && category === assets[m as keyof typeof assets]?.[2])) &&
       (m + ' ' + modelLabel(m)).toLowerCase().includes(term.toLowerCase()),
   )
-  const add = (q: AstraProfile) => {
+  const add = (q: AstraProfile, fresh = false) => {
+    if (fresh) applyStatDefaults(a.rules, q)
     update((x) => x.army.profiles.push(q))
     pick(q.id)
     show('')
@@ -740,6 +691,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
                 l('Personnage', 'Character') + ' ' + (army.profiles.length + 1),
                 p.role === 'figure' ? p.model : 'wizard',
               ),
+              true,
             )
           }
         >
@@ -814,6 +766,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
                 found[0],
                 (kind as AstraProfile['role']) || p.role,
               ),
+              true,
             )
           }
         >

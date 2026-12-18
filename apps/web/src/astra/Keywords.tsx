@@ -463,7 +463,7 @@ function Recipe({
               ? a.army.profiles.find((p) => p.id === k)!.name
               : r.by === 'object'
                 ? doc.entities.find((e) => e.id === k)!.name + ' · ' + k
-                : k,
+                : w(k),
           )}
           value={r.who}
           on={(who) => patch({ who })}

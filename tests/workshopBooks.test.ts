@@ -8,7 +8,7 @@ import {
   syncLayout,
   useEditor,
 } from '../packages/editor/src'
-import { fromJSON } from '../packages/game-schema/src'
+import { fromJSON, applyStatDefaults, bookStatistics, Astra } from '../packages/game-schema/src'
 import { start } from '../packages/engine/src'
 import { cell } from '../packages/shared/src'
 
@@ -223,4 +223,50 @@ it('rejects dangling alternatives, bad counts and negative costs, and reindexes 
   p.points = 0
   a.army.arsenal = []
   expect(read).toThrow()
+})
+
+it('starts with an empty reference, keeps legacy books and applies configured defaults only to fresh profiles', () => {
+  const project = attachBooks(blank(), 'wargame')
+  const a = project.settings.astra!
+  expect(bookStatistics(a.rules)).toEqual([])
+  const old = structuredClone(a.rules)
+  delete old.statistics
+  expect(bookStatistics(old)).toHaveLength(12)
+  const original = structuredClone(a.army.profiles[0])
+  a.keywords.push('ARM03', 'Pilote')
+  a.rules.statistics = [
+    { id: 'STA04', label: 'Résistance', short: 'R', initial: 10 },
+    { id: 'STA02', initial: 3 },
+    { id: 'STA08', initial: 22 },
+    { id: 'STA11', initial: 2 },
+  ]
+  const copy = builder.importBook(
+    attachBooks(blank(), 'wargame'),
+    JSON.parse(JSON.stringify(builder.libraryCopy(project, 'rules'))),
+  ).settings.astra!
+  expect(copy.keywords).toEqual(expect.arrayContaining(['ARM03', 'Pilote']))
+  expect(copy.rules.statistics).toEqual(a.rules.statistics)
+  const fresh = applyStatDefaults(copy.rules, structuredClone(original))
+  expect(fresh.health).toBe(10)
+  expect(fresh.traits?.STA02).toBe(3)
+  expect(fresh.gear[0]).toMatchObject({ range: 22, traits: { STA11: 2 } })
+  expect(copy.army.profiles[0]).toEqual(original)
+  copy.rules.statistics = []
+  expect(bookStatistics(copy.rules)).toEqual([])
+  expect(fresh.health).toBe(10)
+})
+it('validates the selected statistics and their default values', () => {
+  const parse = (statistics: unknown) =>
+    Astra.shape.rules.parse({
+      ...attachBooks(blank(), 'wargame').settings.astra!.rules,
+      statistics,
+    })
+  for (const invalid of [
+    [{ id: 'STA01' }, { id: 'STA01' }],
+    [{ id: 'STA88' }],
+    [{ id: 'STA03', initial: 1 }],
+    [{ id: 'STA04', initial: 31 }],
+  ]) {
+    expect(() => parse(invalid)).toThrow()
+  }
 })
