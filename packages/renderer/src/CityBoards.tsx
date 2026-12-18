@@ -98,6 +98,18 @@ function printBoard(m: Match, colors: string[], available: number[], selected?: 
     box(0, 0, 3.23, 0.66, navy, gold, 0.07)
     label('MONOPOLE', 0, -0.07, 0.32, 2.83)
     label('L E S   Q U A I S', 0, 0.195, 0.112, 2, gold)
+    if (selected !== undefined && portPrice[selected]) {
+      const cost = portPrice[selected]
+      box(0, 0, 3.72, 1.17, navy, gold, 0.075)
+      box(0, -0.427, 3.57, 0.216, inks[district(selected)])
+      label(ports[selected].toUpperCase(), 0, -0.42, 0.169, 2.73)
+      label('Terrain ' + cost + '   ·   Construction ' + cost / 2, 0, -0.17, 0.142, 3.32)
+      for (let k = 0; k <= 5; k++) {
+        const u = (k - 2.5) * 0.57
+        label(k === 0 ? 'Nu' : k === 5 ? 'Hôtel' : String(k) + ' ⌂', u, 0.11, 0.131, 0.48, gold)
+        label(String(Math.round((cost / 10) * [1, 5, 11, 19, 29, 40][k])), u, 0.344, 0.142, 0.49)
+      }
+    }
     for (const k of [-1, 1]) {
       c.save()
       c.translate(k * 1.13, k * 0.82)
@@ -170,12 +182,16 @@ function printBoard(m: Match, colors: string[], available: number[], selected?: 
           '#815232',
           '#2b6063',
         ][i]
-        box(x, z, 1.27, 0.755, col, lit ? '#61ffbf' : gold, 0.06)
-        box(x, z, 1.194, 0.682, col, lit ? '#61ffbf' : '#cba578', 0.04)
+        box(x, z, 1.27, 0.755, lit ? '#68f4c1' : col, lit ? '#61ffbf' : gold, 0.06)
+        box(x, z, 1.194, 0.682, lit ? '#114e46' : col, lit ? '#61ffbf' : '#cba578', 0.04)
         for (const k of [-1, 1])
           for (const h of [-1, 1]) box(x + k * 0.535, z + h * 0.28, 0.044, 0.044, gold)
         label(['❧', '▧', '♫', '♜', '⚒', '▤', '♨', '▥'][i], x, z - 0.17, 0.225, 0.4, gold)
-        label(rooms[i], x, z + 0.038, 0.163, 1.1)
+        label(rooms[i], x + (i === 3 ? -0.06 : i === 7 ? 0.06 : 0), z + 0.038, 0.163, 1.01)
+        if (lit) {
+          box(x - 0.418, z - 0.192, 0.21, 0.21, '#72f3c8')
+          label('+', x - 0.418, z - 0.194, 0.19, 0.18, navy)
+        }
         label(i % 2 ? '◆' : '↗ ' + rooms[(i + 4) % 8], x, z + 0.234, 0.095, 0.98, '#f2d199')
       } else {
         box(x, z, 0.29, 0.29, lit ? '#6fe2bf' : '#d1b488', '#241a25', 0.062)
@@ -264,6 +280,34 @@ export function CityBoard({
         <planeGeometry args={[5.2, 3.8]} />
         <meshBasicMaterial map={map} toneMapped={false} />
       </mesh>
+      {m.id === 'alibis' &&
+        rooms.map((_, i) => {
+          const { x, z } = roomAt(i)
+          return (
+            <group key={'walls' + i} position={[x, 0.035, z]}>
+              {[-1, 1].map((side) => (
+                <group key={side}>
+                  {Math.sign(z) === side && (
+                    <mesh position={[0, 0, side * 0.364]}>
+                      <boxGeometry args={[1.26, 0.074, 0.033]} />
+                      <meshStandardMaterial color="#936b42" />
+                    </mesh>
+                  )}
+                  {Math.sign(x) === side && (
+                    <mesh position={[side * 0.62, 0, 0]}>
+                      <boxGeometry args={[0.033, 0.074, 0.735]} />
+                      <meshStandardMaterial color="#936b42" />
+                    </mesh>
+                  )}
+                  <mesh position={[side * 0.59, 0.035, Math.sign(z || 1) * 0.336]}>
+                    <cylinderGeometry args={[0.033, 0.041, 0.115, 8]} />
+                    <meshStandardMaterial color={gold} />
+                  </mesh>
+                </group>
+              ))}
+            </group>
+          )
+        })}
       {m.tokens.map((pos, i) =>
         m.parlor!.insolvent?.includes(i) || m.parlor!.eliminated?.includes(i) ? null : (
           <Pawn

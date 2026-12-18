@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
+import { Color } from 'three'
 import { useThree } from '@react-three/fiber'
 import {
   suspects,
@@ -97,6 +98,7 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
     file?: number,
   ) {
     const hot = !!click || selected
+    const shade = fill ? new Color(fill) : undefined
     objects.push(
       <group
         key={key}
@@ -109,7 +111,15 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
           file={file}
           title={title}
           sub={sub}
-          ink={fill || !hot ? cream : dark}
+          ink={
+            shade
+              ? shade.r * 0.2126 + shade.g * 0.7152 + shade.b * 0.0722 > 0.28
+                ? dark
+                : cream
+              : !hot
+                ? cream
+                : dark
+          }
           fill={fill ?? (selected ? honey : hot ? '#f4e1b7' : dark)}
           lit={selected}
         />

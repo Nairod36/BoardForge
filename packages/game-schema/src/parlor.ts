@@ -204,7 +204,11 @@ export const rooms = [
 ]
 export const items = ['Corde', 'Marteau', 'Dague', 'Poison', 'Canne', 'Fiole']
 export const evidenceNames = [...suspects, ...rooms, ...items]
-export const facts = (k: number) => [Math.floor(k / 48), 6 + (Math.floor(k / 6) % 8), 14 + (k % 6)]
+export const caseEvidence = (k: number) => [
+  Math.floor(k / 48),
+  6 + (Math.floor(k / 6) % 8),
+  14 + (k % 6),
+]
 // A ring of sixteen hallway squares, eight doors and four spokes into the atrium.
 export function hallLinks(i: number) {
   if (i < 8) return [8 + 2 * i]
@@ -266,7 +270,7 @@ export const scene = (i: number) =>
     'Orage',
     'Désert',
   ][Math.floor(i / 10)]
-export const dossier = (i: number) => facts(i).map((k) => evidenceNames[k])
+export const dossier = (i: number) => caseEvidence(i).map((k) => evidenceNames[k])
 export function parlorFace(id: string, c: number) {
   if (id === 'visions') return scene(c)
   if (id === 'battlecards')

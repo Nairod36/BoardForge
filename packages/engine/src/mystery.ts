@@ -1,6 +1,6 @@
 import {
   dossier,
-  facts,
+  caseEvidence,
   evidenceNames,
   rooms,
   hallPaths,
@@ -44,7 +44,7 @@ export function mystery(s: GameState, m: Match): Option[] {
     const asked = p.asker,
       question = m.history.at(-1)!
     return m.hands[a]
-      .filter((c) => facts(question).includes(c))
+      .filter((c) => caseEvidence(question).includes(c))
       .map((c) => ({
         label: 'Montrer ' + evidenceNames[c],
         apply() {
@@ -57,23 +57,23 @@ export function mystery(s: GameState, m: Match): Option[] {
         },
       }))
   }
-  const possibilities = range(288).filter((k) => facts(k).every((x) => !known.includes(x)))
+  const possibilities = range(288).filter((k) => caseEvidence(k).every((x) => !known.includes(x)))
   if (p.phase === 'Interroger') {
     return range(288)
-      .filter((k) => facts(k)[1] === 6 + start)
+      .filter((k) => caseEvidence(k)[1] === 6 + start)
       .map((caseId) => ({
         caseId,
         label: dossier(caseId).join(' · '),
         amount:
-          facts(caseId).filter((x) => !known.includes(x)).length * 10 -
+          caseEvidence(caseId).filter((x) => !known.includes(x)).length * 10 -
           Number(m.history.includes(caseId)),
         apply() {
           m.history.push(caseId)
-          const suspect = facts(caseId)[0]
+          const suspect = caseEvidence(caseId)[0]
           if (suspect < n && suspect !== a && !out.includes(suspect)) m.tokens[suspect] = start
           for (let j = 1; j < n; j++) {
             const seat = (a + j) % n
-            if (m.hands[seat].some((c) => facts(caseId).includes(c))) {
+            if (m.hands[seat].some((c) => caseEvidence(caseId).includes(c))) {
               p.asker = a
               s.active = seat
               p.phase = 'Réfuter en privé'
@@ -81,8 +81,8 @@ export function mystery(s: GameState, m: Match): Option[] {
             }
           }
           p.note = dossier(caseId).join(' · ') + ' · Aucune réfutation'
-          if (facts(caseId).every((c) => !m.hands[a].includes(c)))
-            p.notes![a] = range(20).filter((c) => !facts(caseId).includes(c))
+          if (caseEvidence(caseId).every((c) => !m.hands[a].includes(c)))
+            p.notes![a] = range(20).filter((c) => !caseEvidence(caseId).includes(c))
           next(a)
           return p.note
         },
@@ -110,7 +110,7 @@ export function mystery(s: GameState, m: Match): Option[] {
       m.tokens.filter((_, i) => !out.includes(i)),
     )
     const opts: Option[] = []
-    const goal = possibilities.map((k) => facts(k)[1] - 6)
+    const goal = possibilities.map((k) => caseEvidence(k)[1] - 6)
     for (const [i, path] of paths) {
       const near = hallLinks(i).some((j) => goal.includes(j))
       opts.push(visit(i, path, i < 8 ? (goal.includes(i) ? 100 : 1) : near ? 20 : 2 + path.length))
@@ -153,7 +153,7 @@ export function mystery(s: GameState, m: Match): Option[] {
       label: 'Accuser · ' + dossier(caseId).join(' · '),
       amount: possibilities.length === 1 && possibilities[0] === caseId ? 300 : -100,
       apply() {
-        const win = facts(caseId).every((c) => p.secret!.includes(c))
+        const win = caseEvidence(caseId).every((c) => p.secret!.includes(c))
         if (win) {
           s.players[a].points++
           finish(s, [a])
