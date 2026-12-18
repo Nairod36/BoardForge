@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads'
 import { botLevels, decide, type BotLevel, type BotRequest } from '@tableverse/engine'
-import type { GameAction } from '@tableverse/game-schema'
+import { actionPages, pageTime, type GameState, type GameAction } from '@tableverse/game-schema'
 
 export { botLevels, type BotLevel }
 export const botKey = (level: BotLevel) => 'bot:' + level
@@ -20,7 +20,21 @@ export const botProfile = (level: BotLevel, seat: number) => ({
 })
 // Thinking time per move: enough to feel natural, and the budget of the hard level.
 export const botBudget: Record<BotLevel, number> = { easy: 0, medium: 250, hard: 1200 }
-export const botPause: Record<BotLevel, number> = { easy: 700, medium: 800, hard: 600 }
+const botPause: Record<BotLevel, number> = { easy: 1800, medium: 2100, hard: 2400 }
+export function botDelay(level: BotLevel, game: GameState) {
+  const event = game.events[0]
+  if (
+    !event ||
+    event.revision !== game.revision ||
+    event.audience ||
+    !(event.dice?.length || event.rolls?.length || event.enemies?.length)
+  )
+    return botPause[level]
+  return Math.max(
+    botPause[level],
+    actionPages(event).reduce((ms, page) => ms + pageTime(page), 0),
+  )
+}
 
 let worker: Worker | undefined
 let broken = false

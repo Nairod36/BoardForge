@@ -111,11 +111,71 @@ export function gameChair(desk: Desk, seat: number, facing: number[], fit: Table
   }
 }
 
-export type PublicRoll = { seat: number; sides: number; values: number[] }
+export type PublicRoll = {
+  seat: number
+  sides: number
+  values: number[]
+  kind?: 'attack' | 'save' | 'check' | 'initiative'
+  name?: string
+  bonus?: number
+  threshold?: number
+  kept?: number
+}
+export type EnemyStep = {
+  actor: string
+  from: string
+  to: string
+  target: string
+  targetCell: string
+  action: 'move' | 'wait' | 'attack' | 'arc'
+  losses: { name: string; hp: number }[]
+  first: number
+  count: number
+}
+export type DieResult = 'success' | 'failure' | 'ignored' | 'neutral'
+export function dieResult(r: PublicRoll | import('./astra').AstraRoll, index: number): DieResult {
+  const value = r.values[index]
+  if (r.threshold === undefined || ('item' in r && r.item === 'ACT02')) return 'neutral'
+  if ('kept' in r && r.kept !== undefined && r.kept !== index) return 'ignored'
+  const natural =
+    ('item' in r && r.item === 'JET01' && r.sides === 6) || ('kind' in r && r.kind === 'check')
+  if (natural && value === 1) return 'failure'
+  if (natural && value === r.sides) return 'success'
+  return value + (r.bonus ?? 0) >= r.threshold ? 'success' : 'failure'
+}
+export const resultColors = {
+  success: '#36d591',
+  failure: '#ff7379',
+  ignored: '#939aad',
+  neutral: '#fff1c8',
+}
+export function actionPages(event: GameEvent) {
+  const groups = event.dice ?? []
+  const steps = event.enemies ?? []
+  const initiative = groups.filter((r) => r.kind === 'initiative')
+  const first = groups
+    .slice(0, steps[0]?.first ?? groups.length)
+    .filter((r) => r.kind !== 'initiative')
+  const pages: {
+    step?: EnemyStep
+    initiative?: boolean
+    dice: PublicRoll[]
+    rolls?: GameEvent['rolls']
+  }[] = []
+  if (first.length || event.rolls?.length || !steps.length || event.message)
+    pages.push({ dice: first, rolls: event.rolls })
+  for (const step of steps)
+    pages.push({ step, dice: groups.slice(step.first, step.first + step.count) })
+  if (initiative.length) pages.push({ initiative: true, dice: initiative })
+  return pages
+}
+export function pageTime(page: ReturnType<typeof actionPages>[number]) {
+  return page.dice.length || page.rolls?.length ? 3400 : 2100
+}
 export type PlayerTray = {
   color: string
   revision: number
-  dice: { sides: number; value: number }[]
+  dice: { sides: number; value: number; result?: DieResult }[]
 }
 // Always pass a projected state. A roll tied to a hidden figure or private event never reaches a bystander.
 export function diceTrays(game: import('./index').GameState): PlayerTray[] | undefined {
@@ -127,15 +187,21 @@ export function diceTrays(game: import('./index').GameState): PlayerTray[] | und
     return
   return game.players.map((p, seat) => {
     for (const event of game.events) {
-      const groups = event.dice?.filter((r) => r.seat === seat) ?? []
+      const groups: (PublicRoll | import('./astra').AstraRoll)[] =
+        event.dice?.filter((r) => r.seat === seat) ?? []
       for (const roll of event.rolls ?? [])
-        if ((roll.seat ?? event.player) === seat)
-          groups.push({ seat, sides: roll.sides, values: roll.values })
+        if ((roll.seat ?? event.player) === seat) groups.push(roll)
       if (groups.length)
         return {
           color: p.color,
           revision: event.revision,
-          dice: groups.flatMap((r) => r.values.map((value) => ({ sides: r.sides, value }))),
+          dice: groups.flatMap((r) =>
+            r.values.map((value, i) => ({
+              sides: r.sides,
+              value,
+              ...(r.threshold !== undefined ? { result: dieResult(r, i) } : {}),
+            })),
+          ),
         }
     }
     return { color: p.color, revision: 0, dice: [] }

@@ -233,9 +233,24 @@ function strike(s: GameState, m: Match, i: number, j: number) {
   const rolls = range(count).map(() => die(s, 6))
   const saves = rolls.filter((r) => r >= accuracy).map(() => die(s, 6))
   const hand = (c.dice ??= [])
-  hand.push({ seat: f.owner, sides: 6, values: rolls })
-  if (saves.length) hand.push({ seat: target.owner, sides: 6, values: saves })
   const threshold = Math.max(2, d.armor - cover - shield)
+  hand.push({
+    seat: f.owner,
+    sides: 6,
+    values: rolls,
+    name: a.name,
+    kind: 'attack',
+    threshold: accuracy,
+  })
+  if (saves.length)
+    hand.push({
+      seat: target.owner,
+      sides: 6,
+      values: saves,
+      name: d.name,
+      kind: 'save',
+      threshold,
+    })
   const hits = saves.filter((v) => v < threshold).length
   const wounds = hits + (rolls.filter((r) => r === 6).length >= 2 ? 1 : 0)
   t.boost = false
@@ -292,6 +307,10 @@ function enemies(s: GameState, m: Match) {
       .sort((a, b) => cellDistance(f.cell, a.cell) - cellDistance(f.cell, b.cell) || a.hp - b.hp)
     if (!targets.length) break
     const victim = targets[0]
+    const from = f.cell
+    const first = c.dice?.length ?? 0
+    const before = targets.map((t) => t.hp)
+    let action: import('@tableverse/game-schema').EnemyStep['action'] = 'wait'
     const inRange = (at: number) =>
       cellDistance(at, victim.cell) <= a.range && clearLine(m, at, victim.cell)
     if (!inRange(f.cell)) {
@@ -301,15 +320,31 @@ function enemies(s: GameState, m: Match) {
       if (cells.length) f.cell = cells[0]
     }
     c.traits[i].slow = false
+    if (from !== f.cell) action = 'move'
     if (inRange(f.cell)) {
+      action = 'attack'
       if (b.mode === 'masque' && !c.traits[victim.owner].guard) c.threat++
       if (a.ability === 'arc' && m.round % 2 === 0) {
+        action = 'arc'
         for (const g of targets)
           if (cellDistance(g.cell, f.cell) <= 3 && clearLine(m, f.cell, g.cell))
             damage(s, m, g.owner, b.advanced && f.role === 5 && c.paths[2] === 1 ? 1 : 2)
         log(c, a.name + ' invoque un éclair autour de sa case.')
       } else strike(s, m, i, victim.owner)
     }
+    ;(c.enemies ??= []).push({
+      actor: a.name,
+      from: square(from),
+      to: square(f.cell),
+      action,
+      target: sheet(b, victim).name,
+      targetCell: square(victim.cell),
+      losses: targets.flatMap((t, n) =>
+        before[n] > t.hp ? [{ name: sheet(b, t).name, hp: before[n] - t.hp }] : [],
+      ),
+      first,
+      count: (c.dice?.length ?? 0) - first,
+    })
     if (checkParty(s, m)) return
   }
 }
@@ -323,8 +358,9 @@ function begin(s: GameState, m: Match) {
   c.contracts.fill(-1)
   c.initiative = s.players.map((_, i) => {
     const value = die(s, 20)
-    ;(c.dice ??= []).push({ seat: i, sides: 20, values: [value] })
-    return value + (adventure ? sheet(b, m.figures[i]).speed : 0)
+    const bonus = adventure ? sheet(b, m.figures[i]).speed : 0
+    ;(c.dice ??= []).push({ seat: i, sides: 20, values: [value], kind: 'initiative', bonus })
+    return value + bonus
   })
   c.order = range(s.players.length).sort((a, b) => c.initiative[b] - c.initiative[a] || a - b)
   if (b.mode === 'citadels') c.weather = (m.wind + m.round - 1) % 3
@@ -523,8 +559,16 @@ function encounter(s: GameState, m: Match, i: number, k: number): Option[] {
         const rolls = [die(s, 20)]
         const edge = Number(t.boost || safe) - Number(t.slow)
         if (edge !== 0) rolls.push(die(s, 20))
-        ;(c.dice ??= []).push({ seat: s.active, sides: 20, values: rolls })
         const best = edge > 0 ? Math.max(...rolls) : Math.min(...rolls)
+        ;(c.dice ??= []).push({
+          seat: s.active,
+          sides: 20,
+          values: rolls,
+          kind: 'check',
+          threshold: dc,
+          bonus,
+          kept: rolls.indexOf(best),
+        })
         t.boost = false
         c.rolled = 'd20 [' + rolls.join(' / ') + '] + ' + bonus + ' contre ' + dc
         const ok = best === 20 || (best !== 1 && best + bonus >= dc)

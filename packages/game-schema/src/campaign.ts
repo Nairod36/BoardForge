@@ -283,6 +283,7 @@ export type Mission = {
   paths: number[]
   outcome?: 'lost' | 'won'
   reason?: string
+  enemies?: import('./tableLayout').EnemyStep[]
   dice?: import('./tableLayout').PublicRoll[]
   rolled: string
   log: string[]

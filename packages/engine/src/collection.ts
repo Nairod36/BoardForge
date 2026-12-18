@@ -329,7 +329,11 @@ export function playEdition(prev: GameState, actor: number, index: number) {
   if (option.cell !== undefined) s.match!.lastCell = option.cell
   const message = option.apply() + applyExtras(prev, s, option)
   const dice = s.match?.mission?.dice
-  if (s.match?.mission) delete s.match.mission.dice
+  const enemies = s.match?.mission?.enemies
+  if (s.match?.mission) {
+    delete s.match.mission.dice
+    delete s.match.mission.enemies
+  }
   s.turn++
   s.events = [
     {
@@ -339,6 +343,7 @@ export function playEdition(prev: GameState, actor: number, index: number) {
       message,
       trace: [],
       ...(dice ? { dice } : {}),
+      ...(enemies ? { enemies } : {}),
     },
     ...s.events.slice(0, 39),
   ]
