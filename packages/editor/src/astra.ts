@@ -16,7 +16,7 @@ import {
 } from '@tableverse/game-schema'
 import { astra as A, start, scenery } from '@tableverse/engine'
 import { fit, placeAstra, refit } from '@tableverse/asset-library'
-import { uid, cell, footprint, gradient, nearest, round } from '@tableverse/shared'
+import { uid, cell, footprint, gradient, rise, nearest, round } from '@tableverse/shared'
 
 // Catalogue entries outlive the profiles that first equipped them.
 export function equipmentKey(item: AstraGear) {
@@ -229,12 +229,18 @@ export function terrain(
   action: string,
   height: number,
   radius: number,
-  incline?: { angle: number; direction: number; slip: number },
+  incline?: { angle: number; direction: number; slip: number; split?: 'foot' | 'crest' },
 ) {
   const b = d.board
   if (!selection.length || b.grid === 'none') return
-  const plan = incline ? slopePlan(b, selection, incline.angle, incline.direction) : undefined
-  const offsets = new Map<string, { h: number; x: number; z: number }>()
+  const plan =
+    incline && !incline.split
+      ? slopePlan(b, selection, incline.angle, incline.direction)
+      : undefined
+  const offsets = new Map<
+    string,
+    { h: number; before: ReturnType<typeof gradient>; after: ReturnType<typeof gradient> }
+  >()
   for (let n = 0; n < b.rows * b.cols; n++) {
     const dist = Math.min(...selection.map((k) => A.count(b, n, k)))
     if (dist && (action !== 'hill' || dist > radius)) continue
@@ -244,7 +250,14 @@ export function terrain(
       j = Math.floor(n / b.cols)
     const old = t.height,
       before = gradient(b, i, j)
-    if (plan && incline) {
+    if (incline?.split) {
+      const single = slopePlan(b, [n], incline.angle, incline.direction)
+      if (incline.split === 'crest') t.height = single.heights.get(n)!
+      t.slope = {
+        ...incline,
+        angle: incline.split === 'foot' ? incline.angle : Math.min(60, single.angle),
+      }
+    } else if (plan && incline) {
       t.height = plan.heights.get(n)!
       t.slope = { ...incline, angle: Math.min(60, plan.angle) }
     } else {
@@ -266,7 +279,7 @@ export function terrain(
       )
     }
     const after = gradient(b, i, j)
-    offsets.set(key, { h: t.height - old, x: after.x - before.x, z: after.z - before.z })
+    offsets.set(key, { h: t.height - old, before, after })
   }
   if (d.settings.astra) refit(d)
   else {
@@ -279,7 +292,12 @@ export function terrain(
       const delta = offsets.get(i + ',' + j)
       if (delta) {
         const [x, , z] = cell(b, i, j)
-        point[1] = round(point[1] + delta.h + delta.x * (point[0] - x) + delta.z * (point[2] - z))
+        point[1] = round(
+          point[1] +
+            delta.h +
+            rise(delta.after, point[0] - x, point[2] - z) -
+            rise(delta.before, point[0] - x, point[2] - z),
+        )
       }
     }
   }

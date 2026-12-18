@@ -30,6 +30,17 @@ test('shape a blank grid with a block and a free stroke without turning on books
     .poll(async () => Object.values((await d()).board.terrain).some((c: any) => c.slope?.angle > 0))
     .toBe(true)
   await btn('Tester avec une bille').click()
+  for (const [label, split] of [
+    ['Bas de pente', 'foot'],
+    ['Haut de pente', 'crest'],
+  ]) {
+    await btn(label).click()
+    await expect
+      .poll(async () =>
+        Object.values((await d()).board.terrain).some((c: any) => c.slope?.split === split),
+      )
+      .toBe(true)
+  }
   await btn('Aplanir').click()
   await btn('Désélectionner').click()
   await btn('Zone libre').click()
