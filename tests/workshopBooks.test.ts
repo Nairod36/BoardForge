@@ -173,3 +173,54 @@ it('retains custom map models and zone keywords when an army is applied afterwar
   ])
   expect(result.entities).toHaveLength(1)
 })
+
+it('saves a full arsenal, rule references, points and composition independently of the profile', () => {
+  const doc = attachBooks(blank(), 'wargame')
+  const a = doc.settings.astra!
+  const p = a.army.profiles[0]
+  p.members = 5
+  p.points = 120
+  a.rules.statNotes = { STA01: 'Par case', STA08: 'Portée du tir' }
+  const spare = { ...p.gear[0], name: 'Arc', keyword: 'Archer', range: 9 }
+  const id = builder.stock(a, spare)
+  expect(() => builder.swapEquipment(a, p, 0, id)).toThrow()
+  builder.toggleAlternative(a, p, 0, spare)
+  const old = structuredClone(p.gear[0])
+  builder.swapEquipment(a, p, 0, id)
+  expect(p.gear[0]).toEqual(spare)
+  const before = structuredClone(doc)
+  const copy = builder.libraryCopy(doc, 'army')
+  expect(doc).toEqual(before)
+  const loaded = builder.importBook(
+    attachBooks(blank(), 'wargame'),
+    JSON.parse(JSON.stringify(copy)),
+  ).settings.astra!
+  expect(loaded.rules.statNotes).toEqual(a.rules.statNotes)
+  const unit = loaded.army.profiles[0]
+  expect(unit).toMatchObject({ points: 120, members: 5 })
+  expect(loaded.army.arsenal?.map((v) => v.item)).toEqual(
+    expect.arrayContaining(loaded.army.profiles.flatMap((v) => v.gear)),
+  )
+  builder.swapEquipment(loaded, unit, 0, unit.wargear![0].choices[0])
+  expect(unit.gear[0]).toEqual(old)
+  expect(loaded.army.arsenal!.find((v) => v.id === id)?.item).toEqual(spare)
+})
+it('rejects dangling alternatives, bad counts and negative costs, and reindexes slots after removal', () => {
+  const doc = attachBooks(blank(), 'wargame')
+  const a = doc.settings.astra!
+  const p = a.army.profiles[0]
+  const reserve = { ...p.gear[0], name: 'Bouclier' }
+  builder.toggleAlternative(a, p, 1, reserve)
+  builder.removeGear(a, p, 0)
+  expect(p.wargear![0].slot).toBe(0)
+  const read = () => fromJSON(JSON.stringify(doc))
+  expect(read).not.toThrow()
+  p.members = a.army.maxMembers + 1
+  expect(read).toThrow()
+  p.members = 1
+  p.points = -1
+  expect(read).toThrow()
+  p.points = 0
+  a.army.arsenal = []
+  expect(read).toThrow()
+})

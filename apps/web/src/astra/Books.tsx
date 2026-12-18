@@ -1,3 +1,4 @@
+import { ArmyContents, Arsenal, UnitStats, Wargear, StatGuide, GearRules } from './UnitSheet'
 import { ModelPicture } from '../ModelPicture'
 import { EquipmentFields, useEquipment } from './Equipment'
 import { SaveModel, meshOf } from '../SavedModels'
@@ -104,10 +105,12 @@ export function Files({ a, update }: { a: Astra; update: Update }) {
         on={(name) => update((v) => (v[kind].name = name))}
       />
       <div className="as-row">
-        <button className="as-go" onClick={() => store([builder.extract(doc, kind), ...list])}>
+        <button className="as-go" onClick={() => store([builder.libraryCopy(doc, kind), ...list])}>
           {l('Enregistrer une copie', 'Save copy')}
         </button>
-        <button onClick={() => save(builder.extract(doc, kind))}>{l('Exporter', 'Export')}</button>
+        <button onClick={() => save(builder.libraryCopy(doc, kind))}>
+          {l('Exporter', 'Export')}
+        </button>
         <button onClick={() => file.current?.click()}>{l('Importer', 'Import')}</button>
       </div>
       <input
@@ -226,6 +229,7 @@ export function Rules({ a, update }: Props) {
   return (
     <>
       <h3>{templateLabel(r.name)}</h3>
+      <StatGuide a={a} update={update} />
       <Registry {...{ a, update }} />
       <details open>
         <summary>{l('Phases et actions', 'Phases and actions')}</summary>
@@ -606,6 +610,8 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
           {a.keywords.length} {l('mots-clés disponibles', 'available keywords')}
         </small>
       </div>
+      <ArmyContents a={a} p={p} pick={pick} />
+      <Arsenal {...{ a, p, update, items }} />
       {!standalone && <Registry {...{ a, update }} />}
       <details>
         <summary>{l('Formation et cohésion', 'Formation and cohesion')}</summary>
@@ -752,7 +758,10 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
         </button>
         <button
           onClick={() =>
-            update((x) => (x.army.profiles = x.army.profiles.filter((q) => q.id !== p.id)))
+            update((x) => {
+              for (const v of p.gear) builder.stock(x, v)
+              x.army.profiles = x.army.profiles.filter((q) => q.id !== p.id)
+            })
           }
         >
           {l('Retirer', 'Remove')}
@@ -843,7 +852,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
       />
       <div className="as-grid">
         {(p.role === 'figure'
-          ? (['base', 'height', 'speed', 'health'] as const)
+          ? (['base', 'height'] as const)
           : (['width', 'height', 'depth'] as const)
         ).map((k) => (
           <Num
@@ -852,21 +861,33 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
               {
                 base: 'Socle',
                 height: 'Hauteur',
-                speed: 'Mouvement',
-                health: 'PV',
                 depth: 'Profondeur',
                 width: 'Largeur',
               }[k],
               k,
             )}
             value={p[k]}
-            min={k === 'health' || k === 'speed' ? 1 : 0.1}
-            max={k === 'health' ? 30 : k === 'speed' ? 24 : 8}
-            step={k === 'health' || k === 'speed' ? 1 : 0.05}
+            min={0.1}
+            max={8}
+            step={0.05}
             on={(v) => put({ [k]: v })}
           />
         ))}
       </div>
+      <div id="army-sheet" className="as-row">
+        <button
+          onClick={() => {
+            const menu = document.querySelector<HTMLDetailsElement>('.army-contents')
+            if (menu) {
+              menu.open = true
+              menu.scrollIntoView({ block: 'start' })
+            }
+          }}
+        >
+          ↑ {l('Sommaire', 'Contents')}
+        </button>
+      </div>
+      {p.role === 'figure' && <UnitStats key={p.id} {...{ a, p, put }} />}
       {p.role === 'figure' ? (
         <>
           <h4>
@@ -880,8 +901,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
               const item = items[Number(e.target.value)]
               if (!item) return
               update((x) => {
-                if (item.keyword && !x.keywords.includes(item.keyword))
-                  x.keywords.push(item.keyword)
+                builder.stock(x, item)
                 x.army.profiles.find((q) => q.id === p.id)!.gear.push(structuredClone(item))
               })
             }}
@@ -919,6 +939,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
                     </span>
                   </span>
                 </summary>
+                <GearRules {...{ a, p, v, gear }} />
                 <EquipmentFields v={v} gear={gear} combat={!!a.rules.language?.combat} />
                 <button
                   onClick={() => {
@@ -929,7 +950,15 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
                 </button>
                 <button
                   disabled={p.gear.length < 2}
-                  onClick={() => put({ gear: p.gear.filter((_, j) => i !== j) })}
+                  onClick={() =>
+                    update((x) =>
+                      builder.removeGear(
+                        x,
+                        x.army.profiles.find((q) => q.id === p.id)!,
+                        i,
+                      ),
+                    )
+                  }
                 >
                   {l('Retirer', 'Remove')}
                 </button>
@@ -946,6 +975,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
           >
             + {l('Équipement', 'Equipment')}
           </button>
+          <Wargear {...{ a, p, update }} />
           <Tags
             name={l('Surfaces requises · aucune = libre', 'Required surfaces · empty allows all')}
             items={a.keywords}

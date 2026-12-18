@@ -420,3 +420,29 @@ it('carries the Rule Book with an army and resolves equipment keywords only whil
   expect(() => act(linked, next, shot(next))).not.toThrow()
   expect(() => builder.importBook(target, { ...saved, rulebook: {} })).toThrow()
 })
+
+it('uses the linked unit and equipment rules after a book round-trip and a swap', () => {
+  const { d, a, book, profile } = game()
+  const id = builder.stock(a, { ...profile.gear[0], keyword: 'Swift', name: 'Boots' })
+  builder.toggleAlternative(a, profile, 0, a.army.arsenal![0].item)
+  book.rules.push(
+    rule({ name: 'Recon', by: 'tag', who: 'Scout', verb: 'EFF03', key: 'STA01', value: 1 }),
+    rule({ name: 'Sprint', by: 'tag', who: 'Swift', verb: 'EFF03', key: 'STA01', value: 2 }),
+  )
+  const copy = builder.importBook(
+    game().d,
+    JSON.parse(JSON.stringify(builder.libraryCopy(d, 'army'))),
+  )
+  const books = copy.settings.astra!
+  const unit = books.army.profiles[0]
+  const speed = () => {
+    const s = start(copy)
+    const self = s.entities.find((e) => e.id === 'scout-0')!
+    return A.modified({ s, self }, 'STA01', unit.speed)
+  }
+  expect(speed()).toBe(unit.speed + 1)
+  builder.swapEquipment(books, unit, 0, id)
+  expect(speed()).toBe(unit.speed + 3)
+  builder.swapEquipment(books, unit, 0, unit.wargear![0].choices[0])
+  expect(speed()).toBe(unit.speed + 1)
+})

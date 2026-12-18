@@ -162,7 +162,7 @@ export function CreationHeader() {
   function save() {
     if (!kind) return
     try {
-      const next = builder.extract(useEditor.getState().doc, kind)
+      const next = builder.libraryCopy(useEditor.getState().doc, kind)
       localStorage.setItem(key(), JSON.stringify([next, ...read()]))
       mark(useEditor.getState().doc)
       notify(l('Copie enregistrée dans Livres', 'Copy saved in Books'))
