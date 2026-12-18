@@ -412,3 +412,24 @@ for (const mode of ['skirmish', 'wargame'] as const)
     },
     30000,
   )
+
+it('keeps direct movement by default and charges the chosen detour once', () => {
+  const { d, a } = empty()
+  const { s, r } = test(d)
+  const via = A.neighbours(d.board, 45).find(
+    (n) => n !== 46 && A.neighbours(d.board, n).includes(46),
+  )!
+  const plan = A.routes(d.board, s, s.entities[0], 'individual', false, [via])
+  expect(r.map.get(46)?.nodes).toEqual([45, 46])
+  expect(plan.map.get(46)?.nodes).toEqual([45, via, 46])
+  expect(plan.map.get(46)?.cost).toBe(2)
+  const next = act(d, s, step(46, s, { route: [via, 46] }))
+  expect(next.events[0].routes).toEqual(plan.map.get(46)?.positions)
+  expect(next.revision).toBe(s.revision + 1)
+  for (const route of [[via], [1, 46], [via, 45, 46], [46, 46], [999, 46]])
+    expect(() => act(d, s, step(46, s, { route }))).toThrow()
+  a.army.profiles[0].speed = 1
+  const low = test(d).s
+  expect(() => act(d, low, step(46, low, { route: [via, 46] }))).toThrow(/Budget/)
+  expect(act(d, low, step(46, low)).events[0].routes).toEqual(r.map.get(46)?.positions)
+})

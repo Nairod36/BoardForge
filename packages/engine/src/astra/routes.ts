@@ -37,6 +37,7 @@ export function routes(
   lead: Entity,
   group: Formation = 'individual',
   deploy = false,
+  prefix: readonly number[] = [],
 ) {
   const a = s.astra!.books,
     area = b.cols * b.rows,
@@ -185,6 +186,16 @@ export function routes(
   const home = get(src)
   if (deploy) return fail(home.reason || home.stop)
   if (home.reason) return fail(home.reason)
+  // Lock the chosen edges. The normal search can branch only after the last
+  // waypoint, so all previews keep the same costs and crossing restrictions.
+  const forced = new Map<number, number>()
+  let last = src
+  for (const next of prefix) {
+    if (next === last || forced.has(next) || next < 0 || next >= area * 2)
+      return fail('Unreachable')
+    forced.set(last, next)
+    last = next
+  }
   const best = new Map([[src, 0]]),
     prev = new Map<number, number>()
   const queue = [[0, src]]
@@ -196,6 +207,7 @@ export function routes(
     if (n !== src && here.cross) continue
     for (const k of neighbours(b, loc(b, n)))
       for (const dest of [k, k + area]) {
+        if (forced.has(n) && forced.get(n) !== dest) continue
         if (!surface(dest) || price + 1 >= (best.get(dest) ?? Infinity)) continue
         const there = get(dest)
         if (there.reason) {
@@ -264,6 +276,7 @@ export function routes(
         queue.push([next, dest])
       }
   }
+  if (!best.has(last)) return fail('Unreachable')
   for (const [n, cost] of best) {
     if (n === src) continue
     const path = [n]

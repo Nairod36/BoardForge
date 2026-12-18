@@ -340,9 +340,10 @@ export function playAstra(b: Board, prev: GameState, a: GameAction, actor: numbe
       } else if (a.kind === 'move') {
         const dest = a.dest
         if (dest === undefined || dest >= 2 * b.rows * b.cols) throw Error('Destination')
+        if (a.route && a.route.at(-1) !== dest) throw Error('Destination')
         // Never pick a detour based on unseen units. Reject a blocked request atomically.
         const seen = s.entities.filter((o) => astraVisible(s, o, actor))
-        const r = routes(b, { ...s, entities: seen }, e, g),
+        const r = routes(b, { ...s, entities: seen }, e, g, false, a.route),
           path = r.map.get(dest)
         if (!path || r.errors.has(dest))
           throw Error(r.reason || r.errors.get(dest) || 'Unreachable')

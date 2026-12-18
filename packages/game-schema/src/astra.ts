@@ -335,6 +335,8 @@ export const AstraAction = z.strictObject({
   ability: integer(59).optional(),
   group: z.enum(['individual', 'unit', 'squad']),
   dest: integer(1151).optional(),
+  // Exact steps after the starting cell, including destination and bridge levels.
+  route: z.array(integer(1151)).min(1).max(1151).optional(),
   target: key.optional(),
   gear: z.record(key, integer(7)).optional(),
 })
