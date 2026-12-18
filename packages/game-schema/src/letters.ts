@@ -1,6 +1,10 @@
+// Rack 26 is a blank. Once placed it stores 26 + represented letter.
+export const blankTile = 26
 export const letterCost = (c: number) =>
-  [1, 3, 3, 2, 1, 4, 2, 4, 1, 8, 10, 1, 2, 1, 1, 3, 8, 1, 1, 1, 1, 4, 10, 10, 10, 10][c]
-export const glyph = (c: number) => String.fromCharCode(65 + c)
+  c >= blankTile
+    ? 0
+    : [1, 3, 3, 2, 1, 4, 2, 4, 1, 8, 10, 1, 2, 1, 1, 3, 8, 1, 1, 1, 1, 4, 10, 10, 10, 10][c]
+export const glyph = (c: number) => String.fromCharCode(65 + (c % 26))
 export const premium = (i: number) => {
   const u = Math.abs((i % 11) - 5),
     v = Math.abs(Math.floor(i / 11) - 5)
@@ -16,7 +20,7 @@ export function placement(
   word: string,
 ) {
   if (
-    !/^[A-Z]{2,11}$/.test(word) ||
+    !/^[A-Za-z]{2,11}$/.test(word) ||
     !Number.isInteger(start) ||
     start < 0 ||
     start >= 121 ||
@@ -38,21 +42,22 @@ export function placement(
     connected = false
   for (let k = 0; k < word.length; k++) {
     const i = along(start, step, k),
-      c = word.charCodeAt(k) - 65
+      c = word[k].toUpperCase().charCodeAt(0) - 65
     if (i < 0) return
+    const blank = word[k] !== word[k].toUpperCase()
     if (board[i] >= 0) {
-      if (board[i] !== c) return
+      if (board[i] % 26 !== c || blank) return
       connected = true
-      sum += letterCost(c)
+      sum += letterCost(board[i])
       continue
     }
-    const h = hand.indexOf(c)
+    const h = hand.indexOf(blank ? blankTile : c)
     if (h < 0) return
     hand.splice(h, 1)
     placed.push(i)
-    tiles[i] = c
+    tiles[i] = blank ? blankTile + c : c
     const b = premium(i),
-      value = letterCost(c) * (b.startsWith('L') ? Number(b[1]) : 1),
+      value = letterCost(tiles[i]) * (b.startsWith('L') ? Number(b[1]) : 1),
       factor = b.startsWith('M') ? Number(b[1]) : 1
     mult *= factor
     sum += value
@@ -74,4 +79,31 @@ export function placement(
   }
   if (!placed.length || (!connected && (board.some((x) => x >= 0) || !placed.includes(60)))) return
   return { tiles, hand, placed, cross, score: sum * mult + extra + (placed.length === 7 ? 50 : 0) }
+}
+
+// Click the first new square or any letter of the existing run. Follow the
+// board through occupied squares without spending tiles from the rack.
+export function draftWord(board: number[], origin: number, step: number, typed: string) {
+  const inside = (i: number) =>
+    i >= 0 && i < 121 && (step === 11 || Math.floor(i / 11) === Math.floor(origin / 11))
+  let start = origin
+  while (inside(start - step) && board[start - step] >= 0) start -= step
+  let pos = start,
+    word = ''
+  const placed: number[] = []
+  function follow() {
+    while (inside(pos) && board[pos] >= 0) {
+      word += glyph(board[pos])
+      pos += step
+    }
+  }
+  follow()
+  for (const ch of typed) {
+    if (!inside(pos)) return
+    placed.push(pos)
+    word += ch
+    pos += step
+    follow()
+  }
+  return { start, word, placed, next: inside(pos) ? pos : undefined }
 }

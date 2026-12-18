@@ -42,11 +42,12 @@ function battle(s: GameState, m: Match): Option[] {
       apply() {
         const [left, right] = m.hands
         const award = (i: number) => {
+          const pot = m.table.length
           m.hands[i].push(...shuffle(s, m.table.splice(0)))
           s.players.forEach((x, j) => (x.points = m.hands[j].length))
           p.duel = false
           p.phase = 'Retourner les cartes'
-          p.note = 'J' + (i + 1) + ' ramasse le pli'
+          p.note = 'J' + (i + 1) + ' ramasse ' + pot + ' cartes'
           if (!m.hands[1 - i].length) finish(s, [i])
         }
         if (p.duel && Math.min(left.length, right.length) > 1)
@@ -84,6 +85,8 @@ function dreams(s: GameState, m: Match, input?: string): Option[] {
         const clue = input?.trim() ?? label
         if (!clue || clue.length > 80 || /[\u0000-\u001f]/.test(clue))
           throw Error('Indice invalide')
+        delete p.reveal
+        delete p.roundScores
         p.clue = clue
         p.phase = 'Choisissez une scène'
         return clue
@@ -126,6 +129,7 @@ function dreams(s: GameState, m: Match, input?: string): Option[] {
         s.active = (a + 1) % n
         if (s.active !== m.lead) return 'Vote enregistré'
         const hits = p.votes!.filter((c) => c === answer).length
+        const before = s.players.map((x) => x.points)
         const mixed = hits > 0 && hits < n - 1
         s.players.forEach((player, i) => {
           if (n === 2) {
@@ -142,6 +146,12 @@ function dreams(s: GameState, m: Match, input?: string): Option[] {
             p.votes!.filter((c) => c >= 0 && (m.sealed[i] === c || p.extra?.[i] === c)).length,
           )
         })
+        p.roundScores = s.players.map((x, i) => x.points - before[i])
+        p.reveal = m.market.map((card) => ({
+          card,
+          seat: m.hands.findIndex((_, i) => m.sealed[i] === card || p.extra?.[i] === card),
+          votes: range(n).filter((i) => p.votes![i] === card),
+        }))
         p.answer = answer
         p.note = p.clue + ' · ' + scene(answer) + ' · ' + hits + '/' + (n - 1)
         m.market = []
@@ -175,7 +185,7 @@ export function parlorMoves(s: GameState, m: Match, input?: string): Option[] {
     case 'visions':
       return dreams(s, m, input)
     case 'quays':
-      return harbor(s, m)
+      return harbor(s, m, input)
     case 'alibis':
       return mystery(s, m)
     case 'lexicon':

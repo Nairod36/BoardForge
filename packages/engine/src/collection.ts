@@ -333,7 +333,11 @@ export function playEdition(prev: GameState, actor: number, index: number, input
     (typeof input !== 'string' ||
       input.length > 80 ||
       index !== 0 ||
-      !(s.match!.id === 'lexicon' || (s.match!.id === 'visions' && !s.match!.parlor?.clue)))
+      !(
+        (s.match!.id === 'quays' && s.match!.parlor?.phase === 'Enchères du port') ||
+        s.match!.id === 'lexicon' ||
+        (s.match!.id === 'visions' && !s.match!.parlor?.clue)
+      ))
   )
     throw Error('Saisie impossible')
   const option = legal(s, s.match!, input)[index]
@@ -376,6 +380,7 @@ export function filterEdition(result: GameState, viewer: number) {
     if (m.parlor.shown) m.parlor.shown = m.parlor.shown.map((v, i) => (i === viewer ? v : -1))
     if (m.parlor.notes) m.parlor.notes = m.parlor.notes.map((row, i) => (i === viewer ? row : []))
     if (m.id === 'battlecards') m.table = []
+    if (m.id === 'scopa' && result.winner === null) m.sets = m.sets.map((h) => h.map(() => -1))
     if (m.id === 'tarot') m.sets = m.sets.map(() => [])
   }
   if (m.classic) {

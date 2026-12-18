@@ -14,11 +14,17 @@ export function openHarbor(s: GameState, m: Match) {
   s.players.forEach((x) => (x.points = 1000))
   m.parlor!.phase = 'Lancer les dés'
   m.parlor!.detained = m.hands.map(() => 0)
+  m.parlor!.payments = s.players.map((_, to) => ({
+    from: -1,
+    to,
+    value: 1000,
+    reason: 'Capital de départ',
+  }))
   m.parlor!.insolvent = []
   m.parlor!.mortgage = []
   m.deck = shuffle(s, range(10))
 }
-export function harbor(s: GameState, m: Match): Option[] {
+export function harbor(s: GameState, m: Match, input?: string): Option[] {
   const a = s.active,
     p = m.parlor!,
     n = m.hands.length,
@@ -50,10 +56,15 @@ export function harbor(s: GameState, m: Match): Option[] {
     s.active = nextSeat(a)
     if (s.active <= a) m.round++
   }
-  function pay(cost: number, owner = -1) {
+  function transfer(from: number, to: number, value: number, reason: string) {
+    if (!value) return
+    if (from >= 0) s.players[from].points -= value
+    if (to >= 0) s.players[to].points += value
+    p.payments = [{ from, to, value, reason }, ...(p.payments ?? []).slice(0, 19)]
+  }
+  function pay(cost: number, owner = -1, reason = 'Dette') {
     const net = Math.min(cost, player.points)
-    player.points -= net
-    if (owner >= 0) s.players[owner].points += net
+    transfer(a, owner, net, reason)
     if (net < cost) {
       p.debt = { sum: cost - net, owner }
       p.phase = 'Régler la dette'
@@ -76,13 +87,23 @@ export function harbor(s: GameState, m: Match): Option[] {
   }
   function purchase(i: number, buyer: number, cost: number) {
     m.owners[i] = buyer
-    s.players[buyer].points -= cost
+    transfer(
+      buyer,
+      -1,
+      cost,
+      (p.phase === 'Enchères du port' ? 'Enchères · ' : 'Achat · ') + ports[i],
+    )
     p.note = ports[i] + ' · J' + (buyer + 1) + ' achète pour ' + cost
   }
   if (p.phase === 'Enchères du port') {
     const origin = m.lead,
       i = m.tokens[origin],
-      price = (p.offer ?? 0) + 10
+      price = input === undefined ? Math.min(money, (p.offer ?? 0) + 10) : Number(input)
+    if (
+      input !== undefined &&
+      (!/^[1-9]\d{0,8}$/.test(input) || price <= (p.offer ?? 0) || price > money)
+    )
+      throw Error('Offre impossible')
     function bid(pass: boolean) {
       if (pass) p.passes!.push(a)
       else {
@@ -96,6 +117,8 @@ export function harbor(s: GameState, m: Match): Option[] {
         s.active = origin
         p.phase = 'Gestion'
         delete p.bidder
+        delete p.offer
+        delete p.passes
       } else {
         do {
           s.active = nextSeat(s.active)
@@ -105,28 +128,30 @@ export function harbor(s: GameState, m: Match): Option[] {
       return p.note
     }
     const opts: Option[] = [{ label: 'Passer', port: i, amount: 0, apply: () => bid(true) }]
-    if (money >= price)
+    if (price > (p.offer ?? 0))
       opts.push({
         label: 'Enchérir ' + price,
         port: i,
         amount: price <= portPrice[i] ? 5 : -1,
         apply: () => bid(false),
       })
-    return opts
+    return input === undefined ? opts : opts.slice(1)
   }
   if (p.phase === 'Acheter ou vendre aux enchères') {
     const opts: Option[] = [
       {
-        label: 'Enchères',
+        label: 'Passer · mise aux enchères',
         port: pos,
         apply() {
+          if (!portPrice[pos] || m.owners[pos] !== -1) throw Error('Terrain indisponible')
+          p.note = ports[pos] + ' · Achat refusé, la banque ouvre les enchères'
           p.phase = 'Enchères du port'
           m.lead = a
           p.passes = []
           p.offer = 0
           delete p.bidder
           s.active = nextSeat(a)
-          return 'Vente de ' + ports[pos]
+          return p.note
         },
       },
     ]
@@ -152,12 +177,12 @@ export function harbor(s: GameState, m: Match): Option[] {
             port: pos,
             apply() {
               end()
-              return 'Fin du déplacement'
+              return (p.note = 'Fin du déplacement')
             },
           },
         ]
     function liquidate(gain: number, label: string) {
-      player.points += gain
+      transfer(-1, a, gain, label)
       p.note = label + ' +' + gain
       if (p.debt) {
         const { sum, owner } = p.debt
@@ -185,7 +210,7 @@ export function harbor(s: GameState, m: Match): Option[] {
           port: i,
           amount: money > cost + 60 ? 4 : -1,
           apply() {
-            player.points -= cost
+            transfer(a, -1, cost, 'Construction · ' + ports[i])
             m.history.push(i)
             m.tiles[i]++
             return (p.note = 'Construction · ' + ports[i])
@@ -219,7 +244,7 @@ export function harbor(s: GameState, m: Match): Option[] {
           port: i,
           amount: money > price + 150 ? 3 : -1,
           apply() {
-            player.points -= Math.ceil(cost * 1.1)
+            transfer(a, -1, Math.ceil(cost * 1.1), 'Rachat · ' + ports[i])
             m.history.push(i)
             pledged.splice(pledged.indexOf(i), 1)
             return (p.note = 'Rachat · ' + ports[i])
@@ -247,7 +272,7 @@ export function harbor(s: GameState, m: Match): Option[] {
             end()
             return p.note
           }
-          if (!pair) pay(40)
+          if (!pair) pay(40, -1, 'Sortie du fort')
           jail[a] = 0
           if (p.debt) {
             return p.note
@@ -270,7 +295,7 @@ export function harbor(s: GameState, m: Match): Option[] {
         }
         p.note += ' · ' + ports[i]
         if (pos + x + y >= ports.length) {
-          player.points += 65
+          transfer(-1, a, 65, 'Passage au départ')
           p.note += ' +65'
         }
         p.phase = 'Gestion'
@@ -281,7 +306,7 @@ export function harbor(s: GameState, m: Match): Option[] {
           p.journey.path.push(7)
         } else if (ports[i] === 'Taxe') {
           p.note += ' · Droits de quai 150'
-          pay(150)
+          pay(150, -1, 'Droits de quai')
         } else if (ports[i] === 'Courrier' || ports[i] === 'Marée') {
           if (!m.deck.length) m.deck = shuffle(s, range(10))
           const card = m.deck.pop()!
@@ -301,15 +326,16 @@ export function harbor(s: GameState, m: Match): Option[] {
               'Sauvetage',
             ][card]
           p.note += ' · ' + (value > 0 ? '+' : '') + value
-          if (value < 0) pay(-value)
-          else player.points += value
+          const reason = p.note.split(' · ').at(-2)!
+          if (value < 0) pay(-value, -1, reason)
+          else transfer(-1, a, value, reason)
         } else if (portPrice[i]) {
           const owner = m.owners[i]
           if (owner < 0) p.phase = 'Acheter ou vendre aux enchères'
           else if (owner !== a) {
             const rent = portRent(m.owners, m.tiles, i, pledged)
             p.note += ' · Loyer ' + rent
-            pay(rent, owner)
+            pay(rent, owner, 'Loyer · ' + ports[i])
           }
         }
         if (out.includes(a)) end()
@@ -322,7 +348,7 @@ export function harbor(s: GameState, m: Match): Option[] {
       label: 'Sortir · 40',
       port: pos,
       apply() {
-        player.points -= 40
+        transfer(a, -1, 40, 'Sortie du fort')
         jail[a] = 0
         return (p.note = 'Sortie du fort')
       },

@@ -9,6 +9,8 @@ import {
   portRent,
   glyph,
   letterCost,
+  blankTile,
+  draftWord,
   premium,
   placement,
   parlorFace,
@@ -47,6 +49,8 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
   const [selection, set] = useState<number[]>([])
   const [page, turn] = useState(0)
   const [held, hold] = useState<number>()
+  const [exchange, swap] = useState<number[]>()
+  const [joker, assign] = useState<number>()
   const [prefix, spell] = useState('')
   const prior = useRef(surface)
   const [before, remember] = useState<TableSurface>()
@@ -60,6 +64,8 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
     set([])
     spell('')
     hold(undefined)
+    swap(undefined)
+    assign(undefined)
     turn(Math.floor(Math.max(first, 0) / per))
   }, [revision, seat, per])
   const targets: Target[] = [],
@@ -392,9 +398,11 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
         -0.99,
         2.09,
         0.34,
-        m.market.length
-          ? m.market.join(' + ') + '  =  ' + (m.market[0] + m.market[1])
-          : 'Tour ' + m.round,
+        p.phase === 'Enchères du port'
+          ? 'Offre · ' + (p.offer ?? 0) + ' ◉'
+          : m.market.length
+            ? m.market.join(' + ') + '  =  ' + (m.market[0] + m.market[1])
+            : 'Tour ' + m.round,
       )
       const actions = choices.filter((o) => o.port === focus)
       actions.forEach((o, i) =>
@@ -480,13 +488,13 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
         tile('title', panel, -1.63, 2.09, 0.54, 'CLUÉO', undefined, p.phase, '#532c40')
         if (p.steps) tile('steps', panel, -1, 2, 0.4, p.steps + ' pas · cases vertes')
         menu.forEach((o, i) =>
-          tile('option' + i, panel, -0.99 + i * 0.46, 2.05, 0.4, o.label, () => send(o)),
+          tile('option' + i, panel, -1.1 + i * 0.44, 2.05, 0.4, o.label, () => send(o)),
         )
         if (choices.some((o) => o.caseId !== undefined))
           tile(
             'accuse',
             panel,
-            0.24,
+            0.27,
             2.05,
             0.42,
             'Accusation finale',
@@ -513,89 +521,167 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
   if (id === 'lexicon') {
     const start = selection[0],
       dir = selection[1] ?? 1
-    const preview = start === undefined ? undefined : placement(m.tiles, hand, start, dir, prefix)
+    const draft = start === undefined ? undefined : draftWord(m.tiles, start, dir, prefix)
+    const preview = draft && placement(m.tiles, hand, draft.start, dir, draft.word)
     const side = 0.345
+    const used = selection.slice(2)
+    function clear() {
+      set([])
+      spell('')
+      assign(undefined)
+      swap(undefined)
+    }
+    function add(index: number, char: string) {
+      if (start === undefined || !draftWord(m.tiles, start, dir, prefix + char)) return
+      set([...selection, index])
+      spell(prefix + char)
+      assign(undefined)
+    }
     m.tiles.forEach((c, i) => {
       const bonus = premium(i),
-        newTile = preview?.placed.includes(i)
-      const value = newTile ? preview!.tiles[i] : c
+        j = draft?.placed.indexOf(i) ?? -1
+      const letter = j >= 0 ? prefix[j] : undefined
+      const white = letter ? letter !== letter.toUpperCase() : c >= blankTile
       tile(
         'grid' + i,
         ((i % 11) - 5) * side - 0.44,
         (Math.floor(i / 11) - 5) * side,
         side - 0.013,
         side - 0.013,
-        value >= 0 ? glyph(value) : i === 60 ? '★' : bonus || ' ',
-        can ? () => set([i, dir]) : undefined,
-        undefined,
-        start === i
-          ? '#b85d28'
-          : newTile
+        letter ? letter.toUpperCase() : c >= 0 ? glyph(c) : i === 60 ? '★' : bonus || ' ',
+        can && !p.pendingWord && !exchange
+          ? () => {
+              set([i, dir])
+              spell('')
+              assign(undefined)
+            }
+          : undefined,
+        white ? '0' : undefined,
+        letter
+          ? preview
             ? '#347651'
-            : c >= 0
-              ? '#775125'
-              : bonus.startsWith('M')
-                ? '#90394b'
-                : bonus
-                  ? '#305678'
-                  : '#225350',
-        start === i,
+            : '#955720'
+          : c >= 0
+            ? '#775125'
+            : bonus.startsWith('M')
+              ? '#90394b'
+              : bonus
+                ? '#305678'
+                : '#225350',
+        p.pendingWord?.cells.includes(i) ?? draft?.next === i,
       )
     })
     hand.forEach((c, i) => {
-      const used =
-        prefix.split('').filter((ch) => ch === glyph(c)).length >
-        hand.slice(0, i).filter((x) => x === c).length
+      const chosen = exchange?.includes(i) || joker === i
       tile(
         'rack' + i,
         -3.05,
         center(i, hand.length, 0.53),
         0.67,
         0.49,
-        glyph(c) + ' ' + letterCost(c),
-        can && !used ? () => spell(prefix + glyph(c)) : undefined,
+        c === blankTile ? '? 0' : glyph(c) + ' ' + letterCost(c),
+        can && !p.pendingWord && !used.includes(i)
+          ? () => {
+              if (exchange)
+                swap(exchange.includes(i) ? exchange.filter((k) => k !== i) : [...exchange, i])
+              else if (draft?.next !== undefined) {
+                if (c === blankTile) assign(i)
+                else add(i, glyph(c))
+              }
+            }
+          : undefined,
+        undefined,
+        undefined,
+        chosen,
       )
     })
     if (can) {
-      const existing = [...new Set(m.tiles.filter((c) => c >= 0))]
-      const chars = existing.filter((c) => !hand.includes(c) || prefix.includes(glyph(c)))
-      chars.forEach((c, i) =>
+      tile('stock', 2.64, -1.71, 1.98, 0.4, 'Sac · ' + m.stock)
+      if (p.pendingWord) {
         tile(
-          'shared' + c,
-          1.91 + (i % 5) * 0.38,
-          0.04 + Math.floor(i / 5) * 0.32,
-          0.35,
-          0.29,
-          glyph(c),
-          () => spell(prefix + glyph(c)),
-        ),
-      )
-      tile('dir', 2.62, -1.69, 1.96, 0.4, dir === 1 ? 'Horizontal →' : 'Vertical ↓', () =>
-        set([start ?? 60, dir === 1 ? 11 : 1]),
-      )
-      tile(
-        'entry',
-        2.62,
-        -1.22,
-        1.96,
-        0.42,
-        prefix || 'Mot entier',
-        prefix ? () => spell(prefix.slice(0, -1)) : undefined,
-      )
-      tile(
-        'submit',
-        2.62,
-        -0.73,
-        1.96,
-        0.41,
-        preview ? 'Poser +' + preview.score : 'Choisir la case',
-        preview ? () => play?.choose(choices[0], start + ':' + dir + ':' + prefix) : undefined,
-      )
-      choices
-        .filter((o) => !o.word)
-        .forEach((o, i) =>
-          tile('turn' + i, 2.62 - i * 5.67, i ? -1.99 : 1.96, 1.41, 0.34, o.label, () => send(o)),
+          'pending',
+          2.64,
+          -1,
+          2,
+          0.54,
+          p.pendingWord.words[0],
+          undefined,
+          p.pendingWord.score + ' pts',
         )
+        choices.forEach((o, i) =>
+          tile('verify' + i, 2.64, -0.28 + i * 0.68, 2, 0.55, o.label, () => send(o)),
+        )
+      } else if (exchange) {
+        tile(
+          'confirm',
+          2.64,
+          -0.8,
+          2,
+          0.55,
+          'Échanger · ' + exchange.length,
+          exchange.length ? () => play?.choose(choices[0], 'swap:' + exchange.join('')) : undefined,
+        )
+        tile('cancel', 2.64, 0, 2, 0.51, 'Annuler', clear)
+      } else if (joker !== undefined) {
+        for (let i = 0; i < 26; i++)
+          tile(
+            'wild' + i,
+            1.93 + (i % 5) * 0.39,
+            -1.18 + Math.floor(i / 5) * 0.49,
+            0.36,
+            0.44,
+            glyph(i),
+            () => add(joker, glyph(i).toLowerCase()),
+          )
+        tile('cancel', 2.85, 1.27, 1.31, 0.44, 'Annuler', () => assign(undefined))
+      } else {
+        tile('dir', 2.64, -1.22, 1.98, 0.41, dir === 1 ? 'Horizontal →' : 'Vertical ↓', () => {
+          set([start ?? 60, dir === 1 ? 11 : 1])
+          spell('')
+        })
+        tile('entry', 2.64, -0.72, 1.98, 0.42, draft?.word.toUpperCase() || 'Choisir une case')
+        tile(
+          'undo',
+          2.64,
+          -0.22,
+          1.98,
+          0.42,
+          'Retirer la dernière',
+          prefix
+            ? () => {
+                set(selection.slice(0, -1))
+                spell(prefix.slice(0, -1))
+              }
+            : undefined,
+        )
+        tile(
+          'submit',
+          2.64,
+          0.3,
+          1.98,
+          0.47,
+          preview ? 'Poser +' + preview.score : prefix ? 'Placement incomplet' : 'Poser',
+          preview && draft
+            ? () => play?.choose(choices[0], draft.start + ':' + dir + ':' + draft.word)
+            : undefined,
+          preview?.cross.join(' · ') || undefined,
+        )
+        tile(
+          'clear',
+          2.64,
+          0.84,
+          1.98,
+          0.41,
+          'Recommencer',
+          start !== undefined ? clear : undefined,
+        )
+        if (m.stock >= 7)
+          tile('swap', 2.64, 1.31, 1.98, 0.4, 'Échanger', () => {
+            clear()
+            swap([])
+          })
+        tile('pass', 2.64, 1.76, 1.98, 0.39, 'Passer', () => send(choices[0]))
+      }
     }
   }
   return (
@@ -613,6 +699,8 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
           select={(drag) => hold(drag.hand)}
           reset={() => {
             hold(undefined)
+            swap(undefined)
+            assign(undefined)
             set([])
             spell('')
           }}
