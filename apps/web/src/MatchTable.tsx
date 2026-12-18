@@ -646,8 +646,8 @@ export function TableTools({
           <LogOut />
         </Icon>
       </div>
-      <CameraMenu play={play} />
-      {!overview && (
+      {!m.parlor && <CameraMenu play={play} />}
+      {!m.parlor && !overview && (
         <TablePeople
           view={view}
           score={(i) => (
@@ -675,7 +675,7 @@ export function TableTools({
           )}
         />
       )}
-      {!waitingForPlayers(view) && (
+      {!m.parlor && !waitingForPlayers(view) && (
         <div
           data-turn={
             overview || waiting || retrying ? 'idle' : won ? 'end' : play.can ? 'mine' : 'other'

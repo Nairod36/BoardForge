@@ -295,6 +295,14 @@ export function decide(
   }
   const m = state.match
   if (m && state.active !== seat && m.id !== 'gale') return
+  if (m?.parlor) {
+    const choices = project(state, seat).match!.choices
+    const best = Math.max(...choices.map((c) => c.amount ?? 0))
+    const options = choices
+      .map((_, i) => i)
+      .filter((i) => level === 'easy' || (choices[i].amount ?? 0) === best)
+    return { type: 'choose', index: pick(options, rng) }
+  }
   if (m && isTraditional(m.id))
     return { type: 'choose', index: traditionalBot(project(state, seat).match!, seat, level, rng) }
   if (m?.mission?.phase === 'accuse' && level !== 'easy') {
