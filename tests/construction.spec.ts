@@ -27,7 +27,11 @@ test('shape a blank grid with a block and a free stroke without turning on books
     .toBe(true)
   await page.getByRole('button', { name: /^Incliner/ }).click()
   await expect
-    .poll(async () => Object.values((await d()).board.terrain).some((c: any) => c.slope?.angle > 0))
+    .poll(async () =>
+      Object.values((await d()).board.terrain).some(
+        (c: any) => c.slope?.angle > 0 && c.slope.split === 'foot' && c.height === 0,
+      ),
+    )
     .toBe(true)
   await btn('Tester avec une bille').click()
   for (const [label, split] of [

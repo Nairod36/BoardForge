@@ -40,9 +40,11 @@ export function useRelief(active: boolean) {
       run.current++
     }
   }, [active, b, cells])
+  const [joinFoot, setJoinFoot] = useState(true)
   if (!active) return
   const valid = cells.filter((n) => n >= 0 && n < b.cols * b.rows)
-  const plan = valid.length ? builder.slopePlan(b, valid, angle, direction) : undefined
+  const mode = joinFoot ? 'auto' : 'full'
+  const plan = valid.length ? builder.slopePlan(b, valid, angle, direction, mode) : undefined
   const centers = valid.map((n) => cell(b, n % b.cols, Math.floor(n / b.cols)))
   const middle = (axis: number) =>
     centers.length ? centers.reduce((sum, p) => sum + p[axis], 0) / centers.length : 0
@@ -106,7 +108,7 @@ export function useRelief(active: boolean) {
     marble,
     hover() {},
     select() {},
-    cells: cells.map((n) => cell(b, n % b.cols, Math.floor(n / b.cols))),
+    terrainSelection: valid,
     drag(from, to, done) {
       if (b.grid === 'none') return
       if (shape === 'single') mark([at(to)])
@@ -237,6 +239,18 @@ export function useRelief(active: boolean) {
                 onChange={(e) => setSlip(+e.target.value)}
               />
             </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={joinFoot}
+                onChange={(e) => setJoinFoot(e.target.checked)}
+              />
+              {tr(
+                'Raccorder automatiquement le bas de la pente',
+                'Join the foot of the slope automatically',
+                '坂の下端を地面に自動でつなぐ',
+              )}
+            </label>
             <button
               className="as-go"
               disabled={!plan}
@@ -245,6 +259,7 @@ export function useRelief(active: boolean) {
                   builder.terrain(doc, valid, 'slope', 0, 0, {
                     angle,
                     direction,
+                    split: mode,
                     slip: slip / 100,
                   }),
                 )

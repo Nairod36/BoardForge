@@ -205,12 +205,14 @@ export function cells(b: Board, from: number, to: number) {
   return result
 }
 // Fit one continuous plane across the selection, even across staggered hex rows.
+type SlopeMode = 'auto' | 'full' | 'foot' | 'crest'
+
 export function slopePlan(
   b: Board,
   selection: number[],
   angle: number,
   direction: number,
-  split?: 'foot' | 'crest',
+  mode: SlopeMode = selection.length > 1 ? 'auto' : 'full',
 ) {
   const a = (direction * Math.PI) / 180,
     x = -Math.cos(a),
@@ -222,9 +224,41 @@ export function slopePlan(
   })
   const low = Math.min(...points.map((p) => p.projection))
   const span = Math.max(...points.map((p) => p.projection)) - low
+  const split = mode === 'auto' ? 'foot' : mode === 'full' ? undefined : mode
+  let floor = Math.min(...points.map((p) => p.h))
+  if (mode === 'auto') {
+    // Anchor the fold to the flat ground just beyond the toe, even when
+    // reapplying Tilt to a ramp made with the old full-tile tool.
+    const selected = new Set(selection)
+    const landings = new Set<number>()
+    for (const p of points) {
+      if (p.projection > low + 1e-8) continue
+      const i = p.n % b.cols,
+        j = Math.floor(p.n / b.cols)
+      let forward = 1e-8
+      let landing: number | undefined
+      for (let row = Math.max(0, j - 1); row <= Math.min(b.rows - 1, j + 1); row++) {
+        for (let col = Math.max(0, i - 1); col <= Math.min(b.cols - 1, i + 1); col++) {
+          const n = row * b.cols + col
+          if (selected.has(n) || A.count(b, p.n, n) !== 1) continue
+          const [u, h, v] = cell(b, col, row)
+          const distance = low - (u * x + v * z)
+          if (distance > forward) {
+            forward = distance
+            landing = b.terrain[col + ',' + row]?.slope ? undefined : h
+          }
+        }
+      }
+      if (landing !== undefined) landings.add(landing)
+    }
+    if (landings.size === 1) floor = [...landings][0]
+  }
   const clearance = split === 'foot' ? 0 : extent
-  const grade = Math.min(Math.tan((angle * Math.PI) / 180), 3 / (span + clearance))
-  const base = Math.max(clearance * grade, Math.min(3 - span * grade, ...points.map((p) => p.h)))
+  const grade = Math.min(
+    Math.tan((angle * Math.PI) / 180),
+    mode === 'auto' ? (3 - floor) / Math.max(1e-8, span) : 3 / (span + clearance),
+  )
+  const base = Math.max(clearance * grade, Math.min(3 - span * grade, floor))
   const heights = new Map(
     points.map((p) => [p.n, Math.min(3, base + (p.projection - low) * grade)]),
   )
@@ -234,7 +268,7 @@ export function slopePlan(
       const offset = split === 'foot' ? p.projection - low : low + span - p.projection
       if (offset < extent - 1e-8) cuts.set(p.n, Math.max(0, offset * grade))
     }
-  return { heights, cuts, angle: (Math.atan(grade) * 180) / Math.PI }
+  return { heights, cuts, split, angle: (Math.atan(grade) * 180) / Math.PI }
 }
 export function terrain(
   d: GameDefinition,
@@ -242,7 +276,7 @@ export function terrain(
   action: string,
   height: number,
   radius: number,
-  incline?: { angle: number; direction: number; slip: number; split?: 'foot' | 'crest' },
+  incline?: { angle: number; direction: number; slip: number; split?: SlopeMode },
 ) {
   const b = d.board
   if (!selection.length || b.grid === 'none') return
@@ -264,7 +298,8 @@ export function terrain(
       before = gradient(b, i, j)
     if (plan && incline) {
       t.height = plan.heights.get(n)!
-      const { direction, slip, split } = incline
+      const { direction, slip } = incline
+      const { split } = plan
       t.slope = { direction, slip, angle: Math.min(60, plan.angle) }
       const inset = plan.cuts.get(n)
       if (split && inset !== undefined) {
