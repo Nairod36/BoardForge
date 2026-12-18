@@ -50,3 +50,28 @@ describe('Jeux de salon', () => {
     expect(playable([16, 56, 77], [3, 60])).toEqual([56, 77])
   })
 })
+
+it('binds a projected move to each playable 3D piece without revealing private votes', () => {
+  for (const id of parlorIds) {
+    const d = edition(id, collection[id].max)
+    let g = start(d, 17)
+    for (let i = 0; i < 180 && g.winner === null; i++) {
+      const m = project(g, g.active).match!,
+        p = m.parlor!
+      expect(m.choices.length).toBeGreaterThan(0)
+      for (const choice of m.choices) {
+        if (id === 'quays') expect(choice.port).toBeDefined()
+        else if (id === 'lexicon') expect(choice.word).toBeTruthy()
+        else if (id === 'alibis') expect(p.clues).toContain(choice.caseId)
+        else if (id === 'visions' && m.market.length) {
+          expect(m.market).toContain(choice.card)
+          expect(choice.card).not.toBe(m.sealed[g.active])
+        } else if (!(id === 'tarot' && p.phase === 'Enchères') && !(id === 'visions' && !p.clue)) {
+          expect(m.hands[g.active]).toContain(choice.card)
+        }
+      }
+      g = act(d, g, { type: 'choose', index: 0 })
+    }
+    expect(g.winner).not.toBeNull()
+  }
+})

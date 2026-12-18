@@ -1,3 +1,4 @@
+import { ParlorTable } from './ParlorTable'
 import { useRef, useCallback, useState, useEffect, type PointerEvent } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
@@ -70,7 +71,7 @@ type Props = {
   animate: boolean
 }
 type Drag = Pick<Lift, 'kind' | 'source'> & { hand?: number }
-type Target = Point & {
+export type Target = Point & {
   label: string
   w: number
   d: number
@@ -810,7 +811,7 @@ function Board({
 
 // The DOM layer only supplies keyboard focus, names and pointer capture. It follows
 // the projection of the felt each frame. Every visible card and unit is a mesh.
-function Touch({
+export function Touch({
   scale,
   targets,
   play,
@@ -987,7 +988,14 @@ function Touch({
   )
 }
 
-export function Tabletop({ surface, play, scale, motion, art, animate }: Props) {
+export function Tabletop(props: Props) {
+  return props.surface.match.parlor ? (
+    <ParlorTable key={props.surface.match.id} {...props} Touch={Touch} />
+  ) : (
+    <StandardTable {...props} />
+  )
+}
+function StandardTable({ surface, play, scale, motion, art, animate }: Props) {
   const beat = useTableBeat(surface, animate)
   const { match: original, active, revision, colors } = surface
   const width = useThree((s) => s.size.width)

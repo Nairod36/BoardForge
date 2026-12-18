@@ -104,6 +104,7 @@ export function parlorMoves(s: GameState, m: Match): Option[] {
             ' ◉'
           return {
             label,
+            port: i,
             amount: net + (buy ? 6 : 0),
             apply() {
               player.points += net
@@ -128,6 +129,7 @@ export function parlorMoves(s: GameState, m: Match): Option[] {
         const label = w + ' +' + points
         return {
           label,
+          word: w,
           amount: points,
           apply() {
             player.points += points
@@ -147,6 +149,7 @@ export function parlorMoves(s: GameState, m: Match): Option[] {
     }
     case 'alibis':
       return p.clues!.map((i) => ({
+        caseId: i,
         label: parlorFace(m.id, i),
         apply() {
           const matches = (k: number) => dossier(i).filter((v, j) => dossier(k)[j] === v).length
@@ -163,6 +166,7 @@ export function parlorMoves(s: GameState, m: Match): Option[] {
       }))
     case 'battlecards':
       return hand.map((c, i) => ({
+        card: c,
         label: runes[c % 5],
         apply() {
           hand.splice(i, 1)
@@ -205,6 +209,7 @@ export function parlorMoves(s: GameState, m: Match): Option[] {
         }))
       if (!p.votes)
         return hand.map((c, i) => ({
+          card: c,
           label: scene(c),
           apply() {
             m.sealed[a] = c
@@ -222,6 +227,7 @@ export function parlorMoves(s: GameState, m: Match): Option[] {
       return m.market
         .filter((c) => c !== m.sealed[a])
         .map((c) => ({
+          card: c,
           label: scene(c),
           apply() {
             p.votes![a] = c
@@ -232,6 +238,7 @@ export function parlorMoves(s: GameState, m: Match): Option[] {
               if (owner >= 0) s.players[owner].points++
               if (owner === m.lead) s.players[i].points += 2
             })
+            p.answer = m.sealed[m.lead]
             p.note = p.clue + ' · Réponse ' + scene(m.sealed[m.lead])
             m.market = []
             m.sealed.fill(-1)

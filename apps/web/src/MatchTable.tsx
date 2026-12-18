@@ -1,3 +1,4 @@
+import { Parlor } from './Parlor'
 import { waitingForPlayers } from './Bots'
 import { TurnControls } from './TurnControls'
 import { gameText, translate } from './i18n'
@@ -204,6 +205,13 @@ function prompt(m: Match) {
   }
 }
 function subScore(m: Match, i: number) {
+  if (m.parlor) {
+    if (m.id === 'tarot') return m.tricks[i] + ' ' + translate('plis')
+    if (m.id === 'scopa') return m.sets[i].length + ' ' + translate('cartes')
+    if (m.id === 'battlecards') return m.tokens[i] ? '+4' : ''
+    if (m.id === 'visions' && m.lead === i) return translate('Rêveur')
+    return ''
+  }
   if (m.social) return translate('J') + (i + 1)
   if (m.id === 'thirteen') return m.handSizes[i] + ' ' + translate('cartes')
   if (m.id === 'atolls') return m.owners.filter((x) => x === i).length + ' ' + translate('îlots')
@@ -646,8 +654,8 @@ export function TableTools({
           <LogOut />
         </Icon>
       </div>
-      {!m.parlor && <CameraMenu play={play} />}
-      {!m.parlor && !overview && (
+      <CameraMenu play={play} />
+      {!overview && (
         <TablePeople
           view={view}
           score={(i) => (
@@ -669,13 +677,20 @@ export function TableTools({
                   (won && ['go', 'rummy'].includes(m.id))) &&
                 (scores
                   ? translate('Équipe') + ' ' + Number(scores[i].toFixed(2))
-                  : Number(game.players[i].points.toFixed(2))) + (m.stakes ? ' ◉' : ' pts')}
+                  : Number(game.players[i].points.toFixed(2))) +
+                  (m.id === 'battlecards'
+                    ? ' PV'
+                    : m.id === 'quays'
+                      ? ' ◉'
+                      : m.stakes
+                        ? ' ◉'
+                        : ' pts')}
               <span className="score-detail">{subScore(m, i)}</span>
             </>
           )}
         />
       )}
-      {!m.parlor && !waitingForPlayers(view) && (
+      {!waitingForPlayers(view) && (
         <div
           data-turn={
             overview || waiting || retrying ? 'idle' : won ? 'end' : play.can ? 'mine' : 'other'
@@ -703,7 +718,9 @@ export function TableTools({
             <>
               <div className="turn-heading" role="status">
                 <b key={lead}>{lead}</b>
-                {!won && !waiting && <span>{info(m, seat)}</span>}
+                {!won && !waiting && (
+                  <span>{m.parlor ? translate(m.parlor.phase) : info(m, seat)}</span>
+                )}
               </div>
               {m.stakes && (
                 <button
@@ -724,7 +741,8 @@ export function TableTools({
                   ›
                 </button>
               )}
-              {play.can && (!m.mission || m.mission.phase !== 'draft') && (
+              {m.parlor && <Parlor m={m} />}
+              {!m.parlor && play.can && (!m.mission || m.mission.phase !== 'draft') && (
                 <SelectionHint m={m} play={play} fallback={prompt(m)} />
               )}
               {m.mission && (
@@ -744,7 +762,7 @@ export function TableTools({
                   {name(event.player)} · {gameText(event.message)}
                 </small>
               )}
-              {!won && !m.mission && !waiting && !retrying && (
+              {!m.parlor && !won && !m.mission && !waiting && !retrying && (
                 <FeltActions
                   name={name}
                   key={play.index + '-' + m.id + '-' + seat}

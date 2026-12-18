@@ -199,6 +199,9 @@ export const collection: Record<Title, Edition> = {
   },
 }
 export type Move = {
+  port?: number
+  caseId?: number
+  word?: string
   label: string
   amount?: number
   detail?: string

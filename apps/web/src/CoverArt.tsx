@@ -1,4 +1,4 @@
-import { isParlor, parlorIds, emblems } from '@tableverse/game-schema'
+import { isParlor } from '@tableverse/game-schema'
 import { translate } from './i18n'
 import {
   titles,
@@ -13,7 +13,7 @@ import {
 } from '@tableverse/game-schema'
 import './collection.css'
 import { isCampaign, type CampaignId } from '@tableverse/game-schema'
-import { cardInk, thumbnail } from '@tableverse/renderer'
+import { cardInk, thumbnail, coverArt } from '@tableverse/renderer'
 
 const casts = {
   citadels: ['azurePaladin', 'ashRegent', 'azureTitan'],
@@ -481,51 +481,12 @@ export function CoverArt({ id, bare = false }: { id: Title; bare?: boolean }) {
   return (
     <span aria-hidden className={'illustration' + (bare ? ' bare' : '')}>
       {isParlor(id) ? (
-        <i
-          style={{
-            background:
-              'radial-gradient(ellipse at 50% 120%,' + collection[id].accent + ', #182236 85%)',
-          }}
-        >
-          <svg viewBox="0 0 300 200" width="100%" height="100%">
-            {[68, 82, 96].map((r) => (
-              <circle
-                key={r}
-                cx="150"
-                cy="107"
-                r={r}
-                stroke={collection[id].accent}
-                opacity=".45"
-                fill="none"
-              />
-            ))}
-            {emblems[parlorIds.indexOf(id)].split(' ').map((mark, j) => (
-              <g
-                key={j}
-                transform={'translate(' + (j ? 185 : 115) + ' 109) rotate(' + (j ? 14 : -14) + ')'}
-              >
-                <rect
-                  x="-40"
-                  y="-56"
-                  width="80"
-                  height="112"
-                  rx="9"
-                  fill={j ? '#1b2032' : '#fff5df'}
-                  stroke={collection[id].accent}
-                  strokeWidth="3"
-                />
-                <text
-                  textAnchor="middle"
-                  y="16"
-                  fontSize="46"
-                  fill={j ? collection[id].accent : '#23283d'}
-                >
-                  {mark}
-                </text>
-              </g>
-            ))}
-          </svg>
-        </i>
+        <canvas
+          width={600}
+          height={400}
+          style={{ width: '100%', height: '100%' }}
+          ref={(el) => coverArt(el, id)}
+        />
       ) : isCampaign(id) ? (
         <CampaignArt id={id} />
       ) : isSocialGame(id) ? (

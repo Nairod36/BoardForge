@@ -10,7 +10,6 @@ export const parlorIds = [
 ] as const
 export type ParlorId = (typeof parlorIds)[number]
 export const isParlor = (id: string): id is ParlorId => parlorIds.some((x) => x === id)
-export const emblems = ['☾ ♛', '7 ♦', '⚔ ✦', '⚓ ⛵', 'A Z', '☁ ☽', '⚿ ◈']
 export const parlorGames: Record<ParlorId, Edition> = {
   tarot: {
     name: 'Tarot français',
@@ -115,6 +114,7 @@ export type ParlorState = {
   contract?: number
   compensation?: number
   lastCapture?: number
+  answer?: number
 }
 export const ports = [
   'Phare',
@@ -142,9 +142,32 @@ export const dreamClues = [
   'La nuit des possibles',
 ]
 export const scene = (i: number) =>
-  ['🌙', '☀️', '🌈', '☄️', '🌋', '🌊', '🌌', '🌸', '❄️', '⛈️', '🌵'][Math.floor(i / 10)] +
-  ' ' +
-  ['🦊', '🗝️', '⛵', '🕰️', '🐋', '🏰', '🎻', '🎈', '🦉', '🪞'][i % 10]
+  [
+    'Renard',
+    'Clé',
+    'Voilier',
+    'Sablier',
+    'Baleine',
+    'Château',
+    'Mélodie',
+    'Ballon',
+    'Hibou',
+    'Porte',
+  ][i % 10] +
+  ' · ' +
+  [
+    'Lune',
+    'Aurore',
+    'Arc-en-ciel',
+    'Comètes',
+    'Braise',
+    'Océan',
+    'Voie lactée',
+    'Rosée',
+    'Givre',
+    'Orage',
+    'Désert',
+  ][Math.floor(i / 10)]
 export const dossier = (i: number) => [
   ['Iris', 'Sacha', 'Nora', 'Milo'][Math.floor(i / 16)],
   ['Serre', 'Quai', 'Atelier', 'Tour'][Math.floor(i / 4) % 4],
