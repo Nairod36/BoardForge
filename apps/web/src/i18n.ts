@@ -1,15 +1,10 @@
 import { useSyncExternalStore } from 'react'
-import parlor from './parlorLabels.json'
 import catalog from './en.json'
 import french from './fr.json'
 
 import japanese from './ja.json'
 
-const catalogs: Record<string, Record<string, string>> = {
-  en: { ...catalog, ...parlor.en },
-  fr: french,
-  ja: { ...japanese, ...parlor.ja },
-}
+const catalogs: Record<string, Record<string, string>> = { en: catalog, fr: french, ja: japanese }
 type Language = 'en' | 'fr' | 'ja'
 function isLanguage(value: string | null): value is Language {
   return value !== null && Object.hasOwn(catalogs, value)

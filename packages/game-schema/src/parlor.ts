@@ -48,6 +48,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
     rules: [
       'Chaque joueur reçoit 26 cartes face cachée. Un clic retourne les deux premières cartes. Le 2 est le plus faible, l’as le plus fort. Le gagnant glisse le pli mélangé sous sa pile.',
       'À égalité, rejouez avec une carte cachée puis une visible. S’il ne reste qu’une carte à l’un des joueurs, sautez la carte cachée. La bataille continue tant que les valeurs sont égales. Deux piles vides à égalité donnent un nul.',
+      'Gagnez en récupérant toutes les cartes. Les couleurs ne départagent jamais deux valeurs égales.',
     ],
   },
   quays: {
@@ -60,6 +61,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
     rules: [
       'Départ à 450 ◉. Le phare rapporte 20 par passage. Un double permet de rejouer. Trois doubles ou la douane envoient au fort. Payez 40 ou tentez un double, paiement imposé après trois échecs. Accoster normalement au fort coûte 100. Le courrier réserve des surprises.',
       'Achetez un port libre ou ouvrez les enchères par pas de 10. Les deux ports entre deux escales spéciales forment une paire. Réunissez-la pour doubler le loyer et bâtir uniformément jusqu’au niveau 4. Touchez le port pour construire. En faillite, vos titres vont au créancier.',
+      'Touchez votre position pour retrouver les commandes de fin de tour après une construction. Une dette supérieure à votre trésorerie provoque la faillite.',
     ],
   },
   lexicon: {
@@ -72,6 +74,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
     rules: [
       'Sélectionnez la première case et le sens. Composez le mot entier, lettres déjà posées comprises. Touchez le mot pour effacer. Le premier mot passe par l’étoile, les suivants rejoignent le réseau. Les joueurs vérifient le vocabulaire entre eux.',
       'L2 et L3 multiplient la lettre, M2 et M3 le mot, à la première pose seulement. Les mots croisés comptent aussi. Les sept lettres rapportent 50 de plus. Échange possible avec au moins sept lettres en réserve. Fin après deux tours de table sans pose ou un chevalet vide après pioche. Déduisez les lettres restantes.',
+      'Sélectionnez une touche du chevalet à gauche pour une nouvelle lettre. Les lettres déjà présentes sont aussi proposées à droite. La prévisualisation indique les points avant de confirmer.',
     ],
   },
   visions: {
@@ -84,6 +87,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
     rules: [
       'Six cartes par personne. Le rêveur donne un indice libre ou proposé et pose une scène secrète. Les autres ajoutent chacun un leurre, deux à trois joueurs. Votez après mélange, sans choisir vos cartes.',
       'Si tous ou aucun trouvent, chaque autre joueur marque 2. Sinon, le rêveur et ceux qui trouvent marquent 3. Chaque leurre rapporte 1 par vote, maximum 3 par auteur. À deux, deux cartes neutres s’ajoutent et une bonne réponse rapporte 3 au votant et 1 au rêveur, sinon 2 au rêveur. Fin à 30 ou pioche insuffisante.',
+      'Le rôle de rêveur passe au joueur suivant après chaque vote. La pioche complète les mains à six cartes.',
     ],
   },
   alibis: {
@@ -96,6 +100,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
     rules: [
       'Un suspect, un lieu et un objet sont mis sous pli. Les autres cartes sont distribuées. Choisissez un lieu, puis interrogez sur un suspect et un objet. Le premier adversaire capable de réfuter montre une seule carte en privé. Votre carnet mémorise les cartes vues.',
       'Au lieu de visiter un lieu, accusez en sélectionnant trois éléments. Une erreur vous élimine des tours, mais vous continuez à réfuter. La bonne accusation ou le dernier enquêteur encore en lice gagne.',
+      'Pour réfuter, choisissez à droite la carte à montrer. Les autres joueurs apprennent uniquement qui a répondu.',
     ],
   },
 }
