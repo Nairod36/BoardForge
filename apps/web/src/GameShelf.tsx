@@ -263,7 +263,9 @@ export function GameShelf({
           (g) =>
             category === 'Tous' ||
             (category === 'Soirée' && partyCards(g.id)) ||
-            (category === 'Classiques' && isClassic(g.id) && !['aurora', 'gale'].includes(g.id)) ||
+            (category === 'Classiques' &&
+              (isClassic(g.id) || ['tarot', 'scopa'].includes(g.id)) &&
+              !['aurora', 'gale'].includes(g.id)) ||
             (g.edition
               ? collection[g.edition].category
               : g.id === 'duel' || g.id === 'arcane'

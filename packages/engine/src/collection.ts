@@ -1,3 +1,5 @@
+import { isParlor } from '@tableverse/game-schema'
+import { setupParlor, parlorMoves } from './parlor'
 import { socialMoves, setupSocial } from './socialGames'
 import { isSocialGame } from '@tableverse/game-schema'
 import { applyExtras } from './extraRules'
@@ -80,6 +82,7 @@ export function dealEdition(
     wind: s.seed % 4,
   }
   s.match = m
+  if (isParlor(id)) return setupParlor(s, m)
   if (isSocialGame(id)) return setupSocial(s, m)
   if (book) return prepare(s, m, book)
   if (isClassic(id)) {
@@ -303,6 +306,7 @@ function cardMoves(s: GameState, m: Match): Option[] {
 }
 
 function legal(s: GameState, m: Match) {
+  if (m.parlor) return parlorMoves(s, m)
   if (isSocialGame(m.id)) return socialMoves(s, m)
   if (m.mission) return missionMoves(s, m)
   if (isTraditional(m.id)) return traditionalMoves(s, m)
@@ -355,6 +359,11 @@ export function filterEdition(result: GameState, viewer: number) {
   // are never exposed in the public log, including for a reconnect.
   if (viewer === result.active && result.winner === null)
     m.choices = legal(result, m).map(({ apply, ...choice }) => choice)
+  if (m.parlor) {
+    delete m.parlor.secret
+    delete m.parlor.votes
+    if (m.id === 'tarot') m.sets = m.sets.map(() => [])
+  }
   if (m.classic) {
     if (m.classic.outgoing)
       m.classic.outgoing = m.classic.outgoing.map((h, i) => (i === viewer ? h : []))

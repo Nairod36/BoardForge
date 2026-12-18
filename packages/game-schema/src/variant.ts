@@ -51,6 +51,13 @@ const adventure = {
   potion: num('Soin du remède', 5, 1, 20),
 }
 export const knobs: Record<Title | 'duel', Record<string, Field>> = {
+  tarot: {},
+  scopa: {},
+  battlecards: {},
+  quays: {},
+  lexicon: {},
+  visions: {},
+  alibis: {},
   gale: {
     burden: num('Cartes par rafale', 2, 1, 12),
     multiplier: num('Multiplicateur du renvoi', 1, 1, 4),

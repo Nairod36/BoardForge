@@ -1,3 +1,5 @@
+import { parlorGames, parlorIds, isParlor, parlorFace, type ParlorState } from './parlor'
+export * from './parlor'
 import { socialIds, socialGames, isSocialGame, partyCards, type SocialState } from './socialGames'
 export * from './socialGames'
 import type { Variant } from './variant'
@@ -24,13 +26,20 @@ export const communityEditions = [
   'armada',
 ] as const
 export const isCommunityEdition = (id: string) => communityEditions.some((x) => x === id)
-export const titles = [...communityEditions, ...classicIds, ...campaignIds, ...socialIds] as const
+export const titles = [
+  ...communityEditions,
+  ...classicIds,
+  ...campaignIds,
+  ...socialIds,
+  ...parlorIds,
+] as const
 export type Title = (typeof titles)[number]
 export const teamNames = ['Azur', 'Corail', 'Or'] as const
 export type Team = (typeof teamNames)[number]
 export const supportsTeams = (id: Title, seats: number) =>
   (seats === 4 || seats === 6) &&
   seats <= collection[id].max &&
+  !isParlor(id) &&
   !partyCards(id) &&
   !['hearts', 'oldmaid', 'gofish'].includes(id) &&
   collection[id].category !== 'JDR'
@@ -62,6 +71,7 @@ export type Edition = {
   rules: string[]
 }
 export const collection: Record<Title, Edition> = {
+  ...parlorGames,
   ...classics,
   ...campaigns,
   ...socialGames,
@@ -212,6 +222,7 @@ export type Match = {
   teams?: Team[]
   variant?: Variant
   rulePoints?: number[]
+  parlor?: ParlorState
   classic?: ClassicState
   social?: SocialState
   mission?: Mission
@@ -268,6 +279,7 @@ export const homeCell = (i: number, w: number) => [0, w * w - 1, w - 1, w * (w -
 export const address = (i: number, w: number) =>
   String.fromCharCode(65 + (i % w)) + (1 + Math.floor(i / w))
 export const face = (id: Title, c: number, variant?: Variant) => {
+  if (isParlor(id)) return parlorFace(id, c)
   if (id === 'gale' && variant) return galeFace(c, variant).label
   if (isClassic(id) || isSocialGame(id)) return standardFace(id, c)
   if (id === 'fireflies') return insects[c]

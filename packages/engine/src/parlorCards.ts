@@ -1,0 +1,216 @@
+import { parlorFace, type Match, type GameState } from '@tableverse/game-schema'
+import { finish, range, shuffle, type Option } from './editionHelpers'
+const rank = (c: number) => (c % 10) + 1
+const suit = (c: number) => Math.floor(c / 14)
+const bout = (c: number) => [56, 76, 77].includes(c)
+const king = (c: number) => c < 56 && c % 14 === 13
+const value = (c: number) => (bout(c) ? 4.5 : c >= 56 ? 0.5 : Math.max(0.5, (c % 14) - 8.5))
+export function dealCards(s: GameState, m: Match) {
+  if (m.id === 'scopa') {
+    do {
+      m.deck = shuffle(s, range(40))
+      m.market = m.deck.splice(0, 4)
+    } while (m.market.filter((c) => rank(c) === 10).length >= 3)
+    for (const h of m.hands) h.push(...m.deck.splice(0, 3))
+    m.parlor!.phase = 'Jouer une carte'
+  } else {
+    m.deck = shuffle(s, range(78))
+    for (const h of m.hands) h.push(...m.deck.splice(0, 72 / m.hands.length).sort((a, b) => a - b))
+    m.parlor!.phase = 'Enchères'
+  }
+}
+export function captures(table: number[], target: number) {
+  const exact = table.filter((c) => rank(c) === target)
+  if (exact.length) return exact.map((c) => [c])
+  const sets: number[][] = []
+  function collect(start: number, left: number, cards: number[]) {
+    if (!left) {
+      sets.push(cards)
+      return
+    }
+    for (let i = start; i < table.length; i++)
+      if (rank(table[i]) <= left) collect(i + 1, left - rank(table[i]), [...cards, table[i]])
+  }
+  collect(0, target, [])
+  return sets.length ? sets : [[]]
+}
+function primiera(cards: number[]) {
+  const best = range(4).map((i) =>
+    Math.max(
+      0,
+      ...cards
+        .filter((c) => Math.floor(c / 10) === i)
+        .map((c) => [16, 12, 13, 14, 15, 18, 21, 10, 10, 10][c % 10]),
+    ),
+  )
+  return best.includes(0) ? 0 : best.reduce((a, b) => a + b, 0)
+}
+export function scopa(s: GameState, m: Match): Option[] {
+  const a = s.active,
+    p = m.parlor!,
+    f = (c: number) => parlorFace(m.id, c)
+  return m.hands[a].flatMap((c, i) =>
+    captures(m.market, rank(c)).map((cards) => {
+      const label = f(c) + (cards.length ? ' prend ' + cards.map(f).join(' + ') : ' sur le tapis')
+      return {
+        label,
+        amount: cards.length + (cards.includes(36) ? 5 : 0),
+        apply() {
+          m.hands[a].splice(i, 1)
+          let report = label
+          if (cards.length) {
+            m.market = m.market.filter((x) => !cards.includes(x))
+            m.sets[a].push(c, ...cards)
+            p.lastCapture = a
+            if (!m.market.length && (m.deck.length || m.hands.some((h) => h.length))) {
+              s.players[a].points++
+              report += ' · Scopa !'
+            }
+          } else m.market.push(c)
+          if (!m.hands.some((h) => h.length)) {
+            if (m.deck.length) for (const h of m.hands) h.push(...m.deck.splice(0, 3))
+            else {
+              m.sets[p.lastCapture ?? a].push(...m.market.splice(0))
+              const metrics = m.sets.map((h) => [
+                h.length,
+                h.filter((x) => x >= 30).length,
+                Number(h.includes(36)),
+                primiera(h),
+              ])
+              p.note = ['Cartes', 'Deniers', '7♦', 'Primiera']
+                .map((name, i) => {
+                  const diff = metrics[0][i] - metrics[1][i]
+                  if (diff) s.players[diff > 0 ? 0 : 1].points++
+                  return name + ' ' + metrics[0][i] + ' / ' + metrics[1][i]
+                })
+                .join(' · ')
+              finish(s)
+            }
+          }
+          s.active = 1 - a
+          return report
+        },
+      }
+    }),
+  )
+}
+const contracts = ['Passer', 'Prise', 'Garde', 'Garde sans', 'Garde contre']
+const trump = (c: number) => c >= 56 && c !== 77
+export function playable(hand: number[], table: number[]) {
+  const first = table.find((c) => c !== 77)
+  if (first === undefined) return hand
+  const follows = hand.filter((c) => c !== 77 && suit(c) === suit(first))
+  if (!trump(first) && follows.length) return [...follows, ...hand.filter((c) => c === 77)]
+  const atouts = hand.filter(trump)
+  if (!atouts.length) return hand
+  const highest = Math.max(-1, ...table.filter(trump))
+  const higher = atouts.filter((c) => c > highest)
+  return [...(higher.length ? higher : atouts), ...hand.filter((c) => c === 77)]
+}
+function tally(s: GameState, m: Match) {
+  const p = m.parlor!,
+    t = p.taker!,
+    won = m.sets[t]
+  const goal = [56, 51, 41, 36][won.filter(bout).length]
+  const points = won.reduce((v, c) => v + value(c), p.compensation ?? 0)
+  const success = points >= goal
+  const score = (25 + Math.abs(points - goal)) * [0, 1, 2, 4, 6][p.contract!]
+  const winners = range(m.hands.length).filter((i) => (i === t) === success)
+  for (const i of winners) s.players[i].points = score
+  p.note =
+    'J' +
+    (t + 1) +
+    ' · ' +
+    contracts[p.contract!] +
+    ' · ' +
+    points +
+    ' / ' +
+    goal +
+    ' · ' +
+    (success ? 'Contrat rempli' : 'Chute')
+  finish(s, winners)
+}
+export function tarot(s: GameState, m: Match): Option[] {
+  const a = s.active,
+    p = m.parlor!,
+    hand = m.hands[a],
+    n = m.hands.length,
+    f = (c: number) => parlorFace('tarot', c)
+  if (p.phase === 'Enchères')
+    return contracts.flatMap((label, i) =>
+      i && i <= (p.contract ?? 0)
+        ? []
+        : [
+            {
+              label,
+              apply() {
+                m.bids[a] = i
+                if (i) {
+                  p.taker = a
+                  p.contract = i
+                }
+                s.active = (a + 1) % n
+                if (!s.active || i === 4) {
+                  p.taker ??= 0
+                  p.contract ??= 1
+                  p.note = 'J' + (p.taker + 1) + ' · ' + contracts[p.contract]
+                  if (p.contract <= 2) {
+                    p.phase = 'Écarter six cartes'
+                    s.active = p.taker
+                    m.market = m.deck.splice(0)
+                    m.hands[s.active].push(...m.market)
+                    m.hands[s.active].sort((x, y) => x - y)
+                  } else {
+                    p.phase = 'Jouer le pli'
+                    m.sets[p.contract === 3 ? p.taker : (p.taker + 1) % n].push(...m.deck.splice(0))
+                    s.active = 0
+                  }
+                }
+                return label
+              },
+            },
+          ],
+    )
+  if (p.phase === 'Écarter six cartes') {
+    const ordinary = hand.filter((c) => c < 56 && !king(c))
+    return (ordinary.length ? ordinary : hand.filter((c) => trump(c) && !bout(c))).map((c) => ({
+      label: f(c),
+      apply() {
+        hand.splice(hand.indexOf(c), 1)
+        m.sets[a].push(c)
+        if (trump(c)) p.note += ' · ' + f(c) + ' écarté'
+        if (m.sets[a].length === 6) {
+          m.market = []
+          p.phase = 'Jouer le pli'
+          s.active = 0
+        }
+        return 'Écart · ' + m.sets[a].length + ' / 6'
+      },
+    }))
+  }
+  return playable(hand, m.market).map((c) => ({
+    label: f(c),
+    apply() {
+      hand.splice(hand.indexOf(c), 1)
+      m.market.push(c)
+      s.active = (a + 1) % n
+      if (m.market.length < n) return f(c)
+      const lead = suit(m.market.find((x) => x !== 77)!)
+      const best = Math.max(...m.market.filter((x) => x !== 77 && (trump(x) || suit(x) === lead)))
+      const winner = (m.lead + m.market.indexOf(best)) % n
+      m.history = m.market.splice(0)
+      for (const [i, x] of m.history.entries()) {
+        const owner = (m.lead + i) % n
+        if (x === 77 && hand.length) {
+          m.sets[owner].push(x)
+          p.compensation =
+            (p.compensation ?? 0) + 0.5 * (Number(winner === p.taker) - Number(owner === p.taker))
+        } else m.sets[winner].push(x)
+      }
+      m.tricks[winner]++
+      m.lead = s.active = winner
+      if (!hand.length) tally(s, m)
+      return f(c) + ' · Pli pour J' + (winner + 1)
+    },
+  }))
+}
