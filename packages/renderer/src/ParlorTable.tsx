@@ -2,6 +2,12 @@ import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { useThree } from '@react-three/fiber'
 import {
   dossier,
+  portPrice,
+  portRent,
+  glyph,
+  letterCost,
+  premium,
+  placement,
   parlorFace,
   ports,
   rail,
@@ -228,42 +234,15 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
       if (action) target(x, z, cardWidth, h, action.label, () => send(action))
     })
     if (duel) {
-      for (let j = 0; j < 2; j++) {
+      m.handSizes.forEach((size, j) => {
         const x = center(j, 2, 4.85)
         objects.push(
-          <group key={'shrine' + j} position={[x, 0.02, -0.22]}>
-            {[0.56, 0.48, 0.41].map((r, i) => (
-              <mesh key={i} position-y={i * 0.075}>
-                <cylinderGeometry args={[r, r + 0.026, 0.08, 8]} />
-                <meshStandardMaterial color={i === 1 ? honey : dark} metalness={0.4} />
-              </mesh>
-            ))}
-            <Arrive key={m.market.length ? revision : 0} mode="rise" animate={animate}>
-              <mesh position-y={0.55} scale={[1, 1.55, 1]}>
-                <octahedronGeometry args={[0.32]} />
-                <meshStandardMaterial
-                  color={colors[j]}
-                  emissive={colors[j]}
-                  emissiveIntensity={m.tokens[j] ? 1 : 0.23}
-                  roughness={0.25}
-                  flatShading
-                />
-              </mesh>
-            </Arrive>
+          <group key={'pile' + j} position={[x, 0.03, -0.28]}>
+            <Tile w={0.85} d={1.15} card={-1} game={id} thick={0.02 + size * 0.004} />
           </group>,
         )
-        tile(
-          'forge' + j,
-          x,
-          0.61,
-          1.19,
-          0.42,
-          'J' + (j + 1) + (m.tokens[j] ? '  +4' : ''),
-          undefined,
-          undefined,
-          dark,
-        )
-      }
+        tile('stack' + j, x, 0.68, 1.44, 0.42, 'J' + (j + 1) + ' · ' + size)
+      })
     }
     if (id === 'scopa' && m.stock && market.length < 7) {
       objects.push(
@@ -302,7 +281,7 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
       )
     if (menu) {
       const offset = id === 'visions' && p.answer !== undefined ? 0.55 : 0
-      const count = id === 'visions' ? 4 : id === 'scopa' ? 3 : 5
+      const count = duel ? 2 : id === 'visions' ? 4 : id === 'scopa' ? 3 : 5
       const span = (7.1 - offset * 2) / count
       const pageSize = count * 2,
         subpage = selection[1] ?? 0
@@ -316,7 +295,7 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
             Math.min(count, options.length - subpage * pageSize - row * count),
             span,
           )
-        const z = id === 'tarot' ? 0.28 : row * 0.67 - 0.56
+        const z = duel ? 1.31 : id === 'tarot' ? 0.38 : row * 0.67 - 0.56
         const label = id === 'scopa' ? o.label.split(' prend ').at(-1)! : o.label
         tile('option' + i, x, z, span - 0.065, 0.57, label, () => send(o))
       })
@@ -365,7 +344,11 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
         0.65,
         name,
         enabled ? () => set([i]) : undefined,
-        i === 0 ? '+5' : m.owners[i] < 0 ? '4' : 'J' + (m.owners[i] + 1) + ' · ' + m.tiles[i] * 2,
+        !portPrice[i]
+          ? ['+20', '−100', '?', 'Fort'][i / 3]
+          : m.owners[i] < 0
+            ? String(portPrice[i])
+            : 'J' + (m.owners[i] + 1) + ' · ' + portRent(m.owners, m.tiles, i),
         undefined,
         enabled && selected === i,
       )
@@ -395,7 +378,8 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
     m.tokens.forEach((n, i) =>
       objects.push(<Boat key={'ship' + i} seat={i} port={n} animate={animate} color={colors[i]} />),
     )
-    const actions = choices.filter((o) => o.port === selected)
+    const dock = selected ?? choices[0]?.port
+    const actions = choices.filter((o) => o.port === dock)
     if (!actions.length)
       tile(
         'compass',
@@ -405,21 +389,21 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
         0.68,
         'MONOPOLE',
         undefined,
-        'MARÉE   ' + m.round + ' / ' + m.limit,
+        m.market.join(' + ') || 'Tour ' + m.round,
       )
     actions.forEach((o, i) =>
       tile('dock' + i, 0, center(i, actions.length, 0.56), 2.68, 0.49, o.label, () => send(o)),
     )
   }
   if (id === 'alibis') {
-    const valid = p.clues ?? []
+    const valid = choices.flatMap((o) => (o.caseId === undefined ? [] : [o.caseId]))
     const clues = Array.from({ length: 3 }, (_, i) =>
       Array.from({ length: 4 }, (_, v) => dossier(v * 4 ** (2 - i))[i]),
     )
-    const partial = selection.map((n, i) => clues[i][n])
+    const partial = clues.map((col, i) => col[selection[i]])
     clues.forEach((column, i) => {
       const x = (i - 1) * 1.67 - 1.03
-      tile('head' + i, x, -1.56, 1.52, 0.41, ['SUSPECT', 'LIEU', 'HEURE'][i])
+      tile('head' + i, x, -1.56, 1.52, 0.41, ['SUSPECT', 'LIEU', 'OBJET'][i])
       column.forEach((s, j) => {
         const permitted =
           can &&
@@ -478,91 +462,122 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
     const answer = choices.find(
       (o) => o.caseId !== undefined && dossier(o.caseId).every((s, i) => s === partial[i]),
     )
-    tile(
-      'submit',
-      -1.03,
-      1.59,
-      3.39,
-      0.51,
-      answer ? 'Vérifier le dossier' : valid.length + ' hypothèses',
-      answer ? () => send(answer) : undefined,
-    )
-    tile('reset', 1.03, 1.59, 0.58, 0.5, '×', can ? () => set([]) : undefined)
-    tile('journal', 2.58, -1.55, 1.91, 0.42, 'TÉMOIGNAGES')
-    m.history.slice(-5).forEach((k, i) => {
-      const n = m.history.length - Math.min(m.history.length, 5) + i
-      objects.push(
-        <group key={'evidence' + n} position={[2.58, 0.018, -0.92 + i * 0.62]}>
-          <Arrive mode="stamp" animate={animate}>
-            <Tile title={face(k)} sub={m.tiles[n] + ' / 3'} w={1.94} d={0.55} ink="#832e24" />
-          </Arrive>
-        </group>,
+    if (valid.length) {
+      tile(
+        'submit',
+        -1.03,
+        1.59,
+        3.39,
+        0.51,
+        p.phase === 'Interroger' ? 'Interroger' : 'Accusation finale',
+        answer ? () => send(answer) : undefined,
       )
-    })
-  }
-  if (id === 'lexicon') {
-    const candidates = choices.filter((o) => o.word?.startsWith(prefix))
-    const next = [
-      ...new Set(candidates.map((o) => o.word?.[prefix.length]).filter((s): s is string => !!s)),
-    ].sort()
-    const word = candidates.find((o) => o.word === prefix)
-    const bonus = m.market.map(face)
-    tile('bonus', -2.74, -1.57, 1.32, 0.42, 'BONUS')
-    bonus.forEach((c, i) =>
-      tile('bonus' + i, -1.65 + i * 0.5, -1.57, 0.43, 0.45, c, undefined, undefined, '#985425'),
-    )
-    tile('chain', 1.61, -1.56, 3.6, 0.47, p.note.split(' → ').slice(-3).join(' → ') || 'SCRAB’MOTS')
-    const entered = can ? prefix : (p.note.split(' → ').at(-1) ?? '')
-    if (!entered) tile('start', 0, -0.86, 3.22, 0.51, p.phase)
-    ;[...entered].forEach((c, i) =>
-      objects.push(
-        <group key={'wood' + i + c} position={[center(i, entered.length, 0.57), 0.04, -0.86]}>
-          <Arrive mode="stamp" animate={animate} delay={can ? 0 : i * 0.05}>
-            <Tile
-              w={0.52}
-              d={0.54}
-              title={c}
-              fill={bonus.includes(c) ? honey : '#ffe4a8'}
-              thick={0.11}
-            />
-          </Arrive>
-        </group>,
+      tile('reset', 1.03, 1.59, 0.58, 0.5, '×', can ? () => set([]) : undefined)
+    }
+    tile('journal', 2.58, -1.55, 1.91, 0.42, p.asker === undefined ? 'LIEUX' : 'RÉFUTATION')
+    choices
+      .filter((o) => o.caseId === undefined)
+      .forEach((o, i) =>
+        tile('room' + i, 2.56, -0.91 + i * 0.645, 1.95, 0.56, o.label, () => send(o)),
+      )
+    const known = p.notes?.[seat] ?? []
+    known.forEach((v, i) =>
+      tile(
+        'known' + v,
+        2.08 + (i % 3) * 0.54,
+        1.32 + Math.floor(i / 3) * 0.29,
+        0.51,
+        0.26,
+        clues[Math.floor(v / 4)][v % 4],
       ),
     )
-    next.forEach((s, i) => {
-      const row = Math.floor(i / 13)
+  }
+  if (id === 'lexicon') {
+    const start = selection[0],
+      dir = selection[1] ?? 1
+    const preview = start === undefined ? undefined : placement(m.tiles, hand, start, dir, prefix)
+    const side = 0.345
+    m.tiles.forEach((c, i) => {
+      const bonus = premium(i),
+        newTile = preview?.placed.includes(i)
+      const value = newTile ? preview!.tiles[i] : c
       tile(
-        'letter' + s,
-        center(i % 13, Math.min(13, next.length - row * 13), 0.544),
-        row * 0.61 + 0.02,
-        0.497,
-        0.535,
-        s,
-        () => spell(prefix + s),
+        'grid' + i,
+        ((i % 11) - 5) * side - 0.44,
+        (Math.floor(i / 11) - 5) * side,
+        side - 0.013,
+        side - 0.013,
+        value >= 0 ? glyph(value) : i === 60 ? '★' : bonus || ' ',
+        can ? () => set([i, dir]) : undefined,
         undefined,
-        undefined,
-        bonus.includes(s),
+        start === i
+          ? '#b85d28'
+          : newTile
+            ? '#347651'
+            : c >= 0
+              ? '#775125'
+              : bonus.startsWith('M')
+                ? '#90394b'
+                : bonus
+                  ? '#305678'
+                  : '#225350',
+        start === i,
+      )
+    })
+    hand.forEach((c, i) => {
+      const used =
+        prefix.split('').filter((ch) => ch === glyph(c)).length >
+        hand.slice(0, i).filter((x) => x === c).length
+      tile(
+        'rack' + i,
+        -3.05,
+        center(i, hand.length, 0.53),
+        0.67,
+        0.49,
+        glyph(c) + ' ' + letterCost(c),
+        can && !used ? () => spell(prefix + glyph(c)) : undefined,
       )
     })
     if (can) {
+      const existing = [...new Set(m.tiles.filter((c) => c >= 0))]
+      const chars = existing.filter((c) => !hand.includes(c) || prefix.includes(glyph(c)))
+      chars.forEach((c, i) =>
+        tile(
+          'shared' + c,
+          1.91 + (i % 5) * 0.38,
+          0.04 + Math.floor(i / 5) * 0.32,
+          0.35,
+          0.29,
+          glyph(c),
+          () => spell(prefix + glyph(c)),
+        ),
+      )
+      tile('dir', 2.62, -1.69, 1.96, 0.4, dir === 1 ? 'Horizontal →' : 'Vertical ↓', () =>
+        set([start ?? 60, dir === 1 ? 11 : 1]),
+      )
       tile(
-        'back',
-        -1.65,
-        1.51,
-        1.57,
-        0.54,
-        'Effacer',
+        'entry',
+        2.62,
+        -1.22,
+        1.96,
+        0.42,
+        prefix || 'Mot entier',
         prefix ? () => spell(prefix.slice(0, -1)) : undefined,
       )
       tile(
         'submit',
-        0.78,
-        1.51,
-        2.99,
-        0.54,
-        word ? 'Poser · +' + word.amount : 'Composez un mot',
-        word ? () => send(word) : undefined,
+        2.62,
+        -0.73,
+        1.96,
+        0.41,
+        preview ? 'Poser +' + preview.score : 'Choisir la case',
+        preview ? () => play?.choose(choices[0], start + ':' + dir + ':' + prefix) : undefined,
       )
+      choices
+        .filter((o) => !o.word)
+        .forEach((o, i) =>
+          tile('turn' + i, 2.62 - i * 5.67, i ? -1.99 : 1.96, 1.41, 0.34, o.label, () => send(o)),
+        )
     }
   }
   return (

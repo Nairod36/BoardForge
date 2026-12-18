@@ -124,33 +124,6 @@ export function faceArt(c: Ink, id: Title, n: number) {
   } else if (id === 'visions') {
     sky(c, Math.floor(n / 10))
     stamp(c, subjects[n % 10], 150, 192, 122, '#151b30')
-  } else if (id === 'battlecards') {
-    const i = n % 5,
-      color = ['#b34031', '#336a90', '#b97921', '#20785e', '#765399'][i]
-    const g = c.createRadialGradient(150, 170, 15, 150, 170, 185)
-    g.addColorStop(0, color)
-    g.addColorStop(1, '#101725')
-    c.fillStyle = g
-    c.fillRect(0, 0, 300, 440)
-    for (let j = 0; j < 28; j++) {
-      c.save()
-      c.translate(150, 175)
-      c.rotate((j * Math.PI) / 14)
-      c.fillStyle = gold + '88'
-      c.fillRect(-1, 96, 2, j % 2 ? 16 : 35)
-      c.restore()
-    }
-    ring(c, 150, 175, 93, gold)
-    stamp(c, sigils[i], 150, 175, 135, paper)
-    text(c, ['LAME', 'GARDE', 'RAYON', 'SOURCE', 'CHARGE'][i], 150, 340, 39, paper)
-    text(
-      c,
-      ['5 dégâts', '−6  /  riposte 2', '3 directs', '+4 PV', '+4 attaque'][i],
-      150,
-      392,
-      31,
-      gold,
-    )
   } else if (id === 'tarot' && n >= 56) {
     sky(c, (n - 56) % 11)
     const v = n === 77 ? 'EXCUSE' : String(n - 55)
@@ -256,14 +229,7 @@ export function evidence(c: Ink, index: number, ink: string, base: string) {
       ink,
     )
   } else {
-    c.strokeStyle = ink
-    c.lineWidth = 4
-    ring(c, 0, 0, 40, ink)
-    ring(c, 0, 0, 46, ink)
-    c.fillStyle = ink
-    c.fillRect(-2, -34, 4, 37)
-    c.rotate(((index - 11) * Math.PI) / 6)
-    c.fillRect(-3, -26, 6, 30)
+    text(c, ['∿', '⚒', '†', '☠'][index - 8], 0, 0, 72, ink)
   }
   c.restore()
 }

@@ -300,7 +300,11 @@ export function decide(
     const best = Math.max(...choices.map((c) => c.amount ?? 0))
     const options = choices
       .map((_, i) => i)
-      .filter((i) => level === 'easy' || (choices[i].amount ?? 0) === best)
+      .filter(
+        (i) =>
+          (level === 'easy' && m.id !== 'alibis' && m.id !== 'lexicon' && m.id !== 'quays') ||
+          (choices[i].amount ?? 0) === best,
+      )
     return { type: 'choose', index: pick(options, rng) }
   }
   if (m && isTraditional(m.id))

@@ -193,7 +193,7 @@ function base(d: GameDefinition, prev: GameState, a: GameAction, actor: number):
   if (prev.match || a.type === 'choose') {
     if (!prev.match || a.type !== 'choose' || prev.match.id !== d.settings.edition)
       throw Error('Choix indisponible')
-    return playEdition(prev, actor, a.index)
+    return playEdition(prev, actor, a.index, a.input)
   }
   if (d.settings.duel) return playDuel(prev, actor, a, () => start(d, prev.seed))
   if (a.type === 'duel') throw Error('Action réservée au duel')

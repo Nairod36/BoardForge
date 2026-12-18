@@ -639,7 +639,11 @@ export const GameAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('pulse'), id, target: id }).strict(),
   z.object({ type: z.literal('claim'), id }).strict(),
   z.object({ type: z.literal('end') }).strict(),
-  z.strictObject({ type: z.literal('choose'), index: z.int().min(0).max(511) }),
+  z.strictObject({
+    type: z.literal('choose'),
+    index: z.int().min(0).max(511),
+    input: z.string().max(80).optional(),
+  }),
   z.strictObject({
     type: z.literal('craft'),
     kind: z.enum(['role', 'learn', 'skill', 'dialogue', 'reply']),
