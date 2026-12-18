@@ -55,6 +55,7 @@ export type SceneProps = {
     badges?: Record<string, Badge>
     marble?: { point: Vec; radius: number }
     cells?: Vec[]
+    terrainSelection?: number[]
     cellColors?: string[]
     volume?: { point: Vec; size: Vec; yaw: number; round: boolean }
   }
@@ -95,6 +96,32 @@ export type SceneProps = {
   online?: boolean
   canMove: boolean
 }
+function TerrainSelection({ board, indices }: { board: Board; indices: number[] }) {
+  const positions = useMemo(() => {
+    const vertices: number[] = []
+    for (const n of indices) {
+      const i = n % board.cols,
+        j = Math.floor(n / board.cols)
+      const [x, y, z] = cell(board, i, j)
+      for (const face of surfaceParts(board, gradient(board, i, j), 0.9)) {
+        for (let k = 1; k + 1 < face.length; k++) {
+          for (const [u, h, v] of [face[0], face[k], face[k + 1]])
+            vertices.push(x + u, y + h + 0.009, z + v)
+        }
+      }
+    }
+    return new Float32Array(vertices)
+  }, [board, indices])
+  return (
+    <mesh raycast={() => {}}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      </bufferGeometry>
+      <meshBasicMaterial color="#fac96e" transparent opacity={0.5} depthWrite={false} />
+    </mesh>
+  )
+}
+
 function terrain(b: Board, grid: boolean) {
   const tiles: T.BufferGeometry[] = []
   const decorated = Object.keys(b.terrain).length > 0
@@ -1311,6 +1338,9 @@ export function BoardLayer({
           <sphereGeometry args={[props.tactical.marble.radius, 24, 16]} />
           <meshStandardMaterial color="#ffa523" metalness={0.3} roughness={0.22} />
         </mesh>
+      )}
+      {!!props.tactical?.terrainSelection?.length && (
+        <TerrainSelection board={props.board} indices={props.tactical.terrainSelection} />
       )}
       {props.tactical?.cells?.map(([x, y, z], i) => (
         <mesh key={i} position={[x, y + 0.047, z]} rotation={[-Math.PI / 2, 0, 0]}>

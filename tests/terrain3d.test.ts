@@ -123,3 +123,31 @@ it('joins a hex ramp to the low ground across a staggered row', () => {
   expect(surfaceParts(b, gradient(b, 4, 2))).toHaveLength(2)
   expect(fromJSON(JSON.stringify(doc)).board).toEqual(b)
 })
+
+for (const grid of ['hex', 'square'] as const)
+  it('Tilt automatically folds the toe onto flat ground, including old ramps on ' + grid, () => {
+    const doc = blank(),
+      b = doc.board
+    b.grid = grid
+    const selection = [22, 23, 24, 32, 33, 34, 42, 43, 44]
+    const apply = (angle: number) =>
+      terrain(doc, selection, 'slope', 0, 0, { angle, direction: 0, slip: 1 })
+    terrain(doc, selection, 'slope', 0, 0, { angle: 20, direction: 0, slip: 1, split: 'full' })
+    expect(cell(b, 4, 3)[1]).toBeGreaterThan(0)
+    for (const floor of [0, 0.6]) {
+      terrain(doc, [25, 35, 45], 'flat', floor, 1)
+      for (const angle of [15, 30, 60]) {
+        apply(angle)
+        const g = gradient(b, 4, 3)
+        expect(g.split).toBe('foot')
+        expect(surfaceParts(b, g)).toHaveLength(2)
+        expect(cell(b, 4, 3)[1]).toBeCloseTo(floor)
+        for (const row of [2, 3, 4]) {
+          const [x, h] = cell(b, 4, row)
+          const edge = x + b.cellSize / 2
+          expect(h + rise(gradient(b, 4, row), edge - x, 0)).toBeCloseTo(floor)
+        }
+        expect(fromJSON(JSON.stringify(doc)).board).toEqual(b)
+      }
+    }
+  })
