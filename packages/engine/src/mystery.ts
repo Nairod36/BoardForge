@@ -41,6 +41,12 @@ export function mystery(s: GameState, m: Match): Option[] {
     } while (out.includes(from))
     s.active = from
   }
+  function afterQuestion(seat: number) {
+    delete p.asker
+    delete p.steps
+    s.active = seat
+    p.phase = 'Accuser ou terminer'
+  }
   if (p.asker !== undefined) {
     const asked = p.asker,
       question = m.history.at(-1)!
@@ -53,7 +59,7 @@ export function mystery(s: GameState, m: Match): Option[] {
           if (!list.includes(c)) list.push(c)
           p.shown![asked] = c
           p.note = 'J' + (a + 1) + ' a montré une carte à J' + (asked + 1)
-          next(asked)
+          afterQuestion(asked)
           return p.note
         },
       }))
@@ -69,6 +75,7 @@ export function mystery(s: GameState, m: Match): Option[] {
           caseEvidence(caseId).filter((x) => !known.includes(x)).length * 10 -
           Number(m.history.includes(caseId)),
         apply() {
+          p.shown![a] = -1
           m.history.push(caseId)
           const suspect = caseEvidence(caseId)[0]
           if (
@@ -92,7 +99,7 @@ export function mystery(s: GameState, m: Match): Option[] {
           p.note = dossier(caseId).join(' · ') + ' · Aucune réfutation'
           if (caseEvidence(caseId).every((c) => !m.hands[a].includes(c)))
             p.notes![a] = range(20).filter((c) => !caseEvidence(caseId).includes(c))
-          next(a)
+          afterQuestion(a)
           return p.note
         },
       }))
@@ -164,7 +171,17 @@ export function mystery(s: GameState, m: Match): Option[] {
     })
   }
   return [
-    ...moves,
+    ...(p.phase === 'Accuser ou terminer'
+      ? [
+          {
+            label: 'Terminer',
+            apply() {
+              next(a)
+              return 'Fin de l’enquête du tour'
+            },
+          },
+        ]
+      : moves),
     ...possibilities.map((caseId) => ({
       caseId,
       label: 'Accuser · ' + dossier(caseId).join(' · '),

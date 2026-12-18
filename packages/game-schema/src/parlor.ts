@@ -23,6 +23,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
       '18 cartes à quatre, 24 à trois, 36 en variante à deux. Passez ou surenchérissez. Si tous passent ou si le Petit est seul sans l’Excuse, on redistribue.',
       'Prise et garde prennent le chien puis écartent six cartes sans roi ni bout. Écartez un atout seulement si nécessaire. Sans ou contre donnent le chien au preneur ou à la défense. Fournissez, coupez puis surcoupez si possible. L’Excuse revient à son camp contre un demi-point sauf au dernier pli.',
       'Avec 0 à 3 bouts, visez 56, 51, 41 ou 36 points. Le contrat multiplie la base et le Petit au bout par 1, 2, 4 ou 6. Poignées à annoncer avant sa première carte à trois ou quatre. Le preneur gagne ou perd la part de chaque défenseur.',
+      'Avant le premier pli, le preneur peut annoncer un chelem et prendre la main. Réussir tous les plis rapporte 400 si annoncé, sinon 200. Échouer après annonce coûte 200. Pour réussir avec l’Excuse, gardez-la pour le dernier pli. Le Petit peut alors être au bout à l’avant-dernier pli.',
     ],
   },
   scopa: {
@@ -62,6 +63,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
       'Départ à 1 000 ◉. Lancez deux dés et suivez les 28 cases. Passer le départ rapporte 65. Un double donne un nouveau lancer, trois doubles ou la douane envoient au fort. Sortez contre 40 ou par un double, paiement obligatoire après trois échecs.',
       'Sur un terrain libre, achetez ou passez. Si vous passez, la banque ouvre les enchères à tous, vous compris. Sans offre, le terrain reste libre. Ouvrez Banque pour voir vos billets et les opérations. Deux titres de même couleur doublent le loyer. Construisez uniformément quatre maisons puis un hôtel. Taxe de 150, événements sur Courrier et Marée.',
       'Touchez un titre pour le gérer. En cas de dette, revendez des bâtiments puis hypothéquez les terrains sans construction dans leur quartier. Un terrain hypothéqué ne rapporte rien. Le dernier joueur solvable gagne.',
+      'Saisissez une offre supérieure à la précédente sans dépasser votre solde. Le bouton du plateau propose une hausse rapide de 10 ou le reste de votre solde. Passer pendant la vente vous retire de cette enchère.',
     ],
   },
   lexicon: {
@@ -75,6 +77,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
       'Choisissez une case et le sens, puis posez uniquement les nouvelles lettres. Les lettres du plateau sont reprises automatiquement. Le premier mot passe par l’étoile, les suivants rejoignent le réseau. Les joueurs vérifient le vocabulaire entre eux.',
       'L2 et L3 multiplient la lettre, M2 et M3 le mot, à la première pose seulement. Les mots croisés comptent aussi. Les sept lettres rapportent 50 de plus. Échange possible avec au moins sept lettres en réserve. Fin après deux tours de table sans pose ou un chevalet vide après pioche. Déduisez les lettres restantes.',
       'Touchez le joker pour choisir sa lettre. Il vaut toujours zéro. Vérifiez le score avant de poser ou retirez la dernière lettre. Pour échanger, sélectionnez les tuiles à remplacer puis confirmez.',
+      'Avant la pioche, le joueur suivant accepte ou conteste la pose. En cas de doute, consultez ensemble le dictionnaire convenu. L’auteur confirme les mots admis ou retire la pose entière et perd son tour.',
     ],
   },
   visions: {
@@ -88,6 +91,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
       'Six cartes par personne. Le rêveur donne un indice libre ou proposé et pose une scène secrète. Les autres ajoutent chacun un leurre, deux à trois joueurs. Votez après mélange, sans choisir vos cartes.',
       'Si tous ou aucun trouvent, chaque autre joueur marque 2. Sinon, le rêveur et ceux qui trouvent marquent 3. Chaque leurre rapporte 1 par vote, maximum 3 par auteur. À deux, deux cartes neutres s’ajoutent et une bonne réponse rapporte 3 au votant et 1 au rêveur, sinon 2 au rêveur. Fin à 30 ou pioche insuffisante.',
       'Le rôle de rêveur passe au joueur suivant après chaque vote. La pioche complète les mains à six cartes.',
+      'Quand tous les votes sont enregistrés, ouvrez le détail pour retrouver les auteurs des scènes et les votes reçus.',
     ],
   },
   alibis: {
@@ -100,7 +104,7 @@ export const parlorGames: Record<ParlorId, Edition> = {
     rules: [
       'Un suspect, une pièce et un objet sont cachés. Les autres cartes sont distribuées. Lancez deux dés puis choisissez une destination en vert. Les pions bloquent les couloirs. Un passage secret relie les pièces des coins opposés sans lancer.',
       'Entrez dans une pièce et désignez un suspect et un objet. Le premier adversaire qui peut réfuter montre une carte en privé. Le carnet conserve les cartes connues.',
-      'Avant le lancer, vous pouvez porter une accusation finale. Une erreur vous élimine des tours, mais vous continuez à réfuter. Trouvez la solution ou restez seul en lice pour gagner.',
+      'Vous pouvez accuser avant le lancer ou après votre interrogatoire, même après une réfutation. Une erreur vous élimine des tours, mais vous continuez à réfuter. Trouvez la solution ou restez seul en lice pour gagner.',
     ],
   },
 }
@@ -114,6 +118,16 @@ export function banknotes(amount: number) {
   })
 }
 export type ParlorState = {
+  slam?: boolean
+  lastPetit?: boolean
+  pendingWord?: {
+    seat: number
+    cells: number[]
+    score: number
+    words: string[]
+    challenged?: boolean
+  }
+  reveal?: { seat: number; card: number; votes: number[] }[]
   payments?: Payment[]
   summoned?: number[]
   roundScores?: number[]

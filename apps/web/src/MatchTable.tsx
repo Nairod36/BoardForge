@@ -757,7 +757,15 @@ export function TableTools({
                   ›
                 </button>
               )}
-              {m.parlor && <Parlor m={m} seat={seat} choose={play.choose} can={play.can} />}
+              {m.parlor && (
+                <Parlor
+                  balance={game.players[seat]?.points ?? 0}
+                  m={m}
+                  seat={seat}
+                  choose={play.choose}
+                  can={play.can}
+                />
+              )}
               {!m.parlor && play.can && (!m.mission || m.mission.phase !== 'draft') && (
                 <SelectionHint m={m} play={play} fallback={prompt(m)} />
               )}

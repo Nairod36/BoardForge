@@ -398,9 +398,11 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
         -0.99,
         2.09,
         0.34,
-        m.market.length
-          ? m.market.join(' + ') + '  =  ' + (m.market[0] + m.market[1])
-          : 'Tour ' + m.round,
+        p.phase === 'Enchères du port'
+          ? 'Offre · ' + (p.offer ?? 0) + ' ◉'
+          : m.market.length
+            ? m.market.join(' + ') + '  =  ' + (m.market[0] + m.market[1])
+            : 'Tour ' + m.round,
       )
       const actions = choices.filter((o) => o.port === focus)
       actions.forEach((o, i) =>
@@ -547,7 +549,7 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
         side - 0.013,
         side - 0.013,
         letter ? letter.toUpperCase() : c >= 0 ? glyph(c) : i === 60 ? '★' : bonus || ' ',
-        can && !exchange
+        can && !p.pendingWord && !exchange
           ? () => {
               set([i, dir])
               spell('')
@@ -566,7 +568,7 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
               : bonus
                 ? '#305678'
                 : '#225350',
-        draft?.next === i,
+        p.pendingWord?.cells.includes(i) ?? draft?.next === i,
       )
     })
     hand.forEach((c, i) => {
@@ -578,7 +580,7 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
         0.67,
         0.49,
         c === blankTile ? '? 0' : glyph(c) + ' ' + letterCost(c),
-        can && !used.includes(i)
+        can && !p.pendingWord && !used.includes(i)
           ? () => {
               if (exchange)
                 swap(exchange.includes(i) ? exchange.filter((k) => k !== i) : [...exchange, i])
@@ -595,7 +597,21 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
     })
     if (can) {
       tile('stock', 2.64, -1.71, 1.98, 0.4, 'Sac · ' + m.stock)
-      if (exchange) {
+      if (p.pendingWord) {
+        tile(
+          'pending',
+          2.64,
+          -1,
+          2,
+          0.54,
+          p.pendingWord.words[0],
+          undefined,
+          p.pendingWord.score + ' pts',
+        )
+        choices.forEach((o, i) =>
+          tile('verify' + i, 2.64, -0.28 + i * 0.68, 2, 0.55, o.label, () => send(o)),
+        )
+      } else if (exchange) {
         tile(
           'confirm',
           2.64,

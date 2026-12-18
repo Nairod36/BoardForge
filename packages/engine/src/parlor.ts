@@ -50,8 +50,8 @@ function battle(s: GameState, m: Match): Option[] {
           p.note = 'J' + (i + 1) + ' ramasse ' + pot + ' cartes'
           if (!m.hands[1 - i].length) finish(s, [i])
         }
-        if (p.duel)
-          for (const pile of [left, right]) if (pile.length > 1) m.table.push(pile.shift()!)
+        if (p.duel && Math.min(left.length, right.length) > 1)
+          m.table.push(left.shift()!, right.shift()!)
         const x = left.shift()!,
           y = right.shift()!
         m.market = [x, y]
@@ -85,6 +85,8 @@ function dreams(s: GameState, m: Match, input?: string): Option[] {
         const clue = input?.trim() ?? label
         if (!clue || clue.length > 80 || /[\u0000-\u001f]/.test(clue))
           throw Error('Indice invalide')
+        delete p.reveal
+        delete p.roundScores
         p.clue = clue
         p.phase = 'Choisissez une scène'
         return clue
@@ -145,6 +147,11 @@ function dreams(s: GameState, m: Match, input?: string): Option[] {
           )
         })
         p.roundScores = s.players.map((x, i) => x.points - before[i])
+        p.reveal = m.market.map((card) => ({
+          card,
+          seat: m.hands.findIndex((_, i) => m.sealed[i] === card || p.extra?.[i] === card),
+          votes: range(n).filter((i) => p.votes![i] === card),
+        }))
         p.answer = answer
         p.note = p.clue + ' · ' + scene(answer) + ' · ' + hits + '/' + (n - 1)
         m.market = []
@@ -178,7 +185,7 @@ export function parlorMoves(s: GameState, m: Match, input?: string): Option[] {
     case 'visions':
       return dreams(s, m, input)
     case 'quays':
-      return harbor(s, m)
+      return harbor(s, m, input)
     case 'alibis':
       return mystery(s, m)
     case 'lexicon':

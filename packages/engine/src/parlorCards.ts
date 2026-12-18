@@ -138,8 +138,10 @@ function tally(s: GameState, m: Match) {
   const goal = [56, 51, 41, 36][won.filter(bout).length]
   const points = won.reduce((v, c) => v + value(c), p.compensation ?? 0)
   const success = points >= goal
-  const last = m.history.includes(56) ? (m.lead === t ? 10 : -10) : 0
-  const slam = m.tricks[t] === 72 / m.hands.length ? 200 : m.tricks[t] === 0 ? -200 : 0
+  const last = m.history.includes(56) || p.lastPetit ? (m.lead === t ? 10 : -10) : 0
+  const slam =
+    (m.tricks[t] === 72 / m.hands.length ? (p.slam ? 400 : 200) : p.slam ? -200 : 0) -
+    (m.tricks[t] === 0 ? 200 : 0)
   const score =
     ((success ? 1 : -1) * (25 + Math.abs(points - goal)) + last) * [0, 1, 2, 4, 6][p.contract!] +
     slam +
@@ -156,7 +158,8 @@ function tally(s: GameState, m: Match) {
     ' / ' +
     goal +
     ' · ' +
-    (success ? 'Contrat rempli' : 'Chute')
+    (success ? 'Contrat rempli' : 'Chute') +
+    (slam ? ' · Chelem ' + slam : '')
   finish(s, winners)
 }
 export function tarot(s: GameState, m: Match): Option[] {
@@ -197,9 +200,9 @@ export function tarot(s: GameState, m: Match): Option[] {
                     m.hands[s.active].push(...m.market)
                     m.hands[s.active].sort((x, y) => x - y)
                   } else {
-                    p.phase = 'Jouer le pli'
+                    p.phase = 'Annonce du chelem'
                     m.sets[p.contract === 3 ? p.taker : (p.taker + 1) % n].push(...m.deck.splice(0))
-                    s.active = m.lead
+                    s.active = p.taker!
                   }
                 }
                 return label
@@ -218,13 +221,25 @@ export function tarot(s: GameState, m: Match): Option[] {
         if (trump(c)) p.note += ' · ' + f(c) + ' écarté'
         if (m.sets[a].length === 6) {
           m.market = []
-          p.phase = 'Jouer le pli'
-          s.active = m.lead
+          p.phase = 'Annonce du chelem'
+          s.active = p.taker!
         }
         return 'Écart · ' + m.sets[a].length + ' / 6'
       },
     }))
   }
+  if (p.phase === 'Annonce du chelem')
+    return [false, true].map((slam) => ({
+      label: slam ? 'Annoncer le chelem' : 'Sans annonce',
+      amount: slam ? -1 : 1,
+      apply() {
+        p.slam = slam
+        if (slam) m.lead = a
+        s.active = m.lead
+        p.phase = 'Jouer le pli'
+        return (p.note = slam ? 'Chelem annoncé · J' + (a + 1) : 'Entame · J' + (m.lead + 1))
+      },
+    }))
   const declarations: Option[] = []
   if (hand.length === 72 / n && m.bids[a] !== -2 && n >= 3) {
     const atouts = hand.filter((x) => trump(x) || x === 77)
@@ -255,7 +270,15 @@ export function tarot(s: GameState, m: Match): Option[] {
         if (m.market.length < n) return f(c)
         const lead = suit(m.market.find((x) => x !== 77)!)
         const best = Math.max(...m.market.filter((x) => x !== 77 && (trump(x) || suit(x) === lead)))
-        const winner = (m.lead + m.market.indexOf(best)) % n
+        const taker = p.taker!
+        const excuse = m.market.indexOf(77)
+        const finalExcuse =
+          !hand.length &&
+          excuse >= 0 &&
+          (m.lead + excuse) % n === taker &&
+          m.tricks[taker] === 72 / n - 1
+        const winner = finalExcuse ? taker : (m.lead + m.market.indexOf(best)) % n
+        p.lastPetit = finalExcuse && m.history.includes(56)
         m.history = m.market.splice(0)
         for (const [i, x] of m.history.entries()) {
           const owner = (m.lead + i) % n

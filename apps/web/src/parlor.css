@@ -138,3 +138,13 @@
     font-size: 15px;
   }
 }
+.dream-results {
+  pointer-events: auto;
+  max-height: 23vh;
+  overflow: auto;
+  padding: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.dream-results summary {
+  cursor: pointer;
+}

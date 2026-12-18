@@ -24,7 +24,7 @@ export function openHarbor(s: GameState, m: Match) {
   m.parlor!.mortgage = []
   m.deck = shuffle(s, range(10))
 }
-export function harbor(s: GameState, m: Match): Option[] {
+export function harbor(s: GameState, m: Match, input?: string): Option[] {
   const a = s.active,
     p = m.parlor!,
     n = m.hands.length,
@@ -98,7 +98,12 @@ export function harbor(s: GameState, m: Match): Option[] {
   if (p.phase === 'Enchères du port') {
     const origin = m.lead,
       i = m.tokens[origin],
-      price = (p.offer ?? 0) + 10
+      price = input === undefined ? Math.min(money, (p.offer ?? 0) + 10) : Number(input)
+    if (
+      input !== undefined &&
+      (!/^[1-9]\d{0,8}$/.test(input) || price <= (p.offer ?? 0) || price > money)
+    )
+      throw Error('Offre impossible')
     function bid(pass: boolean) {
       if (pass) p.passes!.push(a)
       else {
@@ -123,14 +128,14 @@ export function harbor(s: GameState, m: Match): Option[] {
       return p.note
     }
     const opts: Option[] = [{ label: 'Passer', port: i, amount: 0, apply: () => bid(true) }]
-    if (money >= price)
+    if (price > (p.offer ?? 0))
       opts.push({
         label: 'Enchérir ' + price,
         port: i,
         amount: price <= portPrice[i] ? 5 : -1,
         apply: () => bid(false),
       })
-    return opts
+    return input === undefined ? opts : opts.slice(1)
   }
   if (p.phase === 'Acheter ou vendre aux enchères') {
     const opts: Option[] = [

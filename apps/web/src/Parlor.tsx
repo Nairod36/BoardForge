@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { translate } from './i18n'
 import {
   banknotes,
+  scene,
   ports,
   portPrice,
   evidenceNames,
@@ -14,14 +15,17 @@ export function Parlor({
   seat,
   can,
   choose,
+  balance,
 }: {
   m: Match
   seat: number
   can: boolean
+  balance: number
   choose: (move: Move, input?: string) => void
 }) {
   const p = m.parlor!
   const [clue, set] = useState('')
+  const [bid, setBid] = useState('')
   const notes = p.notes?.[seat] ?? []
   const hint = (
     {
@@ -49,6 +53,43 @@ export function Parlor({
           : p.clue
             ? '« ' + p.clue + ' »'
             : p.note || translate(hint)}
+      {p.phase === 'Enchères du port' && can && m.choices.length > 1 && (
+        <span className="dream-input" onKeyDown={(e) => e.stopPropagation()}>
+          <input
+            type="number"
+            aria-label="Montant proposé"
+            placeholder={'Dès ' + ((p.offer ?? 0) + 1)}
+            min={(p.offer ?? 0) + 1}
+            max={balance}
+            value={bid}
+            onChange={(e) => setBid(e.target.value)}
+          />
+          <button
+            type="button"
+            disabled={
+              !/^[1-9]\d{0,8}$/.test(bid) || Number(bid) <= (p.offer ?? 0) || Number(bid) > balance
+            }
+            onClick={() => {
+              choose(m.choices[0], bid)
+              setBid('')
+            }}
+          >
+            Enchérir
+          </button>
+        </span>
+      )}
+      {p.reveal && (
+        <details className="dream-results">
+          <summary>Voir les votes</summary>
+          {p.reveal.map((x) => (
+            <div key={x.card}>
+              {x.card === p.answer ? '★ ' : ''}
+              {scene(x.card)} · {x.seat === -1 ? 'Neutre' : 'J' + (x.seat + 1)} ←{' '}
+              {x.votes.map((i) => 'J' + (i + 1)).join(', ') || '—'}
+            </div>
+          ))}
+        </details>
+      )}
       {m.id === 'alibis' && notes.length > 0 && (
         <span>
           {' '}

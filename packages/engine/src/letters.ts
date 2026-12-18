@@ -20,19 +20,62 @@ export function letters(s: GameState, m: Match, input?: string): Option[] {
   const a = s.active,
     h = m.hands[a],
     p = m.parlor!
-  function next(skip: boolean) {
+  function next(skip: boolean, player = a) {
     m.step = skip ? m.step + 1 : 0
-    s.active = (a + 1) % m.hands.length
+    s.active = (player + 1) % m.hands.length
     if (!s.active) m.round++
-    if (!m.hands[a].length || m.step >= m.hands.length * 2) {
+    if (!m.hands[player].length || m.step >= m.hands.length * 2) {
       m.hands.forEach((hand, i) => {
         const rest = hand.reduce((sum, c) => sum + letterCost(c), 0)
         s.players[i].points -= rest
-        if (!m.hands[a].length) s.players[a].points += rest
+        if (!m.hands[player].length) s.players[player].points += rest
       })
       finish(s)
     }
     return p.note
+  }
+  const pending = p.pendingWord
+  if (pending) {
+    if (input !== undefined) throw Error('Vérification en cours')
+    const { seat, cells, score, words } = pending
+    const word = words[0]
+    function resolve(ok: boolean) {
+      const rack = m.hands[seat]
+      if (ok) {
+        rack.push(...m.deck.splice(0, 7 - rack.length))
+        s.players[seat].points += score
+      } else {
+        for (const i of cells) {
+          rack.push(Math.min(26, m.tiles[i]))
+          m.tiles[i] = -1
+        }
+      }
+      delete p.pendingWord
+      p.phase = 'Croisez les mots'
+      p.note = words.join(' · ') + (ok ? ' +' + score : ' · Pose retirée, tour perdu')
+      return next(!ok, seat)
+    }
+    return [
+      {
+        label: pending.challenged ? 'Mot confirmé' : 'Accepter',
+        word,
+        amount: 5,
+        apply: () => resolve(true),
+      },
+      pending.challenged
+        ? { label: 'Retirer la pose', word, amount: -1, apply: () => resolve(false) }
+        : {
+            label: 'Contester',
+            word,
+            amount: -1,
+            apply() {
+              pending.challenged = true
+              s.active = seat
+              p.phase = 'Vérifier ensemble'
+              return (p.note = 'Vérifiez ensemble · ' + words.join(' · '))
+            },
+          },
+    ]
   }
   function put(start: number, step: number, word: string): Option | undefined {
     const move = placement(m.tiles, h, start, step, word)
@@ -45,10 +88,16 @@ export function letters(s: GameState, m: Match, input?: string): Option[] {
       from: step,
       apply() {
         m.tiles = move.tiles
-        m.hands[a] = [...move.hand, ...m.deck.splice(0, 7 - move.hand.length)]
-        s.players[a].points += move.score
-        p.note = [word.toUpperCase(), ...move.cross].join(' · ') + ' +' + move.score
-        return next(false)
+        m.hands[a] = move.hand
+        p.pendingWord = {
+          seat: a,
+          cells: move.placed,
+          score: move.score,
+          words: [word.toUpperCase(), ...move.cross],
+        }
+        s.active = (a + 1) % m.hands.length
+        p.phase = 'Vérifier la pose'
+        return (p.note = p.pendingWord.words.join(' · ') + ' · ' + move.score + ' pts en attente')
       },
     }
   }

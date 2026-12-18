@@ -48,7 +48,17 @@ it('revalidates free placements server side', () => {
   expect(() => act(d, s, { type: 'choose', index: 0, input: '60:1:XYZ' })).toThrow()
   const next = act(d, s, { type: 'choose', index: 0, input: '60:1:AS' })
   expect(next.match!.tiles.slice(60, 62)).toEqual([0, 18])
-  expect(next.match!.hands[0]).toHaveLength(7)
+  expect(next.match!.hands[0]).toHaveLength(5)
+  expect(next.players[0].points).toBe(0)
+  const accepted = act(d, next, { type: 'choose', index: 0 })
+  expect(accepted.players[0].points).toBe(4)
+  expect(accepted.match!.hands[0]).toHaveLength(7)
+  const challenged = act(d, next, { type: 'choose', index: 1 })
+  const undone = act(d, challenged, { type: 'choose', index: 1 })
+  expect(undone.active).toBe(1)
+  expect(undone.match!.tiles).toEqual(s.match!.tiles)
+  expect(undone.match!.deck).toEqual(s.match!.deck)
+  expect(undone.players[0].points).toBe(0)
 })
 it('keeps refutations private and can reconstruct the notebook', () => {
   const d = edition('alibis', 3)
@@ -71,6 +81,7 @@ it('three dreamers submit five scenes and neither decoy may be voted for by its 
   expect(m.market).toHaveLength(5)
   const view = project(s, 1).match!
   expect(view.parlor!.extra).toBeUndefined()
+  expect(view.parlor!.reveal).toBeUndefined()
   expect(view.choices.map((c) => c.card)).not.toContain(m.parlor!.extra![1])
   expect(view.choices).toHaveLength(3)
   for (let i = 0; i < 2; i++) {
@@ -79,6 +90,9 @@ it('three dreamers submit five scenes and neither decoy may be voted for by its 
   }
   expect(s.players.map((x) => x.points)).toEqual([0, 2, 2])
   expect(s.match!.parlor!.roundScores).toEqual([0, 2, 2])
+  expect(s.match!.parlor!.reveal!.find((x) => x.card === s.match!.parlor!.answer)?.votes).toEqual([
+    1, 2,
+  ])
 })
 it('harbor uses two dice before allowing purchase and auctions', () => {
   const d = edition('quays', 2)
@@ -165,7 +179,71 @@ it('allows a summoned investigator to question in place on their turn', () => {
   s.match!.parlor!.phase = 'Interroger'
   s = act(d, s, { type: 'choose', index: 6 })
   s = act(d, s, { type: 'choose', index: 0 })
+  expect(s.active).toBe(0)
+  expect(project(s, 0).match!.choices.some((o) => o.caseId !== undefined)).toBe(true)
+  s = act(d, s, { type: 'choose', index: 0 })
   const index = project(s, 1).match!.choices.findIndex((c) => c.label === 'Interroger sur place')
   expect(index).toBeGreaterThan(0)
   expect(act(d, s, { type: 'choose', index }).match!.parlor!.phase).toBe('Interroger')
+})
+it('accepts affordable custom bids only during a live auction', () => {
+  const d = edition('quays', 2),
+    s = start(d, 33)
+  const bid = { type: 'choose' as const, index: 0, input: '3' }
+  expect(() => act(d, s, bid)).toThrow()
+  s.match!.tokens[0] = 1
+  s.match!.parlor!.phase = 'Acheter ou vendre aux enchères'
+  const auction = act(d, s, { type: 'choose', index: 1 })
+  expect(() => act(d, auction, { ...bid, input: '1001' })).toThrow()
+  const offer = act(d, auction, bid)
+  expect(() => act(d, offer, bid)).toThrow()
+  const high = act(d, offer, { ...bid, input: '17' })
+  const won = act(d, high, { type: 'choose', index: 0 })
+  expect(won.match!.owners[1]).toBe(0)
+  expect(won.players.map((p) => p.points)).toEqual([983, 1000])
+})
+it('returns the lead to a slam bidder and counts the final Fool and penultimate One', () => {
+  const d = edition('tarot', 4)
+  let s = start(d, 13)
+  const m = s.match!
+  m.parlor!.phase = 'Annonce du chelem'
+  m.parlor!.taker = s.active = 1
+  m.parlor!.contract = 1
+  m.tricks[1] = 17
+  m.history = [56, 0, 1, 2]
+  m.hands = [[4], [77], [5], [76]]
+  m.sets[1] = Array.from({ length: 78 }, (_, i) => i).filter((c) => ![4, 77, 5, 76].includes(c))
+  s = act(d, s, { type: 'choose', index: 1 })
+  expect(s.match!.lead).toBe(1)
+  for (let i = 0; i < 4; i++) s = act(d, s, { type: 'choose', index: 0 })
+  expect(s.match!.tricks[1]).toBe(18)
+  expect(s.match!.parlor!.lastPetit).toBe(true)
+  expect(s.match!.parlor!.note).toContain('400')
+  expect(s.players[1].points).toBe(3 * (25 + 91 - 36 + 10 + 400))
+})
+it('keeps captured cards face down in Scopa and excludes the final sweep', () => {
+  const d = edition('scopa', 2)
+  let s = start(d, 10)
+  const m = s.match!
+  m.hands = [[0], [11]]
+  m.market = [10]
+  s = act(d, s, { type: 'choose', index: 0 })
+  expect(s.match!.parlor!.sweeps).toEqual([1, 0])
+  expect(project(s, 1).match!.sets[0]).toEqual([-1, -1])
+  s.match!.deck = []
+  s.match!.market = [1]
+  s.players[0].points = 15
+  s = act(d, s, { type: 'choose', index: 0 })
+  expect(s.match!.parlor!.sweeps).toEqual([1, 0])
+})
+it('matches the number of hidden stakes when a player only has one card left', () => {
+  const d = edition('battlecards', 2)
+  let s = start(d, 17)
+  s.match!.hands = [
+    [0, 12],
+    [13, 14, 11],
+  ]
+  for (let i = 0; i < 2; i++) s = act(d, s, { type: 'choose', index: 0 })
+  expect(s.match!.market).toEqual([12, 14])
+  expect(s.match!.hands.map((h) => h.length)).toEqual([4, 1])
 })
