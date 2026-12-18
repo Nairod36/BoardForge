@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { type Mesh } from 'three'
-import { rail, type PlayerTray, type TableFit } from '@tableverse/game-schema'
+import { resultColors, rail, type PlayerTray, type TableFit } from '@tableverse/game-schema'
 import { dieGeometry } from './dice'
 
 // The engine owns the result. Spin a numbered solid through whole turns,
@@ -17,8 +17,8 @@ function Tumble({
 }) {
   const ref = useRef<Mesh>(null)
   const geometry = useMemo(
-    () => dieGeometry(die.sides, die.value, '#fff1c8'),
-    [die.sides, die.value],
+    () => dieGeometry(die.sides, die.value, resultColors[die.result ?? 'neutral']),
+    [die.sides, die.value, die.result],
   )
   const age = useRef(-index * 0.023)
   const invalidate = useThree((s) => s.invalidate)

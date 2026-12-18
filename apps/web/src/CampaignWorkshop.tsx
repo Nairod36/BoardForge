@@ -1,3 +1,4 @@
+import { ActionRecap } from './ActionRecap'
 import { LanguagePicker } from './LanguagePicker'
 import { gameText, translate } from './i18n'
 import { MechanicActions } from './MechanicActions'
@@ -430,7 +431,8 @@ export function CampaignWorkshop({
   const file = useRef<HTMLInputElement>(null)
   const close = () => show('')
   const update: Update = (f) => edit(tab, (d) => f(d.settings.campaign!))
-  const m = game ? project(game, game.active).match : undefined
+  const projected = game ? project(game, game.active) : undefined
+  const m = projected?.match
   function choose(move: Move) {
     if (m) send({ type: 'choose', index: m.choices.indexOf(move) })
   }
@@ -444,6 +446,7 @@ export function CampaignWorkshop({
   if (party) brushes.push(b.mode === 'briar' ? 'Gardien' : 'Scène', 'Adversaire')
   return (
     <main className="atlas">
+      {projected && <ActionRecap game={projected} />}
       <header>
         {hosted && (
           <a href="/#/" aria-label={translate('Retour aux salons')}>

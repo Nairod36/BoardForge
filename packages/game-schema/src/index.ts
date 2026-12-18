@@ -430,8 +430,7 @@ function duelLayout(entities: Entity[]) {
   return (
     new Set(pack.map((c) => c.name)).size === 52 &&
     pack.every(
-      (c) =>
-        /^(?:[2-9]|10|[JQKA])[♠♥♦♣]$/u.test(c.name) && c.name === String(c.rank) + c.family,
+      (c) => /^(?:[2-9]|10|[JQKA])[♠♥♦♣]$/u.test(c.name) && c.name === String(c.rank) + c.family,
     )
   )
 }
@@ -675,6 +674,7 @@ export const GameAction = z.discriminatedUnion('type', [
 export type GameAction = z.infer<typeof GameAction>
 export type GameEvent = AstraEvent & {
   audience?: number[]
+  enemies?: import('./tableLayout').EnemyStep[]
   dice?: import('./tableLayout').PublicRoll[]
   dieId?: string
   pieceId?: string

@@ -1,0 +1,249 @@
+.action-recap {
+  position: fixed;
+  top: calc(76px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(365px, 94vw);
+  z-index: 22;
+  pointer-events: none;
+  display: grid;
+  justify-items: center;
+  color: #f3f6ff;
+  font:
+    13px/1.45 system-ui,
+    sans-serif;
+}
+.action-recap > * {
+  pointer-events: auto;
+}
+.action-recap button,
+.recap-card header,
+.recap-card footer,
+.roll-heading,
+.roll-counts,
+.roll-faces,
+.enemy-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.action-recap button {
+  justify-content: center;
+  min-width: 30px;
+  min-height: 30px;
+  color: inherit;
+  background: #303649;
+  border-radius: 9px;
+  border: 0;
+  padding: 5px;
+  cursor: pointer;
+}
+.action-recap button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.action-recap button:hover:not(:disabled) {
+  background: #434c68;
+}
+.action-recap button svg,
+.recap-card header svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.action-recap .recap-mini {
+  background: #171d2bef;
+  border: 1px solid #53617b;
+  padding: 5px 12px;
+  border-radius: 20px;
+  color: #e6e8fc;
+  font-size: 12px;
+}
+.recap-card {
+  width: 100%;
+  min-width: 0;
+  background: #151a27f7;
+  border: 1px solid #474e64;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px #0005;
+  overflow: hidden;
+}
+.recap-card header,
+.recap-card footer {
+  padding: 7px 12px;
+  background: #1e2536;
+}
+.recap-card header strong {
+  flex: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.recap-card header > svg {
+  color: #bfabff;
+}
+.recap-card footer select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12px;
+  color: #e0e4f7;
+  background: #232b3e;
+  border: 1px solid #434d67;
+  border-radius: 7px;
+  padding: 5px;
+}
+.recap-body {
+  max-height: min(38dvh, 340px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+}
+.enemy-step span {
+  background: #36315c;
+  color: #e0d9ff;
+  padding: 3px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.recap-loss {
+  font-weight: 650;
+  color: #ffb3a0;
+  margin-top: 10px;
+}
+.recap-time {
+  height: 3px;
+  transform-origin: left;
+  background: #a48afc;
+  animation: recap-shrink linear forwards;
+}
+.roll-line {
+  display: grid;
+  gap: 7px;
+  padding: 10px 0 3px;
+  color: #f0f2ff;
+  font-size: 13px;
+}
+.roll-line + .roll-line {
+  border-top: 1px solid #444a60;
+  margin-top: 8px;
+}
+.roll-heading,
+.roll-counts,
+.roll-faces {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.roll-heading strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.roll-heading span,
+.roll-counts {
+  font-size: 12px;
+  color: #c2cbe3;
+  font-variant-numeric: tabular-nums;
+}
+.roll-faces > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  background: #323e58;
+  color: #fff1cb;
+  border: 1px solid #55617a;
+  border-radius: 9px;
+  font-size: 16px;
+  font-weight: 750;
+  animation: die-reveal 0.34s both ease-out;
+}
+.roll-faces > span svg {
+  width: 12px;
+  height: 12px;
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  background: inherit;
+  border-radius: 50%;
+  stroke-width: 3;
+}
+.roll-faces [data-result='success'] {
+  color: #a5ffce;
+  background: #124838;
+  border-color: #40c991;
+}
+.roll-faces [data-result='failure'] {
+  color: #ffd0cc;
+  background: #562936;
+  border-color: #fb808c;
+}
+.roll-faces [data-result='ignored'] {
+  color: #bbc1d1;
+  background: #363846;
+  text-decoration: line-through;
+}
+.roll-counts b:first-child {
+  color: #81edb5;
+}
+.roll-counts b:nth-child(2) {
+  color: #ffa0a6;
+  margin-left: 6px;
+}
+@keyframes recap-shrink {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes die-reveal {
+  from {
+    opacity: 0.3;
+    transform: translateY(-5px) rotate(-20deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 640px), (max-height: 550px) {
+  .action-recap {
+    top: calc(58px + env(safe-area-inset-top));
+  }
+  .recap-body {
+    max-height: 28dvh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roll-faces > span,
+  .recap-time {
+    animation: none;
+  }
+}
+.recap-grid {
+  width: 84px;
+  flex: none;
+  background: #101522;
+  border: 1px solid #434c64;
+  border-radius: 8px;
+}
+.enemy-step > div {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.recap-marker {
+  animation: marker-pulse 0.6s ease-out 2;
+}
+@keyframes marker-pulse {
+  50% {
+    stroke: #f7c57766;
+    stroke-width: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recap-marker {
+    animation: none;
+  }
+}

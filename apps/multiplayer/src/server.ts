@@ -62,7 +62,7 @@ import {
   botKey,
   botLevelOf,
   botLevels,
-  botPause,
+  botDelay,
   botProfile,
   botSession,
   think,
@@ -1304,7 +1304,7 @@ class Session {
       ...(botBudget[level] ? { budgetMs: botBudget[level] } : {}),
     })
       .then(async (action) => {
-        const pause = botPause[level] - (Date.now() - started)
+        const pause = botDelay(level, game) - (Date.now() - started)
         if (pause > 0) await new Promise((r) => setTimeout(r, pause))
         if (this.disposed || this.data.game !== game || !this.full) return
         if (freePlay && !game.runtime?.pending) this.freePlayResponses.shift()

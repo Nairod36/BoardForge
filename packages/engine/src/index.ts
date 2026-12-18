@@ -474,7 +474,20 @@ function base(d: GameDefinition, prev: GameState, a: GameAction, actor: number):
   s.events = [
     {
       ...(a.type === 'roll' ? { dieId: a.id } : {}),
-      ...(die ? { dice: [{ seat: actor, sides: c?.Dice?.sides ?? 6, values: [die] }] } : {}),
+      ...(die
+        ? {
+            dice: [
+              {
+                seat: actor,
+                sides: pulse ? 6 : (c?.Dice?.sides ?? 6),
+                values: [die],
+                ...(pulse && c?.Unit
+                  ? { threshold: c.Unit.threshold, kind: 'attack' as const }
+                  : {}),
+              },
+            ],
+          }
+        : {}),
       ...(e ? { pieceId: e.id } : {}),
       ...(viewers ? { audience: viewers } : {}),
       ...(pulse ? { pulse } : {}),

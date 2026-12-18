@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { RollLine } from '../ActionRecap'
+import { dieResult, resultColors } from '@tableverse/game-schema'
 import { DiceTray, type SceneProps } from '@tableverse/renderer'
 import { useEditor } from '@tableverse/editor'
 import { entity } from '@tableverse/asset-library'
@@ -126,7 +128,7 @@ function journal(message: string) {
 }
 function Rolls({ event }: { event: GameEvent }) {
   const dice = event.rolls!.flatMap((r) =>
-    r.values.map((value) => ({ value, sides: r.sides, color: r.color })),
+    r.values.map((value, i) => ({ value, sides: r.sides, color: resultColors[dieResult(r, i)] })),
   )
   const [page, go] = useState(0),
     pageDice = dice.slice(page * 10, page * 10 + 10)
@@ -152,10 +154,7 @@ function Rolls({ event }: { event: GameEvent }) {
         </button>
       )}
       {event.rolls!.map((roll, i) => (
-        <p key={i}>
-          {templateLabel(roll.name)} · {templateLabel(w(roll.item))} · d{roll.sides}{' '}
-          <b>{roll.values.join(' / ')}</b> {sign(roll.bonus)} ≥ {roll.threshold} → {roll.hits} ✓
-        </p>
+        <RollLine key={i} roll={roll} />
       ))}
     </section>
   )

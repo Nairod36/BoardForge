@@ -1,3 +1,4 @@
+import { ActionRecap } from './ActionRecap'
 import { diceTrays } from '@tableverse/game-schema'
 import { useHeartbeat } from './Visits'
 import { objectTools as objects } from '@tableverse/editor'
@@ -210,6 +211,7 @@ function App() {
         ) : (
           <Studio />
         )}
+        {!remote.salon?.waiting && <ActionRecap game={remote.game} presence={remote.presence} />}
         {results}
       </>
     )
@@ -832,6 +834,7 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
         </aside>
       )}
       <main>
+        {!remote && display && <ActionRecap game={display} />}
         <Scene
           tactical={relief?.tactical}
           measure={surfaceTool ? undefined : measure}
