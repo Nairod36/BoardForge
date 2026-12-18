@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { blank, entity } from '../packages/asset-library/src'
 import { Board, fromJSON, type TerrainTrack } from '../packages/game-schema/src'
-import { cell, gradient, surfaceParts, place, trackMesh } from '../packages/shared/src'
+import { cell, gradient, rise, surfaceParts, place, trackMesh } from '../packages/shared/src'
 import { terrain } from '../packages/editor/src/astra'
 import { sandbox } from '../packages/physics/src'
 
@@ -94,3 +94,32 @@ for (const grid of ['hex', 'square'] as const)
     terrain(doc, [32], 'slope', 0, 0, { angle: 20, direction: 0, slip: 0 })
     expect(surfaceParts(b, gradient(b, 2, 3))).toHaveLength(1)
   })
+
+it('joins a hex ramp to the low ground across a staggered row', () => {
+  const doc = blank(),
+    b = doc.board
+  b.grid = 'hex'
+  terrain(doc, [32, 33, 34, 24], 'slope', 0, 0, {
+    angle: 30,
+    direction: 345,
+    split: 'foot',
+    slip: 1,
+  })
+  const [x, h, z] = cell(b, 4, 3)
+  expect(h).toBe(0)
+  const g = gradient(b, 4, 3)
+  expect(g.split).toBe('foot')
+  for (const [i, j] of [
+    [3, 3],
+    [4, 2],
+  ]) {
+    const [u, y, v] = cell(b, i, j)
+    const other = gradient(b, i, j)
+    expect(h + rise(g, (u - x) / 2, (v - z) / 2)).toBeCloseTo(
+      y + rise(other, (x - u) / 2, (z - v) / 2),
+      7,
+    )
+  }
+  expect(surfaceParts(b, gradient(b, 4, 2))).toHaveLength(2)
+  expect(fromJSON(JSON.stringify(doc)).board).toEqual(b)
+})

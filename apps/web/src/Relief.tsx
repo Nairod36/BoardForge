@@ -262,9 +262,9 @@ export function useRelief(active: boolean) {
             <h4>{tr('Couper en deux', 'Split in half', 'マスを二分割')}</h4>
             <p>
               {tr(
-                'La coupe traverse le centre de chaque case. En bas de pente, la moitié aval reste plate. En haut, la moitié amont reste plate.',
-                'The cut crosses each cell centre. The downhill half stays level at the foot, the uphill half at the crest.',
-                '各マスの中心で分割します。坂の下端では下側、上端では上側が平らになります。',
+                'Sélectionne une case ou toute la pente. La coupe passe au centre de la dernière case en bas ou en haut. Au-delà, le terrain reste plat.',
+                'Select one cell or the entire ramp. The slope levels out at the centre of the end cell, at the foot or crest.',
+                '1マスまたは坂全体を選択します。坂の下端または上端のマスの中心から先が平らになります。',
               )}
             </p>
             <div className="as-row">

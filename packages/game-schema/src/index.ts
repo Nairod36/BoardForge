@@ -281,6 +281,7 @@ const Cell = z
         direction: bearing,
         slip: z.number().min(0).max(1),
         split: z.enum(['foot', 'crest']).optional(),
+        inset: z.number().min(0).max(3).optional(),
       })
       .strict()
       .optional(),

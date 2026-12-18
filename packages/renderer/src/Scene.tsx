@@ -119,7 +119,8 @@ function terrain(b: Board, grid: boolean) {
       const layer = (y: number, height: number, scale: number, color: string, solid = false) => {
         if (slope.split) {
           const positions: number[] = []
-          for (const face of surfaceParts(b, slope, s * scale)) {
+          const faces = surfaceParts(b, slope, s * scale)
+          for (const face of faces) {
             const top = face.map(([u, h, v]) => [u, h, v])
             const bottom = face.map(([u, h, v]) => [u, (solid ? 0 : h) - height, v])
             for (let k = 1; k + 1 < face.length; k++) {
@@ -132,10 +133,11 @@ function terrain(b: Board, grid: boolean) {
                 ...bottom[k],
               )
             }
-            const onFold = ([u, , v]: Vec) => Math.abs(u * slope.x + v * slope.z) < 1e-9
+            const onFold = ([u, , v]: Vec) =>
+              Math.abs(u * slope.x + v * slope.z - slope.fold) < 1e-9
             for (let k = 0; k < face.length; k++) {
               const next = (k + 1) % face.length
-              if ((slope.x || slope.z) && onFold(face[k]) && onFold(face[next])) continue
+              if (faces.length === 2 && onFold(face[k]) && onFold(face[next])) continue
               positions.push(
                 ...top[k],
                 ...bottom[k],

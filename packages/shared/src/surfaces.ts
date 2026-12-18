@@ -21,7 +21,7 @@ export function footprint(b: Board): Vec[] {
 // including after changing cell size or switching between square and hex grids.
 export function gradient(b: Board, i: number, j: number) {
   const tile = b.terrain[i + ',' + j]
-  if (!tile?.slope) return { x: 0, z: 0, split: undefined }
+  if (!tile?.slope) return { x: 0, z: 0, split: undefined, fold: 0 }
   const a = tile.slope.direction * radians,
     x = -Math.cos(a),
     z = -Math.sin(a)
@@ -30,16 +30,24 @@ export function gradient(b: Board, i: number, j: number) {
     Math.tan(tile.slope.angle * radians),
     tile.slope.split === 'foot' ? Infinity : tile.height / extent,
   )
-  return { x: x * scale, z: z * scale, split: tile.slope.split }
+  return {
+    x: x * scale,
+    z: z * scale,
+    split: tile.slope.split,
+    fold:
+      tile.slope.split === 'foot'
+        ? -Math.min(tile.height, tile.slope.inset ?? 0)
+        : (tile.slope.inset ?? 0),
+  }
 }
 
 type Grade = ReturnType<typeof gradient>
 export function rise(g: Grade, x: number, z: number) {
   const h = g.x * x + g.z * z
-  return g.split === 'foot' ? Math.max(0, h) : g.split === 'crest' ? Math.min(0, h) : h
+  return g.split === 'foot' ? Math.max(g.fold, h) : g.split === 'crest' ? Math.min(g.fold, h) : h
 }
 
-// Clip both faces against the same centre line. Winding faces up on both grids.
+// Clip both faces against the same fold line. Winding faces up on both grids.
 export function surfaceParts(b: Board, g: Grade, scale = 1): Vec[][] {
   const corners = footprint(b)
   if (b.grid !== 'hex') corners.reverse()
@@ -48,8 +56,10 @@ export function surfaceParts(b: Board, g: Grade, scale = 1): Vec[][] {
   )
   const length = Math.hypot(g.x, g.z)
   if (!g.split || !length) return [outline]
+  if (Math.abs(g.fold) >= Math.max(...outline.map(([x, , z]) => x * g.x + z * g.z)) - 1e-9 * length)
+    return [outline]
   return [-1, 1].map((sign) => {
-    const distance = ([x, , z]: Vec) => (sign * (x * g.x + z * g.z)) / length
+    const distance = ([x, , z]: Vec) => (sign * (x * g.x + z * g.z - g.fold)) / length
     const face: Vec[] = []
     outline.forEach((a, i) => {
       const b = outline[(i + 1) % outline.length]
@@ -58,7 +68,7 @@ export function surfaceParts(b: Board, g: Grade, scale = 1): Vec[][] {
       if (u >= -1e-9) face.push(a)
       if ((u > 1e-9 && v < -1e-9) || (v > 1e-9 && u < -1e-9)) {
         const t = u / (u - v)
-        face.push([a[0] + t * (b[0] - a[0]), 0, a[2] + t * (b[2] - a[2])])
+        face.push([a[0] + t * (b[0] - a[0]), g.fold, a[2] + t * (b[2] - a[2])])
       }
     })
     return face
