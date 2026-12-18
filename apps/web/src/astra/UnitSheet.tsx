@@ -5,7 +5,9 @@ import { builder } from '@tableverse/editor'
 import {
   unitStats,
   equipmentStats,
-  wordRange,
+  bookStatistics,
+  statRange,
+  type StatDefinition,
   type Astra,
   type AstraGear,
   type AstraProfile,
@@ -74,19 +76,117 @@ function ruleTags(a: Astra) {
   return a.keywords.filter((k) => tags.has(k))
 }
 
-export function StatGuide({ a, update }: { a: Astra; update?: Update }) {
+const shortName = (id: Stat) => {
+  const i = unitStats.findIndex((k) => k === id)
+  return i >= 0
+    ? l(['M', 'E', 'Sv', 'PV', 'Cd', 'CO'][i], ['M', 'T', 'Sv', 'W', 'Ld', 'OC'][i])
+    : id
+}
+export function StatGuide({ a, update }: BookProps) {
+  const list = bookStatistics(a.rules)
+  const available = [...unitStats, ...equipmentStats].filter((id) => !list.some((v) => v.id === id))
+  const edit = (f: (items: StatDefinition[]) => void) =>
+    update((x) => {
+      const items = bookStatistics(x.rules)
+      f(items)
+      x.rules.statistics = items
+    })
   return (
-    <details>
+    <details className="stat-guide">
       <summary>
-        {l('Référentiel des statistiques', 'Statistic reference')} · {templateLabel(a.rules.name)}
+        {l('Référentiel des statistiques', 'Statistic reference')} · {list.length}
       </summary>
-      {[...unitStats, ...equipmentStats].map((id) => (
-        <details key={id}>
-          <summary>
-            {id} · {w(id)}
-          </summary>
-          {definition(id)}
-          {update && (
+      {!list.length && (
+        <p>
+          {l(
+            'Aucune statistique sélectionnée. Ajoutez celles à afficher sur vos fiches.',
+            'No statistics selected. Add the ones to display on your sheets.',
+          )}
+        </p>
+      )}
+      {available.length > 0 && (
+        <select
+          aria-label={l('Ajouter une statistique', 'Add statistic')}
+          value=""
+          onChange={(e) => {
+            const id = available.find((v) => v === e.target.value)
+            if (id) edit((items) => items.push({ id }))
+          }}
+        >
+          <option value="" disabled>
+            {l('Ajouter une statistique…', 'Add a statistic…')}
+          </option>
+          {[unitStats, equipmentStats].map((group, i) => (
+            <optgroup key={i} label={i ? l('Équipement', 'Equipment') : l('Unité', 'Unit')}>
+              {group
+                .filter((id) => available.includes(id))
+                .map((id) => (
+                  <option key={id} value={id}>
+                    {w(id)} · {id}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </select>
+      )}
+      {list.length > 0 && (
+        <small>
+          {l(
+            'Les valeurs initiales concernent les nouveaux profils. Retirer une statistique masque sa référence et conserve les valeurs des fiches et les règles de jeu.',
+            'Defaults apply to new profiles. Removing a reference preserves existing values and gameplay rules.',
+          )}
+        </small>
+      )}
+      {list.map(({ id, label, short, initial }, i) => {
+        const [min, max, base] = statRange(id)
+        function patch(v: Partial<StatDefinition>) {
+          edit((items) => Object.assign(items[i], v))
+        }
+        function move(j: number) {
+          edit((items) => {
+            const [item] = items.splice(i, 1)
+            items.splice(j, 0, item)
+          })
+        }
+        return (
+          <details key={id} open>
+            <summary>
+              {label || w(id)} · {id}
+            </summary>
+            <div className="as-row">
+              <button disabled={i === 0} onClick={() => move(i - 1)}>
+                {l('Monter', 'Move up')}
+              </button>
+              <button disabled={i === list.length - 1} onClick={() => move(i + 1)}>
+                {l('Descendre', 'Move down')}
+              </button>
+              <button onClick={() => edit((items) => items.splice(i, 1))}>
+                {l('Retirer la statistique', 'Remove statistic')}
+              </button>
+            </div>
+            <div className="as-grid">
+              <Text
+                name={l('Libellé', 'Label')}
+                max={32}
+                empty
+                value={label ?? w(id).replace(/ X\+?$/, '')}
+                on={(v) => patch({ label: v || undefined })}
+              />
+              <Text
+                name={l('Abréviation', 'Abbreviation')}
+                max={8}
+                empty
+                value={short ?? shortName(id)}
+                on={(v) => patch({ short: v || undefined })}
+              />
+              <Num
+                name={l('Valeur initiale', 'Default value')}
+                min={min}
+                max={max}
+                value={initial ?? base}
+                on={(initial) => patch({ initial })}
+              />
+            </div>
             <Text
               name={l('Précision du livre de règles', 'Rule Book note')}
               value={a.rules.statNotes?.[id] ?? ''}
@@ -100,23 +200,24 @@ export function StatGuide({ a, update }: { a: Astra; update?: Update }) {
                 })
               }
             />
-          )}
-          {links(
-            (a.rules.language?.rules ?? [])
-              .filter(
-                (r) =>
-                  r.key === id || [...r.conditions, ...r.except].flat().some((c) => c.key === id),
-              )
-              .map((r) => ({
-                name: r.name,
-                text: summary(r),
-                enabled: r.enabled,
-                stat: [id],
-                tag: r.who,
-              })),
-          )}
-        </details>
-      ))}
+            {definition(id)}
+            {links(
+              (a.rules.language?.rules ?? [])
+                .filter(
+                  (r) =>
+                    r.key === id || [...r.conditions, ...r.except].flat().some((c) => c.key === id),
+                )
+                .map((r) => ({
+                  name: r.name,
+                  text: summary(r),
+                  enabled: r.enabled,
+                  stat: [id],
+                  tag: r.who,
+                })),
+            )}
+          </details>
+        )
+      })}
     </details>
   )
 }
@@ -132,7 +233,7 @@ function StatInfo({ a, id, p }: { a: Astra; id: Stat; p: AstraProfile }) {
       <small>
         {templateLabel(a.rules.name)} · {id}
       </small>
-      <b>{w(id)}</b>
+      <b>{bookStatistics(a.rules).find((v) => v.id === id)?.label || w(id)}</b>
       {definition(id)}
       {a.rules.statNotes?.[id] && <p>{a.rules.statNotes[id]}</p>}
       {links(rows.filter((r) => r.stat.includes(id)))}
@@ -204,6 +305,10 @@ export function UnitStats({
   put: (v: Partial<AstraProfile>) => void
 }) {
   const [focus, set] = useState<Stat>()
+  const stats = bookStatistics(a.rules).filter(
+    (v): v is StatDefinition & { id: (typeof unitStats)[number] } =>
+      unitStats.some((k) => k === v.id),
+  )
   const tags = ruleTags(a)
   const abilities = references(a, p)
   const equipped = [
@@ -219,8 +324,8 @@ export function UnitStats({
           <Num name="Points" max={99999} value={p.points ?? 0} on={(points) => put({ points })} />
         </div>
         <div className="unit-stats">
-          {unitStats.map((id, i) => {
-            const [min, max, fallback] = wordRange[id] ?? [1, id === 'STA01' ? 24 : 30, 1]
+          {stats.map(({ id, label, short }) => {
+            const [min, max, fallback] = statRange(id)
             return (
               <div key={id}>
                 <button
@@ -228,11 +333,10 @@ export function UnitStats({
                   aria-pressed={focus === id}
                   onClick={() => set(focus === id ? undefined : id)}
                 >
-                  {l(['M', 'E', 'Sv', 'PV', 'Cd', 'CO'][i], ['M', 'T', 'Sv', 'W', 'Ld', 'OC'][i])}{' '}
-                  <BookOpen size={13} aria-hidden />
+                  {short || shortName(id)} <BookOpen size={13} aria-hidden />
                 </button>
                 <Num
-                  name={w(id).replace(/ X\+?$/, '')}
+                  name={label || w(id).replace(/ X\+?$/, '')}
                   min={min}
                   max={max}
                   value={
@@ -256,7 +360,14 @@ export function UnitStats({
             )
           })}
         </div>
-        {focus ? (
+        {!stats.length ? (
+          <small>
+            {l(
+              'Sélectionnez les statistiques dans le livre de règles.',
+              'Select statistics in the Rule Book.',
+            )}
+          </small>
+        ) : focus && stats.some((v) => v.id === focus) ? (
           <StatInfo a={a} p={p} id={focus} />
         ) : (
           <small>
@@ -438,17 +549,22 @@ export function GearRules({
       </label>
       {v.keyword && links(references(a, p, v.keyword))}
       <div className="as-row">
-        {equipmentStats.map((id) => (
-          <button
-            key={id}
-            aria-pressed={focus === id}
-            onClick={() => set(focus === id ? undefined : id)}
-          >
-            {w(id)} <BookOpen size={13} aria-hidden />
-          </button>
-        ))}
+        {bookStatistics(a.rules)
+          .filter((v) => equipmentStats.some((k) => k === v.id))
+          .map(({ id, label, short }) => (
+            <button
+              key={id}
+              aria-pressed={focus === id}
+              onClick={() => set(focus === id ? undefined : id)}
+            >
+              {short ? short + ' · ' : ''}
+              {label || w(id)} <BookOpen size={13} aria-hidden />
+            </button>
+          ))}
       </div>
-      {focus && <StatInfo a={a} p={p} id={focus} />}
+      {focus && bookStatistics(a.rules).some((v) => v.id === focus) && (
+        <StatInfo a={a} p={p} id={focus} />
+      )}
       {Object.keys(v.traits ?? {}).map((k) => (
         <details key={k}>
           <summary>{w(k)}</summary>

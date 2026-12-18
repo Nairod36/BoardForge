@@ -785,3 +785,59 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+.rule-registry form input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.registry-filters,
+.registry-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
+  gap: 10px;
+}
+.registry-filters span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.registry-list {
+  max-height: min(420px, 48vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+.rule-registry .registry-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: left;
+  align-content: start;
+  align-items: start;
+  gap: 6px;
+  padding: 12px;
+}
+.registry-list button span {
+  display: grid;
+  gap: 4px;
+}
+.registry-list button > small {
+  grid-column: 1/-1;
+  line-height: 1.45;
+}
+.registry-list button svg {
+  color: #b7a3ff;
+}
+.rule-registry .registry-list button[aria-pressed='true'] {
+  opacity: 1;
+  cursor: default;
+  background: #203639;
+  border-color: #36635b;
+}
+.registry-list button[aria-pressed='true'] svg {
+  color: #80e1c8;
+}
+.stat-guide .as-row button:last-child {
+  margin-left: auto;
+}
+.stat-guide > select {
+  width: 100%;
+}

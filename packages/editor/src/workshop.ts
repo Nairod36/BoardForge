@@ -1,6 +1,7 @@
 import { assets, astraKit, miniature, refit } from '@tableverse/asset-library'
 import {
   newKeywordBook,
+  applyStatDefaults,
   parseProject,
   type Astra,
   type AstraProfile,
@@ -12,14 +13,7 @@ import {
 import { nearest, uid } from '@tableverse/shared'
 
 export type Workspace =
-  | 'relief'
-  | 'layout'
-  | 'armies'
-  | 'rules'
-  | 'field'
-  | 'army'
-  | 'keywords'
-  | 'books'
+  'relief' | 'layout' | 'armies' | 'rules' | 'field' | 'army' | 'keywords' | 'books'
 export type BookMode = Astra['mode']
 
 // The engine runs one ruleset per game. Never discard graphs or expose private pieces
@@ -114,6 +108,7 @@ function bind(d: GameDefinition, e: Entity, role: AstraProfile['role'], owner?: 
   if (!p) {
     if (army.profiles.length >= 100) throw Error('100 profiles')
     p = miniature(uid(), e.name.slice(0, 60), model, role)
+    applyStatDefaults(d.settings.astra!.rules, p)
     p.scale = scale
     if (stats && role === 'figure') {
       p.health = stats.health
@@ -168,6 +163,7 @@ export function attachBooks(source: GameDefinition, mode: BookMode, grid?: 'squa
   }
   const a = astraKit(mode).settings.astra!
   a.rules.name = 'Rule Book'
+  a.rules.statistics = []
   a.rules.rules = []
   a.rules.language = newKeywordBook()
   a.rules.blockSight = d.board.blockSight ?? true
