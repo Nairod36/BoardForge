@@ -148,7 +148,7 @@ export function mystery(s: GameState, m: Match): Option[] {
   }
   return [
     ...moves,
-    ...range(288).map((caseId) => ({
+    ...possibilities.map((caseId) => ({
       caseId,
       label: 'Accuser · ' + dossier(caseId).join(' · '),
       amount: possibilities.length === 1 && possibilities[0] === caseId ? 300 : -100,

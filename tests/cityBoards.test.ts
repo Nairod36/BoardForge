@@ -1,7 +1,14 @@
 import { it, expect } from 'vitest'
 import { edition } from '../packages/asset-library/src'
 import { start, act, project } from '../packages/engine/src'
-import { diceTrays, hallPaths, portRent, ports, hallLinks } from '../packages/game-schema/src'
+import {
+  caseEvidence,
+  diceTrays,
+  hallPaths,
+  portRent,
+  ports,
+  hallLinks,
+} from '../packages/game-schema/src'
 for (const id of ['quays', 'alibis'] as const)
   it('publishes a single throw on the right rail for ' + id, () => {
     const d = edition(id, 3)
@@ -51,4 +58,20 @@ it('allows a mortgage to pay debt and removes rent until redemption', () => {
   expect(s.players[1].points).toBe(1025)
   expect(s.match!.parlor!.debt).toBeUndefined()
   expect(portRent(m.owners, m.tiles, 1, s.match!.parlor!.mortgage)).toBe(0)
+})
+
+it('does not let a player immediately buy back a mortgage or accuse with known evidence', () => {
+  const d = edition('quays', 2)
+  let s = start(d, 7)
+  s.match!.owners[1] = 0
+  s.match!.parlor!.phase = 'Gestion'
+  const index = project(s, 0).match!.choices.findIndex((o) => o.label.startsWith('Hypothéquer'))
+  expect(index).toBeGreaterThanOrEqual(0)
+  s = act(d, s, { type: 'choose', index })
+  expect(project(s, 0).match!.choices.some((o) => o.label.startsWith('Racheter'))).toBe(false)
+  const m = project(start(edition('alibis', 6), 18), 0).match!
+  const cases = m.choices.filter((o) => o.caseId !== undefined)
+  expect(cases.length).toBeGreaterThan(0)
+  for (const o of cases)
+    expect(caseEvidence(o.caseId!).some((c) => m.hands[0].includes(c))).toBe(false)
 })

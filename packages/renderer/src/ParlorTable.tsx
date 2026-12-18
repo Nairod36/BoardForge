@@ -439,11 +439,13 @@ export function ParlorTable({ surface, play, motion, scale, animate, Touch }: Pr
             0.99,
             0.4,
             (known ? '× ' : '') + name,
-            () => {
-              const next = pick.slice()
-              next[col] = i
-              set([accuse ? 99 : 98, ...next])
-            },
+            known && accuse
+              ? undefined
+              : () => {
+                  const next = pick.slice()
+                  next[col] = i
+                  set([accuse ? 99 : 98, ...next])
+                },
             undefined,
             known ? '#644f52' : undefined,
             pick[col] === i,

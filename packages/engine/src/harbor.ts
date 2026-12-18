@@ -36,6 +36,7 @@ export function harbor(s: GameState, m: Match): Option[] {
     return i
   }
   function end() {
+    m.history = []
     p.phase = 'Lancer les dés'
     if (n - out.length === 1) {
       finish(
@@ -167,7 +168,7 @@ export function harbor(s: GameState, m: Match): Option[] {
       return p.note
     }
     m.owners.forEach((x, i) => {
-      if (x !== a) return
+      if (x !== a || (!p.debt && m.history.includes(i))) return
       const group = districts[district(i)],
         price = portPrice[i],
         cost = Math.ceil(price / 2)
@@ -185,6 +186,7 @@ export function harbor(s: GameState, m: Match): Option[] {
           amount: money > cost + 60 ? 4 : -1,
           apply() {
             player.points -= cost
+            m.history.push(i)
             m.tiles[i]++
             return (p.note = 'Construction · ' + ports[i])
           },
@@ -195,6 +197,7 @@ export function harbor(s: GameState, m: Match): Option[] {
           port: i,
           amount: -2,
           apply() {
+            m.history.push(i)
             m.tiles[i]--
             return liquidate(Math.floor(cost / 2), 'Vente · ' + ports[i])
           },
@@ -205,6 +208,7 @@ export function harbor(s: GameState, m: Match): Option[] {
           port: i,
           amount: -3,
           apply() {
+            m.history.push(i)
             pledged.push(i)
             return liquidate(cost, 'Hypothèque · ' + ports[i])
           },
@@ -216,6 +220,7 @@ export function harbor(s: GameState, m: Match): Option[] {
           amount: money > price + 150 ? 3 : -1,
           apply() {
             player.points -= Math.ceil(cost * 1.1)
+            m.history.push(i)
             pledged.splice(pledged.indexOf(i), 1)
             return (p.note = 'Rachat · ' + ports[i])
           },
