@@ -63,11 +63,25 @@ export function placeSavedModel(d: GameDefinition, preset: ModelPreset, seat: nu
   if (profile) {
     const a = d.settings.astra
     if (!a) throw Error('Missing books')
+    // A standalone model can only offer replacements available in its new army.
+    if (profile.wargear) {
+      const available = new Set(a.army.arsenal?.map((e) => e.id))
+      profile.wargear = profile.wargear
+        .map((o) => ({ ...o, choices: o.choices.filter((id) => available.has(id)) }))
+        .filter((o) => o.choices.length)
+    }
     const existing = a.army.profiles.find((p) => p.id === profile.id)
     if (!existing || JSON.stringify(existing) !== JSON.stringify(profile)) {
       if (existing) profile.id = uid()
       a.army.profiles.push(profile)
-      a.keywords = [...new Set([...a.keywords, ...profile.tags, ...profile.surfaces])]
+      a.keywords = [
+        ...new Set([
+          ...a.keywords,
+          ...profile.tags,
+          ...profile.surfaces,
+          ...profile.gear.flatMap((v) => (v.keyword ? [v.keyword] : [])),
+        ]),
+      ]
     }
     if (!object) return placeAstra(d, profile, at, seat)
     Object.assign(object.components.Astra!, { profile: profile.id, at })

@@ -1,6 +1,8 @@
 import {
+  AstraEquipment,
   type Astra,
   type AstraProfile,
+  type AstraGear,
   type FormationTemplate,
   type GameDefinition,
   type Board,
@@ -14,7 +16,51 @@ import {
 } from '@tableverse/game-schema'
 import { astra as A, start, scenery } from '@tableverse/engine'
 import { fit, placeAstra, refit } from '@tableverse/asset-library'
-import { cell, footprint, gradient, nearest, round } from '@tableverse/shared'
+import { uid, cell, footprint, gradient, nearest, round } from '@tableverse/shared'
+
+// Catalogue entries outlive the profiles that first equipped them.
+export function equipmentKey(item: AstraGear) {
+  const { traits, ...base } = AstraEquipment.parse(item)
+  return JSON.stringify([base, Object.entries(traits ?? {}).sort()])
+}
+export function stock(a: Astra, item: AstraGear) {
+  const list = (a.army.arsenal ??= [])
+  const existing = list.find((v) => equipmentKey(v.item) === equipmentKey(item))
+  if (existing) return existing.id
+  if (item.keyword && !a.keywords.includes(item.keyword)) a.keywords.push(item.keyword)
+  const id = uid()
+  list.push({ id, item: structuredClone(item) })
+  return id
+}
+export function toggleAlternative(a: Astra, p: AstraProfile, slot: number, item: AstraGear) {
+  const id = stock(a, item)
+  const options = (p.wargear ??= [])
+  const option = options.find((o) => o.slot === slot)
+  if (!option) options.push({ slot, choices: [id] })
+  else if (!option.choices.includes(id)) option.choices.push(id)
+  else {
+    option.choices = option.choices.filter((k) => k !== id)
+    if (!option.choices.length) options.splice(options.indexOf(option), 1)
+  }
+}
+export function swapEquipment(a: Astra, p: AstraProfile, slot: number, id: string) {
+  const option = p.wargear?.find((o) => o.slot === slot)
+  const entry = a.army.arsenal?.find((v) => v.id === id)
+  if (!entry || !option?.choices.includes(id) || !p.gear[slot])
+    throw Error('Invalid wargear option')
+  const previous = stock(a, p.gear[slot])
+  option.choices = [...new Set(option.choices.map((k) => (k === id ? previous : k)))]
+  p.gear[slot] = structuredClone(entry.item)
+}
+export function removeGear(a: Astra, p: AstraProfile, slot: number) {
+  if (!p.gear[slot] || p.gear.length === 1) throw Error('Invalid equipment slot')
+  stock(a, p.gear[slot])
+  p.gear.splice(slot, 1)
+  if (p.wargear)
+    p.wargear = p.wargear
+      .filter((o) => o.slot !== slot)
+      .map((o) => ({ ...o, slot: o.slot > slot ? o.slot - 1 : o.slot }))
+}
 
 export type Book = 'rules' | 'army' | 'field'
 export function extract(d: GameDefinition, kind: Book) {
@@ -36,6 +82,24 @@ export function extract(d: GameDefinition, kind: Book) {
         }
       : {}),
   })
+}
+// Materialise the full inventory on library save, including pre-catalogue profiles.
+export function libraryCopy(doc: GameDefinition, kind: Book) {
+  if (kind !== 'army') return extract(doc, kind)
+  const copy = structuredClone(doc)
+  const a = copy.settings.astra!
+  const list = (a.army.arsenal ??= [])
+  const keys = new Set(list.map((v) => equipmentKey(v.item)))
+  for (const p of a.army.profiles) {
+    if (p.role !== 'figure') continue
+    for (const item of p.gear) {
+      const k = equipmentKey(item)
+      if (keys.has(k)) continue
+      list.push({ id: uid(), item: structuredClone(item) })
+      keys.add(k)
+    }
+  }
+  return extract(copy, kind)
 }
 export function importBook(d: GameDefinition, value: unknown) {
   const x = value as ReturnType<typeof extract>

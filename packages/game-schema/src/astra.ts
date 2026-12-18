@@ -66,7 +66,12 @@ const rule = z.strictObject({
   stack: z.boolean(),
   priority: integer(100),
 })
+export const unitStats = ['STA01', 'STA02', 'STA03', 'STA04', 'STA05', 'STA06'] as const
+export const equipmentStats = ['STA07', 'STA08', 'STA09', 'STA10', 'STA11', 'STA12'] as const
 const rules = z.strictObject({
+  statNotes: z
+    .partialRecord(z.enum([...unitStats, ...equipmentStats]), z.string().trim().max(400))
+    .optional(),
   language: keywordBook.optional(),
   name: title,
   phases: z.array(phase).min(1).max(12),
@@ -149,6 +154,17 @@ const profile = z.strictObject({
   depth: positive(),
   health: integer(30, 1),
   speed: integer(24, 1),
+  points: integer(99999).optional(),
+  members: integer(12, 1).optional(),
+  wargear: z
+    .array(
+      z.strictObject({
+        slot: integer(7),
+        choices: z.array(key).min(1).max(100),
+      }),
+    )
+    .max(8)
+    .optional(),
   gear: z.array(AstraEquipment).max(8),
   surfaces: tags,
   support: z.boolean(),
@@ -178,6 +194,10 @@ const formationTemplate = z.strictObject({
 })
 export type FormationTemplate = z.infer<typeof formationTemplate>
 const army = z.strictObject({
+  arsenal: z
+    .array(z.strictObject({ id: key, item: AstraEquipment }))
+    .max(900)
+    .optional(),
   formations: z.array(formationTemplate).max(32).optional(),
   name: title,
   profiles: z.array(profile).min(1).max(100),
@@ -298,7 +318,23 @@ export function astraDependencies(
         .map((k) => k.slice(k.indexOf('@') + 1)),
     )
   }
+  const arsenal = a.army.arsenal ?? []
+  const equipmentIds = new Set(arsenal.map((entry) => entry.id))
+  if (equipmentIds.size !== arsenal.length) errors.push('Duplicate equipment ID')
+  for (const { item } of arsenal) if (item.keyword) check([item.keyword])
   for (const p of list) {
+    if (p.members && p.members > a.army.maxMembers) errors.push(p.name + ' · maxMembers')
+    const slots = new Set<number>()
+    for (const option of p.wargear ?? []) {
+      if (
+        !p.gear[option.slot] ||
+        slots.has(option.slot) ||
+        new Set(option.choices).size !== option.choices.length
+      )
+        errors.push(p.name + ' · wargear')
+      slots.add(option.slot)
+      for (const id of option.choices) if (!equipmentIds.has(id)) missing(id)
+    }
     if (!modelOK(p.model)) missing(p.model)
     if (p.role === 'figure' && !p.gear.length) missing(p.name + ' · equipment')
     check([...p.tags, ...p.surfaces])
