@@ -14,8 +14,11 @@ export function dealCards(s: GameState, m: Match) {
     for (const h of m.hands) h.push(...m.deck.splice(0, 3))
     m.parlor!.phase = 'Jouer une carte'
   } else {
-    m.deck = shuffle(s, range(78))
-    for (const h of m.hands) h.push(...m.deck.splice(0, 72 / m.hands.length).sort((a, b) => a - b))
+    do {
+      m.deck = shuffle(s, range(78))
+      for (const h of m.hands)
+        h.splice(0, h.length, ...m.deck.splice(0, 72 / m.hands.length).sort((a, b) => a - b))
+    } while (m.hands.some((h) => h.includes(56) && h.filter((c) => c >= 56).length === 1))
     m.parlor!.phase = 'Enchères'
   }
 }
@@ -85,7 +88,20 @@ export function scopa(s: GameState, m: Match): Option[] {
                   return name + ' ' + metrics[0][i] + ' / ' + metrics[1][i]
                 })
                 .join(' · ')
-              finish(s)
+              if (
+                Math.max(...s.players.map((x) => x.points)) >= 11 &&
+                s.players[0].points !== s.players[1].points
+              )
+                finish(s)
+              else {
+                m.round++
+                m.sets = [[], []]
+                delete p.lastCapture
+                dealCards(s, m)
+                m.lead = 1 - m.lead
+                s.active = m.lead
+                return p.note
+              }
             }
           }
           s.active = 1 - a
@@ -115,9 +131,14 @@ function tally(s: GameState, m: Match) {
   const goal = [56, 51, 41, 36][won.filter(bout).length]
   const points = won.reduce((v, c) => v + value(c), p.compensation ?? 0)
   const success = points >= goal
-  const score = (25 + Math.abs(points - goal)) * [0, 1, 2, 4, 6][p.contract!]
+  const last = m.history.includes(56) ? (m.lead === t ? 10 : -10) : 0
+  const slam = m.tricks[t] === 72 / m.hands.length ? 200 : m.tricks[t] === 0 ? -200 : 0
+  const score =
+    ((success ? 1 : -1) * (25 + Math.abs(points - goal)) + last) * [0, 1, 2, 4, 6][p.contract!] +
+    slam +
+    (success ? 1 : -1) * (p.bonus ?? 0)
   const winners = range(m.hands.length).filter((i) => (i === t) === success)
-  for (const i of winners) s.players[i].points = score
+  s.players.forEach((player, i) => (player.points = score * (i === t ? m.hands.length - 1 : -1)))
   p.note =
     'J' +
     (t + 1) +
@@ -152,8 +173,13 @@ export function tarot(s: GameState, m: Match): Option[] {
                 }
                 s.active = (a + 1) % n
                 if (!s.active || i === 4) {
-                  p.taker ??= 0
-                  p.contract ??= 1
+                  if (p.taker === undefined || !p.contract) {
+                    m.hands.forEach((h) => (h.length = 0))
+                    m.bids.fill(-1)
+                    dealCards(s, m)
+                    p.note = 'Tous passent · Nouvelle donne'
+                    return p.note
+                  }
                   p.note = 'J' + (p.taker + 1) + ' · ' + contracts[p.contract]
                   if (p.contract <= 2) {
                     p.phase = 'Écarter six cartes'
@@ -190,30 +216,51 @@ export function tarot(s: GameState, m: Match): Option[] {
       },
     }))
   }
-  return playable(hand, m.market).map((c) => ({
-    card: c,
-    label: f(c),
-    apply() {
-      hand.splice(hand.indexOf(c), 1)
-      m.market.push(c)
-      s.active = (a + 1) % n
-      if (m.market.length < n) return f(c)
-      const lead = suit(m.market.find((x) => x !== 77)!)
-      const best = Math.max(...m.market.filter((x) => x !== 77 && (trump(x) || suit(x) === lead)))
-      const winner = (m.lead + m.market.indexOf(best)) % n
-      m.history = m.market.splice(0)
-      for (const [i, x] of m.history.entries()) {
-        const owner = (m.lead + i) % n
-        if (x === 77 && hand.length) {
-          m.sets[owner].push(x)
-          p.compensation =
-            (p.compensation ?? 0) + 0.5 * (Number(winner === p.taker) - Number(owner === p.taker))
-        } else m.sets[winner].push(x)
-      }
-      m.tricks[winner]++
-      m.lead = s.active = winner
-      if (!hand.length) tally(s, m)
-      return f(c) + ' · Pli pour J' + (winner + 1)
-    },
-  }))
+  const declarations: Option[] = []
+  if (hand.length === 72 / n && m.bids[a] !== -2 && n >= 3) {
+    const atouts = hand.filter((x) => trump(x) || x === 77)
+    const thresholds = n === 4 ? [10, 13, 15] : [13, 15, 18]
+    thresholds.forEach((count, i) => {
+      if (atouts.length < count) return
+      const label = ['Poignée', 'Double poignée', 'Triple poignée'][i]
+      declarations.push({
+        label,
+        apply() {
+          m.bids[a] = -2
+          p.bonus = (p.bonus ?? 0) + 20 + i * 10
+          p.note = label + ' · ' + atouts.slice(0, count).map(f).join(', ')
+          return p.note
+        },
+      })
+    })
+  }
+  return [
+    ...declarations,
+    ...playable(hand, m.market).map((c) => ({
+      card: c,
+      label: f(c),
+      apply() {
+        hand.splice(hand.indexOf(c), 1)
+        m.market.push(c)
+        s.active = (a + 1) % n
+        if (m.market.length < n) return f(c)
+        const lead = suit(m.market.find((x) => x !== 77)!)
+        const best = Math.max(...m.market.filter((x) => x !== 77 && (trump(x) || suit(x) === lead)))
+        const winner = (m.lead + m.market.indexOf(best)) % n
+        m.history = m.market.splice(0)
+        for (const [i, x] of m.history.entries()) {
+          const owner = (m.lead + i) % n
+          if (x === 77 && hand.length) {
+            m.sets[owner].push(x)
+            p.compensation =
+              (p.compensation ?? 0) + 0.5 * (Number(winner === p.taker) - Number(owner === p.taker))
+          } else m.sets[winner].push(x)
+        }
+        m.tricks[winner]++
+        m.lead = s.active = winner
+        if (!hand.length) tally(s, m)
+        return f(c) + ' · Pli pour J' + (winner + 1)
+      },
+    })),
+  ]
 }

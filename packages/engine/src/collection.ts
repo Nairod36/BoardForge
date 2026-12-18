@@ -305,8 +305,8 @@ function cardMoves(s: GameState, m: Match): Option[] {
   return options
 }
 
-function legal(s: GameState, m: Match) {
-  if (m.parlor) return parlorMoves(s, m)
+function legal(s: GameState, m: Match, input?: string) {
+  if (m.parlor) return parlorMoves(s, m, input)
   if (isSocialGame(m.id)) return socialMoves(s, m)
   if (m.mission) return missionMoves(s, m)
   if (isTraditional(m.id)) return traditionalMoves(s, m)
@@ -319,7 +319,7 @@ export function editionChoiceCount(s: GameState) {
   const copy = structuredClone(s)
   return legal(copy, copy.match!).length
 }
-export function playEdition(prev: GameState, actor: number, index: number) {
+export function playEdition(prev: GameState, actor: number, index: number, input?: string) {
   if (
     prev.winner !== null ||
     !Number.isInteger(actor) ||
@@ -328,7 +328,15 @@ export function playEdition(prev: GameState, actor: number, index: number) {
   )
     throw Error('Hors tour')
   const s = structuredClone(prev)
-  const option = legal(s, s.match!)[index]
+  if (
+    input !== undefined &&
+    (typeof input !== 'string' ||
+      input.length > 80 ||
+      index !== 0 ||
+      !(s.match!.id === 'lexicon' || (s.match!.id === 'visions' && !s.match!.parlor?.clue)))
+  )
+    throw Error('Saisie impossible')
+  const option = legal(s, s.match!, input)[index]
   if (!option) throw Error('Choix impossible')
   if (option.cell !== undefined) s.match!.lastCell = option.cell
   const message = option.apply() + applyExtras(prev, s, option)
@@ -362,6 +370,9 @@ export function filterEdition(result: GameState, viewer: number) {
   if (m.parlor) {
     delete m.parlor.secret
     delete m.parlor.votes
+    delete m.parlor.extra
+    if (m.parlor.notes) m.parlor.notes = m.parlor.notes.map((row, i) => (i === viewer ? row : []))
+    if (m.id === 'battlecards') m.table = []
     if (m.id === 'tarot') m.sets = m.sets.map(() => [])
   }
   if (m.classic) {
@@ -375,7 +386,11 @@ export function filterEdition(result: GameState, viewer: number) {
   m.stock = m.deck.length
   m.deck = []
   m.handSizes = m.hands.map((h) => h.length)
-  m.hands = m.hands.map((h, i) => (viewer >= 0 && allied(m, i, viewer) ? h : []))
+  m.hands = m.hands.map((h, i) =>
+    m.id !== 'battlecards' && viewer >= 0 && (m.parlor ? i === viewer : allied(m, i, viewer))
+      ? h
+      : [],
+  )
   if (
     m.id === 'pyramid' &&
     (viewer !== result.active || !['memory', 'refresh'].includes(m.social!.phase))

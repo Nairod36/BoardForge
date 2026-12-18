@@ -58,7 +58,7 @@ export type Play = {
   camera: 'room' | Shot
   lens: Lens
   steer: Steer
-  choose: (move: Move) => void
+  choose: (move: Move, input?: string) => void
   preview: (lift: Lift | null) => void
 }
 type Art = { faces: string; covers: string }

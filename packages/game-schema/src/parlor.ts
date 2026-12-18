@@ -1,3 +1,4 @@
+export * from './letters'
 import type { Edition } from './collection'
 export const parlorIds = [
   'tarot',
@@ -17,11 +18,11 @@ export const parlorGames: Record<ParlorId, Edition> = {
     max: 4,
     minutes: '10–25',
     accent: '#c6a6ff',
-    summary: 'Prenez le chien et défiez la défense sur une donne de 78 cartes.',
+    summary: 'Remportez votre contrat face à la défense sur une donne de 78 cartes.',
     rules: [
-      '18 cartes à quatre, 24 à trois ou 36 dans la variante à deux. Enchère unique par joueur. Si tout le monde passe, le premier prend. Prise et garde incorporent le chien de six cartes. Sans et contre attribuent le chien au preneur ou à la défense sans le montrer.',
-      'Écartez six cartes sans roi ni bout. Ne mettez des atouts que si nécessaire. Fournissez la couleur, sinon coupez et surcoupez si possible. L’Excuse reste à son camp contre un demi-point, sauf au dernier pli.',
-      'Avec 0, 1, 2 ou 3 bouts (1, 21, Excuse), il faut 56, 51, 41 ou 36 points. Roi et bout valent 4,5, dame 3,5, cavalier 2,5, valet 1,5 et les autres 0,5. Score simplifié sans primes, 25 plus l’écart multiplié selon le contrat (×1, 2, 4 ou 6).',
+      '18 cartes à quatre, 24 à trois, 36 en variante à deux. Passez ou surenchérissez. Si tous passent ou si le Petit est seul sans l’Excuse, on redistribue.',
+      'Prise et garde prennent le chien puis écartent six cartes sans roi ni bout. Écartez un atout seulement si nécessaire. Sans ou contre donnent le chien au preneur ou à la défense. Fournissez, coupez puis surcoupez si possible. L’Excuse revient à son camp contre un demi-point sauf au dernier pli.',
+      'Avec 0 à 3 bouts, visez 56, 51, 41 ou 36 points. Le contrat multiplie la base et le Petit au bout par 1, 2, 4 ou 6. Poignées à annoncer avant sa première carte à trois ou quatre. Le preneur gagne ou perd la part de chaque défenseur.',
     ],
   },
   scopa: {
@@ -33,73 +34,68 @@ export const parlorGames: Record<ParlorId, Edition> = {
     summary: 'Ramassez les cartes du tapis et chassez le sept de deniers.',
     rules: [
       'Trois cartes par main. Jouez une carte sur une valeur égale en priorité, sinon sur une somme exacte. Sans prise, elle reste au centre. Les figures valent 8, 9 et 10.',
-      'Vider la table vaut 1 point sauf à la dernière carte. La dernière prise reçoit le reste. Sur cette donne, un point par majorité de cartes, de deniers (♦), pour le 7♦ et pour la meilleure primiera.',
+      'Vider la table vaut 1 point sauf à la dernière carte. La dernière prise reçoit le reste. À 11 points en fin de donne, le meilleur gagne. En cas d’égalité, continuez. À chaque donne, un point par majorité de cartes, de deniers (♦), pour le 7♦ et pour la meilleure primiera.',
       'Primiera : gardez votre meilleure carte de chaque couleur. Le 7 vaut 21, le 6 vaut 18, l’as vaut 16, puis 5 à 2 valent 15 à 12 et les figures 10. Il faut les quatre couleurs. Les égalités ne rapportent rien.',
     ],
   },
   battlecards: {
-    name: 'Battle Card Game',
+    name: 'Bataille',
     category: 'Cartes',
     max: 2,
-    minutes: '5–10',
+    minutes: '5–30',
     accent: '#ff8869',
-    summary: 'Préparez votre riposte et brisez le noyau de la forge adverse.',
+    summary: 'Retournez les cartes et remportez les 52 cartes du paquet.',
     rules: [
-      'Chaque forge dispose de 18 PV. Choisissez une rune face cachée par manche. Les deux effets se résolvent ensemble, puis vous piochez une rune.',
-      'Les PV restants déterminent le vainqueur. En cas d’égalité, les deux forges partagent la victoire.',
-      'La lame inflige 5, la garde bloque 6 et riposte pour 2, le rayon inflige 3 en ignorant la garde et la source soigne 4. La charge ajoute 4 à votre prochaine attaque. Après 15 manches ou à zéro PV, le plus de PV gagne.',
+      'Chaque joueur reçoit 26 cartes face cachée. Un clic retourne les deux premières cartes. Le 2 est le plus faible, l’as le plus fort. Le gagnant glisse le pli mélangé sous sa pile.',
+      'À égalité, rejouez avec une carte cachée puis une visible. S’il ne reste qu’une carte à l’un des joueurs, sautez la carte cachée. La bataille continue tant que les valeurs sont égales. Deux piles vides à égalité donnent un nul.',
     ],
   },
   quays: {
     name: 'Monopole',
     category: 'Plateau',
     max: 4,
-    minutes: '10–15',
+    minutes: '15–45',
     accent: '#5bd6bc',
-    summary: 'Naviguez entre les îles et bâtissez un réseau de comptoirs.',
+    summary: 'Lancez deux dés et développez vos ports pour rester le dernier armateur solvable.',
     rules: [
-      'En huit marées, maximisez votre fortune. À chaque tour choisissez un trajet de 1 à 3 escales. Franchir le phare rapporte 5 pièces. Départ avec 12 pièces.',
-      'Chaque joueur commence au phare. Le trajet indique directement le solde de votre déplacement.',
-      'Un terrain libre coûte 4 et vaut 3 à la fin. Chez un rival, payez 2 par niveau. Chez vous, investissez 3 pour ajouter un niveau (maximum 3). Chaque niveau vaut 3 à la fin. Sans argent, vous pouvez toujours accoster.',
+      'Départ à 450 ◉. Le phare rapporte 20 par passage. Un double permet de rejouer. Trois doubles ou la douane envoient au fort. Payez 40 ou tentez un double, paiement imposé après trois échecs. Accoster normalement au fort coûte 100. Le courrier réserve des surprises.',
+      'Achetez un port libre ou ouvrez les enchères par pas de 10. Les deux ports entre deux escales spéciales forment une paire. Réunissez-la pour doubler le loyer et bâtir uniformément jusqu’au niveau 4. Touchez le port pour construire. En faillite, vos titres vont au créancier.',
     ],
   },
   lexicon: {
     name: 'Scrab’Mots',
     category: 'Plateau',
     max: 4,
-    minutes: '5–10',
+    minutes: '10–30',
     accent: '#9ecf65',
-    summary: 'Tissez une chaîne de mots à partir de la dernière lettre.',
+    summary: 'Croisez librement vos mots sur une grille de 11 × 11 cases.',
     rules: [
-      'Choisissez un mot inédit du lexique qui commence par la dernière lettre du précédent. Sa longueur rapporte autant de points. Chaque lettre du tirage utilisée une fois rapporte 2 points de plus.',
-      'Choisissez parmi les mots proposés. Le nombre à droite indique les points obtenus.',
-      'Un tirage de trois lettres est commun à toute la manche. Sans suite possible, la chaîne reprend librement. Le meilleur score au bout de six manches gagne.',
+      'Sélectionnez la première case et le sens. Composez le mot entier, lettres déjà posées comprises. Touchez le mot pour effacer. Le premier mot passe par l’étoile, les suivants rejoignent le réseau. Les joueurs vérifient le vocabulaire entre eux.',
+      'L2 et L3 multiplient la lettre, M2 et M3 le mot, à la première pose seulement. Les mots croisés comptent aussi. Les sept lettres rapportent 50 de plus. Échange possible avec au moins sept lettres en réserve. Fin après deux tours de table sans pose ou un chevalet vide après pioche. Déduisez les lettres restantes.',
     ],
   },
   visions: {
     name: 'Dix Rêves',
     category: 'Cartes',
     max: 6,
-    minutes: '5–15',
+    minutes: '10–25',
     accent: '#e6a5ed',
-    summary: 'Associez un indice poétique à une scène et déjouez les mirages.',
+    summary: 'Faites deviner une illustration sans que tout le monde la trouve.',
     rules: [
-      'À tour de rôle, choisissez un indice puis une scène secrète. Chacun propose une autre scène. Un mirage supplémentaire vient de la pioche. Les autres joueurs votent sans pouvoir choisir leur propre scène.',
-      'Chaque scène est une paire de symboles. Vous pouvez consulter votre main avant de choisir l’indice.',
-      'Chaque bonne réponse vaut 2 points au votant et 1 au rêveur. Chaque vote attiré par un leurre rapporte 1 à son auteur. Après deux tours de table, le meilleur score gagne.',
+      'Six cartes par personne. Le rêveur donne un indice libre ou proposé et pose une scène secrète. Les autres ajoutent chacun un leurre, deux à trois joueurs. Votez après mélange, sans choisir vos cartes.',
+      'Si tous ou aucun trouvent, chaque autre joueur marque 2. Sinon, le rêveur et ceux qui trouvent marquent 3. Chaque leurre rapporte 1 par vote, maximum 3 par auteur. À deux, deux cartes neutres s’ajoutent et une bonne réponse rapporte 3 au votant et 1 au rêveur, sinon 2 au rêveur. Fin à 30 ou pioche insuffisante.',
     ],
   },
   alibis: {
     name: 'Cluéo',
     category: 'Plateau',
     max: 6,
-    minutes: '5–15',
+    minutes: '10–25',
     accent: '#8abefe',
-    summary: 'Croisez les témoignages pour retrouver le voleur des archives.',
+    summary: 'Résolvez le dossier secret grâce aux cartes que les autres vous montrent.',
     rules: [
-      'Une identité, un lieu et une heure forment le dossier secret. Interrogez les témoins en proposant une combinaison. Seul le nombre de détails exacts est annoncé à tous.',
-      'Un détail exact peut être le lieu, le nom ou l’heure. Comparez les résultats dans le carnet.',
-      'Le carnet élimine les hypothèses incompatibles avec les témoignages. Trouvez les trois éléments en premier pour remporter l’enquête.',
+      'Un suspect, un lieu et un objet sont mis sous pli. Les autres cartes sont distribuées. Choisissez un lieu, puis interrogez sur un suspect et un objet. Le premier adversaire capable de réfuter montre une seule carte en privé. Votre carnet mémorise les cartes vues.',
+      'Au lieu de visiter un lieu, accusez en sélectionnant trois éléments. Une erreur vous élimine des tours, mais vous continuez à réfuter. La bonne accusation ou le dernier enquêteur encore en lice gagne.',
     ],
   },
 }
@@ -115,22 +111,43 @@ export type ParlorState = {
   compensation?: number
   lastCapture?: number
   answer?: number
+  notes?: number[][]
+  eliminated?: number[]
+  asker?: number
+  extra?: number[]
+  bonus?: number
+  bidder?: number
+  passes?: number[]
+  offer?: number
+  doubles?: number
+  detained?: number[]
+  insolvent?: number[]
+  stake?: number[]
+  duel?: boolean
+  last?: string
 }
 export const ports = [
   'Phare',
   'Brume',
   'Corail',
-  'Écume',
+  'Fort',
   'Sable',
   'Azur',
-  'Nacre',
+  'Courrier',
   'Algues',
   'Sel',
-  'Iris',
+  'Douane',
   'Opale',
   'Dunes',
 ]
-export const runes = ['⚔ Lame', '⛨ Garde', '☀ Rayon', '✚ Source', 'ϟ Charge']
+export const portPrice = [0, 60, 60, 0, 100, 100, 0, 140, 140, 0, 180, 180]
+export function portRent(owners: number[], levels: number[], i: number) {
+  const pair = i % 3 === 1 ? i + 1 : i - 1
+  return (
+    (portPrice[i] / 10) *
+    (levels[i] ? [1, 5, 12, 25, 40][levels[i]] : owners[pair] === owners[i] ? 2 : 1)
+  )
+}
 export const dreamClues = [
   'Le dernier refuge',
   'Un matin sans bruit',
@@ -171,11 +188,15 @@ export const scene = (i: number) =>
 export const dossier = (i: number) => [
   ['Iris', 'Sacha', 'Nora', 'Milo'][Math.floor(i / 16)],
   ['Serre', 'Quai', 'Atelier', 'Tour'][Math.floor(i / 4) % 4],
-  ['21 h', '22 h', '23 h', 'Minuit'][i % 4],
+  ['Corde', 'Marteau', 'Dague', 'Poison'][i % 4],
 ]
 export function parlorFace(id: string, c: number) {
   if (id === 'visions') return scene(c)
-  if (id === 'battlecards') return runes[c % 5]
+  if (id === 'battlecards')
+    return (
+      ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'V', 'D', 'R', 'A'][c % 13] +
+      ['♠', '♥', '♣', '♦'][Math.floor(c / 13)]
+    )
   if (id === 'alibis') return dossier(c).join(' · ')
   if (id === 'quays') return ports[c]
   if (id === 'lexicon') return String.fromCharCode(65 + c)

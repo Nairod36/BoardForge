@@ -208,7 +208,7 @@ function subScore(m: Match, i: number) {
   if (m.parlor) {
     if (m.id === 'tarot') return m.tricks[i] + ' ' + translate('plis')
     if (m.id === 'scopa') return m.sets[i].length + ' ' + translate('cartes')
-    if (m.id === 'battlecards') return m.tokens[i] ? '+4' : ''
+    if (m.id === 'battlecards') return ''
     if (m.id === 'visions' && m.lead === i) return translate('Rêveur')
     return ''
   }
@@ -359,14 +359,18 @@ export function usePlay(view: RoomView) {
           preview,
           inspect,
           inspection: can && inspection?.revision === game.revision ? inspection : undefined,
-          choose(move) {
+          choose(move, input) {
             const room = useRoom.getState().room
             if (!game.match) return
             const choice = game.match.choices.indexOf(move)
             if (can && choice >= 0 && room?.connection.isOpen)
               room.send('intent', {
                 revision: game.revision,
-                action: { type: 'choose', index: choice },
+                action: {
+                  type: 'choose',
+                  index: choice,
+                  ...(input !== undefined ? { input } : {}),
+                },
               })
           },
         }
@@ -679,7 +683,7 @@ export function TableTools({
                   ? translate('Équipe') + ' ' + Number(scores[i].toFixed(2))
                   : Number(game.players[i].points.toFixed(2))) +
                   (m.id === 'battlecards'
-                    ? ' PV'
+                    ? ' cartes'
                     : m.id === 'quays'
                       ? ' ◉'
                       : m.stakes
@@ -741,7 +745,7 @@ export function TableTools({
                   ›
                 </button>
               )}
-              {m.parlor && <Parlor m={m} />}
+              {m.parlor && <Parlor m={m} seat={seat} choose={play.choose} can={play.can} />}
               {!m.parlor && play.can && (!m.mission || m.mission.phase !== 'draft') && (
                 <SelectionHint m={m} play={play} fallback={prompt(m)} />
               )}
@@ -898,9 +902,7 @@ export function TableTools({
               </>
             ) : (
               <>
-                {m.mission?.log.map((line, i) => (
-                  <p key={'m' + i}>{line}</p>
-                ))}
+                {m.mission?.log.map((line, i) => <p key={'m' + i}>{line}</p>)}
                 {!event && <p>{translate('La partie vient de commencer.')}</p>}
                 {game.events.map((e) => (
                   <p key={e.revision}>
