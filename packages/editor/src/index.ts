@@ -27,10 +27,12 @@ export const draftOwner = () => account
 export const savedDraft = (id: string) => initial(portableKey + '.' + id)
 export function openDraft(id: string | undefined) {
   storageKey = undefined
+  suspended = undefined
   account = id
   const doc = id ? savedDraft(id) : island()
   useEditor.setState({
     doc,
+    authoring: undefined,
     profileToOpen: undefined,
     workspace: 'layout',
     past: [],
@@ -46,7 +48,39 @@ export function openDraft(id: string | undefined) {
 }
 type Entry = { doc: GameDefinition; label: string; group?: symbol }
 type Model = { name: string } & ({ kit: string } | { triangles: number[] })
+type Authoring = 'rules' | 'army' | 'field'
+let suspended: State | undefined
+
+// The project, including its undo history, stays intact while editing a library copy.
+export function beginAuthoring(doc: GameDefinition, kind: Authoring) {
+  const current = useEditor.getState()
+  if (current.game || suspended) return
+  const next = parseProject(doc)
+  if (!next.settings.astra) throw Error('Missing books')
+  suspended = current
+  useEditor.setState({
+    doc: next,
+    authoring: kind,
+    workspace: kind === 'field' ? 'layout' : kind,
+    selected: [],
+    past: [],
+    future: [],
+    clipboard: [],
+    profileToOpen: undefined,
+    preview: undefined,
+    timeline: undefined,
+    notice: '',
+  })
+}
+export function endAuthoring() {
+  if (!suspended) return
+  const previous = suspended
+  suspended = undefined
+  useEditor.setState(previous, true)
+}
+
 type State = {
+  authoring?: Authoring
   profileToOpen?: string
   workspace: Workspace
   goTo: (next: Workspace) => void
@@ -266,7 +300,7 @@ export const useEditor = create<State>((set, get) => ({
     })
   },
   save() {
-    if (!storageKey) return
+    if (!storageKey || get().authoring) return
     try {
       localStorage.setItem(storageKey, JSON.stringify(get().doc))
       set({ status: 'Enregistré' })

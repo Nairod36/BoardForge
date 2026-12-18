@@ -233,6 +233,7 @@ function App() {
 }
 
 function Studio() {
+  const authoring = useEditor((s) => s.authoring)
   const astra = useEditor((s) => !!s.doc.settings.astra)
   const campaign = useEditor((s) => s.doc.settings.campaign?.mode)
   const remote = useRoom((s) => !!s.view)
@@ -244,6 +245,7 @@ function Studio() {
   if (!remote && astra)
     return (
       <AstraStudio
+        key={authoring ?? "game"}
         download={exportJSON}
         layout={(armies) => <BaseStudio linked armies={armies} />}
       />

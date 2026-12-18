@@ -1,3 +1,4 @@
+import { CreateMenu } from './astra/Create'
 import type { AstraProfile, ModelPreset } from '@tableverse/game-schema'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
@@ -82,7 +83,7 @@ function constructionTools() {
 }
 
 export function WorkshopNav({ onChange }: { onChange?: (tab: Workspace) => void }) {
-  const { doc, workspace, goTo } = useEditor()
+  const { doc, workspace, goTo, authoring } = useEditor()
   const [target, request] = useState<Workspace>()
   const books = doc.settings.astra
   const building = constructionTools().some(([key]) => key === workspace)
@@ -98,47 +99,56 @@ export function WorkshopNav({ onChange }: { onChange?: (tab: Workspace) => void 
           className="workshop-nav"
           aria-label={l('Outils de création', 'Creation tools')}
         >
-          {sections().map(([key, title, I, hint, subtitle]) => (
-            <Fragment key={key}>
-              <button
-                type="button"
-                title={hint}
-                aria-pressed={key === 'layout' ? building : workspace === key}
-                aria-haspopup={key !== 'layout' && !books ? 'dialog' : undefined}
-                aria-label={subtitle ? title : undefined}
-                onClick={() => open(key)}
-              >
-                <I size={subtitle ? 18 : 16} />
-                {subtitle ? (
-                  <span className="workshop-task">
-                    {title}
-                    <small>{subtitle}</small>
-                  </span>
-                ) : (
-                  title
-                )}
-              </button>
-              {building && key === 'layout' && (
-                <div
-                  className="build-tools"
-                  role="group"
-                  aria-label={l('Outils du plateau', 'Board tools')}
+          {!authoring && <CreateMenu />}
+          {sections()
+            .filter(
+              ([key]) =>
+                !authoring ||
+                key === authoring ||
+                (authoring === 'rules' && key === 'keywords') ||
+                (authoring === 'field' && key === 'layout'),
+            )
+            .map(([key, title, I, hint, subtitle]) => (
+              <Fragment key={key}>
+                <button
+                  type="button"
+                  title={hint}
+                  aria-pressed={key === 'layout' ? building : workspace === key}
+                  aria-haspopup={key !== 'layout' && !books ? 'dialog' : undefined}
+                  aria-label={subtitle ? title : undefined}
+                  onClick={() => open(key)}
                 >
-                  {constructionTools().map(([key, name, Icon]) => (
-                    <button
-                      type="button"
-                      key={key}
-                      aria-pressed={workspace === key}
-                      onClick={() => open(key)}
-                    >
-                      <Icon size={15} />
-                      {name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </Fragment>
-          ))}
+                  <I size={subtitle ? 18 : 16} />
+                  {subtitle ? (
+                    <span className="workshop-task">
+                      {title}
+                      <small>{subtitle}</small>
+                    </span>
+                  ) : (
+                    title
+                  )}
+                </button>
+                {building && key === 'layout' && (
+                  <div
+                    className="build-tools"
+                    role="group"
+                    aria-label={l('Outils du plateau', 'Board tools')}
+                  >
+                    {constructionTools().map(([key, name, Icon]) => (
+                      <button
+                        type="button"
+                        key={key}
+                        aria-pressed={workspace === key}
+                        onClick={() => open(key)}
+                      >
+                        <Icon size={15} />
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Fragment>
+            ))}
           <span className="workshop-mode">
             {books ? (
               <>

@@ -27,6 +27,7 @@ import { Logo } from '../Logo'
 import { Gallery } from '../Gallery'
 import { hosted, RoomDialog } from '../Rooms'
 import { MeasurePanel } from '../MeasurePanel'
+import { CreationHeader } from './Create'
 import { Army, Field, Files, Rules, type Update } from './Books'
 import { KeywordLab, WordSlots } from './Keywords'
 import { Num, Select, Flag, Text, Size } from './Fields'
@@ -48,6 +49,7 @@ export function AstraStudio({
     doc,
     game,
     workspace: tab,
+    authoring,
     profileToOpen,
     goTo: page,
     save,
@@ -382,153 +384,159 @@ export function AstraStudio({
   return (
     <section className="astra">
       <header>
-        {hosted && (
-          <a href="/#/" title={l('Salons', 'Rooms')}>
-            <ArrowLeft size={18} />
-          </a>
-        )}
-        <Logo />
-        {game ? (
+        {authoring ? (
+          <CreationHeader />
+        ) : (
           <>
-            <strong>{templateLabel(doc.metadata.name)}</strong>
-            <Select
-              name={l('Vue de', 'View as')}
-              value={watch}
-              items={['active', '-1', ...doc.players.map((_, i) => String(i))]}
-              names={[
-                l('Joueur actif', 'Active player'),
-                l('Spectateur', 'Spectator'),
-                ...doc.players.map((p) => p.name),
-              ]}
-              on={(v) => {
-                select('')
-                ruler(undefined)
-                viewpoint(v)
-              }}
-            />
-            {timeline && (
+            {hosted && (
+              <a href="/#/" title={l('Salons', 'Rooms')}>
+                <ArrowLeft size={18} />
+              </a>
+            )}
+            <Logo />
+            {game ? (
               <>
+                <strong>{templateLabel(doc.metadata.name)}</strong>
+                <Select
+                  name={l('Vue de', 'View as')}
+                  value={watch}
+                  items={['active', '-1', ...doc.players.map((_, i) => String(i))]}
+                  names={[
+                    l('Joueur actif', 'Active player'),
+                    l('Spectateur', 'Spectator'),
+                    ...doc.players.map((p) => p.name),
+                  ]}
+                  on={(v) => {
+                    select('')
+                    ruler(undefined)
+                    viewpoint(v)
+                  }}
+                />
+                {timeline && (
+                  <>
+                    <Icon
+                      title={l('Reculer', 'Back')}
+                      disabled={!timeline.cursor}
+                      onClick={() => seek(timeline.cursor - 1)}
+                    >
+                      <Undo2 />
+                    </Icon>
+                    <Icon
+                      title={l('Avancer', 'Forward')}
+                      disabled={timeline.cursor === timeline.actions.length}
+                      onClick={() => seek(timeline.cursor + 1)}
+                    >
+                      <Redo2 />
+                    </Icon>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <Text
+                  name=""
+                  max={70}
+                  value={doc.metadata.name}
+                  on={(v) => edit('Title', (d) => (d.metadata.name = v))}
+                />
+                <Icon title={l('Nouveau projet', 'New project')} onClick={() => show('new')}>
+                  <Plus />
+                </Icon>
                 <Icon
-                  title={l('Reculer', 'Back')}
-                  disabled={!timeline.cursor}
-                  onClick={() => seek(timeline.cursor - 1)}
+                  title={l('Annuler', 'Undo')}
+                  onClick={() => {
+                    undo()
+                    previewSet(undefined)
+                  }}
+                  disabled={!past.length}
                 >
                   <Undo2 />
                 </Icon>
                 <Icon
-                  title={l('Avancer', 'Forward')}
-                  disabled={timeline.cursor === timeline.actions.length}
-                  onClick={() => seek(timeline.cursor + 1)}
+                  title={l('Rétablir', 'Redo')}
+                  onClick={() => {
+                    undo(true)
+                    previewSet(undefined)
+                  }}
+                  disabled={!future.length}
                 >
                   <Redo2 />
                 </Icon>
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            <Text
-              name=""
-              max={70}
-              value={doc.metadata.name}
-              on={(v) => edit('Title', (d) => (d.metadata.name = v))}
-            />
-            <Icon title={l('Nouveau projet', 'New project')} onClick={() => show('new')}>
-              <Plus />
-            </Icon>
-            <Icon
-              title={l('Annuler', 'Undo')}
-              onClick={() => {
-                undo()
-                previewSet(undefined)
-              }}
-              disabled={!past.length}
-            >
-              <Undo2 />
-            </Icon>
-            <Icon
-              title={l('Rétablir', 'Redo')}
-              onClick={() => {
-                undo(true)
-                previewSet(undefined)
-              }}
-              disabled={!future.length}
-            >
-              <Redo2 />
-            </Icon>
-            <input
-              type="file"
-              hidden
-              ref={file}
-              accept=".json"
-              onChange={async (e) => {
-                const f = e.target.files?.[0]
-                e.target.value = ''
-                if (f)
-                  try {
-                    load(fromJSON(await f.text()))
-                  } catch (err) {
-                    notify(String(err))
-                  }
-              }}
-            />
-            <Icon
-              title={l('Importer un projet', 'Import project')}
-              onClick={() => file.current?.click()}
-            >
-              <Upload />
-            </Icon>
-            <Icon
-              title={l('Exporter le projet', 'Export project')}
-              onClick={() => download(doc.metadata.name, doc)}
-            >
-              <Download />
-            </Icon>
-            {hosted && (
-              <>
-                <Icon title={l('Mes projets', 'My projects')} onClick={() => show('projects')}>
-                  <Folder />
-                </Icon>
-                <button disabled={!!issues.length} onClick={() => show('gallery')}>
-                  {l('Publier', 'Publish')}
-                </button>
+                <input
+                  type="file"
+                  hidden
+                  ref={file}
+                  accept=".json"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0]
+                    e.target.value = ''
+                    if (f)
+                      try {
+                        load(fromJSON(await f.text()))
+                      } catch (err) {
+                        notify(String(err))
+                      }
+                  }}
+                />
                 <Icon
-                  disabled={!!issues.length}
-                  title={l('Multijoueur', 'Multiplayer')}
+                  title={l('Importer un projet', 'Import project')}
+                  onClick={() => file.current?.click()}
+                >
+                  <Upload />
+                </Icon>
+                <Icon
+                  title={l('Exporter le projet', 'Export project')}
+                  onClick={() => download(doc.metadata.name, doc)}
+                >
+                  <Download />
+                </Icon>
+                {hosted && (
+                  <>
+                    <Icon title={l('Mes projets', 'My projects')} onClick={() => show('projects')}>
+                      <Folder />
+                    </Icon>
+                    <button disabled={!!issues.length} onClick={() => show('gallery')}>
+                      {l('Publier', 'Publish')}
+                    </button>
+                    <Icon
+                      disabled={!!issues.length}
+                      title={l('Multijoueur', 'Multiplayer')}
+                      onClick={() => {
+                        publish(undefined)
+                        show('room')
+                      }}
+                    >
+                      <UsersRound />
+                    </Icon>
+                  </>
+                )}
+                <small>{translate(status)}</small>
+                <Icon
+                  title={l('Enregistrer', 'Save')}
                   onClick={() => {
-                    publish(undefined)
-                    show('room')
+                    save()
+                    notify(translate(useEditor.getState().status))
                   }}
                 >
-                  <UsersRound />
+                  <Save />
                 </Icon>
               </>
             )}
-            <small>{translate(status)}</small>
-            <Icon
-              title={l('Enregistrer', 'Save')}
+            <button
+              className="as-go"
+              title={
+                !game && issues.length ? l('Vérifier les positions', 'Check positions') : undefined
+              }
               onClick={() => {
-                save()
-                notify(translate(useEditor.getState().status))
+                if (!game && issues.length) change('armies')
+                else begin()
               }}
             >
-              <Save />
-            </Icon>
+              <Play size={14} />
+              {game ? l('Retour à l’atelier', 'Back to editor') : l('Tester', 'Playtest')}
+            </button>
           </>
         )}
-        <button
-          className="as-go"
-          title={
-            !game && issues.length ? l('Vérifier les positions', 'Check positions') : undefined
-          }
-          onClick={() => {
-            if (!game && issues.length) change('armies')
-            else begin()
-          }}
-        >
-          <Play size={14} />
-          {game ? l('Retour à l’atelier', 'Back to editor') : l('Tester', 'Playtest')}
-        </button>
       </header>
       {!game && <WorkshopNav onChange={change} />}
       {constructing && !game ? (
@@ -546,6 +554,15 @@ export function AstraStudio({
               }
             : undefined,
         )
+      ) : !game && tab !== 'field' ? (
+        <main className="book-page" key={tab}>
+          {notice && (
+            <output role="status" className="as-toast">
+              {label(notice)}
+            </output>
+          )}
+          <div className="as-panel">{sidebar()}</div>
+        </main>
       ) : (
         <>
           <div className="as-world">
@@ -704,7 +721,7 @@ export function AstraStudio({
           </>
         ) : (
           <>
-            {missing.length > 0 && (
+            {!authoring && missing.length > 0 && (
               <div className="book-deploy">
                 <b>
                   {l(
@@ -742,7 +759,7 @@ export function AstraStudio({
                 )}
               </div>
             )}
-            {issues.length > missing.length && (
+            {!authoring && issues.length > missing.length && (
               <div className="as-error">
                 {issues.slice(missing.length, missing.length + 4).map((v, i) => (
                   <p key={i}>{label(v)}</p>

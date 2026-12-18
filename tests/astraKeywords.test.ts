@@ -401,3 +401,22 @@ it('cancels damage on the defender and consumes only the intended rolls', () => 
   expect(p.astra!.allocation).toBeUndefined()
   expect(p.entities[4].components.Unit!.health).toBe(5)
 })
+
+it('carries the Rule Book with an army and resolves equipment keywords only while equipped', () => {
+  const { d, a, book, item } = game()
+  a.rules.name = 'Sentinelles'
+  a.keywords.push('Balise')
+  item.keyword = 'Balise'
+  book.rules.push(rule({ name: 'Silence', by: 'tag', who: 'Balise', key: 'ACT05' }))
+  const saved = JSON.parse(JSON.stringify(builder.extract(d, 'army')))
+  const target = game().d
+  const linked = builder.importBook(target, saved)
+  expect(linked.settings.astra!.rules.name).toBe('Sentinelles')
+  expect(target.settings.astra!.rules.name).not.toBe('Sentinelles')
+  const state = start(linked)
+  expect(() => act(linked, state, shot(state))).toThrow('Silence')
+  delete linked.settings.astra!.army.profiles[0].gear[0].keyword
+  const next = start(linked)
+  expect(() => act(linked, next, shot(next))).not.toThrow()
+  expect(() => builder.importBook(target, { ...saved, rulebook: {} })).toThrow()
+})

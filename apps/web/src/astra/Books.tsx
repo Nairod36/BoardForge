@@ -1,4 +1,6 @@
-import { SaveModel } from '../SavedModels'
+import { ModelPicture } from '../ModelPicture'
+import { EquipmentFields, useEquipment } from './Equipment'
+import { SaveModel, meshOf } from '../SavedModels'
 import { templateLabel, translate } from '../i18n'
 import { kitLabel } from '../kitLabels'
 import { useRef, useState } from 'react'
@@ -61,6 +63,18 @@ export function Files({ a, update }: { a: Astra; update: Update }) {
   const load = (x: unknown) => {
     try {
       const next = builder.importBook(doc, x)
+      if (
+        (x as RecordBook).kind === 'army' &&
+        (x as RecordBook).rulebook &&
+        JSON.stringify(next.settings.astra!.rules) !== JSON.stringify(a.rules) &&
+        !confirm(
+          l(
+            'Remplacer les règles du jeu par le livre lié à cette armée ?',
+            'Replace game rules with the linked Rule Book?',
+          ),
+        )
+      )
+        return
       edit('Import', (d) => Object.assign(d, next))
       alert('')
       notify(l('Copie importée', 'Copy imported'))
@@ -122,6 +136,11 @@ export function Files({ a, update }: { a: Astra; update: Update }) {
         <section key={i}>
           <small>{translate(heading[x.kind])}</small>
           <b>{templateLabel(x.name)}</b>
+          {x.kind === 'army' && (
+            <small>
+              {translate('Rule Book')} · {templateLabel(x.rulebook?.name ?? a.rules.name)}
+            </small>
+          )}
           <div className="as-row">
             <button onClick={() => load(x)}>{l('Utiliser', 'Use')}</button>
             <button
@@ -144,6 +163,12 @@ export function Files({ a, update }: { a: Astra; update: Update }) {
   )
 }
 export function Registry({ a, update }: Props) {
+  const { items } = useEquipment()
+  const available = [
+    ...new Set(
+      items.map((v) => v.keyword).filter((v): v is string => !!v && !a.keywords.includes(v)),
+    ),
+  ]
   const [name, set] = useState('')
   return (
     <details>
@@ -160,6 +185,16 @@ export function Registry({ a, update }: Props) {
           </button>
         ))}
       </div>
+      {available.length > 0 && (
+        <div className="as-row">
+          <small>{l('Équipement', 'Equipment')}</small>
+          {available.map((tag) => (
+            <button key={tag} onClick={() => update((x) => x.keywords.push(tag))}>
+              + {tag}
+            </button>
+          ))}
+        </div>
+      )}
       <form
         className="as-row"
         onSubmit={(e) => {
@@ -532,10 +567,17 @@ function modelLabel(model: string) {
   return kitLabel(model.split(':').at(-1)!)
 }
 export function Army({ a, update, pick, id }: Props & { pick: (id: string) => void; id: string }) {
+  const { items, saveGear, message } = useEquipment()
+  const standalone = useEditor((s) => s.authoring === 'army')
   const army = a.army,
     p = army.profiles.find((q) => q.id === id) ?? army.profiles[0]
   const put = (next: Partial<AstraProfile>) =>
-    update((x) => Object.assign(x.army.profiles.find((q) => q.id === p.id)!, next))
+    update((x) =>
+      Object.assign(
+        x.army.profiles.find((q) => q.id === p.id)!,
+        next,
+      ),
+    )
   const [term, set] = useState(''),
     [category, filter] = useState(''),
     [folder, show] = useState(''),
@@ -556,7 +598,15 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
   return (
     <>
       <h3>{templateLabel(army.name)}</h3>
-      <Registry {...{ a, update }} />
+      <div className="as-row">
+        <b>
+          {translate('Rule Book')} · {templateLabel(a.rules.name)}
+        </b>
+        <small>
+          {a.keywords.length} {l('mots-clés disponibles', 'available keywords')}
+        </small>
+      </div>
+      {!standalone && <Registry {...{ a, update }} />}
       <details>
         <summary>{l('Formation et cohésion', 'Formation and cohesion')}</summary>
         <Select
@@ -675,6 +725,21 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
       </div>
       <div className="as-row">
         <button
+          className="as-go"
+          disabled={army.profiles.length >= 100}
+          onClick={() =>
+            add(
+              miniature(
+                uid(),
+                l('Personnage', 'Character') + ' ' + (army.profiles.length + 1),
+                p.role === 'figure' ? p.model : 'wizard',
+              ),
+            )
+          }
+        >
+          + {l('Nouveau personnage', 'New character')}
+        </button>
+        <button
           onClick={() =>
             add({
               ...structuredClone(p),
@@ -693,7 +758,14 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
           {l('Retirer', 'Remove')}
         </button>
       </div>
-      <SaveModel profile={p} />
+      <div className="profile-art">
+        <ModelPicture mesh={meshOf({ profile: p })} />
+        <div>
+          <b>{modelLabel(p.model)}</b>
+          <Size value={p.scale} on={(scale) => put({ scale })} />
+          <SaveModel profile={p} />
+        </div>
+      </div>
       <p>
         {l(
           'Dupliquez ce profil pour changer sa taille, ses statistiques et ses règles sans modifier l’original.',
@@ -763,7 +835,6 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
           set={(traits) => put({ traits })}
         />
       )}
-      <Size value={p.scale} on={(scale) => put({ scale })} />
       <Tags
         name={l('Mots-clés', 'Keywords')}
         items={a.keywords}
@@ -798,56 +869,64 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
       </div>
       {p.role === 'figure' ? (
         <>
-          <Tags
-            name={l('Surfaces requises · aucune = libre', 'Required surfaces · empty allows all')}
-            items={a.keywords}
-            value={p.surfaces}
-            on={(surfaces) => put({ surfaces })}
-          />
-          <h4>{l('Équipements', 'Equipment')}</h4>
+          <h4>
+            {l('Équipement', 'Equipment')} · {p.gear.length}/8
+          </h4>
+          <select
+            value=""
+            disabled={p.gear.length >= 8}
+            aria-label={l('Équiper depuis le catalogue', 'Equip from catalog')}
+            onChange={(e) => {
+              const item = items[Number(e.target.value)]
+              if (!item) return
+              update((x) => {
+                if (item.keyword && !x.keywords.includes(item.keyword))
+                  x.keywords.push(item.keyword)
+                x.army.profiles.find((q) => q.id === p.id)!.gear.push(structuredClone(item))
+              })
+            }}
+          >
+            <option value="" disabled>
+              {l('Ajouter depuis le catalogue…', 'Add from catalog…')}
+            </option>
+            {items.map((v, i) => (
+              <option key={i} value={i}>
+                {v.name} · {v.keyword}
+              </option>
+            ))}
+          </select>
+          {message && <small role="status">{message}</small>}
           {p.gear.map((v, i) => {
             const gear = (q: Partial<typeof v>) =>
-              put({
-                gear: p.gear.map((item, j) => (i === j ? { ...item, ...q } : item)),
+              update((x) => {
+                if (q.keyword && !x.keywords.includes(q.keyword)) x.keywords.push(q.keyword)
+                Object.assign(x.army.profiles.find((o) => o.id === p.id)!.gear[i], q)
               })
             return (
               <details key={i}>
                 <summary>
-                  {templateLabel(v.name)} · {v.dice}d{v.sides}
+                  <span className="gear-summary">
+                    <b>{templateLabel(v.name)}</b>
+                    <span>{v.keyword}</span>
+                    <span>
+                      {l('Portée', 'Range')} {v.range}
+                    </span>
+                    <span>
+                      {v.dice}d{v.sides} · {v.threshold}+
+                    </span>
+                    <span>
+                      {l('Dégâts', 'Damage')} {v.damage}
+                    </span>
+                  </span>
                 </summary>
-                <Text name={l('Nom', 'Name')} value={v.name} on={(name) => gear({ name })} />
-                {a.rules.language?.combat && (
-                  <Num
-                    name={l('Exemplaires', 'Copies')}
-                    min={1}
-                    max={6}
-                    value={v.copies ?? 1}
-                    on={(copies) => gear({ copies })}
-                  />
-                )}
-                {a.rules.language && (
-                  <WordSlots kind="item" values={v.traits} set={(traits) => gear({ traits })} />
-                )}
-                <div className="as-grid">
-                  {(['dice', 'sides', 'threshold', 'bonus', 'range', 'damage'] as const).map(
-                    (k, j) => (
-                      <Num
-                        key={k}
-                        name={l(['Dés', 'Faces', 'Seuil', 'Bonus', 'Portée', 'Dégâts'][j], k)}
-                        min={[1, 2, 1, -12, 1, 1][j]}
-                        max={[12, 100, 100, 12, 1000, 12][j]}
-                        value={v[k]}
-                        on={(n) => gear({ [k]: n })}
-                      />
-                    ),
-                  )}
-                </div>
-                <input
-                  aria-label={l('Couleur', 'Color')}
-                  type="color"
-                  value={v.color}
-                  onChange={(e) => gear({ color: e.target.value })}
-                />
+                <EquipmentFields v={v} gear={gear} combat={!!a.rules.language?.combat} />
+                <button
+                  onClick={() => {
+                    if (saveGear(v) && !v.keyword) gear({ keyword: v.name.slice(0, 32).trim() })
+                  }}
+                >
+                  {l('Ajouter au catalogue', 'Save to catalog')}
+                </button>
                 <button
                   disabled={p.gear.length < 2}
                   onClick={() => put({ gear: p.gear.filter((_, j) => i !== j) })}
@@ -858,6 +937,7 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
             )
           })}
           <button
+            disabled={p.gear.length >= 8}
             onClick={() =>
               put({
                 gear: [...p.gear, { ...p.gear[0], name: 'Focus ' + (p.gear.length + 1) }],
@@ -866,6 +946,12 @@ export function Army({ a, update, pick, id }: Props & { pick: (id: string) => vo
           >
             + {l('Équipement', 'Equipment')}
           </button>
+          <Tags
+            name={l('Surfaces requises · aucune = libre', 'Required surfaces · empty allows all')}
+            items={a.keywords}
+            value={p.surfaces}
+            on={(surfaces) => put({ surfaces })}
+          />
         </>
       ) : (
         <>
