@@ -200,11 +200,17 @@ export function useAstraPlay(
           ? 'individual'
           : mode
         : (a?.army.activation ?? 'individual')
+  // Each click saves a complete path so undo removes one waypoint, not one tile.
+  const [drafts, setDrafts] = useState<number[][]>()
+  const prefix = drafts?.at(-1)
   const plan = useMemo(
-    () => (a && e && s && active ? A.routes(b, s, e, g) : undefined),
-    [s, b, e, g, a, active],
+    () => (a && e && s && active ? A.routes(b, s, e, g, false, prefix) : undefined),
+    [s, b, e, g, a, active, prefix],
   )
   const event = s?.events[0]
+  useEffect(() => {
+    setDrafts(undefined)
+  }, [selected, s?.revision, seat, g, active])
   useEffect(() => {
     aim('')
     equip({})
@@ -234,8 +240,16 @@ export function useAstraPlay(
   }
   const dest = (n: number) =>
     upper && (plan?.map.has(n + area) || plan?.errors.has(n + area)) ? n + area : n
+  const end = prefix?.at(-1)
+  const locked = end === undefined ? undefined : plan?.map.get(end)
+  const canExtend = (n: number) => {
+    const route = plan?.map.get(n)
+    return !!route && route.cost <= plan!.budget && !prefix?.includes(n)
+  }
   const paths = plan
-    ? [...plan.map].filter(([n]) => n === dest(n % area) && !plan.errors.has(n))
+    ? [...plan.map].filter(
+        ([n]) => n === dest(n % area) && (drafts ? canExtend(n) : !plan.errors.has(n)),
+      )
     : []
   const k = over === undefined ? undefined : dest(over),
     path = k === undefined ? undefined : plan?.map.get(k)
@@ -302,7 +316,12 @@ export function useAstraPlay(
     }
     const n = o && A.profile(a!, o).role === 'bridge' ? A.piece(o).at : at(b, p)
     hover(n)
-    if (plan?.map.has(dest(n)) && !plan.errors.has(dest(n))) action('move', { dest: dest(n) })
+    const cell = dest(n)
+    const route = plan?.map.get(cell)
+    if (!route) return
+    if (drafts) {
+      if (canExtend(cell)) setDrafts([...drafts, route.nodes.slice(1)])
+    } else if (!plan?.errors.has(cell)) action('move', { dest: cell })
   }
   const objectives = a.field.zones
     .filter((z) => z.objective && z.cells.length)
@@ -317,7 +336,9 @@ export function useAstraPlay(
     })),
     select: pick,
     hover: (p) => hover(at(b, p)),
-    paths: path ? Object.values(path.positions) : [],
+    paths: Object.values(
+      (k !== undefined && canExtend(k) ? path : (locked ?? path))?.positions ?? {},
+    ),
     badges,
   }
   const last = s.events.find((v) => v.revision === tray && v.rolls)
@@ -523,6 +544,59 @@ export function useAstraPlay(
             {l('Déplacement', 'Move')} · {g === 'individual' && flags?.free ? 0 : cost.price}{' '}
             {l('PA', 'AP')} · {plan?.budget} {l('points de mouvement', 'movement points')}
           </p>
+          <div className="as-row">
+            <button
+              aria-pressed={!drafts}
+              onClick={() => {
+                setDrafts(undefined)
+                hover(undefined)
+              }}
+            >
+              {l('Trajet direct', 'Direct route')}
+            </button>
+            <button aria-pressed={!!drafts} onClick={() => setDrafts(drafts ?? [])}>
+              {l('Points de passage', 'Waypoints')}
+            </button>
+          </div>
+          {drafts && plan && (
+            <>
+              <small>
+                {l(
+                  'Cliquez sur les cases à traverser, puis validez le déplacement.',
+                  'Click tiles along your route, then confirm the move.',
+                )}
+              </small>
+              <p aria-live="polite">
+                {[A.node(b, e), ...drafts.map((d) => d.at(-1)!)]
+                  .map((n) => String(A.loc(b, n) + 1) + (n >= area ? ' ↑' : ''))
+                  .join(' → ')}{' '}
+                · {locked?.cost ?? 0}/{plan.budget} {l('PM', 'MP')}
+              </p>
+              {end !== undefined && plan.errors.has(end) && (
+                <small className="as-error">
+                  {label(plan.errors.get(end)!)} ·{' '}
+                  {l('Continuez le trajet.', 'Continue the route.')}
+                </small>
+              )}
+              <div className="as-row">
+                <button
+                  disabled={!drafts.length}
+                  onClick={() => {
+                    setDrafts(drafts.slice(0, -1))
+                    hover(undefined)
+                  }}
+                >
+                  {l('Annuler la dernière étape', 'Undo waypoint')}
+                </button>
+                <button
+                  disabled={!locked || end === undefined || plan.errors.has(end)}
+                  onClick={() => action('move', { dest: end, route: prefix })}
+                >
+                  {l('Valider le déplacement', 'Confirm move')}
+                </button>
+              </div>
+            </>
+          )}
           {a.rules.language && !preview && !flags?.free && (
             <div className="as-row">
               <button disabled={!!sprint} onClick={() => action('advance')}>
@@ -545,6 +619,8 @@ export function useAstraPlay(
                 {plan.budget - (path?.cost ?? 0)}{' '}
                 {path?.extra.some(Boolean) && ' (+' + path.extra.reduce((n, v) => n + v, 0) + ')'}
               </>
+            ) : drafts ? (
+              l('Survolez pour prévisualiser.', 'Hover to preview.')
             ) : (
               l('Survolez une case. Cliquez pour avancer.', 'Hover a tile. Click to move.')
             )}
