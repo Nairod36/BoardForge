@@ -137,3 +137,39 @@ describe('one project for the 3D scene and the books', () => {
     expect(c.Mesh).toEqual(d.entities[0].components.Mesh)
   })
 })
+
+it('keeps standalone edits and undo history out of the original project', async () => {
+  const { beginAuthoring, endAuthoring } = await import('../packages/editor/src')
+  const previous = useEditor.getState()
+  try {
+    beginAuthoring(attachBooks(blank(), 'wargame'), 'rules')
+    const editor = useEditor.getState()
+    expect(editor.workspace).toBe('rules')
+    editor.edit('rule', (d) => {
+      d.settings.astra!.rules.name = 'Other'
+    })
+    expect(useEditor.getState().doc.settings.astra!.rules.name).toBe('Other')
+  } finally {
+    endAuthoring()
+  }
+  expect(useEditor.getState().doc).toBe(previous.doc)
+  expect(useEditor.getState().past).toBe(previous.past)
+  expect(useEditor.getState().workspace).toBe(previous.workspace)
+})
+
+it('retains custom map models and zone keywords when an army is applied afterwards', () => {
+  const source = blank()
+  source.entities.push(entity('rock'))
+  const map = attachBooks(source, 'wargame')
+  const a = map.settings.astra!
+  a.keywords.push('Crête')
+  const profile = a.army.profiles.find((p) => p.id === map.entities[0].components.Astra!.profile)!
+  profile.tags = ['Crête']
+  const target = attachBooks(blank(), 'wargame')
+  const composed = builder.importBook(target, builder.extract(map, 'field'))
+  const result = builder.importBook(composed, builder.extract(target, 'army'))
+  expect(result.settings.astra!.army.profiles.find((p) => p.id === profile.id)?.tags).toEqual([
+    'Crête',
+  ])
+  expect(result.entities).toHaveLength(1)
+})

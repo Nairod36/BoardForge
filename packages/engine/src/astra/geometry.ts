@@ -78,7 +78,11 @@ export function footprint(b: Board, n: number, r: number) {
   return points
 }
 export function tagged(p: AstraProfile, e: Entity, tag: string) {
-  return p.tags.includes(tag) || !!piece(e).formationTags?.includes(tag)
+  return (
+    p.tags.includes(tag) ||
+    p.gear.some((item) => item.keyword === tag) ||
+    !!piece(e).formationTags?.includes(tag)
+  )
 }
 export function matches(r: Pick<AstraRule, 'selector' | 'who'>, p: AstraProfile, e: Entity) {
   return (

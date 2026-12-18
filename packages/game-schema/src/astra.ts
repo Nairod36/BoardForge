@@ -121,7 +121,8 @@ const field = z.strictObject({
   reroll: z.boolean().optional(),
   seed: integer(2147483647, 1),
 })
-const item = z.strictObject({
+export const AstraEquipment = z.strictObject({
+  keyword: tag.optional(),
   traits: traitMap(gearWords).optional(),
   name: title,
   copies: integer(6, 1).optional(),
@@ -148,7 +149,7 @@ const profile = z.strictObject({
   depth: positive(),
   health: integer(30, 1),
   speed: integer(24, 1),
-  gear: z.array(item).max(8),
+  gear: z.array(AstraEquipment).max(8),
   surfaces: tags,
   support: z.boolean(),
   clear: z.number().min(0).max(6),
@@ -186,6 +187,7 @@ const army = z.strictObject({
   maxMembers: integer(12, 1),
 })
 export const Astra = z.strictObject({
+  mapProfiles: z.array(key).max(100).optional(),
   mode: z.enum(['skirmish', 'wargame']),
   keywords: z.array(tag).max(100),
   rules,
@@ -196,7 +198,7 @@ export type Astra = z.infer<typeof Astra>
 export type AstraProfile = z.infer<typeof profile>
 export type AstraZone = z.infer<typeof zone>
 export type AstraRule = z.infer<typeof rule>
-export type AstraGear = z.infer<typeof item>
+export type AstraGear = z.infer<typeof AstraEquipment>
 export type Formation = 'individual' | 'unit' | 'squad'
 export const AstraPiece = z.strictObject({
   // Preserve per-object art and offsets when attaching books to a composed scene.
@@ -300,6 +302,7 @@ export function astraDependencies(
     if (!modelOK(p.model)) missing(p.model)
     if (p.role === 'figure' && !p.gear.length) missing(p.name + ' · equipment')
     check([...p.tags, ...p.surfaces])
+    for (const item of p.gear) if (item.keyword) check([item.keyword])
   }
   for (const template of a.army.formations ?? []) {
     check(template.tags)

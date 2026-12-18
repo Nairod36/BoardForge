@@ -25,9 +25,12 @@ export function extract(d: GameDefinition, kind: Book) {
     name: a[kind].name,
     keywords: a.keywords,
     content: a[kind],
+    // Preserve executable keyword rules even when the original library is offline.
+    ...(kind === 'army' ? { rulebook: a.rules, mode: a.mode } : {}),
     ...(kind === 'field'
       ? {
           board: d.board,
+          terrainProfiles: a.army.profiles.filter((p) => p.role !== 'figure'),
           plan: d.settings.scenery,
           scenery: d.entities.filter((e) => e.components.Ownership === undefined),
         }
@@ -43,7 +46,37 @@ export function importBook(d: GameDefinition, value: unknown) {
   const next = booksSchema.shape[x.kind].parse(x.content)
   a.keywords = Array.from(new Set([...a.keywords, ...booksSchema.shape.keywords.parse(x.keywords)]))
   Object.assign(a, { [x.kind]: next })
+  if (x.kind === 'army') {
+    // Pre-link exports inherit the receiving game's Rule Book.
+    if (x.rulebook !== undefined) {
+      a.rules = booksSchema.shape.rules.parse(x.rulebook)
+      a.mode = booksSchema.shape.mode.parse(x.mode)
+    }
+    // A map can own custom scenery profiles that the imported army never saw.
+    for (const p of d.settings.astra!.army.profiles) {
+      if (p.role === 'figure' || !a.mapProfiles?.includes(p.id)) continue
+      const i = a.army.profiles.findIndex((v) => v.id === p.id)
+      if (a.army.profiles[i]?.role === 'figure') throw Error('Conflicting terrain profile')
+      if (i < 0) a.army.profiles.push(structuredClone(p))
+      else a.army.profiles[i] = structuredClone(p)
+    }
+  }
   if (x.kind === 'field') {
+    delete a.mapProfiles
+    if (x.terrainProfiles !== undefined) {
+      const profiles = booksSchema.shape.army.shape.profiles.element
+        .array()
+        .max(100)
+        .parse(x.terrainProfiles)
+      a.mapProfiles = profiles.map((p) => p.id)
+      for (const p of profiles) {
+        const i = a.army.profiles.findIndex((v) => v.id === p.id)
+        if (p.role === 'figure' || a.army.profiles[i]?.role === 'figure')
+          throw Error('Invalid terrain profile')
+        if (i === -1) a.army.profiles.push(p)
+        else a.army.profiles[i] = p
+      }
+    }
     const board = boardSchema.parse(x.board)
     const scenery = entitySchema.array().max(250).parse(x.scenery)
     if (scenery.some((e) => e.components.Ownership !== undefined || !e.components.Astra))

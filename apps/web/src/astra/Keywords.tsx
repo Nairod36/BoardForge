@@ -1,3 +1,4 @@
+import { EquipmentPage } from './Equipment'
 import { templateLabel } from '../i18n'
 import { useState } from 'react'
 import { BookOpenText, Search, Plus, Trash2, Copy, ChevronRight, Check } from 'lucide-react'
@@ -605,13 +606,22 @@ export function KeywordLab({ a, update }: Props) {
         <h3>{l('Mots-clés', 'Keywords')}</h3>
       </div>
       <div className="as-row">
-        {['compose', 'catalog', 'settings'].map((k, i) => (
+        {['compose', 'catalog', 'settings', 'equipment'].map((k, i) => (
           <button key={k} aria-pressed={tab === k} onClick={() => go(k)}>
-            {[l('Composer', 'Build'), l('Lexique', 'Glossary'), l('Réglages', 'Settings')][i]}
+            {
+              [
+                l('Composer', 'Build'),
+                l('Lexique', 'Glossary'),
+                l('Réglages', 'Settings'),
+                l('Équipement', 'Equipment'),
+              ][i]
+            }
           </button>
         ))}
       </div>
-      {tab === 'catalog' ? (
+      {tab === 'equipment' ? (
+        <EquipmentPage />
+      ) : tab === 'catalog' ? (
         <Catalog />
       ) : !cfg ? (
         <article className="kw-definition">
