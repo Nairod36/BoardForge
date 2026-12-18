@@ -1,3 +1,4 @@
+import { DiceRails } from './DiceRails'
 import { bindBoardZoom } from './boardZoom'
 import { kitGeometry, useModel } from './kits'
 import { Suspense } from 'react'
@@ -556,7 +557,9 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
   const controls = useMemo(() => new OrbitControls(camera, gl.domElement), [camera, gl])
   const [insertion, setInsertion] = useState<Vec>()
   const [drag, setDrag] = useState<{ id: string; t: Transform }>()
-  const [width, depth] = dimensions(props.board)
+  const [boardWidth, boardDepth] = dimensions(props.board)
+  const width = boardWidth
+  const depth = boardDepth + (!props.seats && props.trays?.length ? 1.8 : 0)
   const distance = useRef(15)
   const baseZoom = useRef(1)
   const command = props.command
@@ -1109,6 +1112,16 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           <ringGeometry args={[0.32 * props.board.cellSize, 0.45 * props.board.cellSize, 40]} />
           <meshBasicMaterial color="#d6b6ff" transparent depthTest={false} />
         </mesh>
+      )}
+      {!props.seats && props.trays && (
+        <group position-y={-1.93}>
+          <DiceRails
+            trays={props.trays}
+            animate={!!props.animate}
+            facing={props.trays.map((_, i) => (i % 2 ? 180 : 0))}
+            fit={{ width: Math.max(3, boardWidth), depth: boardDepth, scale: 1, top: 0 }}
+          />
+        </group>
       )}
       {props.seats && (
         <Lounge

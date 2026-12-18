@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { translate } from './i18n'
-import { dossier, type Match, type Move } from '@tableverse/game-schema'
+import { evidenceNames, type Match, type Move } from '@tableverse/game-schema'
 import './parlor.css'
 export function Parlor({
   m,
@@ -22,11 +22,11 @@ export function Parlor({
       scopa:
         'Glissez une carte au centre. Si plusieurs prises sont possibles, choisissez une somme.',
       battlecards: 'As fort · En cas d’égalité, une carte cachée puis une carte visible.',
-      quays: 'Touchez un port pour y construire ou choisissez une action au centre.',
+      quays: 'Touchez un terrain pour consulter son titre et gérer vos bâtiments.',
       lexicon:
         'Choisissez la première case et le sens, puis composez le mot entier. Touchez le mot pour effacer.',
       visions: 'Choisissez un indice puis une illustration.',
-      alibis: 'Choisissez un lieu à droite ou préparez une accusation finale.',
+      alibis: 'Lancez les dés et touchez une destination en vert.',
     } as Record<string, string>
   )[m.id]
   return (
@@ -35,10 +35,10 @@ export function Parlor({
       {m.id === 'alibis' && notes.length > 0 && (
         <span>
           {' '}
-          · Carnet privé —{' '}
-          {notes
-            .map((c) => dossier((c % 4) * 4 ** (2 - Math.floor(c / 4)))[Math.floor(c / 4)])
-            .join(', ')}
+          {(p.shown?.[seat] ?? -1) >= 0 && (
+            <> · Carte montrée : {evidenceNames[p.shown![seat]]}</>
+          )}{' '}
+          · Carnet privé — {notes.map((c) => evidenceNames[c]).join(', ')}
         </span>
       )}
       {m.id === 'visions' && can && !p.clue && m.choices.length > 0 && (

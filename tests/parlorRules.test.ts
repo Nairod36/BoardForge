@@ -51,9 +51,10 @@ it('revalidates free placements server side', () => {
 it('keeps refutations private and can reconstruct the notebook', () => {
   const d = edition('alibis', 3)
   let s = start(d, 9)
-  s.match!.hands = [[0], [1, 4], [2, 8]]
-  s = act(d, s, { type: 'choose', index: 0 })
-  s = act(d, s, { type: 'choose', index: 4 })
+  s.match!.hands = [[0], [1, 6], [2, 14]]
+  s.match!.tokens[0] = 0
+  s.match!.parlor!.phase = 'Interroger'
+  s = act(d, s, { type: 'choose', index: 6 })
   expect(s.active).toBe(1)
   s = act(d, s, { type: 'choose', index: 0 })
   expect(project(s, 0).match!.parlor!.notes![0]).toContain(1)
@@ -89,5 +90,5 @@ it('harbor uses two dice before allowing purchase and auctions', () => {
   const bid = act(d, auction, { type: 'choose', index: 1 })
   const paid = act(d, bid, { type: 'choose', index: 0 })
   expect(paid.match!.owners[1]).toBe(1)
-  expect(paid.players[1].points).toBe(440)
+  expect(paid.players[1].points).toBe(990)
 })

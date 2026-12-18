@@ -14,7 +14,9 @@ for (const title of titles)
         expect(() => act(d, s, { type: 'choose', index: 254 })).toThrow()
         expect(() => act(d, s, { type: 'end' })).toThrow()
         let r = seats * 731
-        while (s.winner === null && s.revision < 600) {
+        // Auctions, individual property actions and debt payments all advance the revision.
+        const limit = title === 'quays' ? 1800 : 600
+        while (s.winner === null && s.revision < limit) {
           const a = s.active,
             view = project(s, a),
             publicView = project(s, -1)
