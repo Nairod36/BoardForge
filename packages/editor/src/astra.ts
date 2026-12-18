@@ -16,7 +16,7 @@ import {
 } from '@tableverse/game-schema'
 import { astra as A, start, scenery } from '@tableverse/engine'
 import { fit, placeAstra, refit } from '@tableverse/asset-library'
-import { uid, cell, footprint, gradient, nearest, round } from '@tableverse/shared'
+import { uid, cell, footprint, gradient, rise, nearest, round } from '@tableverse/shared'
 
 // Catalogue entries outlive the profiles that first equipped them.
 export function equipmentKey(item: AstraGear) {
@@ -205,7 +205,13 @@ export function cells(b: Board, from: number, to: number) {
   return result
 }
 // Fit one continuous plane across the selection, even across staggered hex rows.
-export function slopePlan(b: Board, selection: number[], angle: number, direction: number) {
+export function slopePlan(
+  b: Board,
+  selection: number[],
+  angle: number,
+  direction: number,
+  split?: 'foot' | 'crest',
+) {
   const a = (direction * Math.PI) / 180,
     x = -Math.cos(a),
     z = -Math.sin(a)
@@ -216,12 +222,19 @@ export function slopePlan(b: Board, selection: number[], angle: number, directio
   })
   const low = Math.min(...points.map((p) => p.projection))
   const span = Math.max(...points.map((p) => p.projection)) - low
-  const grade = Math.min(Math.tan((angle * Math.PI) / 180), 3 / (span + extent))
-  const base = Math.max(extent * grade, Math.min(3 - span * grade, ...points.map((p) => p.h)))
+  const clearance = split === 'foot' ? 0 : extent
+  const grade = Math.min(Math.tan((angle * Math.PI) / 180), 3 / (span + clearance))
+  const base = Math.max(clearance * grade, Math.min(3 - span * grade, ...points.map((p) => p.h)))
   const heights = new Map(
     points.map((p) => [p.n, Math.min(3, base + (p.projection - low) * grade)]),
   )
-  return { heights, angle: (Math.atan(grade) * 180) / Math.PI }
+  const cuts = new Map<number, number>()
+  if (split)
+    for (const p of points) {
+      const offset = split === 'foot' ? p.projection - low : low + span - p.projection
+      if (offset < extent - 1e-8) cuts.set(p.n, Math.max(0, offset * grade))
+    }
+  return { heights, cuts, angle: (Math.atan(grade) * 180) / Math.PI }
 }
 export function terrain(
   d: GameDefinition,
@@ -229,12 +242,17 @@ export function terrain(
   action: string,
   height: number,
   radius: number,
-  incline?: { angle: number; direction: number; slip: number },
+  incline?: { angle: number; direction: number; slip: number; split?: 'foot' | 'crest' },
 ) {
   const b = d.board
   if (!selection.length || b.grid === 'none') return
-  const plan = incline ? slopePlan(b, selection, incline.angle, incline.direction) : undefined
-  const offsets = new Map<string, { h: number; x: number; z: number }>()
+  const plan = incline
+    ? slopePlan(b, selection, incline.angle, incline.direction, incline.split)
+    : undefined
+  const offsets = new Map<
+    string,
+    { h: number; before: ReturnType<typeof gradient>; after: ReturnType<typeof gradient> }
+  >()
   for (let n = 0; n < b.rows * b.cols; n++) {
     const dist = Math.min(...selection.map((k) => A.count(b, n, k)))
     if (dist && (action !== 'hill' || dist > radius)) continue
@@ -246,7 +264,13 @@ export function terrain(
       before = gradient(b, i, j)
     if (plan && incline) {
       t.height = plan.heights.get(n)!
-      t.slope = { ...incline, angle: Math.min(60, plan.angle) }
+      const { direction, slip, split } = incline
+      t.slope = { direction, slip, angle: Math.min(60, plan.angle) }
+      const inset = plan.cuts.get(n)
+      if (split && inset !== undefined) {
+        t.slope.split = split
+        if (inset > 0) t.slope.inset = inset
+      }
     } else {
       if (action === 'hill' || action === 'flat') delete t.slope
       t.height = round(
@@ -266,7 +290,7 @@ export function terrain(
       )
     }
     const after = gradient(b, i, j)
-    offsets.set(key, { h: t.height - old, x: after.x - before.x, z: after.z - before.z })
+    offsets.set(key, { h: t.height - old, before, after })
   }
   if (d.settings.astra) refit(d)
   else {
@@ -279,7 +303,12 @@ export function terrain(
       const delta = offsets.get(i + ',' + j)
       if (delta) {
         const [x, , z] = cell(b, i, j)
-        point[1] = round(point[1] + delta.h + delta.x * (point[0] - x) + delta.z * (point[2] - z))
+        point[1] = round(
+          point[1] +
+            delta.h +
+            rise(delta.after, point[0] - x, point[2] - z) -
+            rise(delta.before, point[0] - x, point[2] - z),
+        )
       }
     }
   }

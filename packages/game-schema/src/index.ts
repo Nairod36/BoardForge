@@ -280,6 +280,8 @@ const Cell = z
         angle: z.number().min(0).max(60),
         direction: bearing,
         slip: z.number().min(0).max(1),
+        split: z.enum(['foot', 'crest']).optional(),
+        inset: z.number().min(0).max(3).optional(),
       })
       .strict()
       .optional(),
@@ -430,7 +432,8 @@ function duelLayout(entities: Entity[]) {
   return (
     new Set(pack.map((c) => c.name)).size === 52 &&
     pack.every(
-      (c) => /^(?:[2-9]|10|[JQKA])[♠♥♦♣]$/u.test(c.name) && c.name === String(c.rank) + c.family,
+      (c) =>
+        /^(?:[2-9]|10|[JQKA])[♠♥♦♣]$/u.test(c.name) && c.name === String(c.rank) + c.family,
     )
   )
 }

@@ -15,7 +15,16 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Board, Entity, Kind, Vec } from '@tableverse/game-schema'
-import { cell, dimensions, place, round, gradient, trackMesh } from '@tableverse/shared'
+import {
+  cell,
+  dimensions,
+  place,
+  round,
+  gradient,
+  rise,
+  surfaceParts,
+  trackMesh,
+} from '@tableverse/shared'
 import { DieRoll } from './DieRoll'
 import { meshFromTriangles, mappedUV, pixelTexture } from './imports'
 import { model } from './models'
@@ -108,6 +117,43 @@ function terrain(b: Board, grid: boolean) {
         c = b.terrain[i + ',' + j]?.color ?? b.color
       const slope = gradient(b, i, j)
       const layer = (y: number, height: number, scale: number, color: string, solid = false) => {
+        if (slope.split) {
+          const positions: number[] = []
+          const faces = surfaceParts(b, slope, s * scale)
+          for (const face of faces) {
+            const top = face.map(([u, h, v]) => [u, h, v])
+            const bottom = face.map(([u, h, v]) => [u, (solid ? 0 : h) - height, v])
+            for (let k = 1; k + 1 < face.length; k++) {
+              positions.push(
+                ...top[0],
+                ...top[k],
+                ...top[k + 1],
+                ...bottom[0],
+                ...bottom[k + 1],
+                ...bottom[k],
+              )
+            }
+            const onFold = ([u, , v]: Vec) =>
+              Math.abs(u * slope.x + v * slope.z - slope.fold) < 1e-9
+            for (let k = 0; k < face.length; k++) {
+              const next = (k + 1) % face.length
+              if (faces.length === 2 && onFold(face[k]) && onFold(face[next])) continue
+              positions.push(
+                ...top[k],
+                ...bottom[k],
+                ...bottom[next],
+                ...top[k],
+                ...bottom[next],
+                ...top[next],
+              )
+            }
+          }
+          const mesh = new T.BufferGeometry()
+          mesh.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+          mesh.computeVertexNormals()
+          add(mesh, color, [x, y, z])
+          return
+        }
         const size = r * s * scale,
           rad = size / Math.sqrt(3)
         const g = hex
@@ -131,7 +177,7 @@ function terrain(b: Board, grid: boolean) {
         for (let n = 0; n < 3; n++) {
           const a = 7 * i + j * 4 + n * 2.1
           const pos: Vec = [x + Math.sin(a) * 0.31 * r, h + 0.005, z + Math.cos(a) * 0.31 * r]
-          pos[1] += slope.x * (pos[0] - x) + slope.z * (pos[2] - z)
+          pos[1] += rise(slope, pos[0] - x, pos[2] - z)
           if (water) add(new T.BoxGeometry(0.093 * r, 0.011, 0.022 * r), '#96dddf', pos)
           else if (h > 0.12)
             add(new T.ConeGeometry(0.031 * r, 0.083 * r, 4), n === 2 ? '#d1db78' : '#669554', pos)

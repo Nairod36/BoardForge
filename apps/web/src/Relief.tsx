@@ -259,6 +259,40 @@ export function useRelief(active: boolean) {
                 '盤面の高さに合わせて角度を制限します。平らにすると傾斜が消えます。滑りは物理オブジェクトに適用されます。',
               )}
             </p>
+            <h4>{tr('Couper en deux', 'Split in half', 'マスを二分割')}</h4>
+            <p>
+              {tr(
+                'Sélectionne une case ou toute la pente. La coupe passe au centre de la dernière case en bas ou en haut. Au-delà, le terrain reste plat.',
+                'Select one cell or the entire ramp. The slope levels out at the centre of the end cell, at the foot or crest.',
+                '1マスまたは坂全体を選択します。坂の下端または上端のマスの中心から先が平らになります。',
+              )}
+            </p>
+            <div className="as-row">
+              {(['foot', 'crest'] as const).map((split) => {
+                const label =
+                  split === 'foot'
+                    ? tr('Bas de pente', 'Ramp foot', '坂の下端')
+                    : tr('Haut de pente', 'Ramp crest', '坂の上端')
+                return (
+                  <button
+                    key={split}
+                    disabled={!valid.length}
+                    onClick={() =>
+                      edit(label, (doc) =>
+                        builder.terrain(doc, valid, 'slope', 0, 0, {
+                          angle,
+                          direction,
+                          slip: slip / 100,
+                          split,
+                        }),
+                      )
+                    }
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
             <button disabled={!valid.length} onClick={roll}>
               {tr('Tester avec une bille', 'Drop test marble', 'ビー玉で試す')}
             </button>

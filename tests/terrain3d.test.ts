@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { blank, entity } from '../packages/asset-library/src'
 import { Board, fromJSON, type TerrainTrack } from '../packages/game-schema/src'
-import { cell, gradient, place, trackMesh } from '../packages/shared/src'
+import { cell, gradient, rise, surfaceParts, place, trackMesh } from '../packages/shared/src'
 import { terrain } from '../packages/editor/src/astra'
 import { sandbox } from '../packages/physics/src'
 
@@ -60,4 +60,66 @@ it('provides a vertical loop and a grade-separated figure eight', () => {
   expect(fromJSON(JSON.stringify(d)).board.tracks).toEqual(d.board.tracks)
   expect(Board.safeParse({ ...d.board, tracks: Array(13).fill(loop) }).success).toBe(false)
   expect(Board.safeParse({ ...d.board, tracks: [{ ...loop, radius: -1 }] }).success).toBe(false)
+})
+
+for (const grid of ['hex', 'square'] as const)
+  it('joins two half faces without changing the cell identity on ' + grid, () => {
+    const doc = blank(),
+      b = doc.board
+    b.grid = grid
+    for (const direction of [0, 30, 45, 90, 177, 270, 360]) {
+      for (const split of ['foot', 'crest'] as const) {
+        terrain(doc, [32], 'flat', 0, 1)
+        terrain(doc, [32], 'slope', 0, 0, { angle: 30, direction, split, slip: 0.8 })
+        const [x, h, z] = cell(b, 2, 3)
+        const g = gradient(b, 2, 3)
+        const parts = surfaceParts(b, g)
+        expect(parts).toHaveLength(2)
+        const area = (face: number[][]) =>
+          face.reduce((sum, a, i) => {
+            const next = face[(i + 1) % face.length]
+            return sum + (a[2] * next[0] - a[0] * next[2]) / 2
+          }, 0)
+        const whole = surfaceParts(b, { ...g, split: undefined })[0]
+        for (const face of parts) {
+          expect(area(face)).toBeCloseTo(area(whole) / 2, 8)
+          expect(face.filter(([u, , v]) => Math.abs(g.x * u + g.z * v) < 1e-8)).toHaveLength(2)
+        }
+        const sample = (k: number) => place(b, x + k * g.x, z + k * g.z, false)[1]
+        expect(sample(0.3)).toBeCloseTo(h + (split === 'foot' ? 0.1 : 0), 2)
+        expect(sample(-0.3)).toBeCloseTo(h - (split === 'crest' ? 0.1 : 0), 2)
+        expect(fromJSON(JSON.stringify(doc)).board).toEqual(b)
+      }
+    }
+    terrain(doc, [32], 'slope', 0, 0, { angle: 20, direction: 0, slip: 0 })
+    expect(surfaceParts(b, gradient(b, 2, 3))).toHaveLength(1)
+  })
+
+it('joins a hex ramp to the low ground across a staggered row', () => {
+  const doc = blank(),
+    b = doc.board
+  b.grid = 'hex'
+  terrain(doc, [32, 33, 34, 24], 'slope', 0, 0, {
+    angle: 30,
+    direction: 345,
+    split: 'foot',
+    slip: 1,
+  })
+  const [x, h, z] = cell(b, 4, 3)
+  expect(h).toBe(0)
+  const g = gradient(b, 4, 3)
+  expect(g.split).toBe('foot')
+  for (const [i, j] of [
+    [3, 3],
+    [4, 2],
+  ]) {
+    const [u, y, v] = cell(b, i, j)
+    const other = gradient(b, i, j)
+    expect(h + rise(g, (u - x) / 2, (v - z) / 2)).toBeCloseTo(
+      y + rise(other, (x - u) / 2, (z - v) / 2),
+      7,
+    )
+  }
+  expect(surfaceParts(b, gradient(b, 4, 2))).toHaveLength(2)
+  expect(fromJSON(JSON.stringify(doc)).board).toEqual(b)
 })

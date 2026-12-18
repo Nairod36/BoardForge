@@ -1,4 +1,4 @@
-import { gradient } from './surfaces'
+import { gradient, rise } from './surfaces'
 import { dimensions, type Board, type Vec } from '@tableverse/game-schema'
 export const uid = () =>
   crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
@@ -37,7 +37,7 @@ export function place(b: Board, x: number, z: number, snap: boolean): Vec {
   const u = clamp(x, w),
     v = clamp(z, d),
     g = gradient(b, i, j)
-  return [u, Math.max(0, round(p[1] + (u - p[0]) * g.x + (v - p[2]) * g.z)), v]
+  return [u, Math.max(0, round(p[1] + rise(g, u - p[0], v - p[2]))), v]
 }
 
 type Coord = { i: number; j: number }
