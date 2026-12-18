@@ -11,3 +11,4 @@ export { preset, clampLens, zoomAt, type Shot, type Lens, type Steer } from './t
 export { ReactionIcon } from './ReactionIcon'
 export type { ProjectControls } from './ProjectTable'
 export { cardInk } from './cardInk'
+export { coverArt } from './parlorArt'

@@ -1,4 +1,3 @@
-import { Parlor } from './Parlor'
 import { Door } from './Visits'
 import { RoomLibrary } from './RoomLibrary'
 import { DoorOpen, BookOpen, Hammer } from 'lucide-react'
@@ -351,28 +350,17 @@ export function Salon({ view }: { view: RoomView }) {
         </div>
         <div className="table-view">
           <div className="hall-stage" ref={stage}>
-            {play && view.game.match?.parlor ? (
-              <Parlor
-                key={view.game.match.id}
-                game={view.game}
-                seat={view.seat}
-                can={play.can}
-                choose={play.choose}
-                name={(i) => view.presence[i]?.name || view.game.players[i]?.name || 'J' + (i + 1)}
-              />
-            ) : (
-              <MeetingTable
-                onPlace={visit}
-                panel={panel}
-                onScreen={play ? undefined : () => toggle(true)}
-                play={play}
-                controls={project}
-                decorPreview={draft}
-                focus={!draft && follow}
-                view={view}
-                onTable={inspect}
-              />
-            )}
+            <MeetingTable
+              onPlace={visit}
+              panel={panel}
+              onScreen={play ? undefined : () => toggle(true)}
+              play={play}
+              controls={project}
+              decorPreview={draft}
+              focus={!draft && follow}
+              view={view}
+              onTable={inspect}
+            />
           </div>
           {view.salon && (
             <MediaCenter

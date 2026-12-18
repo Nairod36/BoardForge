@@ -54,6 +54,7 @@ export function scopa(s: GameState, m: Match): Option[] {
       const label = f(c) + (cards.length ? ' prend ' + cards.map(f).join(' + ') : ' sur le tapis')
       return {
         label,
+        card: c,
         amount: cards.length + (cards.includes(36) ? 5 : 0),
         apply() {
           m.hands[a].splice(i, 1)
@@ -174,6 +175,7 @@ export function tarot(s: GameState, m: Match): Option[] {
   if (p.phase === 'Écarter six cartes') {
     const ordinary = hand.filter((c) => c < 56 && !king(c))
     return (ordinary.length ? ordinary : hand.filter((c) => trump(c) && !bout(c))).map((c) => ({
+      card: c,
       label: f(c),
       apply() {
         hand.splice(hand.indexOf(c), 1)
@@ -189,6 +191,7 @@ export function tarot(s: GameState, m: Match): Option[] {
     }))
   }
   return playable(hand, m.market).map((c) => ({
+    card: c,
     label: f(c),
     apply() {
       hand.splice(hand.indexOf(c), 1)
