@@ -1109,7 +1109,9 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       leave()
       e.preventDefault()
       coords(e)
-      const q = plane(),
+      const q =
+          ray.intersectObjects(scene.children, true).find((h) => h.object.userData.terrain)
+            ?.point ?? plane(),
         p = latest.current,
         kind = e.dataTransfer?.getData('application/tableverse')
       if (kind && !p.playing) p.onDrop(kind as Kind, place(p.board, q.x, q.z, p.snap))

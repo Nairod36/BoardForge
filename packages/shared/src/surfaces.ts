@@ -257,3 +257,41 @@ export function trackMesh(t: TerrainTrack) {
   }
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) }
 }
+
+// Placement uses the same triangle faces as the live preview and Rapier.
+// Keep the plain grid height outside the custom mesh, including concave gaps.
+const placementCache = new WeakMap<
+  TerrainTrack,
+  { key: string; mesh: ReturnType<typeof trackMesh> }
+>()
+export function terrainTop(board: Board, x: number, z: number, floor: number) {
+  let y = floor
+  for (const track of board.tracks ?? []) {
+    if (track.kind !== 'path' && track.kind !== 'area') continue
+    const key = JSON.stringify(track)
+    let cached = placementCache.get(track)
+    if (cached?.key !== key) {
+      cached = { key, mesh: trackMesh(track) }
+      placementCache.set(track, cached)
+    }
+    const { vertices: v, indices: idx } = cached.mesh
+    for (let k = 0; k < idx.length; k += 3) {
+      const a = idx[k] * 3,
+        b = idx[k + 1] * 3,
+        c = idx[k + 2] * 3
+      const ux = v[b] - v[a],
+        uz = v[b + 2] - v[a + 2],
+        vx = v[c] - v[a],
+        vz = v[c + 2] - v[a + 2]
+      const det = ux * vz - uz * vx
+      if (det >= -1e-10) continue
+      const dx = x - v[a],
+        dz = z - v[a + 2],
+        u = (dx * vz - dz * vx) / det,
+        w = (ux * dz - uz * dx) / det
+      if (u >= -1e-6 && w >= -1e-6 && u + w <= 1 + 1e-6)
+        y = Math.max(y, v[a + 1] + u * (v[b + 1] - v[a + 1]) + w * (v[c + 1] - v[a + 1]))
+    }
+  }
+  return y
+}

@@ -246,3 +246,42 @@ it('creates a graded ribbon with straight or smooth sections and closed seams', 
       expect(vertices[(smooth ? 8 : 1) * 12 + 1]).toBeCloseTo(1.7)
     }
 })
+it('places pieces on a transformed surface and leaves concave cutouts empty', () => {
+  const board = blank().board
+  const t = { ...land, x: 0, z: 0 }
+  board.tracks = [t]
+  const [x, , z] = terrainPoint(t, [1, 0, 1])
+  expect(place(board, x, z, false)[1]).toBeCloseTo(1.3, 2)
+  const gap = terrainPoint(t, [1, 0, 1.7])
+  expect(place(board, gap[0], gap[2], false)[1]).toBe(0)
+  t.base = 1.7
+  expect(place(board, x, z, false)[1]).toBeCloseTo(2.3, 2)
+})
+it('supports a sphere on an elevated custom terrain in the physics sandbox', async () => {
+  const board = blank().board
+  board.tracks = [
+    {
+      ...land,
+      x: 0,
+      z: 0,
+      base: 1,
+      points: [
+        [-2, 0, -2],
+        [2, 0, -2],
+        [2, 0, 2],
+        [-2, 0, 2],
+      ],
+    },
+  ]
+  const ball = entity('sphere', [0, 2, 0])
+  ball.components.PhysicsBody = {
+    shape: 'ball',
+    fixed: false,
+    vx: 0,
+    vz: 0,
+    bounce: 0,
+    friction: 0.5,
+  }
+  const frames = await sandbox(board, [ball])
+  expect(frames.at(-1)!.get(ball.id)![1]).toBeCloseTo(1, 1)
+})
