@@ -81,8 +81,15 @@ export function useTerrainStudio(active: boolean, origin: Vec) {
     [w, d] = dimensions(b)
   const [selected, pick] = useState(-1)
   const [mode, tool] = useState<'move' | 'points' | 'lift'>('move')
-  const [drawing, draw] = useState<'path' | 'area'>()
-  const [points, mark] = useState<Vec[]>([])
+  const draft = useEditor((s) => s.terrainDraft)
+  const drawing = draft?.kind
+  const [ghost, trace] = useState<Vec[]>()
+  const points = ghost ?? draft?.current ?? []
+  const tintGroup = useRef<symbol | undefined>(undefined)
+  function commitPoints(next: Vec[]) {
+    trace(undefined)
+    useEditor.getState().commitStroke(next)
+  }
   const [vertex, focus] = useState(0)
   const [preview, show] = useState<Body>()
   const [preset, choose] = useState<'loop' | 'eight' | 'wave'>('loop')
@@ -110,8 +117,9 @@ export function useTerrainStudio(active: boolean, origin: Vec) {
     tool('move')
     focus(0)
     show(undefined)
-    draw(undefined)
-    mark([])
+    if (useEditor.getState().terrainDraft) useEditor.setState({ terrainDraft: undefined })
+    trace(undefined)
+
     warn('')
     stroke.current = undefined
   }
@@ -143,7 +151,7 @@ export function useTerrainStudio(active: boolean, origin: Vec) {
     })
     select(tracks.length)
   }
-  function patch(delta: Partial<Body>, done = true) {
+  function patch(delta: Partial<Body>, done = true, group?: symbol) {
     if (!original) return
     const t = { ...original, ...delta }
     if (!Track.safeParse(t).success) {
@@ -157,9 +165,13 @@ export function useTerrainStudio(active: boolean, origin: Vec) {
       return
     }
     show(undefined)
-    edit(title, (draft) => {
-      draft.board.tracks![selected] = t
-    })
+    edit(
+      title,
+      (draft) => {
+        draft.board.tracks![selected] = t
+      },
+      group,
+    )
   }
   function movePoint(i: number, v: Vec, done = true) {
     if (!original?.points) return
@@ -221,6 +233,7 @@ export function useTerrainStudio(active: boolean, origin: Vec) {
     handles,
     paths,
     cancel() {
+      trace(undefined)
       show(undefined)
       stroke.current = undefined
       warn('')
@@ -235,9 +248,12 @@ export function useTerrainStudio(active: boolean, origin: Vec) {
       const dist = last ? Math.hypot(point[0] - last[0], point[2] - last[2]) : Infinity
       if (list.length < 64 && dist >= (done ? 0.04 : Math.max(0.18, b.cellSize * 0.35))) {
         list.push(point)
-        mark(list.slice())
+        trace(list.slice())
       }
-      if (done) stroke.current = undefined
+      if (done) {
+        commitPoints(list.slice())
+        stroke.current = undefined
+      }
     }
     const line = points.map(([x, y, z]): Vec => [x, y + 0.1, z])
     if (line.length) paths.push(drawing === 'area' && line.length >= 3 ? [...line, line[0]] : line)
@@ -246,8 +262,10 @@ export function useTerrainStudio(active: boolean, origin: Vec) {
         point,
         name: types[drawing] + ' ' + (i + 1),
         label: String(i + 1),
-        drag(v) {
-          mark(points.map((p, k) => (k === i ? [snapTo(v[0]), p[1], snapTo(v[2])] : p)))
+        drag(v, done) {
+          const next = points.map((p, k): Vec => (k === i ? [snapTo(v[0]), p[1], snapTo(v[2])] : p))
+          if (done) commitPoints(next)
+          else trace(next)
         },
       }),
     )
@@ -410,7 +428,7 @@ export function useTerrainStudio(active: boolean, origin: Vec) {
             aria-pressed={drawing === k}
             onClick={() => {
               select(-1)
-              draw(k)
+              useEditor.setState({ terrainDraft: { kind: k, past: [], current: [], future: [] } })
             }}
           >
             ＋ {types[k]}
@@ -471,7 +489,7 @@ export function useTerrainStudio(active: boolean, origin: Vec) {
             {tr('Créer le terrain', 'Create terrain', '地形を作成')}
           </button>
           <div className="as-row">
-            <button disabled={!points.length} onClick={() => mark(points.slice(0, -1))}>
+            <button disabled={!points.length} onClick={() => commitPoints(points.slice(0, -1))}>
               {tr('Dernier point −', 'Undo point', '最後の点を削除')}
             </button>
             <button onClick={() => select(-1)}>{tr('Annuler', 'Cancel', 'キャンセル')}</button>
@@ -708,7 +726,13 @@ export function useTerrainStudio(active: boolean, origin: Vec) {
                   <input
                     type="color"
                     value={body.tint ?? paints[body.texture ?? 'classic'][0]}
-                    onChange={(e) => patch({ tint: e.target.value })}
+                    onPointerDown={() => {
+                      tintGroup.current = Symbol('tint')
+                    }}
+                    onBlur={() => {
+                      tintGroup.current = undefined
+                    }}
+                    onChange={(e) => patch({ tint: e.target.value }, true, tintGroup.current)}
                   />
                 </label>
                 <Num

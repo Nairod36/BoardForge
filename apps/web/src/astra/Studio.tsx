@@ -59,8 +59,7 @@ export function AstraStudio({
     undo,
     select,
     selected,
-    past,
-    future,
+    canUndo,
     load,
     status,
     notice,
@@ -448,7 +447,7 @@ export function AstraStudio({
                     undo()
                     previewSet(undefined)
                   }}
-                  disabled={!past.length}
+                  disabled={!canUndo()}
                 >
                   <Undo2 />
                 </Icon>
@@ -458,7 +457,7 @@ export function AstraStudio({
                     undo(true)
                     previewSet(undefined)
                   }}
-                  disabled={!future.length}
+                  disabled={!canUndo(true)}
                 >
                   <Redo2 />
                 </Icon>

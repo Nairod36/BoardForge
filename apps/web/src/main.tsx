@@ -280,8 +280,7 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
     notice,
     notify,
     undo,
-    past,
-    future,
+    canUndo,
     game,
     play,
     send,
@@ -396,16 +395,18 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (e.defaultPrevented) return
+      const historyKey = (e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())
       if (
         document.querySelector('dialog[open], .book-setup') ||
         (linked && document.querySelector('.shade')) ||
         (e.target instanceof HTMLInputElement &&
           !(
-            e.target.type === 'range' &&
-            (e.ctrlKey || e.metaKey) &&
-            ['z', 'y'].includes(e.key.toLowerCase())
+            historyKey &&
+            (e.target.type === 'range' ||
+              (relief && ['color', 'checkbox', 'file'].includes(e.target.type)))
           )) ||
-        e.target instanceof HTMLSelectElement ||
+        (e.target instanceof HTMLSelectElement && !(relief && historyKey)) ||
         e.target instanceof HTMLTextAreaElement
       )
         return
@@ -732,14 +733,14 @@ function BaseStudio({ linked = false, armies }: { linked?: boolean; armies?: Arm
               <>
                 <Icon
                   title={translate('Annuler · Ctrl Z')}
-                  disabled={!past.length}
+                  disabled={!canUndo()}
                   onClick={() => undo()}
                 >
                   <Undo2 />
                 </Icon>
                 <Icon
                   title={translate('Rétablir · Ctrl Shift Z')}
-                  disabled={!future.length}
+                  disabled={!canUndo(true)}
                   onClick={() => undo(true)}
                 >
                   <Redo2 />

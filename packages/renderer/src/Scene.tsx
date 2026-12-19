@@ -22,6 +22,9 @@ import { DieRoll } from './DieRoll'
 import { meshFromTriangles, mappedUV, pixelTexture } from './imports'
 import { model } from './models'
 
+function isHistoryShortcut(e: KeyboardEvent) {
+  return (e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())
+}
 export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'paint' | 'path'
 type Transform = Entity['components']['Transform']
 type Badge = { text: string; icons: string }
@@ -1038,6 +1041,15 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       setDrag(undefined)
     }
     function key(e: KeyboardEvent) {
+      if (
+        (movingTerrain || brush) &&
+        latest.current.tactical?.terrainEdit &&
+        isHistoryShortcut(e)
+      ) {
+        e.preventDefault()
+        cancel()
+        return
+      }
       if (e.key === 'Escape') cancel()
     }
     function up(ev: PointerEvent) {
@@ -1124,7 +1136,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     el.addEventListener('dragleave', leave)
     window.addEventListener('dragend', leave)
     el.addEventListener('drop', drop)
-    window.addEventListener('keydown', key)
+    window.addEventListener('keydown', key, true)
     el.dataset.sceneReady = camera instanceof T.OrthographicCamera ? 'top' : 'perspective'
     return () => {
       releaseZoom()
@@ -1138,7 +1150,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       el.removeEventListener('dragleave', leave)
       window.removeEventListener('dragend', leave)
       el.removeEventListener('drop', drop)
-      window.removeEventListener('keydown', key)
+      window.removeEventListener('keydown', key, true)
       controls.removeEventListener('change', update)
       controls.dispose()
     }
@@ -1274,11 +1286,16 @@ function SegmentHandle({
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (active.current && label && isHistoryShortcut(e)) {
+        e.preventDefault()
+        reset()
+        return
+      }
       if (e.key === 'Escape') reset()
     }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [cancel])
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [cancel, label])
   function move(ev: React.PointerEvent<HTMLButtonElement>, done: boolean) {
     const ref = active.current
     if (!ref || ref.id !== ev.pointerId) return
