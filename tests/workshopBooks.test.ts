@@ -270,3 +270,88 @@ it('validates the selected statistics and their default values', () => {
     expect(() => parse(invalid)).toThrow()
   }
 })
+
+it('isolates relief history per visit, preserving previous edits and redo outside relief', () => {
+  const state = useEditor.getState,
+    previous = state()
+  try {
+    state().load(blank())
+    state().edit('title', (d) => {
+      d.metadata.name = 'Before terrain'
+    })
+    const before = state().doc
+    state().goTo('relief')
+    expect(state().canUndo()).toBe(false)
+    state().undo()
+    expect(state().doc).toBe(before)
+    state().edit('terrain', (d) => {
+      d.board.tracks = [{ kind: 'wave', x: 0, z: 0, base: 1, radius: 1, width: 0.4, direction: 0 }]
+    })
+    const group = Symbol()
+    for (const tint of ['#123456', '#112233'])
+      state().edit(
+        'tint',
+        (d) => {
+          d.board.tracks![0].tint = tint
+        },
+        group,
+      )
+    state().undo()
+    expect(state().doc.board.tracks![0].tint).toBeUndefined()
+    state().undo(true)
+    expect(state().doc.board.tracks![0].tint).toBe('#112233')
+    state().undo()
+    state().undo()
+    state().undo()
+    expect(state().doc).toBe(before)
+    expect(state().canUndo(true)).toBe(true)
+    state().goTo('layout')
+    state().goTo('relief')
+    expect(state().canUndo(true)).toBe(false)
+    state().undo(true)
+    expect(state().doc).toBe(before)
+    state().goTo('layout')
+    state().undo(true)
+    expect(state().doc.board.tracks?.length).toBe(1)
+    state().undo()
+    state().undo()
+    expect(state().doc.metadata.name).not.toBe('Before terrain')
+  } finally {
+    useEditor.setState(previous, true)
+  }
+})
+it('undoes an entire stroke, not each sample, and clears only the draft redo branch on new input', () => {
+  const state = useEditor.getState,
+    previous = state()
+  try {
+    state().goTo('relief')
+    state().edit('height', (d) => {
+      d.board.thickness = 0.66
+    })
+    const doc = state().doc
+    useEditor.setState({ terrainDraft: { kind: 'path', past: [], current: [], future: [] } })
+    state().commitStroke([[0, 0, 0]])
+    state().commitStroke([
+      [0, 0, 0],
+      [1, 0, 1],
+      [2, 0, 2],
+    ])
+    state().undo()
+    expect(state().terrainDraft?.current).toEqual([[0, 0, 0]])
+    state().undo(true)
+    expect(state().terrainDraft?.current.length).toBe(3)
+    state().undo()
+    state().commitStroke([
+      [0, 0, 0],
+      [0, 0, 1],
+    ])
+    expect(state().canUndo(true)).toBe(false)
+    state().undo()
+    state().undo()
+    state().undo()
+    expect(state().terrainDraft?.current).toEqual([])
+    expect(state().doc).toBe(doc)
+  } finally {
+    useEditor.setState(previous, true)
+  }
+})

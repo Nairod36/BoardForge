@@ -35,6 +35,7 @@ export function openDraft(id: string | undefined) {
     authoring: undefined,
     profileToOpen: undefined,
     workspace: 'layout',
+    terrainDraft: undefined,
     past: [],
     future: [],
     clipboard: [],
@@ -46,7 +47,7 @@ export function openDraft(id: string | undefined) {
   })
   if (id) storageKey = portableKey + '.' + id
 }
-type Entry = { doc: GameDefinition; label: string; group?: symbol }
+type Entry = { doc: GameDefinition; label: string; group?: symbol; reliefSession?: symbol }
 type Model = { name: string } & ({ kit: string } | { triangles: number[] })
 type Authoring = 'rules' | 'army' | 'field'
 let suspended: State | undefined
@@ -63,6 +64,7 @@ export function beginAuthoring(doc: GameDefinition, kind: Authoring) {
     authoring: kind,
     workspace: kind === 'field' ? 'layout' : kind,
     selected: [],
+    terrainDraft: undefined,
     past: [],
     future: [],
     clipboard: [],
@@ -83,6 +85,11 @@ type State = {
   authoring?: Authoring
   profileToOpen?: string
   workspace: Workspace
+  reliefSession?: symbol
+  // Draft points are transient. Do not save incomplete contours as project geometry.
+  terrainDraft?: { kind: 'path' | 'area'; past: Vec[][]; current: Vec[]; future: Vec[][] }
+  commitStroke: (points: Vec[]) => void
+  canUndo: (forward?: boolean) => boolean
   goTo: (next: Workspace) => void
   doc: GameDefinition
   selected: string[]
@@ -129,8 +136,13 @@ export const useEditor = create<State>((set, get) => ({
   doc,
   workspace: 'layout',
   goTo(workspace) {
+    if (workspace === get().workspace) return
     if (workspace === 'layout' || workspace === 'relief' || get().doc.settings.astra)
-      set({ workspace })
+      set({
+        workspace,
+        terrainDraft: undefined,
+        reliefSession: workspace === 'relief' ? Symbol('relief') : undefined,
+      })
   },
   selected: doc.entities.length ? expandSelection(doc, [doc.entities[0].id]) : [],
   past: [],
@@ -145,6 +157,7 @@ export const useEditor = create<State>((set, get) => ({
   },
   edit(label, f, group) {
     const { doc, game, past, notify } = get()
+    const reliefSession = get().workspace === 'relief' ? get().reliefSession : undefined
     if (game) return
     try {
       const draft = structuredClone(doc)
@@ -166,9 +179,9 @@ export const useEditor = create<State>((set, get) => ({
       set({
         doc: next,
         past:
-          group && past.at(-1)?.group === group
+          group && past.at(-1)?.group === group && past.at(-1)?.reliefSession === reliefSession
             ? past
-            : [...past.slice(-59), { doc, label, group }],
+            : [...past.slice(-59), { doc, label, group, reliefSession }],
         future: [],
       })
     } catch (e) {
@@ -277,12 +290,47 @@ export const useEditor = create<State>((set, get) => ({
     edit('Duplication', (d) => d.entities.push(...clones))
     if (doc !== get().doc) set({ selected: clones.map((e) => e.id) })
   },
+  commitStroke(current) {
+    const draft = get().terrainDraft
+    if (!draft || get().game || JSON.stringify(current) === JSON.stringify(draft.current)) return
+    set({
+      terrainDraft: {
+        kind: draft.kind,
+        current,
+        past: [...draft.past.slice(-99), draft.current],
+        future: [],
+      },
+    })
+  },
+  // Keep project history intact, but never cross the boundary of this visit to Relief.
+  canUndo(forward = false) {
+    const { past, future, workspace, reliefSession, game, terrainDraft } = get()
+    if (terrainDraft) return !game && (forward ? terrainDraft.future : terrainDraft.past).length > 0
+    const item = forward ? future[0] : past.at(-1)
+    return (
+      !game &&
+      !!item &&
+      (workspace !== 'relief' || (!!reliefSession && item.reliefSession === reliefSession))
+    )
+  },
   undo(forward = false) {
-    const { doc, past, future, game } = get()
-    if (game) return
+    const { doc, past, future } = get()
+    if (!get().canUndo(forward)) return
+    const d = get().terrainDraft
+    if (d) {
+      set({
+        terrainDraft: {
+          kind: d.kind,
+          current: forward ? d.future[0] : d.past.at(-1)!,
+          past: forward ? [...d.past, d.current] : d.past.slice(0, -1),
+          future: forward ? d.future.slice(1) : [d.current, ...d.future],
+        },
+      })
+      return
+    }
     const item = forward ? future[0] : past.at(-1)
     if (!item) return
-    const entry = { doc, label: item.label }
+    const entry = { doc, label: item.label, reliefSession: item.reliefSession }
     set({
       doc: item.doc,
       workspace:
@@ -316,6 +364,7 @@ export const useEditor = create<State>((set, get) => ({
       selected: next.entities.length ? expandSelection(next, [next.entities[0].id]) : [],
       profileToOpen: undefined,
       workspace: 'layout',
+      terrainDraft: undefined,
     })
   },
   play(on, preview = get().preview) {
