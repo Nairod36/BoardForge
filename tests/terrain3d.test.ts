@@ -1,7 +1,16 @@
 import { expect, it } from 'vitest'
 import { blank, entity } from '../packages/asset-library/src'
-import { Board, fromJSON, type TerrainTrack } from '../packages/game-schema/src'
-import { cell, gradient, rise, surfaceParts, place, trackMesh } from '../packages/shared/src'
+import { Board, fromJSON, type Vec, type TerrainTrack } from '../packages/game-schema/src'
+import {
+  cell,
+  gradient,
+  rise,
+  surfaceParts,
+  place,
+  trackMesh,
+  terrainLocal,
+  terrainPoint,
+} from '../packages/shared/src'
 import { terrain } from '../packages/editor/src/astra'
 import { sandbox } from '../packages/physics/src'
 
@@ -58,7 +67,7 @@ it('provides a vertical loop and a grade-separated figure eight', () => {
   expect(ribbon[16 * 12 + 2]).not.toEqual(ribbon[112 * 12 + 2])
   d.board.tracks = [track, loop]
   expect(fromJSON(JSON.stringify(d)).board.tracks).toEqual(d.board.tracks)
-  expect(Board.safeParse({ ...d.board, tracks: Array(13).fill(loop) }).success).toBe(false)
+  expect(Board.safeParse({ ...d.board, tracks: Array(49).fill(loop) }).success).toBe(false)
   expect(Board.safeParse({ ...d.board, tracks: [{ ...loop, radius: -1 }] }).success).toBe(false)
 })
 
@@ -151,3 +160,89 @@ for (const grid of ['hex', 'square'] as const)
       }
     }
   })
+
+const land: TerrainTrack = {
+  kind: 'area',
+  base: 0.7,
+  radius: 1,
+  x: 2,
+  z: -1,
+  direction: 33,
+  width: 0.6,
+  thickness: 0.4,
+  scaleX: 1.3,
+  scaleZ: 0.7,
+  texture: 'rock',
+  tint: '#868486',
+  points: [
+    [0, 0, 0],
+    [2, 0, 0],
+    [2, 0, 2],
+    [1, 0.6, 1],
+    [0, 0, 2],
+  ],
+}
+it('keeps edited local coordinates and texture through rotation, scaling and save', () => {
+  const doc = blank()
+  doc.board.tracks = [land]
+  expect(fromJSON(JSON.stringify(doc)).board.tracks).toEqual([land])
+  for (const point of land.points!) {
+    const local = terrainLocal(land, terrainPoint(land, point))
+    point.forEach((v, i) => expect(local[i]).toBeCloseTo(v))
+  }
+})
+it('triangulates concave contours in either orientation with watertight sides', () => {
+  for (const points of [land.points!, land.points!.slice().reverse()]) {
+    const { vertices, indices } = trackMesh({ ...land, points })
+    expect(indices.length).toBe(48)
+    const edges = new Map<string, number>()
+    for (let i = 0; i < indices.length; i++) {
+      const x = indices[i],
+        y = indices[i % 3 === 2 ? i - 2 : i + 1]
+      const key = [Math.min(x, y), Math.max(x, y)].join()
+      edges.set(key, (edges.get(key) ?? 0) + (x < y ? 1 : -1))
+    }
+    expect([...edges.values()].every((v) => v === 0)).toBe(true)
+    for (let i = 1; i < vertices.length; i += 6)
+      expect(vertices[i] - vertices[i + 3]).toBeCloseTo(0.4)
+  }
+})
+it('rejects malformed shapes before loading a scene', () => {
+  const b = blank().board
+  const invalid: Partial<TerrainTrack>[] = [
+    { points: undefined },
+    {
+      points: [
+        [0, 0, 0],
+        [2, 0, 2],
+        [2, 0, 0],
+        [0, 0, 2],
+      ],
+    },
+    {
+      kind: 'path',
+      points: [
+        [0, 0, 0],
+        [0, 2, 0],
+      ],
+    },
+    { thickness: 0 },
+    { scaleX: -1 },
+  ]
+  for (const value of invalid)
+    expect(Board.safeParse({ ...b, tracks: [{ ...land, ...value }] }).success).toBe(false)
+})
+it('creates a graded ribbon with straight or smooth sections and closed seams', () => {
+  const points: Vec[] = [
+    [0, 0, 0],
+    [2, 1, 0],
+    [2, 2, 2],
+  ]
+  for (const smooth of [false, true])
+    for (const closed of [true, false]) {
+      const { vertices, indices } = trackMesh({ ...land, kind: 'path', points, smooth, closed })
+      expect([...vertices].every(Number.isFinite)).toBe(true)
+      expect(Math.max(...indices)).toBeLessThan(vertices.length / 3)
+      expect(vertices[(smooth ? 8 : 1) * 12 + 1]).toBeCloseTo(1.7)
+    }
+})

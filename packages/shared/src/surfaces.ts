@@ -1,4 +1,4 @@
-import type { Board, TerrainTrack, Vec } from '@tableverse/game-schema'
+import { terrainCap, type Board, type TerrainTrack, type Vec } from '@tableverse/game-schema'
 
 const radians = Math.PI / 180
 export function footprint(b: Board): Vec[] {
@@ -51,9 +51,11 @@ export function rise(g: Grade, x: number, z: number) {
 export function surfaceParts(b: Board, g: Grade, scale = 1): Vec[][] {
   const corners = footprint(b)
   if (b.grid !== 'hex') corners.reverse()
-  const outline = corners.map(
-    ([x, , z]): Vec => [x * scale, rise(g, x * scale, z * scale), z * scale],
-  )
+  const outline = corners.map(([x, , z]): Vec => [
+    x * scale,
+    rise(g, x * scale, z * scale),
+    z * scale,
+  ])
   const length = Math.hypot(g.x, g.z)
   if (!g.split || !length) return [outline]
   if (Math.abs(g.fold) >= Math.max(...outline.map(([x, , z]) => x * g.x + z * g.z)) - 1e-9 * length)
@@ -75,10 +77,120 @@ export function surfaceParts(b: Board, g: Grade, scale = 1): Vec[][] {
   })
 }
 
+export function terrainPoint(t: TerrainTrack, [x, y, z]: Vec): Vec {
+  const a = t.direction * radians,
+    c = Math.cos(a),
+    s = Math.sin(a),
+    r = t.radius
+  x *= t.scaleX ?? 1
+  z *= t.scaleZ ?? 1
+  return [t.x + r * (x * c - z * s), t.base + y * r, t.z + r * (x * s + z * c)]
+}
+export function terrainLocal(t: TerrainTrack, [x, y, z]: Vec): Vec {
+  const a = t.direction * radians,
+    c = Math.cos(a),
+    s = Math.sin(a),
+    r = t.radius
+  return [
+    ((x - t.x) * c + (z - t.z) * s) / r / (t.scaleX ?? 1),
+    (y - t.base) / r,
+    ((z - t.z) * c - (x - t.x) * s) / r / (t.scaleZ ?? 1),
+  ]
+}
+function terrainSolid(t: TerrainTrack) {
+  const p = t.points!,
+    n = p.length,
+    h = t.thickness ?? 0.08
+  const vertices: number[] = [],
+    indices: number[] = []
+  function quad(a: number, b: number, c: number, d: number) {
+    indices.push(a, b, c, a, c, d)
+  }
+  if (t.kind === 'area') {
+    const cap = terrainCap(p) ?? []
+    for (const [x, y, z] of p.map((v) => terrainPoint(t, v))) vertices.push(x, y, z, x, y - h, z)
+    for (let i = 0; i < cap.length; i += 3) {
+      const a = cap[i] * 2,
+        b = cap[i + 1] * 2,
+        c = cap[i + 2] * 2
+      indices.push(a, b, c, c + 1, b + 1, a + 1)
+    }
+    const clockwise =
+      p.reduce((sum, [x, , z], i) => sum + x * p[(i + 1) % n][2] - z * p[(i + 1) % n][0], 0) < 0
+    for (let i = 0; i < n; i++) {
+      const a = i * 2,
+        b = ((i + 1) % n) * 2
+      if (clockwise) quad(b, a, a + 1, b + 1)
+      else quad(a, b, b + 1, a + 1)
+    }
+  } else {
+    const at = (i: number) => p[t.closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))]
+    const path: Vec[] = []
+    const steps = t.smooth ? 8 : 1
+    for (let i = 0; i < (t.closed ? n : n - 1); i++) {
+      const a = at(i - 1),
+        b = at(i),
+        c = at(i + 1),
+        d = at(i + 2)
+      for (let j = 0; j < steps; j++) {
+        const u = j / steps
+        const axis = (k: number) =>
+          b[k] +
+          0.5 *
+            u *
+            (c[k] -
+              a[k] +
+              u * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + u * (3 * (b[k] - c[k]) + d[k] - a[k])))
+        path.push([axis(0), axis(1), axis(2)])
+      }
+    }
+    if (!t.closed) path.push(p[n - 1])
+    const normal = (a: Vec, b: Vec) => {
+      const x = b[0] - a[0],
+        z = b[2] - a[2],
+        l = Math.hypot(x, z) || 1
+      return [-z / l, x / l]
+    }
+    path.forEach((v, i) => {
+      const prev = path[i - 1] ?? (t.closed ? path.at(-1)! : v),
+        next = path[i + 1] ?? (t.closed ? path[0] : v)
+      const a = normal(prev, v),
+        b = normal(v, next)
+      let x = a[0] + b[0],
+        z = a[1] + b[1]
+      const length = Math.hypot(x, z)
+      if (length < 1e-6) {
+        ;[x, z] = b
+      } else {
+        x /= length
+        z /= length
+      }
+      // Limit the miter at tight corners.
+      const w = (0.5 * t.width) / t.radius / Math.max(0.5, x * b[0] + z * b[1], x * a[0] + z * a[1])
+      for (const dy of [0, -h])
+        for (const k of [-w, w])
+          vertices.push(...terrainPoint(t, [v[0] + k * x, v[1] + dy / t.radius, v[2] + k * z]))
+      const l = i * 4,
+        r = ((i + 1) % path.length) * 4
+      if (r || t.closed) {
+        quad(l, l + 1, r + 1, r)
+        quad(l + 2, r + 2, r + 3, l + 3)
+        quad(l, r, r + 2, l + 2)
+        quad(l + 1, l + 3, r + 3, r + 1)
+      } else {
+        quad(0, 2, 3, 1)
+        quad(l, l + 1, l + 3, l + 2)
+      }
+    })
+  }
+  return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) }
+}
+
 // A single indexed solid for Three and Rapier. Four vertices per section:
 // top left/right and underside left/right. Keep the loop's lateral axis
 // continuous through the vertical tangents, where a world-up frame flips.
 export function trackMesh(t: TerrainTrack) {
+  if (t.kind === 'area' || t.kind === 'path') return terrainSolid(t)
   const vertices: number[] = [],
     indices: number[] = []
   const yaw = t.direction * radians,
@@ -87,6 +199,8 @@ export function trackMesh(t: TerrainTrack) {
   const r = t.radius,
     width = t.width
   function point(x: number, y: number, z: number) {
+    x *= t.scaleX ?? 1
+    z *= t.scaleZ ?? 1
     vertices.push(t.x + c * x - s * z, t.base + y, t.z + s * x + c * z)
   }
   function quad(a: number, b: number, c: number, d: number) {
@@ -125,7 +239,7 @@ export function trackMesh(t: TerrainTrack) {
       z = 0
       y = r * (1 - Math.cos(a)) * 0.5
     }
-    for (const depth of [0, 0.08])
+    for (const depth of [0, t.thickness ?? 0.08])
       for (const side of [-width / 2, width / 2])
         point(x + side * wx - depth * nx, y - depth * ny, z + side * wz)
     const k = n * 4

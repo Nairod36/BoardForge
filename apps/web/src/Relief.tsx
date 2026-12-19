@@ -1,9 +1,10 @@
+import { useTerrainStudio } from './TerrainStudio'
 import { useEffect, useRef, useState } from 'react'
 import type { SceneProps } from '@tableverse/renderer'
 import { entity } from '@tableverse/asset-library'
 import { sandbox } from '@tableverse/physics'
-import type { TerrainTrack, Vec } from '@tableverse/game-schema'
-import { cell, nearest, dimensions, trackMesh } from '@tableverse/shared'
+import type { Vec } from '@tableverse/game-schema'
+import { cell, nearest } from '@tableverse/shared'
 import { builder, useEditor } from '@tableverse/editor'
 import { Num } from './astra/Fields'
 import { locale, localized as l } from './i18n'
@@ -25,11 +26,6 @@ export function useRelief(active: boolean) {
   const [angle, tilt] = useState(15),
     [direction, orient] = useState(0),
     [slip, setSlip] = useState(90)
-  const [yaw, rotate] = useState(0)
-  const [kind, setKind] = useState<TerrainTrack['kind']>('loop')
-  const [size, setSize] = useState(1.5),
-    [width, setWidth] = useState(0.9),
-    [base, lift] = useState(0.15)
   const [marble, show] = useState<{ point: Vec; radius: number }>()
   const [failed, fail] = useState(false)
   const run = useRef(0)
@@ -41,34 +37,18 @@ export function useRelief(active: boolean) {
     }
   }, [active, b, cells])
   const [joinFoot, setJoinFoot] = useState(true)
-  if (!active) return
   const valid = cells.filter((n) => n >= 0 && n < b.cols * b.rows)
   const mode = joinFoot ? 'auto' : 'full'
   const plan = valid.length ? builder.slopePlan(b, valid, angle, direction, mode) : undefined
   const centers = valid.map((n) => cell(b, n % b.cols, Math.floor(n / b.cols)))
   const middle = (axis: number) =>
     centers.length ? centers.reduce((sum, p) => sum + p[axis], 0) / centers.length : 0
-  const track: TerrainTrack = {
-    kind,
-    x: middle(0),
-    z: middle(2),
-    base: base + Math.max(0, ...centers.map((p) => p[1])),
-    direction: yaw,
-    radius: size,
-    width,
-  }
-  const [w, d] = dimensions(b)
-  const fits =
-    width <= size &&
-    track.base <= 6 &&
-    trackMesh(track).vertices.every(
-      (v, i) => i % 3 === 1 || Math.abs(v) <= (i % 3 === 0 ? w : d) / 2,
-    )
-  const types = {
-    loop: tr('Looping', 'Loop', 'ループ'),
-    eight: tr('Grand huit', 'Figure eight', '立体交差の8の字'),
-    wave: tr('Bosse', 'Hump', '起伏'),
-  }
+  const studio = useTerrainStudio(active, [
+    middle(0),
+    Math.max(0, ...centers.map((p) => p[1])),
+    middle(2),
+  ])
+  if (!active) return
   async function roll() {
     const token = ++run.current
     const start = centers.reduce((a, c) => (a[1] > c[1] ? a : c))
@@ -137,6 +117,7 @@ export function useRelief(active: boolean) {
   const panel = (
     <div className="as-panel terrain-controls">
       <h3>{l('Relief', 'Terrain')}</h3>
+      {studio.panel}
       {b.grid === 'none' ? (
         <>
           <p>
@@ -164,6 +145,7 @@ export function useRelief(active: boolean) {
                 key={key}
                 aria-pressed={shape === key}
                 onClick={() => {
+                  studio.close()
                   setShape(key)
                   stroke.current = undefined
                 }}
@@ -358,112 +340,7 @@ export function useRelief(active: boolean) {
           </section>
         </>
       )}
-      <section>
-        <h4>{tr('Pistes en volume', '3D tracks', '立体コース')}</h4>
-        <p>
-          {tr(
-            'Centre sur la sélection ou au milieu du plateau. Dimensions en unités du plateau.',
-            'Centered on the selection or board. Dimensions in board units.',
-            '選択範囲または盤面の中央に配置します。寸法は盤面の単位です。',
-          )}
-        </p>
-        <div className="as-row">
-          {(['loop', 'eight', 'wave'] as const).map((k) => (
-            <button key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>
-              {types[k]}
-            </button>
-          ))}
-        </div>
-        <div className="as-grid">
-          <Num
-            name={tr('Rayon de piste', 'Track radius', 'コース半径')}
-            min={0.5}
-            max={8}
-            step={0.1}
-            value={size}
-            on={setSize}
-          />
-          <Num
-            name={tr('Largeur', 'Width', '幅')}
-            min={0.25}
-            max={3}
-            step={0.05}
-            value={width}
-            on={setWidth}
-          />
-          <Num
-            name={tr('Élévation', 'Elevation', '高さ')}
-            min={0.1}
-            max={3}
-            step={0.05}
-            value={base}
-            on={lift}
-          />
-          <Num
-            name={tr('Rotation (°)', 'Rotation (°)', '回転（°）')}
-            max={360}
-            value={yaw}
-            on={rotate}
-          />
-        </div>
-        {!fits && (
-          <p role="status">
-            {tr(
-              'Réduis la largeur ou le rayon, ou recentre la piste. Largeur ≤ rayon.',
-              'Reduce width or radius, or move the center. Width must not exceed radius.',
-              '幅や半径を小さくするか、中心を移動してください。幅は半径以下です。',
-            )}
-          </p>
-        )}
-        <button
-          className="as-go"
-          disabled={!fits || (b.tracks?.length ?? 0) >= 12}
-          onClick={() =>
-            edit(types[kind], (doc) => {
-              ;(doc.board.tracks ??= []).push(track)
-            })
-          }
-        >
-          {tr('Ajouter la piste', 'Add track', 'コースを追加')} · {b.tracks?.length ?? 0}/12
-        </button>
-        {b.tracks?.map((item, i) => (
-          <div key={i} className="as-row">
-            <button
-              onClick={() => {
-                setKind(item.kind)
-                setSize(item.radius)
-                setWidth(item.width)
-                rotate(item.direction)
-                lift(
-                  Math.max(0.1, Math.min(3, item.base - Math.max(0, ...centers.map((p) => p[1])))),
-                )
-              }}
-            >
-              {i + 1} · {types[item.kind]}
-            </button>
-            <button
-              disabled={!fits}
-              onClick={() =>
-                edit(types[kind], (doc) => {
-                  doc.board.tracks![i] = track
-                })
-              }
-            >
-              {tr('Remplacer', 'Replace', '置換')}
-            </button>
-            <button
-              onClick={() =>
-                edit(types[item.kind], (doc) => {
-                  doc.board.tracks!.splice(i, 1)
-                })
-              }
-            >
-              {tr('Retirer', 'Remove', '削除')}
-            </button>
-          </div>
-        ))}
-      </section>
     </div>
   )
-  return { tactical, panel }
+  return { tactical: { ...tactical, ...studio.tools }, panel }
 }
