@@ -1,6 +1,11 @@
 import { useEffect, useMemo } from 'react'
 import * as T from 'three'
-import type { TerrainTrack } from '@tableverse/game-schema'
+import {
+  mapSize,
+  mapChannels,
+  type TerrainChannel,
+  type TerrainTrack,
+} from '@tableverse/game-schema'
 import { trackMesh } from '@tableverse/shared'
 
 // Periodic patterns sampled in board units. No remote assets or per-frame noise.
@@ -62,6 +67,31 @@ function surfaceMap(kind: TerrainTrack['texture']) {
   return texture
 }
 
+function useRaster(slot: TerrainChannel, pixels?: string) {
+  const texture = useMemo(() => {
+    if (!pixels) return null
+    const size = mapSize(slot),
+      raw = atob(pixels)
+    const bytes = new Uint8Array(size * size * 4)
+    for (let i = 0; i < size * size; i++) {
+      for (let j = 0; j < 3; j++)
+        bytes[i * 4 + j] = raw.charCodeAt(mapChannels(slot) === 3 ? i * 3 + j : i)
+      bytes[i * 4 + 3] = 255
+    }
+    const map = new T.DataTexture(bytes, size, size)
+    map.flipY = true
+    if (slot === 'albedo') map.colorSpace = T.SRGBColorSpace
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.magFilter = T.LinearFilter
+    map.minFilter = T.LinearMipmapLinearFilter
+    map.generateMipmaps = true
+    map.needsUpdate = true
+    return map
+  }, [slot, pixels])
+  useEffect(() => () => texture?.dispose(), [texture])
+  return texture
+}
+
 export function TerrainBody({
   track: t,
   index,
@@ -71,6 +101,11 @@ export function TerrainBody({
   index: number
   selected: boolean
 }) {
+  const f = t.finish
+  const albedo = useRaster('albedo', f?.albedo),
+    normal = useRaster('normal', f?.normal),
+    rough = useRaster('rough', f?.rough),
+    metal = useRaster('metal', f?.metal)
   const map = useMemo(() => surfaceMap(t.texture), [t.texture])
   useEffect(() => () => map?.dispose(), [map])
   const geometry = useMemo(() => {
@@ -87,8 +122,8 @@ export function TerrainBody({
     const a = (t.direction * Math.PI) / 180,
       c = Math.cos(a),
       s = Math.sin(a)
-    const classic = !t.texture || t.texture === 'classic'
-    const top = new T.Color(t.tint ?? (classic ? '#46b4bd' : '#b9b4a0')),
+    const classic = !t.finish && (!t.texture || t.texture === 'classic')
+    const top = new T.Color(t.tint ?? (t.finish ? '#ffffff' : classic ? '#46b4bd' : '#b9b4a0')),
       edge = classic ? new T.Color('#395572') : top.clone().multiplyScalar(0.64),
       stripe = new T.Color('#ffcc70')
     for (let i = 0; i < p.count; i++) {
@@ -117,10 +152,16 @@ export function TerrainBody({
   return (
     <mesh geometry={geometry} userData={{ terrain: true, track: index }} castShadow receiveShadow>
       <meshStandardMaterial
+        key={[map, albedo, normal, rough, metal].map(Boolean).join('-')}
         vertexColors
-        map={map}
+        map={f ? albedo : map}
+        normalMap={normal}
+        normalScale={[f?.strength ?? 1, f?.strength ?? 1]}
+        roughnessMap={rough}
+        metalnessMap={metal}
+        metalness={f?.metalness ?? 0}
         side={T.DoubleSide}
-        roughness={t.texture === 'water' ? 0.23 : 0.87}
+        roughness={f?.roughness ?? (t.texture === 'water' ? 0.23 : 0.87)}
         emissive={selected ? '#251840' : '#000000'}
       />
     </mesh>

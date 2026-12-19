@@ -285,3 +285,41 @@ it('supports a sphere on an elevated custom terrain in the physics sandbox', asy
   const frames = await sandbox(board, [ball])
   expect(frames.at(-1)!.get(ball.id)![1]).toBeCloseTo(1, 1)
 })
+
+import { parseMTL, baseFinish } from '../apps/web/src/terrainImport'
+import { TerrainSwatch } from '../packages/game-schema/src'
+it('reads named MTL materials, factors and local maps without contacting external sources', () => {
+  const library = parseMTL(
+    'newmtl Basalt\nKd 0.5 0.25 0\nmap_Kd ./maps/Rock Base.png\nnorm rock_n.png\nPr 0.7\nPm 0.35\nnewmtl Sand\nmap_Pr rough.png',
+  )
+  expect(library).toHaveLength(2)
+  expect(library[0]).toMatchObject({
+    tint: '#804000',
+    finish: { name: 'Basalt', roughness: 0.7, metalness: 0.35 },
+    files: { albedo: 'rock base.png', normal: 'rock_n.png' },
+  })
+  expect(library[1].files.rough).toBe('rough.png')
+  expect(() => parseMTL('not a material')).toThrow()
+})
+it('keeps custom maps on a portable terrain, rejecting invalid images and material parameters', () => {
+  const doc = blank()
+  const finish = {
+    ...baseFinish('Wood'),
+    albedo: 'A'.repeat(262144),
+    normal: 'A'.repeat(65536),
+    rough: 'A'.repeat(21846) + '==',
+    metal: 'A'.repeat(21846) + '==',
+  }
+  const material = TerrainSwatch.parse({ finish, tint: '#ffffff', repeat: 0.75 })
+  doc.board.tracks = [{ ...land, ...material, texture: 'plain' }]
+  expect(fromJSON(JSON.stringify(doc)).board.tracks?.[0].finish).toEqual(finish)
+  for (const bad of [
+    { normal: 'https://example.org/bad' },
+    { metalness: 2 },
+    { albedo: '-'.repeat(262144) },
+    { rough: 'AAA=' },
+  ])
+    expect(TerrainSwatch.safeParse({ ...material, finish: { ...finish, ...bad } }).success).toBe(
+      false,
+    )
+})

@@ -1,6 +1,8 @@
+import { TerrainFinishPanel } from './TerrainFinishPanel'
 import { useEffect, useRef, useState } from 'react'
 import {
   Track,
+  maxBytes,
   terrainLimit,
   terrainMaterials,
   type TerrainTrack as Body,
@@ -374,7 +376,7 @@ export function useTerrainStudio(active: boolean, origin: Vec) {
   }
   async function load(file: File) {
     try {
-      if (file.size > 500000) throw Error()
+      if (file.size > maxBytes) throw Error()
       const data = Track.array()
         .min(1)
         .max(terrainLimit)
@@ -684,14 +686,15 @@ export function useTerrainStudio(active: boolean, origin: Vec) {
                 </div>
               )}
               <b>{tr('Matière', 'Material', '素材')}</b>
+              <TerrainFinishPanel body={body} apply={patch} />
               <div className="ts-paints">
                 {terrainMaterials.map((k) => {
                   const [color, fr, en, ja] = paints[k]
                   return (
                     <button
                       key={k}
-                      aria-pressed={(body.texture ?? 'classic') === k}
-                      onClick={() => patch({ texture: k, tint: color })}
+                      aria-pressed={!body.finish && (body.texture ?? 'classic') === k}
+                      onClick={() => patch({ texture: k, tint: color, finish: undefined })}
                     >
                       <i style={{ backgroundColor: color }} />
                       {tr(fr, en, ja)}

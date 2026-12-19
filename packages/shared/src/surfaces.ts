@@ -268,7 +268,7 @@ export function terrainTop(board: Board, x: number, z: number, floor: number) {
   let y = floor
   for (const track of board.tracks ?? []) {
     if (track.kind !== 'path' && track.kind !== 'area') continue
-    const key = JSON.stringify(track)
+    const key = JSON.stringify(track, (field, value) => (field === 'finish' ? undefined : value))
     let cached = placementCache.get(track)
     if (cached?.key !== key) {
       cached = { key, mesh: trackMesh(track) }

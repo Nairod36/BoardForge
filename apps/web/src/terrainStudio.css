@@ -81,3 +81,36 @@
 .terrain-studio .ts-import:focus-within {
   outline: 2px solid #a993ff;
 }
+.terrain-studio .ts-material {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  background: #141622;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.ts-material > * {
+  min-width: 0;
+}
+.ts-material > .ts-import {
+  background: #483778;
+  color: white;
+  text-align: center;
+}
+.terrain-studio .ts-map {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.terrain-studio .ts-map .ts-import {
+  flex: 1;
+  min-width: 0;
+}
+.terrain-studio .ts-map canvas {
+  position: static;
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  flex: none;
+}

@@ -1,3 +1,5 @@
+import { TerrainFinish } from './terrainMaterial'
+export * from './terrainMaterial'
 import {
   Astra,
   AstraAction,
@@ -310,6 +312,7 @@ export const Track = z
     closed: z.boolean().optional(),
     thickness: z.number().min(0.02).max(6).optional(),
     texture: z.enum(terrainMaterials).optional(),
+    finish: TerrainFinish.optional(),
     tint: color.optional(),
     repeat: z.number().min(0.1).max(12).optional(),
     name: name.optional(),
