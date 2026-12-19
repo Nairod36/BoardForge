@@ -1,3 +1,4 @@
+import { TerrainBody } from './TerrainBody'
 import { DiceRails } from './DiceRails'
 import { bindBoardZoom } from './boardZoom'
 import { kitGeometry, useModel } from './kits'
@@ -16,16 +17,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Board, Entity, Kind, Vec } from '@tableverse/game-schema'
-import {
-  cell,
-  dimensions,
-  place,
-  round,
-  gradient,
-  rise,
-  surfaceParts,
-  trackMesh,
-} from '@tableverse/shared'
+import { cell, dimensions, place, round, gradient, rise, surfaceParts } from '@tableverse/shared'
 import { DieRoll } from './DieRoll'
 import { meshFromTriangles, mappedUV, pixelTexture } from './imports'
 import { model } from './models'
@@ -49,7 +41,19 @@ export type SceneProps = {
     select: (id: string, p: Vec, multi: boolean) => void
     drag?: (from: Vec, to: Vec, done: boolean) => void
     cancel?: () => void
-    handles?: { point: Vec; name: string; drag: (p: Vec, done: boolean) => void }[]
+    terrainEdit?: {
+      tracks: NonNullable<Board['tracks']>
+      selected: number
+      pick?: (index: number) => void
+      translate?: (index: number, dx: number, dz: number, done: boolean) => void
+    }
+    handles?: {
+      point: Vec
+      name: string
+      label?: string
+      vertical?: boolean
+      drag: (p: Vec, done: boolean) => void
+    }[]
     paths?: Vec[][]
     objectives?: { point: Vec; color: string; name: string; points: number }[]
     badges?: Record<string, Badge>
@@ -212,23 +216,6 @@ function terrain(b: Board, grid: boolean) {
         }
       }
     }
-  for (const track of b.tracks ?? []) {
-    const { vertices, indices } = trackMesh(track)
-    const ribbon = new T.BufferGeometry()
-    ribbon.setAttribute('position', new T.BufferAttribute(vertices, 3))
-    ribbon.setIndex(new T.BufferAttribute(indices, 1))
-    const strip = ribbon.toNonIndexed()
-    ribbon.dispose()
-    strip.computeVertexNormals()
-    add(strip, '#395572', [0, 0, 0])
-    const colors = strip.attributes.color
-    const lane = new T.Color('#46b4bd'),
-      stripe = new T.Color('#ffcc70')
-    for (let section = 0; section < 128; section++) {
-      const color = section % 8 === 0 ? stripe : lane
-      for (let k = 0; k < 6; k++) colors.setXYZ(section * 24 + k, color.r, color.g, color.b)
-    }
-  }
   const g = mergeGeometries(tiles)
   tiles.forEach((t) => t.dispose())
   return g
@@ -824,7 +811,16 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       const p = latest.current
       const hit = ray
         .intersectObjects(scene.children, true)
-        .find((h) => h.object.userData.terrain || (p.measure?.snap && h.object.userData.id))
+        .find(
+          (h) =>
+            (h.object.userData.terrain &&
+              !(
+                p.tactical?.terrainEdit &&
+                !p.tactical.terrainEdit.pick &&
+                h.object.userData.track === p.tactical.terrainEdit.selected
+              )) ||
+            (p.measure?.snap && h.object.userData.id),
+        )
       if (!hit) return
       if (hit.object.userData.id)
         return p.entities.find((e) => e.id === hit.object.userData.id)?.components.Transform
@@ -833,6 +829,24 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       return p.measure?.snap && p.board.grid !== 'none' ? place(p.board, x, z, true) : [x, y, z]
     }
     let tap: (() => void) | undefined
+    let movingTerrain: { id: number; origin: T.Vector3; x: number; y: number } | undefined
+    function moveTerrain(ev: PointerEvent, done: boolean) {
+      const drag = movingTerrain
+      if (!drag) return
+      if (done) movingTerrain = undefined
+      if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 3) {
+        if (done) latest.current.tactical?.cancel?.()
+        return
+      }
+      coords(ev)
+      const pos = plane(drag.origin.y)
+      latest.current.tactical?.terrainEdit?.translate?.(
+        drag.id,
+        pos.x - drag.origin.x,
+        pos.z - drag.origin.z,
+        done,
+      )
+    }
     let brush: Vec | undefined
     function down(ev: PointerEvent) {
       if (ev.button === 1) return
@@ -867,6 +881,19 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
           .intersectObjects(scene.children, true)
           .find((h) => h.object.userData.axis || h.object.userData.id)
       if (ev.button === 0 && p.tactical) {
+        const edit = p.tactical.terrainEdit
+        if (edit?.pick) {
+          const hit = ray
+            .intersectObjects(scene.children, true)
+            .find((h) => h.object.userData.terrain)
+          const id = hit?.object.userData.track
+          if (hit && typeof id === 'number') {
+            edit.pick(id)
+            el.setPointerCapture(ev.pointerId)
+            movingTerrain = { id, origin: hit.point.clone(), x: ev.clientX, y: ev.clientY }
+            return
+          }
+        }
         const at = measurePoint(ev)
         const id = hit?.object.userData.id ?? ''
         const point = at ?? p.entities.find((e) => e.id === id)?.components.Transform.position
@@ -933,6 +960,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
         gesture = undefined
     }
     function move(ev: PointerEvent) {
+      if (movingTerrain) return moveTerrain(ev, false)
       const g = gesture,
         p = latest.current
       if (!p.measure && p.tactical && ev.isPrimary) {
@@ -1000,7 +1028,8 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
     }
     function cancel() {
       tap = undefined
-      if (brush) latest.current.tactical?.cancel?.()
+      if (movingTerrain || brush) latest.current.tactical?.cancel?.()
+      movingTerrain = undefined
       brush = undefined
       measuring = undefined
       box.style.display = 'none'
@@ -1012,6 +1041,7 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       if (e.key === 'Escape') cancel()
     }
     function up(ev: PointerEvent) {
+      if (movingTerrain) return moveTerrain(ev, true)
       if (tap) {
         const fn = tap
         tap = undefined
@@ -1079,7 +1109,9 @@ function World({ props, latest }: { props: SceneProps; latest: { current: SceneP
       leave()
       e.preventDefault()
       coords(e)
-      const q = plane(),
+      const q =
+          ray.intersectObjects(scene.children, true).find((h) => h.object.userData.terrain)
+            ?.point ?? plane(),
         p = latest.current,
         kind = e.dataTransfer?.getData('application/tableverse')
       if (kind && !p.playing) p.onDrop(kind as Kind, place(p.board, q.x, q.z, p.snap))
@@ -1195,11 +1227,15 @@ type LayerProps = Pick<
 function SegmentHandle({
   point,
   name,
+  label,
+  vertical,
   drag,
   cancel,
 }: {
   point: Vec
   name: string
+  label?: string
+  vertical?: boolean
   drag: (p: Vec, done: boolean) => void
   cancel?: () => void
 }) {
@@ -1217,6 +1253,16 @@ function SegmentHandle({
       ),
       camera,
     )
+    if (vertical) {
+      const origin = active.current?.origin ?? point
+      const normal = camera.getWorldDirection(new T.Vector3())
+      normal.y = 0
+      if (normal.lengthSq() < 1e-5) return null
+      return ray.ray.intersectPlane(
+        new T.Plane().setFromNormalAndCoplanarPoint(normal.normalize(), new T.Vector3(...origin)),
+        new T.Vector3(),
+      )
+    }
     return ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -y), new T.Vector3())
   }
   function reset() {
@@ -1243,13 +1289,17 @@ function SegmentHandle({
       return
     }
     if (done) active.current = undefined
-    drag([x + v.x - ref.start.x, y, z + v.z - ref.start.z], done)
+    drag(
+      vertical ? [x, y + v.y - ref.start.y, z] : [x + v.x - ref.start.x, y, z + v.z - ref.start.z],
+      done,
+    )
   }
   return (
     <Html center position={[point[0], point[1] + 0.08, point[2]]} zIndexRange={[7, 6]}>
       <button
         type="button"
         className="segment-handle"
+        data-grip={label}
         aria-label={name}
         title={name}
         onPointerDown={(e) => {
@@ -1265,7 +1315,7 @@ function SegmentHandle({
         onLostPointerCapture={reset}
         onPointerCancel={reset}
       >
-        ↔
+        {label ?? '↔'}
       </button>
     </Html>
   )
@@ -1297,6 +1347,14 @@ export function BoardLayer({
   return (
     <>
       <Table b={props.board} grid={props.grid} wide={wide} />
+      {(props.tactical?.terrainEdit?.tracks ?? props.board.tracks)?.map((track, i) => (
+        <TerrainBody
+          key={i}
+          track={track}
+          index={i}
+          selected={props.tactical?.terrainEdit?.selected === i}
+        />
+      ))}
       {center && (
         <group position={center}>
           <Axes />
@@ -1355,7 +1413,9 @@ export function BoardLayer({
           />
         </mesh>
       ))}
-      {props.handles?.map((v, i) => <SegmentHandle key={'object-' + i} {...v} />)}
+      {props.handles?.map((v, i) => (
+        <SegmentHandle key={'object-' + i} {...v} />
+      ))}
       {props.tactical?.handles?.map((v, i) => (
         <SegmentHandle key={i} {...v} cancel={props.tactical?.cancel} />
       ))}

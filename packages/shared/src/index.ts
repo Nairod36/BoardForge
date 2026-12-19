@@ -1,4 +1,4 @@
-import { gradient, rise } from './surfaces'
+import { gradient, rise, terrainTop } from './surfaces'
 import { dimensions, type Board, type Vec } from '@tableverse/game-schema'
 export const uid = () =>
   crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
@@ -33,11 +33,11 @@ export function place(b: Board, x: number, z: number, snap: boolean): Vec {
     clamp = (x: number, size: number) =>
       round(Math.min(size / 2 - 0.15, Math.max(0.15 - size / 2, x)))
   const { p, i, j } = nearest(b, x, z)
-  if (snap && b.grid !== 'none') return p
+  if (snap && b.grid !== 'none') return [p[0], round(terrainTop(b, p[0], p[2], p[1])), p[2]]
   const u = clamp(x, w),
     v = clamp(z, d),
     g = gradient(b, i, j)
-  return [u, Math.max(0, round(p[1] + rise(g, u - p[0], v - p[2]))), v]
+  return [u, Math.max(0, round(terrainTop(b, u, v, p[1] + rise(g, u - p[0], v - p[2])))), v]
 }
 
 type Coord = { i: number; j: number }

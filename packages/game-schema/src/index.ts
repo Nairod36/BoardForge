@@ -1,3 +1,5 @@
+import { TerrainFinish } from './terrainMaterial'
+export * from './terrainMaterial'
 import {
   Astra,
   AstraAction,
@@ -287,20 +289,56 @@ const Cell = z
       .optional(),
   })
   .strict()
-const Track = z
+import { terrainCap } from './terrainOutline'
+export { terrainCap }
+export const terrainLimit = 48
+export const terrainMaterials = [
+  'classic',
+  'grass',
+  'sand',
+  'rock',
+  'wood',
+  'paving',
+  'water',
+  'plain',
+] as const
+export const Track = z
   .object({
-    kind: z.enum(['loop', 'eight', 'wave']),
+    kind: z.enum(['loop', 'eight', 'wave', 'path', 'area']),
+    points: z.array(vec).min(2).max(64).optional(),
+    scaleX: z.number().min(0.05).max(20).optional(),
+    scaleZ: z.number().min(0.05).max(20).optional(),
+    smooth: z.boolean().optional(),
+    closed: z.boolean().optional(),
+    thickness: z.number().min(0.02).max(6).optional(),
+    texture: z.enum(terrainMaterials).optional(),
+    finish: TerrainFinish.optional(),
+    tint: color.optional(),
+    repeat: z.number().min(0.1).max(12).optional(),
+    name: name.optional(),
     x: z.number().min(-40).max(40),
     z: z.number().min(-40).max(40),
     base: z.number().min(0).max(6),
     direction: bearing,
-    radius: z.number().min(0.5).max(8),
-    width: z.number().min(0.25).max(3),
+    radius: z.number().min(0.05).max(32),
+    width: z.number().min(0.05).max(16),
   })
   .strict()
+  .refine((t) => {
+    const p = t.points
+    if (t.kind !== 'path' && t.kind !== 'area') return !p
+    if (!p || p.some((v) => v.some((x) => Math.abs(x * t.radius) > 100))) return false
+    if (t.kind === 'area') return !!terrainCap(p)
+    if (t.closed && p.length < 3) return false
+    return p.every(([x, , z], i) => {
+      if (!i && !t.closed) return true
+      const a = p.at(i - 1)!
+      return Math.hypot(a[0] - x, a[2] - z) > 0.001
+    })
+  }, 'Invalid terrain outline')
 export type TerrainTrack = z.infer<typeof Track>
 export const Board = z.object({
-  tracks: z.array(Track).max(12).optional(),
+  tracks: z.array(Track).max(terrainLimit).optional(),
   cols: z.int().min(2).max(24),
   rows: z.int().min(2).max(24),
   grid: z.enum(['square', 'hex', 'none']),
@@ -432,8 +470,7 @@ function duelLayout(entities: Entity[]) {
   return (
     new Set(pack.map((c) => c.name)).size === 52 &&
     pack.every(
-      (c) =>
-        /^(?:[2-9]|10|[JQKA])[♠♥♦♣]$/u.test(c.name) && c.name === String(c.rank) + c.family,
+      (c) => /^(?:[2-9]|10|[JQKA])[♠♥♦♣]$/u.test(c.name) && c.name === String(c.rank) + c.family,
     )
   )
 }

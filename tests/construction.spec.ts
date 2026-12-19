@@ -146,3 +146,76 @@ test('drag a visible wall handle, preview two generation seeds and retouch', asy
       .components.Astra.support,
   ).toBe(base.id)
 })
+test('shape a blank grid with editable 3D terrain and rotate a solid on the table', async ({
+  page,
+}) => {
+  test.setTimeout(140000)
+  await openStudio(page, blank())
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const saved = async () => JSON.parse((await storedDraft(page))!).board.tracks?.[0]
+  await button('Relief').click()
+  await button('Rectangle').click()
+  await expect.poll(async () => (await saved())?.kind).toBe('area')
+  await button('Bois').click()
+  await expect.poll(async () => (await saved())?.texture).toBe('wood')
+  const handle = page.locator('main .segment-handle[data-grip="↻"]')
+  await expect(handle).toBeVisible()
+  const box = (await handle.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 85, box.y + 35, { steps: 6 })
+  await page.mouse.up()
+  await expect.poll(async () => (await saved())?.direction).toBeGreaterThan(0)
+  await button('Sommets').click()
+  await button('＋ Insérer').click()
+  await expect.poll(async () => (await saved())?.points.length).toBe(5)
+  await button('Hauteurs').click()
+  const height = page.getByRole('spinbutton', { name: 'Y', exact: true })
+  await height.fill('1.25')
+  await height.press('Enter')
+  await expect.poll(async () => (await saved())?.points[1][1]).toBeCloseTo(0.93)
+})
+
+test('shape a blank grid with imported terrain images and a portable material', async ({
+  page,
+}) => {
+  test.setTimeout(140000)
+  await openStudio(page, blank())
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  const saved = async () => JSON.parse((await storedDraft(page))!).board.tracks?.[0]
+  await btn('Relief').click()
+  await btn('Rectangle').click()
+  const input = page.getByLabel('Importer une matière', { exact: true })
+  const pixel = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.height = c.width = 8
+    const ctx = c.getContext('2d')!
+    ctx.fillStyle = '#ce8136'
+    ctx.fillRect(0, 0, 8, 8)
+    return c.toDataURL().split(',')[1]
+  })
+  const image = { name: 'stone.png', mimeType: 'image/png', buffer: Buffer.from(pixel, 'base64') }
+  await input.setInputFiles(image)
+  await expect.poll(async () => (await saved())?.finish?.albedo?.length).toBe(262144)
+  await input.setInputFiles([
+    {
+      name: 'stone.mtl',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('newmtl Granite\nmap_Kd stone.png\nPm 0.25\nPr 0.65'),
+    },
+    image,
+  ])
+  await expect.poll(async () => (await saved())?.finish?.name).toBe('Granite')
+  const t = await saved()
+  expect(t.finish.metalness).toBe(0.25)
+  expect(t.finish.roughness).toBe(0.65)
+  await btn('Bois').click()
+  await expect.poll(async () => (await saved())?.finish).toBeUndefined()
+  await input.setInputFiles({
+    name: 'stone.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ finish: t.finish, tint: t.tint, repeat: 2 })),
+  })
+  await expect.poll(async () => (await saved())?.repeat).toBe(2)
+  expect((await saved()).finish.albedo).toEqual(t.finish.albedo)
+})
